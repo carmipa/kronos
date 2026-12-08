@@ -144,7 +144,7 @@
 -- "Faça isso" (1x) fica de fora: nao e variante do nome, e outra frase inteira.
 PRAGMA foreign_keys = ON;
 
--- [gerado] Identidade da obra. 70 ids: sem_lore só existe na tradução e macross_dyrl só na revisão.
+-- [gerado] Identidade da obra. 71 ids: sem_lore e sem_lore_fr só existem na tradução e macross_dyrl só na revisão.
 CREATE TABLE obra (
   id TEXT PRIMARY KEY CHECK (length(id) > 0 AND id NOT GLOB '*[^a-z0-9_]*')
 ) STRICT;

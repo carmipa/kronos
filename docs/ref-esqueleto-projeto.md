@@ -27,7 +27,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | peers | **5** |
 | infra transversal | **2** |
 | classes em `src/main` | **516** |
-| classes em `src/test` | **500** |
+| classes em `src/test` | **501** |
 
 ---
 
@@ -936,7 +936,7 @@ core/
 
 ---
 
-## Testes — 500 classes
+## Testes — 501 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1191,7 +1191,7 @@ llm/
     └── FronteiraLlmArchTest.java
 ```
 
-#### `lore` — 43 classes
+#### `lore` — 44 classes
 
 ```text
 lore/
@@ -1206,6 +1206,7 @@ lore/
 │   ├── IdentidadeObraTest.java
 │   ├── InstrucaoProaNoPromptTest.java
 │   ├── InstrucaoRumoDeRelogioNoPromptTest.java
+│   ├── ReguaUnicaSemLoreTest.java
 │   └── SnapshotContextoTest.java
 ├── eightsix/
 │   └── SpearheadMinusculoContinuaTraduzidoTest.java

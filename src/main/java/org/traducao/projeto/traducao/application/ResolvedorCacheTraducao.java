@@ -105,7 +105,8 @@ public class ResolvedorCacheTraducao {
      * (2.2) da tradução com lore (2.1), para que rodar uma nunca substitua o banco bilíngue da
      * outra.
      *
-     * <p>INVARIANTES DO DOMÍNIO: contexto {@code sem_lore} grava em
+     * <p>INVARIANTES DO DOMÍNIO: contexto sem lore ({@code sem_lore} ou a variante de origem
+     * francesa {@code sem_lore_fr}, pela régua única {@code ProvedorContexto#ehSemLore}) grava em
      * {@code <diretorioCache>/<anime>/sem_lore/<base>.cache.json}; qualquer outro contexto (ou
      * nenhum) mantém o endereço de sempre — o acervo já traduzido continua sendo encontrado.
      * A base de mescla {@code .publicado} e as gerações arquivadas ficam ao lado do cache, então
@@ -119,7 +120,7 @@ public class ResolvedorCacheTraducao {
         String base = nome.substring(0, nome.length() - extensao.length());
         String animeNome = animeAPartirDoArquivo(entrada);
         Path pastaObra = pastasExecucao.diretorioCache().resolve(animeNome);
-        if (org.traducao.projeto.lore.domain.ProvedorContexto.ID_SEM_LORE.equals(contextoId)) {
+        if (org.traducao.projeto.lore.domain.ProvedorContexto.ehSemLore(contextoId)) {
             pastaObra = pastaObra.resolve(ProvenienciaCache.SUBPASTA_SEM_LORE);
         }
         return pastaObra.resolve(base + ".cache.json");

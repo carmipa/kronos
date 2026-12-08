@@ -349,7 +349,8 @@ public class ProcessarArquivoUseCase {
      * <p>INVARIANTES DO DOMÍNIO: a dispensa não é silenciosa — registra {@code [ AVISO ]} em log
      * e console com a obra e o contexto ativo, para que a decisão apareça no relatório da
      * execução. Nenhuma outra blindagem é afetada: tags, alucinação, numérico e eco continuam.
-     * A dispensa só é aceita com o contexto {@code sem_lore}; com qualquer outro ela é recusada
+     * A dispensa só é aceita com contexto sem lore ({@code sem_lore} ou {@code sem_lore_fr}, pela
+     * régua única {@code ProvedorContexto#ehSemLore}); com qualquer outro ela é recusada
      * (com aviso) e o portão confere normalmente.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: idêntico ao da sobrecarga de três argumentos.
@@ -374,7 +375,7 @@ public class ProcessarArquivoUseCase {
         // errada e regravava a saída definitiva, sob um aviso que dizia "tradução sem lore"
         // (auditoria de 08/10/2026, achado L3; o mesmo pedido sem a caixa era BLOQUEADO).
         boolean dispensaValida = ignorarLoreExistente
-            && org.traducao.projeto.lore.domain.ProvedorContexto.ID_SEM_LORE.equals(contextoDoJob.id());
+            && org.traducao.projeto.lore.domain.ProvedorContexto.ehSemLore(contextoDoJob.id());
         if (dispensaValida) {
             String aviso = "Portão de obra DISPENSADO por escolha explícita (tradução sem lore): "
                 + arquivoEntrada + " — contexto ativo \"" + contextoDoJob.id()

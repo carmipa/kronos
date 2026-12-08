@@ -18,6 +18,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -72,12 +73,68 @@ class CatracaParidadeDaLoreTest {
         assertTrue(faltas.isEmpty(), () -> faltas.size() + " divergência(s) do núcleo UC:\n  " + String.join("\n  ", faltas));
     }
 
+    /**
+     * DISPENSA NOMINAL, uma obra só: o {@code sem_lore_fr} (08/12/2026, Memories 1995) traduz do
+     * FRANCÊS, e estas linhas do prompt-base falam do inglês — a primeira diz "traduzindo do inglês"
+     * e as demais ensinam com exemplo inglês ("I'm tired", "Heading", she/he). Copiá-las mandaria o
+     * modelo tratar texto francês como inglês. Cada linha é identificada pelo começo, e o teste
+     * {@link #dispensaDoFrancesApontaLinhasReais()} reprova se alguma deixar de existir no prompt-base
+     * — dispensa que não aponta para nada não pode ficar escondendo divergência.
+     */
+    static final Map<String, List<String>> LINHAS_DO_INGLES_DISPENSADAS = Map.of("sem_lore_fr", List.of(
+        "Você é um tradutor especializado em legendas de anime, traduzindo do inglês",
+        "  \"I'm tired of this\"",
+        "  \"I'm worried\"",
+        "  \"You're crazy\"",
+        "  Exemplos: \"I'm tired\"",
+        "- \"You\" falando com mulher",
+        "- A palavra \"Heading\"",
+        "- Escreva UMA forma só.",
+        "- Nunca use masculino como fallback automático quando o inglês",
+        "- O inglês não marca gênero",
+        "- Objeto direto/indireto: \"I saw her\"",
+        "- Para 1a/2a pessoa sem gênero claro",
+        "- Verbos na 3a pessoa:"));
+
+    @Test
+    @DisplayName("a dispensa do sem_lore_fr aponta exatamente 13 linhas reais do prompt-base, uma cada")
+    void dispensaDoFrancesApontaLinhasReais() {
+        List<String> base = linhas("/lore/prompt-base-traducao.txt");
+        for (String inicio : LINHAS_DO_INGLES_DISPENSADAS.get("sem_lore_fr")) {
+            long casadas = base.stream().filter(l -> l.startsWith(inicio)).count();
+            assertEquals(1, casadas, "a dispensa \"" + inicio + "\" tem de casar exatamente uma linha-base");
+        }
+        assertEquals(13, LINHAS_DO_INGLES_DISPENSADAS.get("sem_lore_fr").size());
+
+        // Fronteira (A1): a mesma linha inglesa faltando em OUTRA obra continua reprovando, e uma
+        // linha neutra faltando no próprio sem_lore_fr também.
+        assertTrue(dispensada("tradução sem_lore_fr: falta a linha-base \"- O inglês não marca gênero em adjetivos\""));
+        assertFalse(dispensada("tradução sem_lore: falta a linha-base \"- O inglês não marca gênero em adjetivos\""));
+        assertFalse(dispensada("tradução sem_lore_fr: falta a linha-base \"- Artigos: o/a, um/uma\""));
+        assertFalse(dispensada("revisão sem_lore_fr: falta a linha-base \"- O inglês não marca gênero em adjetivos\""));
+    }
+
+    /** Uma falta reportada por {@link #divergenciasDoPromptBase} que a dispensa nominal cobre. */
+    static boolean dispensada(String falta) {
+        for (Map.Entry<String, List<String>> e : LINHAS_DO_INGLES_DISPENSADAS.entrySet()) {
+            String cabeca = "tradução " + e.getKey() + ": falta a linha-base \"";
+            if (falta.startsWith(cabeca)) {
+                String linha = falta.substring(cabeca.length());
+                if (e.getValue().stream().anyMatch(linha::startsWith)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     @Test
     @DisplayName("todo prompt de tradução e de revisão tem as linhas do prompt-base")
     void promptBaseEmTodosOsPrompts() {
         List<String> faltas = new ArrayList<>();
         faltas.addAll(divergenciasDoPromptBase("tradução", linhas("/lore/prompt-base-traducao.txt"),
-            catalogo.obras().stream().collect(Collectors.toMap(ProvedorContexto::getId, ProvedorContexto::obterPromptSistema))));
+            catalogo.obras().stream().collect(Collectors.toMap(ProvedorContexto::getId, ProvedorContexto::obterPromptSistema)))
+            .stream().filter(f -> !dispensada(f)).toList());
         faltas.addAll(divergenciasDoPromptBase("revisão", linhas("/lore/prompt-base-revisao.txt"),
             catalogo.obrasRevisao().stream().collect(Collectors.toMap(ProvedorPromptRevisaoLore::getId,
                 ProvedorPromptRevisaoLore::obterPromptSistema))));

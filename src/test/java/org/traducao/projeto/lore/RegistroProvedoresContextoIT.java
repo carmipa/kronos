@@ -79,9 +79,10 @@ class RegistroProvedoresContextoIT {
     private static final int OBRAS = 68;
     /**
      * Contextos GENÉRICOS, que não representam obra nenhuma e ficam fora dos combos.
-     * Hoje só {@code sem_lore} (tradução crua de anime ainda sem lore declarada).
+     * Hoje {@code sem_lore} (tradução crua de anime ainda sem lore declarada) e a variante de
+     * origem francesa {@code sem_lore_fr} (08/12/2026).
      */
-    private static final Set<String> GENERICOS = Set.of("sem_lore");
+    private static final Set<String> GENERICOS = Set.of("sem_lore", "sem_lore_fr");
     private static final int TOTAL = OBRAS + GENERICOS.size();
 
     @Inject
@@ -91,7 +92,7 @@ class RegistroProvedoresContextoIT {
     GerenciadorContexto gerenciador;
 
     @Test
-    @DisplayName("exatamente 68 obras + 1 contexto genérico, sem id nulo/vazio e sem duplicatas")
+    @DisplayName("exatamente 68 obras + 2 contextos genéricos, sem id nulo/vazio e sem duplicatas")
     void registroTem68ProvedoresSemDuplicatas() {
         assertEquals(TOTAL, provedores.size(), "esperados " + TOTAL + " provedores CDI = " + OBRAS
             + " obras + " + GENERICOS.size() + " genérico(s) (as 3 agregadoras Macross ficam fora -- ver CatracaAgregadorasForaDoCdiTest)");

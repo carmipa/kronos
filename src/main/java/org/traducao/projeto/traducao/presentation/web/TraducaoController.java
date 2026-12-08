@@ -155,7 +155,7 @@ public class TraducaoController {
         //
         // O critério é o MESMO da escolha de pasta de saída, mais abaixo neste método: não há
         // segunda régua para "isto é sem lore?".
-        boolean semLore = ProvedorContexto.ID_SEM_LORE.equals(req.contextoId());
+        boolean semLore = ProvedorContexto.ehSemLore(req.contextoId());
         String canalSse = semLore ? "traducao-sem-lore" : "traducao";
         String nomeOperacao = semLore ? "Tradução sem Lore via LLM" : "Tradução Local via LLM";
         pipelineWebSupport.submeterJobComRelatorio(canalSse, nomeOperacao, () -> {
@@ -214,7 +214,7 @@ public class TraducaoController {
                 // (nomes próprios desprotegidos, zero terminologia) não pode virar a versão
                 // definitiva só porque o operador deixou o campo vazio. Saída explícita continua
                 // valendo — quem digitou o caminho sabe o que quer.
-                if (saida.isEmpty() && ProvedorContexto.ID_SEM_LORE.equals(req.contextoId())) {
+                if (saida.isEmpty() && semLore) {
                     Path paiSemLore = pathEntrada.getParent();
                     saida = (paiSemLore != null ? paiSemLore : pathEntrada)
                         .resolve("traducao_ptbr_sem_lore").toString();

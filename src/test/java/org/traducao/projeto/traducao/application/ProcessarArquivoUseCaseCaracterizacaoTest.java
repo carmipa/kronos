@@ -1265,6 +1265,41 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         assertTrue(Files.readString(cacheSemLore, StandardCharsets.UTF_8).contains("\"sem_lore\""));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a variante de origem francesa ({@code sem_lore_fr}, Memories 08/12/2026)
+     * é a mesma tradução crua da 2.2 e tem de respeitar a mesma separação: nada no cache nem na base
+     * de mescla da tradução com lore.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: com a régua literal antiga ({@code ID_SEM_LORE.equals}) este caso
+     * gravava no endereço DEFINITIVO, porque o id não é {@code sem_lore}; o predicado
+     * {@code ehSemLore} é o que o leva à subpasta própria.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: reprova citando qual dos dois artefatos da 2.1 foi tocado.
+     */
+    @Test
+    @DisplayName("L1/L2 sem_lore_fr: variante francesa tambem nao toca o cache nem a base da traducao com lore")
+    void traducaoSemLoreFrancesNaoDespejaCacheNemBaseDaTraducaoComLore() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Bonjour", "Où est le capitaine Bright ?");
+        Path cacheComLore = raiz.resolve("cache").resolve("AnimeTeste").resolve("ep.cache.json");
+        Path baseComLore = PublicadorLegendaMescla.basePorPastaDeSaida(cacheComLore, raiz.resolve("saida").resolve("ep_PT-BR.ass"));
+
+        montar(new FakeLlmPort()).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        byte[] cacheAntes = Files.readAllBytes(cacheComLore);
+        byte[] baseAntes = Files.readAllBytes(baseComLore);
+
+        org.traducao.projeto.lore.domain.SnapshotContexto semLoreFr = new org.traducao.projeto.lore.domain.SnapshotContexto(
+            "sem_lore_fr", "Sem lore FR", "Traduza do frances sem lore.", "", Set.of(), java.util.Map.of(), Set.of(), java.util.Map.of());
+        montar(new FakeLlmPort()).processar(entrada, false, semLoreFr, true);
+
+        org.junit.jupiter.api.Assertions.assertArrayEquals(cacheAntes, Files.readAllBytes(cacheComLore),
+            "o cache COM lore foi tocado pela variante francesa da 2.2");
+        org.junit.jupiter.api.Assertions.assertArrayEquals(baseAntes, Files.readAllBytes(baseComLore),
+            "a base de mescla da 2.1 foi sobrescrita pela variante francesa da 2.2");
+        Path cacheSemLore = raiz.resolve("cache").resolve("AnimeTeste").resolve("sem_lore").resolve("ep.cache.json");
+        assertTrue(Files.exists(cacheSemLore), "o cache sem lore francês tem de existir no endereco proprio");
+        assertTrue(Files.readString(cacheSemLore, StandardCharsets.UTF_8).contains("\"sem_lore_fr\""));
+    }
+
     private ProcessarArquivoUseCase montar(FakeLlmPort llm) {
         return montar(llm, new ConsoleUILogger());
     }

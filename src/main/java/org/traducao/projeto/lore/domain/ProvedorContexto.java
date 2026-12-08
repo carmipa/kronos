@@ -38,6 +38,39 @@ public interface ProvedorContexto {
     String ID_SEM_LORE = "sem_lore";
 
     /**
+     * PROPÓSITO DE NEGÓCIO: id RESERVADO da tradução sem lore quando a legenda de ORIGEM está em
+     * francês. O prompt diz ao modelo de que idioma traduz; o francês marca gênero e tu/vous, e
+     * mandar "traduza do inglês" sobre texto francês desperdiça justamente essa informação.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: é a MESMA tradução crua do {@link #ID_SEM_LORE}, só com outro
+     * idioma de origem — saída, cache e dispensa do portão de obra seguem as regras dele, pelo
+     * predicado {@link #ehSemLore(String)}. Nunca aparece no combo de obras.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: constante; não há falha possível.
+     */
+    String ID_SEM_LORE_FR = "sem_lore_fr";
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: responde "esta execução é uma tradução CRUA, sem lore?" — a pergunta
+     * que decide a pasta de saída separada, o canal de progresso da tela 2.2, a subpasta de cache
+     * e a única dispensa aceita do portão de obra.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: é a ÚNICA régua para isso. Comparar com {@link #ID_SEM_LORE}
+     * literal em outro ponto faria uma variante de idioma cair na pasta e no cache DEFINITIVOS da
+     * obra, que é o que a separação da 2.2 existe para impedir. Igualdade exata, sem prefixo: uma
+     * obra cujo id comece por "sem_lore" não vira tradução crua por acaso.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: id nulo ou desconhecido devolve {@code false} — o caminho
+     * comum, com lore —, nunca lança.
+     *
+     * @param contextoId id do contexto do job ou da requisição
+     * @return {@code true} só para os ids reservados de tradução sem lore
+     */
+    static boolean ehSemLore(String contextoId) {
+        return ID_SEM_LORE.equals(contextoId) || ID_SEM_LORE_FR.equals(contextoId);
+    }
+
+    /**
      * Retorna o ID único para seleção via UI.
      */
     String getId();
