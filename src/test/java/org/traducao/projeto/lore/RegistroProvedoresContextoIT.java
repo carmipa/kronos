@@ -29,8 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * injetado, a resolução do manager, a ordenação nem a seleção. O manager agora reside em
  * {@code contexto.infrastructure} e a lista é produzida por
  * {@code contexto.infrastructure.config.ContextoBeansConfig}. As classes agregadoras Macross
- * sem {@code @Component} ficam fora do registro: 68 implementações de {@code ProvedorContexto}
- * no código, 68 registradas, 3 agregadoras excluídas.
+ * sem {@code @Component} ficam fora do registro: 69 implementações de {@code ProvedorContexto}
+ * no código, 69 registradas, 3 agregadoras excluídas.
  *
  * <p>Histórico deste número, porque ele já enganou. Nasceu 53 e subiu conforme lores novas
  * entraram, até 68. Em 2026-07-27 caiu para 58, quando {@code ContextoMacross7Filmes} saiu do
@@ -41,7 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * duas fora. Custo medido antes de remover: ZERO caches carimbados com {@code macross_7_filmes}.
  * No mesmo dia voltou a 68, quando {@code macross_frontier_filme3} (Labyrinth of Time) ganhou
  * lore e entrou — a obra existia no catálogo Macross sem contexto próprio e caía na lore da
- * série.
+ * série. Em 2026-12-08 subiu para 69 com {@code megazone_23} (os três OVAs de Megazone 23,
+ * um contexto só).
  *
  * <p>A exclusão é DELIBERADA e o motivo é QUALIDADE DE TRADUÇÃO, não arquitetura: a lore
  * agregada mistura obras cujos termos não se sobrepõem, e oferecê-la no seletor convida a
@@ -55,13 +56,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <h2>Invariantes do domínio</h2>
  * <ul>
- *   <li>Exatamente 68 provedores CDI; nenhum id nulo/vazio; nenhum id duplicado.</li>
+ *   <li>Exatamente 69 provedores CDI; nenhum id nulo/vazio; nenhum id duplicado.</li>
  *   <li>{@code GerenciadorContexto} resolve sem ambiguidade e a {@code List<ProvedorContexto>}
- *       resolve pelo producer sem duplicação (o manager e a injeção direta veem os mesmos 68).</li>
+ *       resolve pelo producer sem duplicação (o manager e a injeção direta veem os mesmos 69).</li>
  *   <li>A lista ordenada de ids é idêntica ao baseline
  *       ({@code /lore/manifesto-lore.properties}).</li>
  *   <li>Ids canônicos de Danmachi, Gundam e Macross presentes.</li>
- *   <li>O {@code GerenciadorContexto} recebe os 68 provedores e seleciona um id conhecido;
+ *   <li>O {@code GerenciadorContexto} recebe os 69 provedores e seleciona um id conhecido;
  *       um id desconhecido lança {@code ContextoNaoEncontradoException}.</li>
  * </ul>
  *
@@ -70,13 +71,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * ou falha de seleção reprova o teste — sinal de que a migração quebrou a resolução CDI.
  */
 @QuarkusTest
-@DisplayName("E7b: registro e resolução CDI dos provedores de contexto (68, sem ambiguidade/duplicação, seleção viva)")
+@DisplayName("E7b: registro e resolução CDI dos provedores de contexto (69, sem ambiguidade/duplicação, seleção viva)")
 class RegistroProvedoresContextoIT {
 
     private static final String MANIFESTO = "/lore/manifesto-lore.properties";
 
     /** Contextos de OBRA — os que a UI oferece para seleção. */
-    private static final int OBRAS = 68;
+    private static final int OBRAS = 69;
     /**
      * Contextos GENÉRICOS, que não representam obra nenhuma e ficam fora dos combos.
      * Hoje {@code sem_lore} (tradução crua de anime ainda sem lore declarada) e a variante de
@@ -92,8 +93,8 @@ class RegistroProvedoresContextoIT {
     GerenciadorContexto gerenciador;
 
     @Test
-    @DisplayName("exatamente 68 obras + 2 contextos genéricos, sem id nulo/vazio e sem duplicatas")
-    void registroTem68ProvedoresSemDuplicatas() {
+    @DisplayName("exatamente 69 obras + 2 contextos genéricos, sem id nulo/vazio e sem duplicatas")
+    void registroTem69ProvedoresSemDuplicatas() {
         assertEquals(TOTAL, provedores.size(), "esperados " + TOTAL + " provedores CDI = " + OBRAS
             + " obras + " + GENERICOS.size() + " genérico(s) (as 3 agregadoras Macross ficam fora -- ver CatracaAgregadorasForaDoCdiTest)");
 
@@ -167,7 +168,7 @@ class RegistroProvedoresContextoIT {
         // do manager único já prova resolução sem ambiguidade.
         assertNotNull(gerenciador, "GerenciadorContexto deve resolver como bean único (sem ambiguidade)");
         assertNotNull(provedores, "List<ProvedorContexto> deve resolver pelo producer");
-        // O manager e a injeção direta devem ver EXATAMENTE o mesmo conjunto de 68 — prova de
+        // O manager e a injeção direta devem ver EXATAMENTE o mesmo conjunto de 69 — prova de
         // que há um único producer alimentando ambos, sem duplicação de provedores.
         assertEquals(TOTAL, provedores.size(), "injeção direta deve resolver " + TOTAL + " provedores pelo producer");
         assertEquals(provedores.size(), gerenciador.getProvedores().size(),

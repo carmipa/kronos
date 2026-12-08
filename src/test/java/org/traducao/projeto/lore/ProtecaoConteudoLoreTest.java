@@ -80,15 +80,13 @@ class ProtecaoConteudoLoreTest {
             .sorted(Comparator.comparing(ProvedorContexto::getId))
             .toList();
 
-        assertEquals(Integer.parseInt(esperado.getProperty("count")), ord.size(),
-            "quantidade de provedores mudou");
-
         String idsVivos = ord.stream().map(ProvedorContexto::getId).collect(Collectors.joining(","));
-        assertEquals(esperado.getProperty("ids"), idsVivos, "lista ordenada de ids mudou");
 
         // O snapshot vivo é gravado ANTES das comparações, de propósito: é justamente na
         // execução que REPROVA que ele precisa existir. Gravar depois do primeiro
         // assertEquals deixaria o arquivo desatualizado exatamente no caso de uso dele.
+        // (08/12/2026: as checagens de count e ids ficavam ANTES da gravação, e a obra nova
+        // megazone_23 reprovou com o snapshot de uma execução anterior — 70 ids, sem ela.)
         StringBuilder agg = new StringBuilder();
         StringBuilder porId = new StringBuilder();
         for (ProvedorContexto p : ord) {
@@ -99,6 +97,10 @@ class ProtecaoConteudoLoreTest {
             porId.append("id.").append(p.getId()).append('=').append(hashVivo).append('\n');
         }
         gravarSnapshotVivo(ord.size(), idsVivos, sha256(agg.toString()), porId.toString());
+
+        assertEquals(Integer.parseInt(esperado.getProperty("count")), ord.size(),
+            "quantidade de provedores mudou");
+        assertEquals(esperado.getProperty("ids"), idsVivos, "lista ordenada de ids mudou");
 
         for (ProvedorContexto p : ord) {
             String termos = p.termosProtegidos().stream().sorted().collect(Collectors.joining(""));

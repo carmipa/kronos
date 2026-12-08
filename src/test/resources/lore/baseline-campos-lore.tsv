@@ -2,7 +2,7 @@
 # Formato: <obraId>\t<APELIDO_PASTA|PAR_INCONFUNDIVEL|APARECE_NA_LISTA>\t<item>\t<detalhe>
 # Gerado por BaselineCamposDeLoreIT a partir dos provedores REAIS do CDI.
 # Conjuntos são catraca de um lado só; APARECE_NA_LISTA é igualdade.
-#!total=109
+#!total=110
 break_blade_1	APARECE_NA_LISTA	true	-
 break_blade_2	APARECE_NA_LISTA	true	-
 break_blade_3	APARECE_NA_LISTA	true	-
@@ -108,6 +108,7 @@ macross_frontier_filme2	APARECE_NA_LISTA	true	-
 macross_frontier_filme3	APARECE_NA_LISTA	true	-
 macross_plus	APARECE_NA_LISTA	true	-
 macross_zero	APARECE_NA_LISTA	true	-
+megazone_23	APARECE_NA_LISTA	true	-
 sem_lore	APARECE_NA_LISTA	false	-
 sem_lore_fr	APARECE_NA_LISTA	false	-
 sidonia	APARECE_NA_LISTA	true	-
