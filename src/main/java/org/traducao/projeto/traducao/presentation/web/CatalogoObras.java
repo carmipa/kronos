@@ -118,7 +118,9 @@ public class CatalogoObras {
         // Títulos solos (ordem interna irrelevante — cada um é uma opção única).
         // megazone_23: um contexto só para os três OVAs (Part I, Part II e III), mesma lore.
         // patlabor_early_days: um contexto só para os sete OVAs (Early Days), mesma lore.
-        "eight_six", "guilty_crown", "megazone_23", "patlabor_early_days"
+        // interstella_5555: o filme musical do Daft Punk; under_the_dog: o OVA de 2016.
+        "eight_six", "guilty_crown", "megazone_23", "patlabor_early_days",
+        "interstella_5555", "under_the_dog"
     );
 
     private static final Map<String, Integer> ORDEM_POR_ID = new HashMap<>();
@@ -145,7 +147,8 @@ public class CatalogoObras {
     /**
      * PROPÓSITO DE NEGÓCIO: a franquia da obra, para virar o rótulo do {@code <optgroup>}.
      * <p>INVARIANTES DO DOMÍNIO: primeira palavra-chave encontrada no nome vence; obras sem
-     * franquia conhecida (86, Guilty Crown, Megazone 23, Patlabor Early Days) devolvem string
+     * franquia conhecida (86, Guilty Crown, Megazone 23, Patlabor Early Days, Interstella 5555,
+     * Under the Dog) devolvem string
      * vazia (viram opção solta).
      * <p>COMPORTAMENTO EM CASO DE FALHA: nome nulo/vazio devolve "".
      */
