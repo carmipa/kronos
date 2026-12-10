@@ -52,6 +52,7 @@ INSERT INTO termo_protegido VALUES ('gundam_light_of_life', 'Zeonism');
 INSERT INTO termo_protegido VALUES ('gundam_light_of_life', 'funnel');
 INSERT INTO termo_protegido VALUES ('gundam_light_of_life', 'psycommu');
 INSERT INTO traducao_obrigatoria VALUES ('gundam_light_of_life', 'Universal Century', 'Século Universal');
+INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Ano Domini', 'Anno Domini');
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Ano Dominio', 'Anno Domini');
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Ano Domínio', 'Anno Domini');
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Ano do Dominio', 'Anno Domini');
@@ -84,6 +85,7 @@ INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Móvel de Ass
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Móvel de Assento', 'Mobile Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Móvel de Combate', 'Mobile Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Móvel de Guerra', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Narrativa Gundam', 'Narrative Gundam');
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Neotipo', 'Newtype');
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Neotipos', 'Newtypes');
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Novo Gundam', 'Nu Gundam');
@@ -110,6 +112,7 @@ INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Ternos Normai
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Ternos de Combate', 'Mobile Suits');
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Terranoide', 'Earthnoid');
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Terranóide', 'Earthnoid');
+INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Titãs', 'Titans');
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Traje Espacial Potenciado', 'Powered Spacesuit');
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Traje Móvel', 'Mobile Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_light_of_life', 'Traje Normal', 'Normal Suit');
@@ -136,6 +139,7 @@ Prioridades de tradução:
 
 Lore e terminologia obrigatória:
 - Obra: Mobile Suit Gundam: The Light of Life — curta de 2019 que percorre a cronologia do Universal Century, da fundação ao fim, narrado pelas vozes de Amuro (m) e Lalah (f) num tom contemplativo. As cenas vêm de várias obras: não deduza que dois nomes seguidos são a mesma pessoa.
+- "Gundam" é o nome da máquina e fica "Gundam": nunca vira "Mobile Suit", "mecha" ou "robô" ("the Gundam" = "o Gundam"; "Gundams" = "Gundams"; "a Gundam" = "um Gundam"; "Narrative Gundam" fica "Narrative Gundam"). Só "mobile suit" escrito como tal sai "Mobile Suit".
 - Universal Century: mantenha em inglês Mobile Suit, Mobile Armor, Newtype, Oldtype, Cyber-Newtype, Spacenoid, Earthnoid, Beam Saber, Beam Rifle, funnel, psycommu, Psycho-Frame, Minovsky, Neo Zeon, Titans, A.E.U.G., Axis e "Sieg Zeon!" (nunca "Novo Tipo", "Eixo", "Titãs" ou "Novo Gundam"); "Universal Century" = "Século Universal", e a sigla "U.C. 0079" fica como está; "Earth Federation" = "Federação Terrestre"; "One Year War" = "Guerra de Um Ano"; "Principality of Zeon" = "Principado de Zeon"; "Red Comet" fica "Red Comet"; "Side 3" fica "Side 3".
 - "Anno Domini" fica em latim, nunca traduzido ("Goodbye, Anno Domini." = "Adeus, Anno Domini."); "Hello, Universal Century!" = "Olá, Século Universal!"; "the Universal Century Charter" = "a Carta do Século Universal"; "the Old Century" = "o Século Antigo"; "Laplace''s Box" = "a Caixa de Laplace"; "Laplace" (a residência do primeiro-ministro) fica; "Greenwich Mean Time" = "Hora Média de Greenwich"; "Earth Sphere" = "Esfera Terrestre"; "colony drop" = "queda de colônia"; "Zeon''s War of Independence" = "Guerra de Independência de Zeon"; "Zeonism" = "Zeonismo"; "the Zabi family" = "a família Zabi"; "the Delaz Fleet" = "a Delaz Fleet"; "E.F.F." fica; "Anti-Earth Union Group" = "Grupo Anti-União Terrestre" e a sigla A.E.U.G. fica; "Cosmo Aristocracy" e "Zanscare Empire" ficam; "the Mass Production Type Qubeley" = "o Qubeley de Produção em Massa"; "V-Mode" fica.
 - Personagens e nomes: Ricardo Marcenas (m, primeiro-ministro), Zeon Deikun (m), Char Aznable (m, também Casval), Artesia (f), Garma (m), Mr. Bright = "Sr. Bright", Fraw Bow (f), Aina (f), Apolly (m), Jona Basta (m), Birgit (f), Boots (m), Scirocco (m), Ple Twelve (f), Four (f) — Four é NOME de pessoa, não número ("Four." = "Four."). Lugares e naves: Loum, Solomon, Axis, White Base, Phenex, Narrative Gundam, Nu Gundam, Zaku.
@@ -188,7 +192,7 @@ Use a lore abaixo como fonte canonica de grafia e padrao:
 - Personagens: Amuro, Lalah, Char Aznable (Casval), Artesia, Garma, Ricardo Marcenas, Zeon Deikun, Bright,
   Fraw Bow, Aina, Apolly, Jona Basta, Birgit, Boots, Scirocco, Ple Twelve, Four.
 - Alertas: Anno Domini nunca e "Ano do Dominio" nem "Era de Deus"; Four e nome, nao numeral; Newtype
-  nunca e "Novo Tipo"; Titans nunca e "Titas"; Axis nunca e "Eixo"; Lalah, Artesia, Aina, Fraw Bow,
+  nunca e "Novo Tipo"; Titans nunca e "Titas"; Gundam nunca vira "Mobile Suit"; Axis nunca e "Eixo"; Lalah, Artesia, Aina, Fraw Bow,
   Birgit, Ple Twelve e Four sao mulheres.
 
 Regras:

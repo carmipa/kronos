@@ -114,6 +114,7 @@ INSERT INTO correcao_terminologia VALUES ('gundam_evolve', 'Ternos Normais', 'No
 INSERT INTO correcao_terminologia VALUES ('gundam_evolve', 'Ternos de Combate', 'Mobile Suits');
 INSERT INTO correcao_terminologia VALUES ('gundam_evolve', 'Terranoide', 'Earthnoid');
 INSERT INTO correcao_terminologia VALUES ('gundam_evolve', 'Terranóide', 'Earthnoid');
+INSERT INTO correcao_terminologia VALUES ('gundam_evolve', 'Titãs', 'Titans');
 INSERT INTO correcao_terminologia VALUES ('gundam_evolve', 'Traje Espacial Potenciado', 'Powered Spacesuit');
 INSERT INTO correcao_terminologia VALUES ('gundam_evolve', 'Traje Móvel', 'Mobile Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_evolve', 'Traje Normal', 'Normal Suit');
@@ -140,6 +141,7 @@ Prioridades de tradução:
 
 Lore e terminologia obrigatória:
 - Obra: Gundam Evolve — quinze curtas em CG (2001-2007), cada um de um universo e de uma época diferente de Gundam. Cada episódio é uma história fechada: NÃO leve nome, gênero ou termo de um curto para outro.
+- "Gundam" é o nome da máquina e fica "Gundam" em todo episódio: nunca vira "Mobile Suit", "mecha" ou "robô" ("the Gundam" = "o Gundam"; "Gundams" = "Gundams"; "a Gundam" = "um Gundam"). Só "mobile suit" escrito como tal sai "Mobile Suit".
 - Universal Century (episódios do RX-78-2, Mk-II, GP03, Nu Gundam, Zeta, ZZ, Ball, Rick Dias, Marasai e Challia Bull): mantenha em inglês Mobile Suit, Mobile Armor, Newtype, Oldtype, Cyber-Newtype, Spacenoid, Earthnoid, Beam Saber, Beam Rifle, funnel, psycommu, Psycho-Frame, Minovsky, Neo Zeon, Titans, A.E.U.G., Axis e "Sieg Zeon!" (nunca "Novo Tipo", "Eixo", "Titãs" ou "Novo Gundam"); "Universal Century" = "Século Universal", e a sigla "U.C. 0079" fica como está; "Earth Federation" = "Federação Terrestre"; "One Year War" = "Guerra de Um Ano"; "Principality of Zeon" = "Principado de Zeon"; "Red Comet" fica "Red Comet"; "Side 3" fica "Side 3". Ficam também Hyaku Shiki, Core Booster, I-field, Karaba, Anaheim, Jupitris, High Mega Cannon e "psycho-neutralizer". "Anti Earth Union Group" = "Grupo Anti-União Terrestre" e a sigla A.E.U.G. fica.
 - Personagens UC: Amuro (m), Char (m, que também se apresenta como Quattro Bajeena), Lalah (f), Kycilia (f), Kamille (m), Astonaige (m), Quess (f), Hathaway (m), Judau (m), Roux (f), Leina (f, irmã do Judau), Challia Bull (m), Lucette (f), Defrah (m), Almirante Jamitov (m), Yurii Ajissah. Naves e lugares ficam como estão: Luzar, Cyprus, Albion, La Vie En Rose, Staughton, Typhon, Jupitris, Jaburo, A Baoa Qu, Torrington ("Torrington Base" = "Base Torrington"), Chakra Research Labs.
 - Códigos de chamada e apelidos de piloto ficam em inglês: White, Red Snake, Grey Wolf, White Unicorn, "the Red Zeta" = "o Red Zeta". "GP Project" = "Projeto GP"; GP-01, GP-02, GP-03 ficam.
@@ -195,7 +197,7 @@ Use a lore abaixo como fonte canonica de grafia e padrao:
 - Personagens: Amuro, Char (Quattro Bajeena), Lalah, Kycilia, Kamille, Astonaige, Quess, Hathaway, Judau,
   Roux, Leina, Challia Bull, Lucette, Defrah, Jamitov, Yurii Ajissah, Domon, Rain, Heero Yuy, Waltfeld.
 - Alertas: codigos de chamada (White, Red Snake, Grey Wolf, White Unicorn) ficam em ingles; Newtype nunca
-  e "Novo Tipo"; Titans nunca e "Titas"; Nu Gundam nunca e "Novo Gundam"; Quess, Roux, Leina, Lalah,
+  e "Novo Tipo"; Titans nunca e "Titas"; Gundam nunca vira "Mobile Suit"; Nu Gundam nunca e "Novo Gundam"; Quess, Roux, Leina, Lalah,
   Kycilia, Lucette e Rain sao mulheres.
 
 Regras:
