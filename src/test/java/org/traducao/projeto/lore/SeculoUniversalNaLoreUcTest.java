@@ -28,8 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <h2>Invariantes do domínio</h2>
  * <ul>
- *   <li>A troca vale nas NOVE obras UC do acervo, não só no Unicorn — a mesma expressão aparece
- *       em Zeta, ZZ, 0080, 0083, 08th, CCA, F91 e Narrative.</li>
+ *   <li>A troca vale nas ONZE obras UC do acervo, não só no Unicorn — a mesma expressão aparece
+ *       em Zeta, ZZ, 0080, 0083, 08th, CCA, F91 e Narrative, e nos especiais Gundam Evolve e
+ *       The Light of Life (10/12/2026).</li>
  *   <li>{@code "Universal Century"} saiu de {@code termosProtegidos}: protegê-lo o mantinha em
  *       inglês, que é exatamente o que a decisão desfaz.</li>
  *   <li>A abreviação {@code "U.C."} NÃO é tocada. É forma consagrada, aparece em 24 linhas da
@@ -45,8 +46,8 @@ class SeculoUniversalNaLoreUcTest {
 
     /** As obras do Universal Century que existem no acervo de Paulo. */
     private static final List<String> OBRAS_UC = List.of(
-        "gundam_0080", "gundam_0083", "gundam_08ms", "gundam_cca", "gundam_f91",
-        "gundam_nt", "gundam_unicorn", "gundam_zeta", "gundam_zz");
+        "gundam_0080", "gundam_0083", "gundam_08ms", "gundam_cca", "gundam_evolve", "gundam_f91",
+        "gundam_light_of_life", "gundam_nt", "gundam_unicorn", "gundam_zeta", "gundam_zz");
 
     private final CatalogoLoreSqlite catalogo = new CatalogoLoreSqlite();
     private final EnforcadorTermosLore enforcador = new EnforcadorTermosLore();
@@ -60,7 +61,7 @@ class SeculoUniversalNaLoreUcTest {
     }
 
     @Test
-    @DisplayName("as nove obras UC mapeiam Universal Century -> Seculo Universal")
+    @DisplayName("as onze obras UC mapeiam Universal Century -> Seculo Universal")
     void asObrasUcMapeiamOTermo() {
         for (String id : OBRAS_UC) {
             Map<String, String> obrigatorias = obra(id).traducoesObrigatorias();

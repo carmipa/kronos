@@ -66,6 +66,10 @@ public class CatalogoObras {
         Map.entry("gundam_hathaway", "UC 0105 - Mobile Suit Gundam Hathaway"),
         Map.entry("gundam_f91", "UC 0123 - Mobile Suit Gundam F91"),
         Map.entry("gundam_victory", "UC 0153 - Mobile Suit Victory Gundam"),
+        // Especiais (10/12/2026): fecham o grupo "Gundam". O Evolve tem 15 curtas de universos
+        // diferentes e o Light of Life percorre a UC inteira — nenhum dos dois tem um ano só.
+        Map.entry("gundam_evolve", "Especial - Gundam Evolve (15 curtas em CG)"),
+        Map.entry("gundam_light_of_life", "Especial - Mobile Suit Gundam: The Light of Life"),
         // Regild Century (RC) — grupo "Gundam Reconguista in G" (TV + 5 filmes).
         // Contrato p/ lore: ids gundam_greco_1..5, nome contendo "Reconguista".
         Map.entry("gundam_greco", "RC 1014 - Reconguista in G (Série TV)"),
@@ -91,6 +95,7 @@ public class CatalogoObras {
         "gundam_thunderbolt", "gundam_thunderbolt_bandit",
         "gundam_0080", "gundam_0083", "gundam_zeta", "gundam_zz", "gundam_cca",
         "gundam_unicorn", "gundam_nt", "gundam_hathaway", "gundam_f91", "gundam_victory",
+        "gundam_evolve", "gundam_light_of_life",
         // Gundam Reconguista in G — Regild Century (RC), submenu próprio (TV + 5 filmes)
         "gundam_greco", "gundam_greco_1", "gundam_greco_2", "gundam_greco_3",
         "gundam_greco_4", "gundam_greco_5",

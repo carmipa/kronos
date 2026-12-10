@@ -1,5 +1,6 @@
 -- [gerado] obra gundam_0079
 INSERT INTO obra VALUES ('gundam_0079');
+INSERT INTO apelido_pasta VALUES ('gundam_0079', 'Gundam Perfect Mission');
 INSERT INTO termo_protegido VALUES ('gundam_0079', 'A Baoa Qu');
 INSERT INTO termo_protegido VALUES ('gundam_0079', 'Amuro Ray');
 INSERT INTO termo_protegido VALUES ('gundam_0079', 'Artesia Som Deikun');

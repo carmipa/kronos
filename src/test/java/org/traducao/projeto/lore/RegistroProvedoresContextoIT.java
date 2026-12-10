@@ -73,13 +73,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * ou falha de seleção reprova o teste — sinal de que a migração quebrou a resolução CDI.
  */
 @QuarkusTest
-@DisplayName("E7b: registro e resolução CDI dos provedores de contexto (72, sem ambiguidade/duplicação, seleção viva)")
+@DisplayName("E7b: registro e resolução CDI dos provedores de contexto (74, sem ambiguidade/duplicação, seleção viva)")
 class RegistroProvedoresContextoIT {
 
     private static final String MANIFESTO = "/lore/manifesto-lore.properties";
 
     /** Contextos de OBRA — os que a UI oferece para seleção. */
-    private static final int OBRAS = 72;
+    private static final int OBRAS = 74;
     /**
      * Contextos GENÉRICOS, que não representam obra nenhuma e ficam fora dos combos.
      * Hoje {@code sem_lore} (tradução crua de anime ainda sem lore declarada) e a variante de
