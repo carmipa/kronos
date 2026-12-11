@@ -41,6 +41,9 @@ INSERT INTO termo_protegido VALUES ('gundam_greco_3', 'Rosario Ten');
 -- igual ao ingles, voltava ao modelo como nao traduzida e saia 'Fim do rastreamento!'. Termo protegido autoriza manter.
 INSERT INTO termo_protegido VALUES ('gundam_greco_3', 'Centipede');
 INSERT INTO termo_protegido VALUES ('gundam_greco_3', 'Track fin');
+-- 11/12/2026 (filme III do [EG]): o dicionario acentuava 'Miraji Barbaros' para 'Barbaros' com acento ('barbaros' e
+-- palavra do portugues), medido relendo a legenda gravada pela 2.1 contra o cache revisado. A PGS oficial grafa Barbaros.
+INSERT INTO termo_protegido VALUES ('gundam_greco_3', 'Miraji Barbaros');
 INSERT INTO correcao_terminologia VALUES ('gundam_greco_3', 'Armadura Móvel', 'Mobile Armor');
 INSERT INTO correcao_terminologia VALUES ('gundam_greco_3', 'Armadura Normal', 'Normal Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_greco_3', 'Armaduras Móveis', 'Mobile Armors');
