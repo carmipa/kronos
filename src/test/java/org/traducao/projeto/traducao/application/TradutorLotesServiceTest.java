@@ -670,6 +670,63 @@ class TradutorLotesServiceTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a quebra SUAVE {@code \n} no meio da frase recebe o mesmo isolamento
+     * da dura. Caso real (12/12/2026, Gundam Wing: Endless Waltz, faixa Full da AnimeRG,
+     * {@code WrapStyle: 0}): 425 das 1119 falas traduzíveis voltaram em inglês com "Marcadores de
+     * formatacao [[TAGn]] incompativeis (esperado(s) 1)", todas com {@code \n} no meio — o modelo
+     * traduzia a frase e perdia o marcador, como fazia com o {@code \N} antes do isolador.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o texto que chega ao modelo não tem marcador entre trechos de
+     * texto; a fala volta traduzida e com a quebra do MESMO tipo — {@code \n}, nunca {@code \N}
+     * (com {@code WrapStyle: 0} o {@code \N} forçaria uma quebra que a legenda original não tinha).
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem o isolamento da quebra suave, a fala fica em inglês
+     * e este teste reprova na primeira asserção.
+     */
+    @Test
+    void dialogoComQuebraSuaveNoMeioEhTraduzidoEVoltaComQuebraSuave() throws Exception {
+        FakeEpisodio ep = new FakeEpisodio();
+        ep.tradutor = l -> l.linhasOriginais().stream()
+            .map(s -> "PT:" + s.replaceAll("\\[\\[TAG\\d+]]", "")).toList();
+        TradutorLotesService s = servico(props(20), ep, new FakeUiLogger(), new FakeProtecao(), new FakeTelemetria());
+
+        String original = "A group of Colony citizens\\nhostile toward the Alliance";
+        Map<String, String> r = s.traduzirPendentes(pendentes(original), Set.of(), "ep.ass", new ArrayList<>(), null);
+
+        String enviado = ep.lotesRecebidos.get(0).linhasOriginais().get(0);
+        assertFalse(enviado.contains("[[TAG"), "a quebra suave nao pode viajar como marcador: " + enviado);
+        String traduzido = r.get(original);
+        assertTrue(traduzido.startsWith("PT:"),
+            "a fala com \\n no meio deve ser TRADUZIDA, não mantida em inglês: " + traduzido);
+        assertTrue(traduzido.contains("\\n"), "a quebra suave deve voltar: " + traduzido);
+        assertFalse(traduzido.contains("\\N"), "a quebra suave não pode virar dura: " + traduzido);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: caso-controle de fronteira do isolamento da quebra suave — uma camada
+     * musical FORA do inventário de quebra isolável, com o mesmo {@code \n} no meio, segue
+     * mascarada como sempre (KFX: a quebra acompanha o tempo do efeito).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o isolamento do {@code \n} respeita o mesmo inventário do {@code \N}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: isolar quebra suave fora do inventário reprova.
+     */
+    @Test
+    void quebraSuaveForaDoInventarioSegueMascarada() throws Exception {
+        FakeEpisodio ep = new FakeEpisodio();
+        TradutorLotesService s = servico(props(20), ep, new FakeUiLogger(), new FakeProtecao(), new FakeTelemetria());
+        // Sem tag de estilo: o ÚNICO marcável é o \n, senão o marcador viria da tag e o teste
+        // passaria sem enxergar a quebra.
+        String verso = "A flower\\nblooms";
+
+        s.traduzirPendentes(pendentes(verso), Set.of(verso), Set.of(), "ep.ass", new ArrayList<>(), null);
+
+        String enviado = ep.lotesRecebidos.get(0).linhasOriginais().get(0);
+        assertEquals("A flower[[TAG0]]blooms", enviado,
+            "fora do inventario, a quebra suave segue mascarada: " + enviado);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: o módulo de isolamento é gated a diálogo e a {@code \N} mid-sentence;
      * uma camada musical deduplicável com {@code \N} NÃO é tocada (segue mascarada como hoje).
      * <p>INVARIANTES DO DOMÍNIO: fala em {@code textosDeduplicaveis} preserva o comportamento antigo.

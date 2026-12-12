@@ -337,7 +337,7 @@ public class ProvedorCorrecaoFala {
                     "LLM_MARCADOR_LORE_INCOMPATIVEL",
                     "A proposta perdeu ou alterou marcador protegido pela lore.", proposta);
             }
-            restaurado = isoladorQuebra.reaplicar(restaurado, traducaoIsolada.quebras());
+            restaurado = isoladorQuebra.reaplicar(restaurado, traducaoIsolada);
             if (!mascaradorTags.preservaEstruturaOriginal(traduzido, restaurado)) {
                 return TentativaRevisaoLegenda.pendente(
                     "LLM_ESTRUTURA_ASS_SUSPEITA",

@@ -156,6 +156,87 @@ class IsoladorQuebraDialogoTest {
         assertEquals("aaaa ,\\Nbbbb", r);
     }
 
+    @Test
+    @DisplayName("\\n (quebra suave) no meio da frase também é isolada e lembra que era suave")
+    void quebraSuaveNoMeioEhIsoladaComMarcaSuave() {
+        // Caso real do Endless Waltz (12/12/2026): 425 falas ficaram em inglês por este \n.
+        IsoladorQuebraDialogo.FalaIsolada r =
+            isolador.isolar("A group of Colony citizens\\nhostile toward the Alliance");
+
+        assertEquals("A group of Colony citizens hostile toward the Alliance", r.textoSemQuebra());
+        assertEquals(1, r.quebras());
+        assertEquals(IsoladorQuebraDialogo.QUEBRA_SUAVE, r.marca());
+    }
+
+    @Test
+    @DisplayName("\\n de borda é estrutural e fica intocado (mesma fronteira do \\N)")
+    void quebraSuaveDeBordaNaoEhIsolada() {
+        IsoladorQuebraDialogo.FalaIsolada fim = isolador.isolar("A flor floresce\\n");
+        IsoladorQuebraDialogo.FalaIsolada inicio = isolador.isolar("{\\i1}\\nA flor");
+
+        assertEquals("A flor floresce\\n", fim.textoSemQuebra());
+        assertEquals(0, fim.quebras());
+        assertEquals("{\\i1}\\nA flor", inicio.textoSemQuebra());
+        assertEquals(0, inicio.quebras());
+    }
+
+    @Test
+    @DisplayName("\\h (espaço rígido) não é quebra e não é isolado")
+    void espacoRigidoNaoEhQuebra() {
+        IsoladorQuebraDialogo.FalaIsolada r = isolador.isolar("Mobile\\hSuit");
+
+        assertEquals("Mobile\\hSuit", r.textoSemQuebra());
+        assertEquals(0, r.quebras());
+    }
+
+    @Test
+    @DisplayName("fala mista \\N + \\n volta com quebra dura (comportamento anterior)")
+    void falaMistaVoltaComQuebraDura() {
+        IsoladorQuebraDialogo.FalaIsolada r = isolador.isolar("um dois\\ntres quatro\\Ncinco seis");
+
+        assertEquals(2, r.quebras());
+        assertEquals(IsoladorQuebraDialogo.QUEBRA_DURA, r.marca());
+    }
+
+    @Test
+    @DisplayName("borda \\n mantida e \\N do meio isolado: a borda conserva o seu tipo")
+    void bordaSuaveConservaOTipoQuandoOMeioEhDuro() {
+        IsoladorQuebraDialogo.FalaIsolada r = isolador.isolar("um dois\\Ntres\\n");
+
+        assertEquals("um dois tres\\n", r.textoSemQuebra());
+        assertEquals(1, r.quebras());
+        assertEquals(IsoladorQuebraDialogo.QUEBRA_DURA, r.marca());
+    }
+
+    @Test
+    @DisplayName("reaplicar com a fala isolada suave insere \\n, nunca \\N")
+    void reaplicarSuaveInsereQuebraSuave() {
+        IsoladorQuebraDialogo.FalaIsolada isolada = isolador.isolar("aaaa bbbb\\ncccc dddd");
+
+        String r = isolador.reaplicar("xxxx yyyy zzzz wwww", isolada);
+
+        assertEquals("xxxx yyyy\\nzzzz wwww", r);
+        assertEquals(0, contarQuebras(r));
+    }
+
+    @Test
+    @DisplayName("reaplicar suave não duplica quando o episódio já juntou as partes com \\N")
+    void reaplicarSuaveNaoDuplicaQuebraDaJuncao() {
+        IsoladorQuebraDialogo.FalaIsolada isolada = isolador.isolar("aaaa bbbb\\ncccc dddd");
+
+        String r = isolador.reaplicar("xxxx yyyy\\Nzzzz wwww", isolada);
+
+        assertEquals("xxxx yyyy\\Nzzzz wwww", r);
+    }
+
+    @Test
+    @DisplayName("reaplicar sem tipo continua inserindo \\N (contrato antigo intacto)")
+    void reaplicarSemTipoContinuaDuro() {
+        assertEquals("xxxx yyyy\\Nzzzz wwww", isolador.reaplicar("xxxx yyyy zzzz wwww", 1));
+        assertEquals("xxxx yyyy\\Nzzzz wwww",
+            isolador.reaplicar("xxxx yyyy zzzz wwww", new IsoladorQuebraDialogo.FalaIsolada("x", 1)));
+    }
+
     private static int contarQuebras(String texto) {
         int n = 0;
         int i = texto.indexOf("\\N");

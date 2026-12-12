@@ -322,7 +322,7 @@ public class TradutorLotesService {
 
         Map<String, List<String>> tagsPorTexto = new LinkedHashMap<>();
         Map<String, String> textoMascaradoPorOriginal = new LinkedHashMap<>();
-        Map<String, Integer> quebrasPorOriginal = new LinkedHashMap<>();
+        Map<String, IsoladorQuebraDialogo.FalaIsolada> quebrasPorOriginal = new LinkedHashMap<>();
         Map<String, List<String>> partesIsoladasPorOriginal = new LinkedHashMap<>();
         // Falas cuja moldura foi SEPARADA em vez de mascarada; a recomposição acontece em
         // expandirParaCamadas, depois de o desmascaramento comum ter feito suas checagens.
@@ -362,9 +362,9 @@ public class TradutorLotesService {
                 if (isolada.quebras() > 0) {
                     // As partes que a quebra separava, para o episódio aceitar a resposta que o
                     // modelo devolve uma linha por parte (ProcessarEpisodioUseCase).
-                    partesIsoladasPorOriginal.put(original, List.of(textoParaMascarar.split("\\\\N", -1)));
+                    partesIsoladasPorOriginal.put(original, List.of(textoParaMascarar.split("\\\\[Nn]", -1)));
                     textoParaMascarar = isolada.textoSemQuebra();
-                    quebrasPorOriginal.put(original, isolada.quebras());
+                    quebrasPorOriginal.put(original, isolada);
                 }
             }
             // TAG SÓ NA BORDA: em vez de mascarar, SEPARA. O LLM recebe a frase pura, sem um
@@ -713,7 +713,7 @@ public class TradutorLotesService {
     private Map<String, String> expandirParaCamadas(
             LinkedHashSet<String> textosPendentes, Map<String, String> representanteDeOriginal,
             Map<String, String> mascaradoPorRepresentante, Map<String, List<String>> tagsPorTexto,
-            Map<String, Integer> quebrasPorOriginal, Map<String, TextoSemTags> semTagsPorOriginal,
+            Map<String, IsoladorQuebraDialogo.FalaIsolada> quebrasPorOriginal, Map<String, TextoSemTags> semTagsPorOriginal,
             List<String> avisos, DesfechoDasFalas desfecho) {
         Map<String, String> traducoes = new HashMap<>();
         for (String original : textosPendentes) {
@@ -749,7 +749,7 @@ public class TradutorLotesService {
             }
             traducoes.put(original, SaneadorEnfaseDegenerada.sanear(desmascararComFallback(
                 original, traduzidoMascarado, tagsPorTexto.get(original),
-                quebrasPorOriginal.getOrDefault(original, 0), avisos, desfecho)));
+                quebrasPorOriginal.get(original), avisos, desfecho)));
         }
         return traducoes;
     }
@@ -823,7 +823,7 @@ public class TradutorLotesService {
      * caso contrário devolve a fala traduzida com o {@code \N} isolado reaplicado.
      */
     private String desmascararComFallback(String original, String traduzidoMascarado, List<String> tags,
-            int quebrasIsoladas, List<String> avisos, DesfechoDasFalas desfecho) {
+            IsoladorQuebraDialogo.FalaIsolada quebrasIsoladas, List<String> avisos, DesfechoDasFalas desfecho) {
         try {
             String traduzido = mascarador.desmascarar(traduzidoMascarado, tags);
             if (protecaoAss.respostaSuspeita(original, traduzido)) {
