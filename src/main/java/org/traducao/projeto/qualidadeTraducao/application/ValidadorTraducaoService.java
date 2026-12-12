@@ -1002,6 +1002,28 @@ public class ValidadorTraducaoService {
         + "whispered|cries|cried|announces|announced|declares|declared|screams|screamed)";
 
     /**
+     * Prefixo de DUAS palavras com PRONOME no lugar do nome ("Eu perguntei", "Ela disse"). O verbo
+     * aceita as pessoas que o pronome pede; a concordância fina não é checada, porque o que separa
+     * tradução de invenção é a âncora no original, não a gramática do prefixo.
+     */
+    private static final Pattern PRONOME_E_VERBO_DE_ELOCUCAO_PT = Pattern.compile(
+        "^\\s*[\"'“]?(eu|ele|ela|n[óo]s|eles|elas|voc[êe]|voc[êe]s)\\s+(?:digo|disse|dizia|diz|dizemos|dissemos|"
+            + "dizem|disseram|falo|falei|fala|falou|falamos|falaram|pergunto|perguntei|pergunta|perguntou|"
+            + "perguntamos|perguntaram|grito|gritei|grita|gritou|gritaram|respondo|respondi|responde|respondeu|"
+            + "responderam|exclamei|exclamou|sussurrei|sussurrou|conto|contei|conta|contou|anunciei|anunciou|"
+            + "declarei|declarou|afirmo|afirmei|afirma|afirmou|avisei|avisou)\\s*$",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    /** Pronome português → pronome inglês que precisa estar no original, colado ao verbo de elocução. */
+    private static final java.util.Map<String, String> PRONOME_PT_EN = java.util.Map.of(
+        "eu", "I", "ele", "he", "ela", "she", "nos", "we", "eles", "they", "elas", "they",
+        "voce", "you", "voces", "you");
+
+    /** Formas-base do inglês que acompanham "I/we/you/they" no presente ("I say", "I ask"). */
+    private static final String VERBO_DE_ELOCUCAO_EN_BASE = "(?:say|ask|tell|shout|yell|reply|answer|"
+        + "whisper|cry|announce|declare|scream|exclaim)";
+
+    /**
      * PROPÓSITO DE NEGÓCIO: aceita o discurso relatado que o ORIGINAL já tem — {@code "Rygart
      * boasted, ..."} vira {@code "Rygart exclamou: ..."} e {@code "Chuchumy says welcome home."}
      * vira {@code "Chuchumy diz: ..."}, porque o português pede dois-pontos onde o inglês usa
@@ -1018,10 +1040,28 @@ public class ValidadorTraducaoService {
      * o nome e não tem o verbo, e continua recusado; {@code "Bell disse: ..."} nascido de
      * {@code "Where's Syr?"} não tem nem o nome.
      *
+     * <h2>A primeira pessoa (12/12/2026)</h2>
+     * {@code "I said, are you lost?"} traduzido como {@code "Eu perguntei: você está perdido?"} era
+     * recusado (Endless Waltz, a única pendência do filme): o nome do prefixo é um PRONOME, e
+     * {@code "Eu"} nunca aparece no original inglês. Com pronome, a âncora é o pronome INGLÊS
+     * correspondente colado ao verbo de elocução ({@code "I said"}, {@code "she asked"}). {@code
+     * "Eu perguntei:"} nascido de {@code "Are you lost?"} não tem a âncora e continua recusado, e
+     * pronome trocado ({@code "Eu disse:"} de {@code "He said, run!"}) também.
+     *
      * <p>COMPORTAMENTO EM CASO DE FALHA: prefixo fora da forma nome + verbo devolve {@code false}
      * (a regra de cima decide); nunca lança.
      */
     private static boolean ehDiscursoRelatadoDoOriginal(String prefixo, String original) {
+        java.util.regex.Matcher p = PRONOME_E_VERBO_DE_ELOCUCAO_PT.matcher(prefixo);
+        if (p.matches()) {
+            String pronomeEn = PRONOME_PT_EN.get(java.text.Normalizer
+                .normalize(p.group(1).toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", ""));
+            return pronomeEn != null && Pattern.compile("(?<!\\p{L})" + pronomeEn + "\\s+(?:"
+                    + VERBO_DE_ELOCUCAO_EN + "|" + VERBO_DE_ELOCUCAO_EN_BASE + ")(?!\\p{L})",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
+                .matcher(original).find();
+        }
         java.util.regex.Matcher m = NOME_E_VERBO_DE_ELOCUCAO_PT.matcher(prefixo);
         if (!m.matches()) {
             return false;

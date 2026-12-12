@@ -116,6 +116,35 @@ class OracaoNaoEhRotuloDeFalanteTest {
     }
 
     /**
+     * A PRIMEIRA PESSOA (12/12/2026): {@code "I said, are you lost?"} virou {@code "Eu perguntei:
+     * você está perdido?"} no Endless Waltz e foi recusado — a única pendência do filme, que deixava
+     * a fala em inglês. Com pronome, a âncora é o pronome inglês colado ao verbo de elocução. Os
+     * controles carregam o MESMO prefixo e têm de continuar recusados por esta regra.
+     */
+    @Test
+    @DisplayName("pronome + verbo de elocução: aceito com a âncora no original, recusado sem ela")
+    void pronomeEVerboDeElocucaoAncoradoNoOriginal() {
+        assertDoesNotThrow(() -> validador.validarPar(
+            "{\\i1}I said, are you lost?{\\i0}", "{\\i1}Eu perguntei: você está perdido?{\\i0}"),
+            "Endless Waltz, log real de 12/12/2026: recusada, a fala ficava em ingles");
+        assertDoesNotThrow(() -> validador.validarPar(
+            "She asked, \"Where is he?\"", "Ela perguntou: \"Onde ele está?\""));
+        assertDoesNotThrow(() -> validador.validarPar(
+            "I say, let's go.", "Eu digo: vamos."), "forma-base do presente");
+        recusadoPorLocutor(
+            () -> validador.validarPar("Are you lost?", "Eu perguntei: você está perdido?"),
+            "CONTROLE: mesmo prefixo, o original nao relata fala nenhuma — invencao");
+        // "Eu disse:" nao serve de controle: a allowlist de conectivos ja o aceita sem ancora
+        // (comportamento anterior a esta regra). "Eu perguntei:" fica fora dela e cai aqui.
+        recusadoPorLocutor(
+            () -> validador.validarPar("He asked, are you lost?", "Eu perguntei: você está perdido?"),
+            "CONTROLE: pronome trocado — o original e 'he', nao 'I'");
+        recusadoPorLocutor(
+            () -> validador.validarPar("I'm lost, are you?", "Eu perguntei: você está perdido?"),
+            "CONTROLE: o pronome esta no original, o verbo de elocucao nao");
+    }
+
+    /**
      * As seis traduções CORRETAS que ainda eram recusadas entre as 116 recusas reais do console
      * (10/10/2026, {@code MedicaoRecusaLocutorNoLogIT}), byte a byte como o log as registrou — e,
      * para cada classe, o controle com o MESMO sinal que tem de continuar recusado. Critério
