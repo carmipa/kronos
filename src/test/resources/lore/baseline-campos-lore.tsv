@@ -2,7 +2,7 @@
 # Formato: <obraId>\t<APELIDO_PASTA|PAR_INCONFUNDIVEL|APARECE_NA_LISTA>\t<item>\t<detalhe>
 # Gerado por BaselineCamposDeLoreIT a partir dos provedores REAIS do CDI.
 # Conjuntos são catraca de um lado só; APARECE_NA_LISTA é igualdade.
-#!total=115
+#!total=116
 break_blade_1	APARECE_NA_LISTA	true	-
 break_blade_2	APARECE_NA_LISTA	true	-
 break_blade_3	APARECE_NA_LISTA	true	-
@@ -54,6 +54,7 @@ gundam_08ms	PAR_INCONFUNDIVEL	Ceifador	Sanders
 gundam_08ms	PAR_INCONFUNDIVEL	Reaper	Sanders
 gundam_08ms	PAR_INCONFUNDIVEL	Sanders	Shinigami
 gundam_cca	APARECE_NA_LISTA	true	-
+gundam_endless_waltz	APARECE_NA_LISTA	true	-
 gundam_evolve	APARECE_NA_LISTA	true	-
 gundam_f91	APARECE_NA_LISTA	true	-
 gundam_greco	APARECE_NA_LISTA	true	-
