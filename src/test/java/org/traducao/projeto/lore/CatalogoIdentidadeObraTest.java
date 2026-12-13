@@ -35,8 +35,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li>Nenhuma pasta real é AMBÍGUA: cada uma resolve para no máximo um id.</li>
  *   <li>Os pares mínimos de NÚMERO/ANO/SIGLA ficam presos contra nomes de pasta reais:
  *       {@code 0083}×{@code 0080}, {@code 86}×o ano {@code (1986)} da pasta de ZZ,
- *       {@code Z Gundam}×{@code Gundam ZZ}, e {@code Gundam 00} (obra que este catálogo NÃO
- *       tem) não pode ser confundida com nenhuma que ele tem.</li>
+ *       {@code Z Gundam}×{@code Gundam ZZ}, e {@code Gundam 00} (no catálogo desde 13/12/2026)
+ *       reconhece só a si mesma, nunca {@code 0080}/{@code 0083} por parecença.</li>
  *   <li>Cobertura: 100% das obras têm identidade não vazia e se reconhecem pelo próprio id e
  *       pelo próprio nome de exibição. As LACUNAS conhecidas (pastas reais que ainda não
  *       resolvem) são declaradas nominalmente e valem como INDETERMINADO — avisam e não
@@ -240,7 +240,7 @@ class CatalogoIdentidadeObraTest {
      * dígitos: no catálogo desta árvore o dígito É o nome da obra.
      */
     @Test
-    @DisplayName("pares mínimos número/ano/sigla: 0083×0080, 86×(1986), Z Gundam×Gundam ZZ, e Gundam 00 fora do catálogo")
+    @DisplayName("pares mínimos número/ano/sigla: 0083×0080, 86×(1986), Z Gundam×Gundam ZZ, e Gundam 00×0080/0083")
     void paresMinimosDeNumeroAnoESigla() {
         String pasta0080 = "[Joseki] Mobile Suit Gundam 0080 War in the Pocket COMPLETE (1989)(BD AV1 1080p Opus)[Sub Eng]";
         String pasta0083 = "[Joseki] Mobile Suit Gundam 0083 Stardust Memory COMPLETE (1991)(BD AV1 1080p Opus)[Sub Eng]";
@@ -262,9 +262,14 @@ class CatalogoIdentidadeObraTest {
         assertFalse(gerenciador.idsQueReconhecem(pastaZeta).contains("gundam_zz"));
         assertFalse(gerenciador.idsQueReconhecem(pastaZZ).contains("gundam_zeta"));
 
-        // Obra que este catálogo NÃO tem: Gundam 00 não pode cair em 0080/0083 por parecença.
-        assertEquals(Set.of(), gerenciador.idsQueReconhecem("Mobile Suit Gundam 00 Season 2"),
-            "Gundam 00 é outra obra e não está no catálogo: o desfecho correto é NÃO reconhecer");
+        // Gundam 00 entrou no catálogo em 13/12/2026: a pasta dela reconhece SÓ gundam_00, nunca
+        // 0080/0083 por parecença, e as pastas de 0080/0083 continuam sem reconhecer gundam_00
+        // (as duas igualdades acima já provam o segundo lado).
+        assertEquals(Set.of("gundam_00"), gerenciador.idsQueReconhecem("Mobile Suit Gundam 00 Season 2"),
+            "Gundam 00 é obra própria: a pasta reconhece só gundam_00, nunca 0080/0083");
+        assertEquals(Set.of("gundam_00"), gerenciador.idsQueReconhecem(
+            "[AnimeRG] Mobile Suit Gundam 00 (Complete Seasons 01 & 02) [1080p] [DUAL-AUDIO] [BD] [Batch] [x265] [pseudo]"),
+            "pasta real do lote de Gundam 00");
     }
 
     /**

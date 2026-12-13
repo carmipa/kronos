@@ -2,7 +2,7 @@
 # Formato: <obraId>\t<APELIDO_PASTA|PAR_INCONFUNDIVEL|APARECE_NA_LISTA>\t<item>\t<detalhe>
 # Gerado por BaselineCamposDeLoreIT a partir dos provedores REAIS do CDI.
 # Conjuntos são catraca de um lado só; APARECE_NA_LISTA é igualdade.
-#!total=116
+#!total=117
 break_blade_1	APARECE_NA_LISTA	true	-
 break_blade_2	APARECE_NA_LISTA	true	-
 break_blade_3	APARECE_NA_LISTA	true	-
@@ -41,6 +41,7 @@ evangelion_333	APARECE_NA_LISTA	true	-
 evangelion_tv	APARECE_NA_LISTA	true	-
 guilty_crown	APARECE_NA_LISTA	true	-
 guilty_crown	PAR_INCONFUNDIVEL	Crow	Inori
+gundam_00	APARECE_NA_LISTA	true	-
 gundam_0079	APARECE_NA_LISTA	true	-
 gundam_0080	APARECE_NA_LISTA	true	-
 gundam_0080	APELIDO_PASTA	Gundam 0080	-
