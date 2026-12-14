@@ -5,13 +5,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
-import org.traducao.projeto.core.util.ArquivoAtomicoUtil;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -25,8 +23,9 @@ import java.util.stream.Stream;
  * lista JSON histórica quanto o documento versionado com proveniência.
  *
  * <p>INVARIANTES DO DOMÍNIO: campos desconhecidos e o formato original são
- * preservados; um cache só é substituído depois de backup, serialização em
- * temporário e validação estrutural; a proveniência nunca é removida.
+ * preservados; um cache só é substituído depois de backup e validação estrutural,
+ * pela mesma porta de gravação segura dos demais fluxos (troca atômica, releitura
+ * e manifesto); a proveniência nunca é removida.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} sem substituir o
  * arquivo original. O temporário é removido e o backup permanece disponível em
@@ -38,15 +37,18 @@ public class CacheManutencaoService {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS");
 
     private final ObjectMapper mapper;
+    private final GravacaoSeguraCache gravacao;
 
     /**
      * PROPÓSITO DE NEGÓCIO: configura a serialização canônica usada para abrir e
-     * regravar os bancos de cache.
-     * <p>INVARIANTES DO DOMÍNIO: o mesmo mapper lê, escreve e valida o temporário.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: dependência nula impede o uso do serviço.
+     * regravar os bancos de cache, e a porta de gravação segura comum a todo o cache.
+     * <p>INVARIANTES DO DOMÍNIO: o mesmo mapper lê, escreve e valida a serialização.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mapper nulo lança {@link NullPointerException}
+     * na construção.
      */
     public CacheManutencaoService(ObjectMapper mapper) {
         this.mapper = mapper;
+        this.gravacao = GravacaoSeguraCache.padrao(mapper);
     }
 
     /**
@@ -278,12 +280,23 @@ public class CacheManutencaoService {
      * PROPÓSITO DE NEGÓCIO: persiste uma correção no banco de cache sem risco de
      * truncar horas de traduções acumuladas e mantendo uma cópia restaurável.
      *
-     * <p>INVARIANTES DO DOMÍNIO: o arquivo pertence à raiz da sessão; o backup é
-     * criado antes da escrita; o temporário precisa ser JSON válido com o mesmo
-     * formato estrutural; a troca final é atômica quando suportada.
+     * <p>INVARIANTES DO DOMÍNIO: o arquivo pertence à raiz da sessão; a serialização
+     * precisa ser JSON válido com o mesmo formato estrutural antes de qualquer escrita;
+     * a fotografia da sessão é tirada antes da primeira troca e nunca sobrescrita por
+     * checkpoints seguintes; conteúdo idêntico ao do disco não regrava; a troca é
+     * atômica, conferida por releitura e registrada no manifesto de backups do cache
+     * com o motivo {@code correcao-<operação>}.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException}, remove o
-     * temporário e mantém intocado o cache original.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} e mantém intocado
+     * o cache original — caminho fora da raiz, estrutura inválida, cache que deixou de
+     * existir ou fotografia que não pôde ser escrita abortam antes da troca; divergência
+     * na releitura devolve o conteúdo anterior antes de lançar.
+     *
+     * @return a cópia que protege o que esta gravação substituiu, como a porta de gravação a
+     *         informou — a fotografia da sessão ou, quando ela não protege o conteúdo encontrado
+     *         (alteração por fora, nome da fotografia ocupado), o backup próprio; {@code null}
+     *         somente quando nada foi gravado (conteúdo igual ao do disco). Nunca é deduzido da
+     *         existência de um arquivo no caminho da fotografia.
      */
     public Path salvarAtomico(DocumentoEditavel documento, Sessao sessao) throws IOException {
         Path arquivo = documento.arquivo().toAbsolutePath().normalize();
@@ -296,23 +309,27 @@ public class CacheManutencaoService {
         if (!backup.startsWith(sessao.pastaBackup())) {
             throw new IOException("Caminho de backup inválido para: " + arquivo);
         }
-        Files.createDirectories(backup.getParent());
-        // Checkpoints sucessivos da mesma sessão nunca podem sobrescrever a
-        // fotografia anterior à manutenção: ela é a unidade real de rollback.
-        if (Files.notExists(backup)) {
-            Files.copy(arquivo, backup, StandardCopyOption.COPY_ATTRIBUTES);
-        }
 
-        Path pasta = arquivo.getParent();
-        Path temporario = Files.createTempFile(pasta, arquivo.getFileName().toString(), ".tmp");
-        try {
-            mapper.writerWithDefaultPrettyPrinter().writeValue(temporario.toFile(), documento.raiz());
-            validarTemporario(temporario, documento.versionado());
-            ArquivoAtomicoUtil.substituirAtomico(temporario, arquivo);
-            return backup;
-        } finally {
-            Files.deleteIfExists(temporario);
-        }
+        byte[] bytes = mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(documento.raiz());
+        validarEstrutura(bytes, documento.versionado(), arquivo);
+        GravacaoSeguraCache.Resultado resultado =
+            gravacao.gravarComBackupDaSessao(arquivo, bytes, "correcao-" + sessao.operacao(), backup);
+        return resultado.gravou() ? resultado.backup() : null;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o trecho da mensagem ao operador que diz onde ficou a cópia de
+     * segurança de uma correção do cache.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só cita caminho de cópia que existe; sem cópia, diz que o
+     * conteúdo era igual ao do disco e nada foi gravado.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     *
+     * @param backup o retorno de {@link #salvarAtomico}
+     */
+    public static String descreverBackup(Path backup) {
+        return backup == null ? "conteúdo igual ao do disco, nada gravado" : "backup em " + backup;
     }
 
     /**
@@ -320,18 +337,19 @@ public class CacheManutencaoService {
      * como novo banco de cache.
      *
      * <p>INVARIANTES DO DOMÍNIO: formato legado permanece array; formato
-     * versionado permanece objeto com array {@code entradas}.
+     * versionado permanece objeto com array {@code entradas}; a conferência lê os
+     * mesmos bytes que serão gravados.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} e bloqueia a
      * substituição do arquivo definitivo.
      */
-    private void validarTemporario(Path temporario, boolean versionado) throws IOException {
-        JsonNode validacao = mapper.readTree(temporario.toFile());
+    private void validarEstrutura(byte[] bytes, boolean versionado, Path arquivo) throws IOException {
+        JsonNode validacao = mapper.readTree(bytes);
         boolean valido = versionado
             ? validacao != null && validacao.isObject() && validacao.path("entradas").isArray()
             : validacao != null && validacao.isArray();
         if (!valido) {
-            throw new IOException("Cache temporário falhou na validação estrutural: " + temporario);
+            throw new IOException("Serialização do cache falhou na validação estrutural: " + arquivo);
         }
     }
 }

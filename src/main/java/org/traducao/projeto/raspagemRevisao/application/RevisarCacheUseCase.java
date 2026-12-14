@@ -142,7 +142,8 @@ public class RevisarCacheUseCase {
      *
      * <p>INVARIANTES DO DOMÍNIO: somente entrada classificada como válida chega
      * ao detector; uma proposta só é aplicada se passar validação e reduzir os
-     * indícios; o arquivo é salvo uma vez.
+     * indícios; o arquivo é salvo uma vez; a mensagem só cita cópia de segurança que existe
+     * no disco.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: registra descarte/falha no dataset,
      * mantém o texto anterior e preserva o arquivo original.
@@ -247,7 +248,8 @@ public class RevisarCacheUseCase {
                 Path backup = cacheService.salvarAtomico(doc, sessao);
                 c.arquivosAlterados++;
                 out(AnsiCores.GREEN + "[OK] " + arquivo.getFileName() + ": " + alteradas
-                    + " revisão(ões) aplicadas; backup em " + backup + AnsiCores.RESET);
+                    + " revisão(ões) aplicadas; " + CacheManutencaoService.descreverBackup(backup)
+                    + AnsiCores.RESET);
             }
         } catch (Exception e) {
             c.falhas++;

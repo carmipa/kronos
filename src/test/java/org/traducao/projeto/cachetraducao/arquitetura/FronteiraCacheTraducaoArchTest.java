@@ -3,6 +3,7 @@ package org.traducao.projeto.cachetraducao.arquitetura;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.BeforeAll;
@@ -31,6 +32,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li>{@code cachetraducao.domain} é puro: não depende de {@code cachetraducao.infrastructure}
  *       nem de framework (Quarkus/CDI/MicroProfile/Spring/Jackson).</li>
  *   <li>Os três modelos permanecem em {@code domain}; os dois serviços em {@code infrastructure}.</li>
+ *   <li>Desde dezembro de 2026, {@code infrastructure} tem também {@code GravacaoSeguraCache}: a
+ *       porta única de gravação (backup antes da troca, releitura e manifesto) que os dois serviços
+ *       usam. Ela é colaboradora INTERNA — package-private, nunca API do peer: outra fatia que
+ *       precise gravar cache passa pelos serviços. Se ela virar pública, o teste reprova.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
@@ -114,10 +119,11 @@ class FronteiraCacheTraducaoArchTest {
     }
 
     @Test
-    @DisplayName("cachetraducao mantém 3 records em domain e 2 serviços em infrastructure (E6, sem tipo E7/E8)")
+    @DisplayName("cachetraducao mantém 3 records em domain, 2 serviços e a porta interna de gravação em infrastructure")
     void cacheMantemEstruturaHomologada() {
         TreeSet<String> domain = new TreeSet<>();
         TreeSet<String> infra = new TreeSet<>();
+        TreeSet<String> portaPublica = new TreeSet<>();
         for (JavaClass classe : classesProducao) {
             String pkg = classe.getPackageName();
             String nome = topo(classe.getName());
@@ -127,13 +133,22 @@ class FronteiraCacheTraducaoArchTest {
             if (pkg.equals(PKG_CACHE_DOMAIN)) {
                 domain.add(nome.substring(nome.lastIndexOf('.') + 1));
             } else if (pkg.equals(PKG_CACHE_INFRA)) {
-                infra.add(nome.substring(nome.lastIndexOf('.') + 1));
+                String simples = nome.substring(nome.lastIndexOf('.') + 1);
+                infra.add(simples);
+                if (simples.equals("GravacaoSeguraCache") && classe.getModifiers().contains(JavaModifier.PUBLIC)) {
+                    portaPublica.add(simples);
+                }
             }
         }
         assertTrue(domain.equals(new TreeSet<>(List.of("CacheDocumento", "EntradaCache", "ProvenienciaCache"))),
             () -> "cachetraducao.domain deve conter exatamente os 3 modelos. Encontrado: " + domain);
-        assertTrue(infra.equals(new TreeSet<>(List.of("CacheManutencaoService", "CacheTraducaoService"))),
-            () -> "cachetraducao.infrastructure deve conter exatamente os 2 serviços. Encontrado: " + infra);
+        assertTrue(infra.equals(new TreeSet<>(List.of(
+                "CacheManutencaoService", "CacheTraducaoService", "GravacaoSeguraCache"))),
+            () -> "cachetraducao.infrastructure deve conter exatamente os 2 serviços e a porta interna de "
+                + "gravação. Encontrado: " + infra);
+        assertTrue(portaPublica.isEmpty(),
+            () -> "GravacaoSeguraCache é colaboradora interna dos serviços de cache e não pode ser pública: "
+                + "outra fatia que grave cache sem passar pelos serviços escapa das regras deles.");
     }
 
     private static boolean ehDoCache(JavaClass classe) {

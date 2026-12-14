@@ -885,6 +885,45 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: com o LM Studio caindo no meio do episódio, guardar o progresso parcial
+     * também pode falhar (pasta do cache inacessível). Até 14/12/2026 essa segunda falha SUBSTITUÍA
+     * o sinal da queda: quem chamava recebia um erro de gravação de cache em vez de "parcial", e a
+     * causa real sumia.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: quem sobe é a {@link TraducaoParcialException}; a falha ao guardar
+     * vai junto, como exceção suprimida. A falha é real: um arquivo ocupa o lugar da pasta do
+     * cache, e a gravação passa pela porta de produção. O caso legítimo semelhante (a mesma queda
+     * com a pasta acessível) é {@link #quedaDoLlmNoMeioDeixaCacheERetomadaSoFazOResto}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: reprova se subir outra exceção ou se a falha ao guardar
+     * não estiver anexada ao sinal da queda.
+     */
+    @Test
+    @DisplayName("queda do LLM com o cache impossivel de gravar: sobe o sinal da queda, com a falha ao guardar anexada")
+    void quedaDoLlmComCacheImpossivelDeGravarMantemOSinalDaQueda() throws Exception {
+        String[] falas = new String[21];
+        for (int i = 0; i < falas.length; i++) {
+            falas[i] = "Line " + (char) ('A' + i / 26) + (char) ('A' + i % 26);
+        }
+        Path entrada = escreverAss("ep.ass", falas);
+        Path pastaDoCache = raiz.resolve("cache").resolve("AnimeTeste");
+        Files.createDirectories(pastaDoCache.getParent());
+        Files.writeString(pastaDoCache, "um arquivo no lugar da pasta do cache", StandardCharsets.UTF_8);
+
+        FakeLlmPort caiu = FakeLlmPort.queCaiNaChamada(2);
+        TraducaoParcialException ex = assertThrows(TraducaoParcialException.class,
+            () -> montar(caiu, new ConsoleUILoggerSilencioso()).processar(entrada, false, gerenciadorMontado.snapshotAtivo()),
+            "o sinal da queda tem de chegar a quem chamou, mesmo sem conseguir guardar o progresso");
+
+        assertTrue(caiu.chamadas.get() >= 2, "o dublê tem de ter chegado a cair — senao nada foi medido");
+        assertTrue(java.util.Arrays.stream(ex.getSuppressed()).anyMatch(s -> s instanceof ArquivoLegendaException
+                && s.getMessage().contains("Falha ao salvar cache")),
+            "a falha ao guardar o progresso tem de seguir anexada: " + java.util.Arrays.toString(ex.getSuppressed()));
+        assertTrue(ex.falhaAoGuardarNoCache(),
+            "as linhas obtidas ficaram so na memoria: a excecao tem de dizer isso a quem monta a mensagem");
+    }
+
+    /**
      * A marca "interrompida pelo usuário" tem de chegar ao chamador mesmo depois de o flag da thread
      * ser consumido no caminho. Aqui o logger é o NORMAL, com a barra de progresso que consome a
      * interrupção — o mesmo que fez o "Sair" real de 25/09/2026 chegar ao controller como FALHOU.
@@ -902,8 +941,101 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
                 () -> montar(new FakeLlmPort(true)).processar(entrada, false, gerenciadorMontado.snapshotAtivo()));
             assertTrue(ex.interrompidaPeloUsuario(),
                 "a parada pedida tem de chegar MARCADA — o flag da thread nao e confiavel ate aqui");
+            assertTrue(Files.exists(raiz.resolve("cache").resolve("AnimeTeste").resolve("ep.cache.json")),
+                "CONTROLE: com a pasta acessivel, o progresso foi guardado no cache");
+            assertFalse(ex.falhaAoGuardarNoCache(),
+                "CONTROLE: o progresso foi guardado, entao a excecao nao pode dizer que nao foi");
         } finally {
             Thread.interrupted();
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o operador aperta "Parar" e a pasta do cache não aceita a gravação do
+     * progresso. O painel e a linha de comando diziam "N linha(s) salvas no cache para retomar"
+     * — e a retomada refazia tudo, porque nada tinha sido salvo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: sobe a {@link TraducaoParcialException} com as duas marcas:
+     * interrompida pelo operador (o sinal de parada não se perde) e falha ao guardar no cache, com
+     * o motivo. A falha é real: um arquivo ocupa o lugar da pasta do cache. O caso legítimo
+     * semelhante é {@link #paradaPedidaChegaMarcadaMesmoComFlagConsumido}: a mesma parada com a
+     * pasta acessível sai sem a marca de falha.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sinal de parada perdido, marca ausente ou motivo sem a
+     * causa reprova.
+     */
+    @Test
+    @DisplayName("parada com o cache impossivel de gravar: sobe marcada como parada e como nao gravada")
+    void paradaComCacheImpossivelDeGravarSaiMarcadaSemPerderOSinal() throws Exception {
+        String[] falas = new String[21];
+        for (int i = 0; i < falas.length; i++) {
+            falas[i] = "Line " + (char) ('A' + i / 26) + (char) ('A' + i % 26);
+        }
+        Path entrada = escreverAss("ep.ass", falas);
+        Path pastaDoCache = raiz.resolve("cache").resolve("AnimeTeste");
+        Files.createDirectories(pastaDoCache.getParent());
+        Files.writeString(pastaDoCache, "um arquivo no lugar da pasta do cache", StandardCharsets.UTF_8);
+        try {
+            TraducaoParcialException ex = assertThrows(TraducaoParcialException.class,
+                () -> montar(new FakeLlmPort(true)).processar(entrada, false, gerenciadorMontado.snapshotAtivo()));
+
+            assertTrue(ex.interrompidaPeloUsuario(), "o sinal de parada continua");
+            assertFalse(ex.getDicionarioParcial().isEmpty(), "havia linhas obtidas para guardar");
+            assertTrue(ex.falhaAoGuardarNoCache(), "as linhas obtidas ficaram so na memoria");
+            assertTrue(ex.motivoFalhaAoGuardarNoCache().contains("Falha ao salvar cache"),
+                ex.motivoFalhaAoGuardarNoCache());
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: com a pasta de backups do cache inutilizável, a gravação do fim de um
+     * episódio cujo cache já existe falharia DEPOIS de todo o trabalho do modelo — e cada
+     * reexecução refaria o episódio para falhar de novo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a primeira execução (cache inexistente, nada a guardar antes)
+     * roda e cria o cache — o caso legítimo com a mesma pasta inutilizável; a segunda, com uma
+     * fala nova e o cache existente, para antes de chamar o modelo, citando a pasta, e o cache
+     * fica como estava. A raiz operacional do teste aponta para uma pasta temporária com um
+     * arquivo no lugar de {@code backups/traducao-cache} e volta ao valor anterior no fim.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: modelo chamado na segunda execução, cache alterado ou
+     * primeira execução bloqueada reprova.
+     */
+    @Test
+    @DisplayName("pasta de backups inutilizavel com cache existente: para antes de chamar o modelo")
+    void cacheExistenteComPastaDeBackupsInutilizavelParaAntesDoModelo() throws Exception {
+        String baseAnterior = System.getProperty(DiretorioBaseKronos.PROPRIEDADE_BASE);
+        Path base = raiz.resolve("base-inutilizavel");
+        Path pastaDeBackups = base.resolve("backups").resolve("traducao-cache");
+        Files.createDirectories(pastaDeBackups.getParent());
+        Files.writeString(pastaDeBackups, "um arquivo no lugar da pasta", StandardCharsets.UTF_8);
+        System.setProperty(DiretorioBaseKronos.PROPRIEDADE_BASE, base.toString());
+        try {
+            Path entrada = escreverAss("ep.ass", "Hello there", "How are you");
+            FakeLlmPort primeira = new FakeLlmPort();
+            montar(primeira).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+            assertEquals(1, primeira.chamadas.get(), "CONTROLE: sem cache, nada a guardar antes, a primeira execucao roda");
+            Path cache = raiz.resolve("cache").resolve("AnimeTeste").resolve("ep.cache.json");
+            assertTrue(Files.exists(cache), "a primeira execucao criou o cache");
+            byte[] cacheAntes = Files.readAllBytes(cache);
+
+            escreverAss("ep.ass", "Hello there", "How are you", "See you later");
+            FakeLlmPort segunda = new FakeLlmPort();
+            ArquivoLegendaException ex = assertThrows(ArquivoLegendaException.class,
+                () -> montar(segunda).processar(entrada, false, gerenciadorMontado.snapshotAtivo()));
+
+            assertEquals(0, segunda.chamadas.get(), "o modelo nao pode trabalhar para a gravacao falhar no fim");
+            assertTrue(ex.getMessage().contains(pastaDeBackups.toAbsolutePath().normalize().toString()), ex.getMessage());
+            assertTrue(ex.getMessage().contains("antes de usar o modelo"), ex.getMessage());
+            assertTrue(java.util.Arrays.equals(cacheAntes, Files.readAllBytes(cache)), "o cache ficou como estava");
+        } finally {
+            if (baseAnterior == null) {
+                System.clearProperty(DiretorioBaseKronos.PROPRIEDADE_BASE);
+            } else {
+                System.setProperty(DiretorioBaseKronos.PROPRIEDADE_BASE, baseAnterior);
+            }
         }
     }
 
@@ -2242,8 +2374,9 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
         Path arquivoCache = raiz.resolve("cache").resolve("AnimeTeste").resolve("ep.cache.json");
         assertTrue(Files.exists(arquivoCache), "a primeira execução deve ter gravado o cache");
-        Path raizBackup = DiretorioBaseKronos.resolver("backups", "traducao-cache");
-        long backupsAntes = contarPastas(raizBackup);
+        Path pastaVersoes = DiretorioBaseKronos.resolver("backups", "traducao-cache", "AnimeTeste", "ep.versoes");
+        long copiasAntes = contarBackups(pastaVersoes, ".bak");
+        long retraducoesAntes = contarBackups(pastaVersoes, "_antes-de-retraducao.bak");
 
         FakeLlmPort segunda = new FakeLlmPort();
         montar(segunda).processar(entrada, true, gerenciadorMontado.snapshotAtivo()); // retradução explicitamente liberada
@@ -2252,16 +2385,62 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
             "a retradução ignora o cache em MEMÓRIA e reenvia as falas ao LLM");
         assertTrue(Files.exists(arquivoCache),
             "o cache ativo não pode ser removido: uma interrupção deixaria o episódio sem nada");
-        assertEquals(backupsAntes + 1, contarPastas(raizBackup),
+        assertEquals(retraducoesAntes + 1, contarBackups(pastaVersoes, "_antes-de-retraducao.bak"),
+            "a retradução copia o cache no início, antes de chamar o LLM");
+        assertEquals(copiasAntes + 1, contarBackups(pastaVersoes, ".bak"),
             "exatamente UMA cópia de segurança por retradução — a do início, sem duplicar na gravação");
     }
 
-    private static long contarPastas(Path raizBackup) throws IOException {
-        if (!Files.exists(raizBackup)) {
+    /**
+     * PROPÓSITO DE NEGÓCIO: a execução NORMAL da 2.1 (sem retradução) que muda o cache — episódio
+     * que ganhou falas, fala que o portão refez — regravava o arquivo sem cópia, e a revisão feita
+     * à mão nele sumia sem volta.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a geração anterior vai, com os bytes exatos, para
+     * {@code backups/traducao-cache/<obra>/<arquivo>.versoes/} antes da troca; uma cópia só.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nenhuma cópia, mais de uma, ou cópia com outros bytes
+     * reprova; a pré-condição reprova se a segunda execução não mudar o cache.
+     */
+    @Test
+    void execucaoNormalQueMudaOCacheGuardaAGeracaoAnterior() throws Exception {
+        String nome = "ep-geracao-" + java.util.UUID.randomUUID();
+        Path entrada = escreverAss(nome + ".ass", "Hello there");
+        montar(new FakeLlmPort()).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        Path arquivoCache = raiz.resolve("cache").resolve("AnimeTeste").resolve(nome + ".cache.json");
+        byte[] anterior = Files.readAllBytes(arquivoCache);
+
+        escreverAss(nome + ".ass", "Hello there", "How are you");
+        montar(new FakeLlmPort()).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertFalse(java.util.Arrays.equals(anterior, Files.readAllBytes(arquivoCache)),
+            "pré-condição: a segunda execução muda o cache (fala nova)");
+        Path pasta = DiretorioBaseKronos.resolver("backups", "traducao-cache", "AnimeTeste", nome + ".versoes");
+        List<Path> copias = new java.util.ArrayList<>();
+        if (Files.isDirectory(pasta)) {
+            try (Stream<Path> s = Files.list(pasta)) {
+                s.filter(p -> p.getFileName().toString().endsWith(".bak")).forEach(copias::add);
+            }
+        }
+        assertEquals(1, copias.size(), "uma cópia da geração substituída em " + pasta + ": " + copias);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(anterior, Files.readAllBytes(copias.get(0)),
+            "a cópia guarda os bytes exatos da geração anterior");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: conta as cópias de segurança de um episódio, para o teste medir quantas
+     * uma execução acrescentou (a pasta é compartilhada entre testes e só cresce).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: conta arquivos cujo nome termina com {@code sufixo}; só lê.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta ausente conta zero; erro de leitura propaga.
+     */
+    private static long contarBackups(Path pasta, String sufixo) throws IOException {
+        if (!Files.isDirectory(pasta)) {
             return 0;
         }
-        try (Stream<Path> s = Files.list(raizBackup)) {
-            return s.filter(Files::isDirectory).count();
+        try (Stream<Path> s = Files.list(pasta)) {
+            return s.filter(p -> p.getFileName().toString().endsWith(sufixo)).count();
         }
     }
 

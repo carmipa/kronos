@@ -500,4 +500,64 @@ class CacheTraducaoServiceTest {
         assertEquals("Oi", r[0].mapa().get("Hi"));
         assertFalse(saida.contains("ATENÇÃO"), saida);
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a gravação normal do cache (fim e parada no meio da 2.1, karaokê)
+     * regravava o arquivo sem cópia nenhuma, e a revisão feita à mão no JSON sumia na execução
+     * seguinte sem caminho de volta. Medido em 14/12/2026: 459 caches regravados desde 13/10 e
+     * nenhum backup de cache depois de setembro.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: gravar conteúdo diferente deixa, antes da troca, UMA cópia com os
+     * bytes exatos do anterior em {@code backups/traducao-cache/<obra>/<arquivo>.versoes/}, e o arquivo
+     * ativo fica com o conteúdo novo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta de backup ausente, mais de uma cópia ou cópia com
+     * outros bytes reprova.
+     */
+    @Test
+    void salvarQueMudaOConteudoGuardaOAnteriorAntesDeTrocar() throws IOException {
+        String obra = "obra-" + java.util.UUID.randomUUID();
+        Path f = dir.resolve(obra).resolve("ep.cache.json");
+        svc.salvar(f, prov("h1"), List.of(ent("Hi", "Oi")));
+        byte[] anterior = Files.readAllBytes(f);
+
+        svc.salvar(f, prov("h1"), List.of(ent("Hi", "Olá")));
+
+        Path pasta = org.traducao.projeto.core.io.DiretorioBaseKronos
+            .resolver("backups", "traducao-cache", obra, "ep.versoes");
+        assertTrue(Files.isDirectory(pasta), "a gravação que muda o cache tem de deixar o anterior em " + pasta);
+        List<Path> copias;
+        try (Stream<Path> s = Files.list(pasta)) {
+            copias = s.filter(p -> p.getFileName().toString().endsWith(".bak")).toList();
+        }
+        assertEquals(1, copias.size(), "exatamente uma cópia do conteúdo substituído: " + copias);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(anterior, Files.readAllBytes(copias.get(0)),
+            "a cópia guarda os bytes exatos do anterior");
+        assertTrue(Files.readString(f).contains("Olá"), "o arquivo ativo fica com o conteúdo novo");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: reexecutar uma obra sem mudança não pode produzir enxurrada de cópias
+     * nem mudar a data do cache (a ponte 5→6 compara essa data com a da legenda).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: bytes idênticos aos do disco não regravam o arquivo nem criam
+     * pasta de backup. É o controle de fronteira do teste anterior: mesma operação, conteúdo igual.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: data alterada ou pasta de backup criada reprova.
+     */
+    @Test
+    void salvarComBytesIdenticosNaoRegravaNemCopia() throws IOException {
+        String obra = "obra-" + java.util.UUID.randomUUID();
+        Path f = dir.resolve(obra).resolve("ep.cache.json");
+        svc.salvar(f, prov("h1"), List.of(ent("Hi", "Oi")));
+        java.nio.file.attribute.FileTime antiga = java.nio.file.attribute.FileTime.fromMillis(1_000_000_000_000L);
+        Files.setLastModifiedTime(f, antiga);
+
+        svc.salvar(f, prov("h1"), List.of(ent("Hi", "Oi")));
+
+        assertEquals(antiga, Files.getLastModifiedTime(f), "conteúdo idêntico não regrava o arquivo");
+        assertFalse(Files.exists(org.traducao.projeto.core.io.DiretorioBaseKronos
+                .resolver("backups", "traducao-cache", obra)),
+            "conteúdo idêntico não cria cópia");
+    }
 }

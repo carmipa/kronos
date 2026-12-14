@@ -20,6 +20,7 @@ import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
+import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
 import org.traducao.projeto.traducaoKaraoke.domain.DesfechoKaraoke;
 import org.traducao.projeto.traducaoKaraoke.domain.ResultadoTraducaoKaraoke;
@@ -502,6 +503,57 @@ class TraduzirKaraokeUseCaseTest {
         assertEquals(0, segunda.getFirst().traduzidas());
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: com a pasta de backups do cache inutilizável, a gravação do fim de um
+     * arquivo cujo cache já existe falharia depois de o modelo traduzir as letras — e cada
+     * reexecução repetiria o trabalho para falhar de novo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a primeira execução (sem cache, nada a guardar antes) traduz e
+     * cria o cache — o caso legítimo com a mesma pasta inutilizável; a segunda, com uma letra nova
+     * e o cache existente, registra a falha do arquivo citando a pasta, sem chamar o modelo, e o
+     * cache fica como estava. A raiz operacional do teste aponta para uma pasta temporária com um
+     * arquivo no lugar de {@code backups/traducao-cache} e volta ao valor anterior no fim.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: modelo chamado na segunda execução, falha sem o motivo ou
+     * cache alterado reprova.
+     */
+    @Test
+    void cacheExistenteComPastaDeBackupsInutilizavelParaAntesDoModelo() throws IOException {
+        String baseAnterior = System.getProperty(DiretorioBaseKronos.PROPRIEDADE_BASE);
+        Path base = tempDir.resolve("base-inutilizavel");
+        Path pastaDeBackups = base.resolve("backups").resolve("traducao-cache");
+        Files.createDirectories(pastaDeBackups.getParent());
+        Files.writeString(pastaDeBackups, "um arquivo no lugar da pasta", StandardCharsets.UTF_8);
+        System.setProperty(DiretorioBaseKronos.PROPRIEDADE_BASE, base.toString());
+        try {
+            useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+            assertEquals(1, llmFake.chamadasTraduzir, "CONTROLE: sem cache, nada a guardar antes, a primeira execução traduz");
+            assertTrue(persistenciaMock.desfechoCapturado.get().falhas().isEmpty(), "CONTROLE: a primeira execução não falha");
+            Path cache = arquivoCacheDoTeste();
+            assertTrue(Files.exists(cache), "a primeira execução criou o cache");
+            byte[] cacheAntes = Files.readAllBytes(cache);
+
+            Path legenda = pastaEntrada.resolve(NOME_ARQUIVO);
+            Files.writeString(legenda, Files.readString(legenda, StandardCharsets.UTF_8)
+                .replace("Even if the world ends tomorrow", "Even if the stars fall tonight"), StandardCharsets.UTF_8);
+            useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+
+            assertEquals(1, llmFake.chamadasTraduzir, "o modelo não pode trabalhar para a gravação falhar no fim");
+            var falhas = persistenciaMock.desfechoCapturado.get().falhas();
+            assertEquals(1, falhas.size(), () -> "a falha do arquivo fica no manifesto: " + falhas);
+            assertTrue(falhas.getFirst().motivo().contains("não aceita arquivos"), falhas.getFirst().motivo());
+            assertTrue(falhas.getFirst().motivo().contains(pastaDeBackups.toAbsolutePath().normalize().toString()),
+                falhas.getFirst().motivo());
+            assertArrayEquals(cacheAntes, Files.readAllBytes(cache), "o cache ficou como estava");
+        } finally {
+            if (baseAnterior == null) {
+                System.clearProperty(DiretorioBaseKronos.PROPRIEDADE_BASE);
+            } else {
+                System.setProperty(DiretorioBaseKronos.PROPRIEDADE_BASE, baseAnterior);
+            }
+        }
+    }
+
     @Test
     void cacheLegadoSemLoreEhPreservadoMasNaoReaproveitado() throws IOException {
         Path pastaCache = Files.createDirectories(tempDir.resolve("cache").resolve("karaoke"));
@@ -823,6 +875,96 @@ class TraduzirKaraokeUseCaseTest {
         assertTrue(desfecho.motivo().contains("connection refused"), desfecho::motivo);
         assertFalse(Files.exists(TraduzirKaraokeUseCase.resolverPastaSaida(pastaEntrada).resolve(NOME_ARQUIVO)));
         assertTrue(Files.readString(arquivoCacheDoTeste(), StandardCharsets.UTF_8).contains("Primeira linha da música"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: deixa o cache do karaokê impossível de gravar com uma falha real de
+     * disco — um arquivo ocupa o lugar da pasta {@code cache/karaoke}.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a leitura do cache no início segue funcionando (cache ausente);
+     * só a gravação falha, pela porta de produção.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: propaga a {@link IOException} da escrita do arquivo.
+     */
+    private void ocuparPastaDoCache() throws IOException {
+        Path pasta = arquivoCacheDoTeste().getParent();
+        Files.createDirectories(pasta.getParent());
+        Files.writeString(pasta, "um arquivo no lugar da pasta do cache", StandardCharsets.UTF_8);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: servidor caindo no meio E cache impossível de gravar. Até 14/12/2026 a
+     * falha ao guardar substituía o "servidor fora do ar" — e a execução, vendo um erro comum de
+     * arquivo, seguia para os próximos arquivos com o LLM fora do ar.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a execução para (ABORTADA) pelo servidor fora do ar, que sobe com a
+     * falha ao guardar anexada. O caso legítimo semelhante é {@link #servidorCaindoNoMeioParaAExecucao}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: reprova se a execução seguir, se subir outra exceção ou se
+     * a falha ao guardar não estiver anexada.
+     */
+    @Test
+    void servidorCaindoComCacheImpossivelDeGravarAindaParaAExecucao() throws IOException {
+        escreverLegendaCom(
+            "Dialogue: 0,0:01:00.00,0:01:05.00,OP - English,,0,0,0,,First line of the song",
+            "Dialogue: 0,0:01:05.00,0:01:10.00,OP - English,,0,0,0,,Second line of the song");
+        ocuparPastaDoCache();
+        usarLlm(new LlmPortFake() {
+            @Override
+            public TraducaoLote traduzir(Lote lote) {
+                chamadasTraduzir++;
+                return chamadasTraduzir == 1
+                    ? new TraducaoLote(lote.idLote(), List.of("Primeira linha da música"), true, null)
+                    : new TraducaoLote(lote.idLote(), null, false, "connection refused");
+            }
+        });
+
+        TraducaoKaraokeException erro = assertThrows(TraducaoKaraokeException.class,
+            () -> useCase.aplicar(pastaEntrada, CONTEXTO_08TH));
+
+        assertTrue(erro instanceof org.traducao.projeto.traducaoKaraoke.domain.ServidorLlmIndisponivelException,
+            "quem sobe é o servidor fora do ar: " + erro);
+        assertTrue(java.util.Arrays.stream(erro.getSuppressed())
+                .anyMatch(s -> s instanceof org.traducao.projeto.legenda.domain.ArquivoLegendaException),
+            "a falha ao guardar tem de seguir anexada: " + java.util.Arrays.toString(erro.getSuppressed()));
+        DesfechoKaraoke desfecho = persistenciaMock.desfechoCapturado.get();
+        assertEquals(StatusExecucaoKaraoke.ABORTADA, desfecho.status());
+        assertTrue(desfecho.motivo().contains("connection refused"), desfecho::motivo);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: "Parar" dentro do arquivo E cache impossível de gravar. Até 14/12/2026
+     * a falha ao guardar escapava como erro comum de arquivo: a execução não fechava INTERROMPIDA e
+     * a mensagem nunca dizia que as traduções obtidas tinham se perdido.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: fecha INTERROMPIDA, e o motivo diz a verdade — as traduções NÃO
+     * ficaram no cache. O caso legítimo semelhante é {@link #pararDentroDoArquivoNaoFechaComoCompleta}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: reprova se a execução não fechar interrompida ou se o
+     * motivo afirmar que as traduções ficaram no cache.
+     */
+    @Test
+    void pararComCacheImpossivelDeGravarFechaInterrompidaEDizQueNaoGuardou() throws IOException {
+        escreverLegendaCom(
+            "Dialogue: 0,0:01:00.00,0:01:05.00,OP - English,,0,0,0,,First line of the song",
+            "Dialogue: 0,0:01:05.00,0:01:10.00,OP - English,,0,0,0,,Second line of the song");
+        ocuparPastaDoCache();
+        usarLlm(new LlmPortFake() {
+            @Override
+            public TraducaoLote traduzir(Lote lote) {
+                chamadasTraduzir++;
+                Thread.currentThread().interrupt();
+                return new TraducaoLote(lote.idLote(), List.of("Primeira linha da música"), true, null);
+            }
+        });
+
+        useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+        Thread.interrupted();
+
+        DesfechoKaraoke desfecho = persistenciaMock.desfechoCapturado.get();
+        assertEquals(StatusExecucaoKaraoke.INTERROMPIDA, desfecho.status(), desfecho::motivo);
+        assertTrue(desfecho.motivo().contains("NÃO puderam ser gravadas no cache"), desfecho::motivo);
+        assertFalse(desfecho.motivo().contains("ficaram no cache"), desfecho::motivo);
     }
 
     /** B5/C3: linha sem traducao numa execucao completa nao e [SUCESSO]. */

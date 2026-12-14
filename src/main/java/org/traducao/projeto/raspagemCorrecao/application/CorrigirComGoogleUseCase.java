@@ -124,7 +124,8 @@ public class CorrigirComGoogleUseCase {
      * correções anteriores quando uma chamada posterior falha ou é cancelada.
      *
      * <p>INVARIANTES DO DOMÍNIO: resposta só substitui a entrada com status
-     * {@code SUCESSO}; idioma de destino é normalizado para pt-br.
+     * {@code SUCESSO}; idioma de destino é normalizado para pt-br; a mensagem final só cita
+     * cópia de segurança que existe no disco.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: audita o motivo, mantém o valor anterior
      * e salva atomicamente qualquer progresso válido do mesmo arquivo.
@@ -214,7 +215,8 @@ public class CorrigirComGoogleUseCase {
             }
             if (alteradas > 0) {
                 out(AnsiCores.GREEN + "[OK] " + arquivo.getFileName() + ": " + alteradas
-                    + " entrada(s) corrigidas; backup em " + backup + AnsiCores.RESET);
+                    + " entrada(s) corrigidas; " + CacheManutencaoService.descreverBackup(backup)
+                    + AnsiCores.RESET);
             }
         } catch (Exception e) {
             c.falhas++;

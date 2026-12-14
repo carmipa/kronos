@@ -437,7 +437,9 @@ public class TraduzirKaraokeUseCase {
      * original e registra aviso, sem derrubar o arquivo; interrupção cooperativa encerra no
      * próximo ponto seguro preservando o que já foi resolvido. Legenda com fonte vietnamita antiga
      * no que vai à tela é REPROVADA antes de cache e LLM: lança {@link TraducaoKaraokeException}
-     * pedindo a 1.3, o arquivo entra nas falhas do manifesto e nada é gravado.
+     * pedindo a 1.3, o arquivo entra nas falhas do manifesto e nada é gravado. Em modo gravar, com
+     * o cache do arquivo já existente e a pasta de backups sem aceitar arquivos, o arquivo para
+     * antes do LLM com a {@code ArquivoLegendaException} do serviço de cache e entra nas falhas.
      */
     private ResultadoTraducaoKaraoke processarArquivo(Path arquivo, Path pastaDestino, boolean gravar,
                                                        AtomicInteger sequencialLote,
@@ -451,6 +453,11 @@ public class TraduzirKaraokeUseCase {
         DocumentoLegenda documento = leitor.ler(arquivo);
         reprovarFonteVietnamitaAntiga(documento);
         Path arquivoCache = cacheDoArquivo.arquivoDe(arquivo);
+        if (gravar) {
+            // Cache que já existe só se regrava guardando antes a versão anterior: com a pasta de
+            // backups inutilizável, a gravação do fim falharia depois de todo o trabalho do modelo.
+            cacheDoArquivo.conferirPastaDeBackups(arquivoCache);
+        }
         // As entradas que o cache deixou de reaproveitar por suspeita de verso perdido ficam à mão:
         // se a retradução falhar, vale a tradução antiga, nunca o inglês (C5, 28/10/2026).
         Map<String, String> suspeitasDoCache = new HashMap<>();
@@ -579,9 +586,16 @@ public class TraduzirKaraokeUseCase {
                                     original, avisos, sequencialLote, contextoJob.promptSistema());
                             } catch (ServidorLlmIndisponivelException e) {
                                 // O que já veio do LLM neste arquivo não se perde: vai ao cache antes
-                                // de a execução parar, e a próxima recomeça dali.
-                                cacheDoArquivo.salvarParcial(arquivoCache, documento, traducoes, cacheCompleto,
-                                    proveniencia);
+                                // de a execução parar, e a próxima recomeça dali. Se guardar falhar,
+                                // a falha segue suprimida: quem sobe é o servidor fora do ar.
+                                try {
+                                    cacheDoArquivo.salvarParcial(arquivoCache, documento, traducoes, cacheCompleto,
+                                        proveniencia);
+                                } catch (RuntimeException falhaAoGuardar) {
+                                    e.addSuppressed(falhaAoGuardar);
+                                    log.error("As traducoes ja obtidas de {} nao puderam ser guardadas no cache: {}",
+                                        nome, falhaAoGuardar.getMessage());
+                                }
                                 throw e;
                             }
                             if (traduzido == null && Thread.currentThread().isInterrupted()) {
@@ -823,12 +837,29 @@ public class TraduzirKaraokeUseCase {
         }
     }
 
-    /** Guarda o parcial no cache e monta o sinal de interrupção do arquivo. */
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda no cache o que o LLM já traduziu neste arquivo e monta o sinal
+     * de interrupção — o "Parar" do operador não pode custar o trabalho feito nem virar outro erro.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o sinal de interrupção é SEMPRE devolvido, mesmo que guardar
+     * falhe; a mensagem diz a verdade sobre onde as traduções ficaram.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: falha ao guardar não lança — vai para a mensagem do sinal
+     * (com o caminho do conteúdo guardado ao lado do cache, quando houve) e para o log ERROR.
+     */
     private InterrompidoNoArquivo interrompido(String nome, Path arquivoCache, DocumentoLegenda documento,
             Map<String, String> traducoes, Map<String, String> cacheExistente, ProvenienciaCache proveniencia) {
-        cacheDoArquivo.salvarParcial(arquivoCache, documento, traducoes, cacheExistente, proveniencia);
+        String destino;
+        try {
+            cacheDoArquivo.salvarParcial(arquivoCache, documento, traducoes, cacheExistente, proveniencia);
+            destino = "ficaram no cache";
+        } catch (RuntimeException falhaAoGuardar) {
+            log.error("As traducoes ja obtidas de {} nao puderam ser guardadas no cache: {}",
+                nome, falhaAoGuardar.getMessage());
+            destino = "NÃO puderam ser gravadas no cache (" + falhaAoGuardar.getMessage() + ")";
+        }
         return new InterrompidoNoArquivo("Execução cancelada durante " + nome + "; o arquivo NÃO foi gravado "
-            + "(sairia meio em inglês) e as " + traducoes.size() + " tradução(ões) já obtidas ficaram no cache.");
+            + "(sairia meio em inglês) e as " + traducoes.size() + " tradução(ões) já obtidas " + destino + ".");
     }
 
     /**

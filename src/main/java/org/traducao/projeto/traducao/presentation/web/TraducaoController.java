@@ -19,6 +19,7 @@ import org.traducao.projeto.traducao.infrastructure.config.TradutorProperties;
 import org.traducao.projeto.lore.domain.ProvedorContexto;
 import org.traducao.projeto.lore.domain.SnapshotContexto;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
+import org.traducao.projeto.traducao.presentation.MensagemTraducaoParcial;
 import org.traducao.projeto.traducao.presentation.ui.PastasExecucao;
 
 import java.nio.file.Files;
@@ -106,6 +107,17 @@ public class TraducaoController {
 
     /**
      * 3. TRADUÇÃO LOCAL
+     *
+     * <p>PROPÓSITO DE NEGÓCIO: recebe o pedido de tradução de uma pasta de legendas, valida a
+     * entrada e o contexto e põe o lote na fila única, que traduz os arquivos um por um.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: contexto congelado uma vez por lote; parada pedida pelo operador
+     * sai como cancelamento, não como falha; a linha de um episódio que parou só diz "N linha(s)
+     * salvas no cache" quando a gravação do progresso deu certo ({@link MensagemTraducaoParcial}).
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada em branco ou contexto inválido devolve HTTP 400;
+     * falha por arquivo é contada, registrada na telemetria e mostrada no console, sem derrubar a
+     * fila.
      */
     @PostMapping("/traduzir")
     public ResponseEntity<RespostaPadrao> traduzir(@RequestBody OperacaoRequest req) {
@@ -296,7 +308,9 @@ public class TraducaoController {
                         registrarTelemetriaFalhaTraducao(arquivo, loreNome, org.traducao.projeto.traducao.domain.StatusArquivoTraducao.BLOQUEADO, ex.getMessage());
                         System.out.println("[BLOQUEADO] " + arquivo.getFileName() + ": " + ex.getMessage());
                     } catch (org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException ex) {
-                        int salvas = ex.getDicionarioParcial() != null ? ex.getDicionarioParcial().size() : 0;
+                        // "N linha(s) salvas" só quando a gravação do progresso deu certo; com ela
+                        // falhando, a exceção vem marcada e o texto diz que nada foi gravado.
+                        String linhas = MensagemTraducaoParcial.noPainel(ex);
                         // PARADA PEDIDA NÃO É FALHA. O episódio converte a interrupção cooperativa
                         // em TraducaoParcialException para salvar o progresso, e o flag de
                         // interrupção continua ligado — é ele que separa "o operador parou" de "o
@@ -312,7 +326,7 @@ public class TraducaoController {
                         if (ex.interrompidaPeloUsuario() || Thread.currentThread().isInterrupted()) {
                             parado = true;
                             System.out.println("[PARADO] " + arquivo.getFileName() + " interrompido pelo usuário ("
-                                + salvas + " linha(s) salvas no cache para retomar); "
+                                + linhas + "); "
                                 + (arquivos.size() - i - 1) + " arquivo(s) seguinte(s) não processado(s).");
                             break;
                         }
@@ -321,7 +335,7 @@ public class TraducaoController {
                         // cache para retomar depois. Não pode contar como "ok" no lote.
                         resultados.add(org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo.falha(arquivo.getFileName().toString(), loreNome));
                         registrarTelemetriaFalhaTraducao(arquivo, loreNome, org.traducao.projeto.traducao.domain.StatusArquivoTraducao.FALHOU, ex.getMessage());
-                        System.out.println("[FALHA] " + arquivo.getFileName() + " abortado sem gerar saída (" + salvas + " linha(s) salvas no cache para retomar).");
+                        System.out.println("[FALHA] " + arquivo.getFileName() + " abortado sem gerar saída (" + linhas + ").");
                     } catch (InterruptedException ie) {
                         // Cancelamento cooperativo (botão Parar / shutdown): não conta como falha
                         // do arquivo e encerra o lote — os restantes não são reprocessados.

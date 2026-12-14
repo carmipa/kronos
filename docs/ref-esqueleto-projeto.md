@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **516** |
-| classes em `src/test` | **502** |
+| classes em `src/main` | **518** |
+| classes em `src/test` | **505** |
 
 ---
 
@@ -36,12 +36,12 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (78)<br/>traducaoCorrige (17)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (79)<br/>traducaoCorrige (17)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (55)<br/>revisaoLore (23)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (33)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
-    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (5)<br/>legenda (15)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (17)"]:::peer
+    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (6)<br/>legenda (15)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (17)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (36)"]:::base
     G0 --> PEERS
     G1 --> PEERS
@@ -217,7 +217,7 @@ auditorConteudoLegendas/
 
 ### Tradução
 
-#### `traducao` — 78 classes
+#### `traducao` — 79 classes
 
 ```text
 traducao/
@@ -312,6 +312,7 @@ traducao/
     │   ├── LogStreamResource.java
     │   ├── PipelineController.java
     │   └── TraducaoController.java
+    ├── MensagemTraducaoParcial.java
     └── TradutorCLI.java
 ```
 
@@ -753,7 +754,7 @@ vitrine/
 Superfície pública **congelada por tipo exato**: cada peer tem o próprio
 `Fronteira<Peer>ArchTest`, e um tipo novo cruzando a fronteira reprova o build.
 
-#### `cachetraducao` — 5 classes
+#### `cachetraducao` — 6 classes
 
 ```text
 cachetraducao/
@@ -763,7 +764,8 @@ cachetraducao/
 │   └── ProvenienciaCache.java
 └── infrastructure/
     ├── CacheManutencaoService.java
-    └── CacheTraducaoService.java
+    ├── CacheTraducaoService.java
+    └── GravacaoSeguraCache.java
 ```
 
 #### `legenda` — 15 classes
@@ -936,7 +938,7 @@ core/
 
 ---
 
-## Testes — 502 classes
+## Testes — 505 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1058,7 +1060,7 @@ auditoria/
 └── OndeOAchatamentoValeriaIT.java
 ```
 
-#### `cachetraducao` — 7 classes
+#### `cachetraducao` — 8 classes
 
 ```text
 cachetraducao/
@@ -1071,6 +1073,7 @@ cachetraducao/
     ├── CacheManutencaoServiceTest.java
     ├── CacheTraducaoServiceTest.java
     ├── CompatibilidadeCacheJsonLegadoTest.java
+    ├── GravacaoSeguraCacheTest.java
     └── ManutencaoCacheEscopoPorObraTest.java
 ```
 
@@ -1081,7 +1084,7 @@ config/
 └── ModoExecucaoDispatcherTest.java
 ```
 
-#### `core` — 33 classes
+#### `core` — 34 classes
 
 ```text
 core/
@@ -1124,6 +1127,7 @@ core/
 │   ├── TextoSemTagsTest.java
 │   └── TokenDeControleLlmTest.java
 ├── util/
+│   ├── ArquivoAtomicoUtilTest.java
 │   ├── DrenagemTimeoutNaoViraSaidaVaziaTest.java
 │   └── ProcessoExternoUtilTest.java
 └── vitrine/
@@ -1649,12 +1653,13 @@ traducaoCorrige/
     └── ResultadoManutencaoCacheTest.java
 ```
 
-#### `traducaoKaraoke` — 34 classes
+#### `traducaoKaraoke` — 35 classes
 
 ```text
 traducaoKaraoke/
 ├── application/
 │   ├── AcervoKaraokeCapturado.java
+│   ├── CacheDoArquivoBackupTest.java
 │   ├── CacheDoArquivoIsolamentoTest.java
 │   ├── ClassificadorLetraKaraokeServiceTest.java
 │   ├── CorretorNaoAlcancaRomajiDoKaraokeTest.java

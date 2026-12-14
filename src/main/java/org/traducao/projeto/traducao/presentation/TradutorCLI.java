@@ -126,6 +126,8 @@ public class TradutorCLI {
      * aborta os demais. Desde a E8b, o ramo crítico captura
      * {@code TradutorException | AlucinacaoDetectadaException} — a alucinação passou
      * ao peer {@code qualidadeTraducao} e o multi-catch preserva o mesmo tratamento.
+     * Episódio que parou com o progresso NÃO gravado no cache sai dizendo isso
+     * ({@link MensagemTraducaoParcial}), nunca "Salvas: N".
      *
      * @throws Exception em falha não recuperável do fluxo de tradução
      */
@@ -199,11 +201,17 @@ public class TradutorCLI {
                         + resultado.falasPendentes() + " pendente(s))");
                 }
             } catch (TraducaoParcialException e) {
-                int salvas = e.getDicionarioParcial() != null ? e.getDicionarioParcial().size() : 0;
-                log.warn("Processamento parcial em {}: {} traduções salvas. {}", arquivo.getFileName(), salvas, e.getMessage());
-                uiLogger.log("[ PARCIAL ] " + arquivo.getFileName() + " (Salvas: " + salvas + " antes de abortar)");
+                // As linhas obtidas só são "salvas" se a gravação do progresso deu certo: quando ela
+                // falha, a exceção vem marcada e todos os textos dizem que nada foi gravado.
+                log.warn("Processamento parcial em {}: {}. {}", arquivo.getFileName(),
+                    e.falhaAoGuardarNoCache() ? MensagemTraducaoParcial.naLinhaDeComando(e)
+                        : MensagemTraducaoParcial.linhasObtidas(e) + " traduções salvas",
+                    e.getMessage());
+                uiLogger.log("[ PARCIAL ] " + arquivo.getFileName() + " ("
+                    + MensagemTraducaoParcial.naLinhaDeComando(e) + ")");
                 falha++;
-                arquivosComFalha.add(arquivo.getFileName().toString() + " (parcial: " + salvas + " salvas)");
+                arquivosComFalha.add(arquivo.getFileName().toString() + " ("
+                    + MensagemTraducaoParcial.noResumoDaLinhaDeComando(e) + ")");
             } catch (TradutorException | AlucinacaoDetectadaException e) {
                 // AlucinacaoDetectadaException migrou para o peer qualidadeTraducao na E8b e
                 // deixou de ser TradutorException; o multi-catch preserva exatamente o

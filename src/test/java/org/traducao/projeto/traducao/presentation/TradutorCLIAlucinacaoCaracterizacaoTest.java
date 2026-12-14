@@ -7,6 +7,7 @@ import org.traducao.projeto.lore.domain.SnapshotContexto;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
 import org.traducao.projeto.traducao.application.ProcessarArquivoUseCase;
 import org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo;
+import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
 import org.traducao.projeto.llm.domain.StatusLlm;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
 import org.traducao.projeto.llm.domain.LlmPort;
@@ -17,12 +18,14 @@ import org.traducao.projeto.traducao.presentation.ui.PastasExecucao;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
  * PROPÓSITO DE NEGÓCIO: caracteriza o tratamento que o {@link TradutorCLI} dá a uma
@@ -101,6 +104,63 @@ class TradutorCLIAlucinacaoCaracterizacaoTest {
             int avisos = nome.contains("parcial") ? 1 : 0;
             return ResultadoTraducaoArquivo.concluido(arquivoEntrada, nome, "lore", 3, 0, 3 - avisos, avisos);
         }
+    }
+
+    /**
+     * Para no meio de cada arquivo com duas linhas obtidas; no arquivo com "naogravou" no nome, a
+     * gravação do progresso falhou (exceção marcada com o motivo "disco cheio").
+     */
+    private static final class ProcessarArquivoQueParaNoMeio extends ProcessarArquivoUseCase {
+        ProcessarArquivoQueParaNoMeio() {
+            super(null, null, null, null, null, null, null, null, null, null,
+                  null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                  null, null, null, null, null, null);
+        }
+        @Override
+        public ResultadoTraducaoArquivo processar(
+            Path arquivoEntrada, boolean permitirRetraducao, SnapshotContexto contextoDoJob) {
+            TraducaoParcialException parada = new TraducaoParcialException("O servidor LLM caiu no meio.",
+                Map.of("Hello there", "Olá", "How are you", "Como vai"), null);
+            if (arquivoEntrada.getFileName().toString().contains("naogravou")) {
+                parada.marcarFalhaAoGuardarNoCache("disco cheio");
+            }
+            throw parada;
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: na linha de comando, o arquivo que parou no meio dizia "Salvas: N antes
+     * de abortar" mesmo quando a gravação do progresso falhou — e a lista final repetia "N salvas".
+     *
+     * <p>INVARIANTES DO DOMÍNIO: exceção marcada ⇒ a linha {@code [ PARCIAL ]} diz que as linhas
+     * obtidas NÃO foram gravadas, com o motivo, e a lista final diz "obtidas, NÃO gravadas"; no
+     * mesmo lote, o arquivo sem a marca (o controle) mantém os textos de sempre.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: "Salvas" para o arquivo não gravado, ou texto trocado no
+     * arquivo gravado, reprova.
+     */
+    @Test
+    @DisplayName("PARCIAL com o cache nao gravado nao diz que as linhas foram salvas")
+    void parcialComCacheNaoGravadoNaoDizSalvas(@TempDir Path entrada) throws Exception {
+        Files.writeString(entrada.resolve("ep1-naogravou.ass"), "conteudo");
+        Files.writeString(entrada.resolve("ep2.ass"), "conteudo");
+
+        UiLoggerCaptor uiLogger = new UiLoggerCaptor();
+        TradutorProperties props = new TradutorProperties(
+            entrada.toString(), entrada.toString(), entrada.toString(), 20, List.of(), "en", "pt-BR");
+        new TradutorCLI(new ProcessarArquivoQueParaNoMeio(), uiLogger, props, new PastasExecucao(),
+            new LlmDisponivel(), new GerenciadorContexto(List.of())).executar();
+
+        assertTrue(uiLogger.linhas.contains(
+                "[ PARCIAL ] ep1-naogravou.ass (as 2 linha(s) obtidas NÃO foram gravadas no cache (disco cheio))"),
+            "a linha do arquivo nao gravado: " + uiLogger.linhas);
+        assertTrue(uiLogger.linhas.contains("[ PARCIAL ] ep2.ass (Salvas: 2 antes de abortar)"),
+            "CONTROLE: o arquivo gravado mantem o texto de sempre: " + uiLogger.linhas);
+        String resumo = uiLogger.linhas.stream().filter(l -> l.startsWith("[ WARN ] Arquivos com falha"))
+            .findFirst().orElse("");
+        assertTrue(resumo.contains("ep1-naogravou.ass (parcial: 2 obtidas, NÃO gravadas no cache)"), resumo);
+        assertTrue(resumo.contains("ep2.ass (parcial: 2 salvas)"), resumo);
+        assertFalse(resumo.contains("ep1-naogravou.ass (parcial: 2 salvas)"), resumo);
     }
 
     /**

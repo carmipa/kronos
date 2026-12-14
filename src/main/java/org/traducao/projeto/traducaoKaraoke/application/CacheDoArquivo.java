@@ -39,7 +39,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
- * Dry-run nao le nem escreve cache. Mapa vazio de traducoes nao grava arquivo. Nunca lanca.
+ * Dry-run nao le nem escreve cache. Mapa vazio de traducoes nao grava arquivo. A leitura nunca
+ * lanca (cache ilegivel e preservado e vira mapa vazio). A gravacao deixa a versao anterior em
+ * backup antes de trocar o arquivo e propaga a {@code ArquivoLegendaException} do servico de
+ * cache quando o backup, a troca ou a releitura falham — o arquivo ativo fica como estava.
  */
 @ApplicationScoped
 public class CacheDoArquivo {
@@ -81,6 +84,21 @@ public class CacheDoArquivo {
         String base = nome.replaceFirst("(?i)\\.(ass|ssa)$", "");
         String dirCache = diretorioCache.filter(s -> !s.isBlank()).orElse("cache");
         return DiretorioBaseKronos.resolver(dirCache, SUBPASTA, base + ".cache.json");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: conferência prévia, antes de o modelo traduzir as letras de um
+     * arquivo cujo cache já existe — a gravação do fim vai guardar antes a versão anterior, e com
+     * a pasta de backups inutilizável ela falharia depois de todo o trabalho, a cada reexecução.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: delega ao serviço dono do cache; cache inexistente não exige
+     * nada; não lê nem grava o cache.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta de backups que não aceita arquivos propaga a
+     * {@code ArquivoLegendaException} do serviço, com a pasta e o motivo, e o arquivo para ali.
+     */
+    public void conferirPastaDeBackups(Path arquivoCache) {
+        cacheService.conferirPastaDeBackups(arquivoCache);
     }
 
     public Map<String, String> carregar(
@@ -160,12 +178,32 @@ public class CacheDoArquivo {
     }
 
     /**
-     * Persiste TODAS as traduções aplicadas (novas e reaproveitadas) no cache
-     * do arquivo, preservando o fluxo de correção manual: o usuário edita o
-     * JSON e a reexecução respeita a edição.
+     * PROPÓSITO DE NEGÓCIO: persiste TODAS as traduções aplicadas (novas e reaproveitadas) no
+     * cache do arquivo, preservando o fluxo de correção manual: o operador edita o JSON e a
+     * reexecução respeita a edição.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: grava-se só o que foi aplicado, uma entrada por original; a versão
+     * anterior do arquivo vai para backup antes da troca e conteúdo idêntico não regrava.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem traduções, não toca no arquivo; falha no backup, na
+     * troca ou na releitura propaga a {@code ArquivoLegendaException} do serviço de cache.
      */
     public void salvar(Path arquivoCache, DocumentoLegenda documento, Map<String, String> traducoes,
                              ProvenienciaCache proveniencia) {
+        gravar(arquivoCache, documento, traducoes, proveniencia, "karaoke");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a gravação comum à execução completa e à interrompida, com o motivo
+     * que vai para o nome do backup e para o manifesto.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: uma entrada por original, na ordem dos eventos; idiomas do
+     * {@code application.yml}, com {@code en}/{@code pt-br} quando ausentes ou em branco.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mapa vazio não grava; erro de gravação propaga.
+     */
+    private void gravar(Path arquivoCache, DocumentoLegenda documento, Map<String, String> traducoes,
+                        ProvenienciaCache proveniencia, String motivo) {
         if (traducoes.isEmpty()) {
             return;
         }
@@ -179,7 +217,7 @@ public class CacheDoArquivo {
                     idiomaTraduzido.filter(s -> !s.isBlank()).orElse("pt-br")));
             }
         }
-        cacheService.salvar(arquivoCache, proveniencia, new ArrayList<>(porOriginal.values()));
+        cacheService.salvar(arquivoCache, proveniencia, new ArrayList<>(porOriginal.values()), motivo, null);
     }
 
     /**
@@ -189,7 +227,8 @@ public class CacheDoArquivo {
      * a tradução do resto do episódio.
      *
      * <p>INVARIANTES DO DOMÍNIO: a tradução desta execução vence a do cache para o mesmo original;
-     * nada que estava no cache é perdido.
+     * nada que estava no cache é perdido; a versão anterior vai para backup com o motivo
+     * {@code karaoke-parcial}, para a parada no meio ser distinguível no manifesto.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem nada a guardar, não toca no arquivo; erro de gravação
      * propaga como na gravação normal.
@@ -198,6 +237,6 @@ public class CacheDoArquivo {
                               Map<String, String> cacheExistente, ProvenienciaCache proveniencia) {
         Map<String, String> unido = new LinkedHashMap<>(cacheExistente);
         unido.putAll(traducoes);
-        salvar(arquivoCache, documento, unido, proveniencia);
+        gravar(arquivoCache, documento, unido, proveniencia, "karaoke-parcial");
     }
 }

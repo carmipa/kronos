@@ -411,12 +411,19 @@ public class ProcessarArquivoUseCase {
      * <p>INVARIANTES DO DOMÍNIO: toda leitura de lore desta execução vem do parâmetro
      * {@code contexto} — prompt do LLM, proveniência do cache, mapa de terminologia e nome
      * da lore na telemetria. Nenhuma consulta ao contexto global acontece daqui para baixo.
+     * As duas gravações do cache (fim do episódio e parada no meio) deixam a versão anterior em
+     * backup antes da troca; a cópia do início de uma retradução serve de backup a ambas. Com o
+     * cache já existente, a pasta de backups é conferida antes de qualquer chamada ao modelo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: mantém o contrato de erro do fluxo original —
      * entrada aparentemente já traduzida sem confirmação lança
      * {@link EntradaJaTraduzidaException}; cancelamento no meio propaga
-     * {@link TraducaoParcialException} com o progresso persistido; falha de I/O vira
-     * {@link ArquivoLegendaException}.
+     * {@link TraducaoParcialException} com o progresso persistido — se guardar o progresso
+     * falhar, a falha segue suprimida nessa mesma exceção, para o sinal de parada nunca virar
+     * outro erro, e a exceção sai marcada ({@link TraducaoParcialException#falhaAoGuardarNoCache})
+     * para nenhuma tela dizer que as linhas ficaram salvas; falha de I/O vira
+     * {@link ArquivoLegendaException} — inclusive a pasta de backups que não aceita arquivos com o
+     * cache já existente, que para o episódio antes de o modelo trabalhar.
      */
     private ResultadoTraducaoArquivo traduzirArquivo(
         Path arquivoEntrada, boolean permitirRetraducao, long inicioMs, SnapshotContexto contexto
@@ -426,12 +433,16 @@ public class ProcessarArquivoUseCase {
         DocumentoLegenda documento = ehSrt ? leitorSrt.ler(arquivoEntrada) : leitor.ler(arquivoEntrada);
 
         Path arquivoCache = resolvedorCache.resolverArquivoCache(arquivoEntrada, contexto.id());
+        // Cache que já existe só se regrava guardando antes a versão anterior: com a pasta de
+        // backups inutilizável, a gravação do fim falharia DEPOIS de todo o trabalho do modelo, e
+        // cada reexecução refaria o episódio para falhar de novo. A conferência é agora.
+        cacheService.conferirPastaDeBackups(arquivoCache);
         ProvenienciaCache proveniencia = resolvedorCache.provenienciaDe(contexto);
-        boolean cacheAnteriorJaPreservado = false;
-        if (permitirRetraducao && Files.exists(arquivoCache)) {
-            politicaBackup.arquivarCacheAntesDaRetraducao(arquivoCache);
-            cacheAnteriorJaPreservado = true;
-        }
+        // A cópia do início da retradução segue até a gravação do cache: com os mesmos bytes, ela
+        // é o backup daquela gravação e a geração não vai duas vezes para backups/traducao-cache.
+        final Path copiaDaRetraducao = permitirRetraducao && Files.exists(arquivoCache)
+            ? politicaBackup.arquivarCacheAntesDaRetraducao(arquivoCache)
+            : null;
         // Prompt do snapshot congelado no início do arquivo: se o contexto global mudar
         // (troca de lore) enquanto este episódio traduz, o prompt já capturado continua
         // valendo até o fim — a mesma origem carimbada na proveniência acima.
@@ -648,11 +659,19 @@ public class ProcessarArquivoUseCase {
                     }
                 }
                 if (!entradasCacheParcial.isEmpty()) {
-                    // Sem backup duplicado: a retradução já preservou esta mesma geração
-                    // ANTES de começar (o arquivo ativo permanece intacto até aqui).
-                    politicaBackup.salvarCacheDaExecucao(
-                        arquivoCache, proveniencia, entradasCacheParcial,
-                        permitirRetraducao && !cacheAnteriorJaPreservado);
+                    // Sem backup duplicado: a cópia do início da retradução, com os mesmos bytes,
+                    // é o backup desta gravação. A falha ao guardar NÃO pode trocar o sinal de
+                    // parada: ela segue suprimida na exceção original, que é a que sobe — marcada,
+                    // para nenhuma tela contar como salvas as linhas que ficaram só na memória.
+                    try {
+                        politicaBackup.salvarCacheDaExecucao(
+                            arquivoCache, proveniencia, entradasCacheParcial, "traducao-parcial", copiaDaRetraducao);
+                    } catch (RuntimeException falhaAoGuardar) {
+                        e.addSuppressed(falhaAoGuardar);
+                        e.marcarFalhaAoGuardarNoCache(falhaAoGuardar.getMessage());
+                        log.error("As traducoes parciais de {} nao puderam ser guardadas no cache: {}",
+                            arquivoEntrada.getFileName(), falhaAoGuardar.getMessage());
+                    }
                 }
             }
             throw e;
@@ -1197,11 +1216,11 @@ public class ProcessarArquivoUseCase {
             : entradasCache.stream()
                 .filter(e -> !desfecho.traduzidasPorSegundaOpiniao().contains(e.original()))
                 .toList();
-        // Substituição atômica da geração: só AQUI o cache ativo deixa de ser o anterior.
-        // preservarAnterior fica falso quando a retradução já copiou esta mesma geração no
-        // início — do contrário o mesmo arquivo iria duas vezes para backups/traducao-cache.
+        // Substituição atômica da geração: só AQUI o cache ativo deixa de ser o anterior, e só
+        // depois de a versão anterior estar em backup. A cópia do início da retradução, com os
+        // mesmos bytes, é esse backup — a mesma geração não é copiada duas vezes.
         politicaBackup.salvarCacheDaExecucao(arquivoCache, proveniencia, entradasParaCache,
-            permitirRetraducao && !cacheAnteriorJaPreservado);
+            "traducao-fim", copiaDaRetraducao);
 
         // Registro do que o cache gerou nesta publicação: é a BASE da mesclagem de três vias da
         // próxima reexecução. Mora ao lado do cache da obra, fora da pasta de saída — nada ali pode

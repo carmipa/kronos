@@ -1,0 +1,91 @@
+package org.traducao.projeto.traducao.presentation;
+
+import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
+
+/**
+ * PROPÓSITO DE NEGÓCIO: monta, num lugar só, o trecho das mensagens ao operador que diz o que
+ * aconteceu com as linhas já traduzidas de um episódio que parou no meio — no painel
+ * ({@code [PARADO]} e {@code [FALHA]}) e na linha de comando ({@code [ PARCIAL ]} e o resumo do
+ * lote). Existe para a tela nunca contar como "salvas no cache" linhas que ficaram só na memória
+ * porque a gravação do progresso falhou.
+ *
+ * <p>INVARIANTES DO DOMÍNIO: o número é o de linhas obtidas antes da parada (o dicionário
+ * parcial; ausente conta zero); com a exceção marcada por
+ * {@link TraducaoParcialException#falhaAoGuardarNoCache()}, todo texto diz que as linhas NÃO
+ * foram gravadas, com o motivo quando ele cabe; sem a marca, os textos são os de sempre.
+ *
+ * <p>COMPORTAMENTO EM CASO DE FALHA: não lança para exceção válida; exceção nula lança
+ * {@link NullPointerException} (erro de programação de quem chama).
+ */
+public final class MensagemTraducaoParcial {
+
+    private MensagemTraducaoParcial() {
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o trecho do painel, entre parênteses nas linhas {@code [PARADO]} e
+     * {@code [FALHA]}.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: sem a marca, "N linha(s) salvas no cache para retomar"; com a
+     * marca, "as N linha(s) obtidas NÃO foram gravadas no cache (motivo)".
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: exceção nula lança {@link NullPointerException}.
+     */
+    public static String noPainel(TraducaoParcialException parada) {
+        return parada.falhaAoGuardarNoCache()
+            ? naoGravadas(parada)
+            : linhasObtidas(parada) + " linha(s) salvas no cache para retomar";
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o trecho da linha {@code [ PARCIAL ]} da linha de comando.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: sem a marca, "Salvas: N antes de abortar"; com a marca, o mesmo
+     * texto do painel.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: exceção nula lança {@link NullPointerException}.
+     */
+    public static String naLinhaDeComando(TraducaoParcialException parada) {
+        return parada.falhaAoGuardarNoCache()
+            ? naoGravadas(parada)
+            : "Salvas: " + linhasObtidas(parada) + " antes de abortar";
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o trecho do arquivo na lista final de arquivos com falha da linha de
+     * comando.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: sem a marca, "parcial: N salvas"; com a marca,
+     * "parcial: N obtidas, NÃO gravadas no cache" (o motivo já saiu na linha do arquivo).
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: exceção nula lança {@link NullPointerException}.
+     */
+    public static String noResumoDaLinhaDeComando(TraducaoParcialException parada) {
+        return parada.falhaAoGuardarNoCache()
+            ? "parcial: " + linhasObtidas(parada) + " obtidas, NÃO gravadas no cache"
+            : "parcial: " + linhasObtidas(parada) + " salvas";
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quantas linhas o episódio já tinha traduzido quando parou.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: tamanho do dicionário parcial; ausente conta zero.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: exceção nula lança {@link NullPointerException}.
+     */
+    public static int linhasObtidas(TraducaoParcialException parada) {
+        return parada.getDicionarioParcial() == null ? 0 : parada.getDicionarioParcial().size();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o texto único da gravação que falhou.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: cita o número de linhas obtidas e o motivo registrado na marca.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança para exceção marcada.
+     */
+    private static String naoGravadas(TraducaoParcialException parada) {
+        return "as " + linhasObtidas(parada) + " linha(s) obtidas NÃO foram gravadas no cache ("
+            + parada.motivoFalhaAoGuardarNoCache() + ")";
+    }
+}

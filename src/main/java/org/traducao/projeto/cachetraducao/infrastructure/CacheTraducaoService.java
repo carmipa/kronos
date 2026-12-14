@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import org.traducao.projeto.core.util.ArquivoAtomicoUtil;
 import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.cachetraducao.domain.CacheDocumento;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
@@ -33,12 +32,16 @@ import java.util.Map;
  * — a geração anterior é COPIADA para um arquivo datado ao lado e o episódio é retraduzido
  * com o lore atual, mas o cache ativo permanece no lugar até a nova geração ser gravada.
  * O caminho ativo nunca fica vazio durante uma tradução: a escrita é atômica (temporário +
- * {@code ArquivoAtomicoUtil}) e é o único momento em que o conteúdo ativo troca. A leitura
- * aceita tanto o documento versionado quanto a lista JSON histórica.
+ * {@code ArquivoAtomicoUtil}) e é o único momento em que o conteúdo ativo troca. Toda gravação
+ * passa por {@link GravacaoSeguraCache}: conteúdo idêntico não regrava; conteúdo diferente deixa
+ * antes a versão anterior em {@code backups/traducao-cache/<obra>/<arquivo>.versoes/}, é relido
+ * depois da troca e entra no manifesto; a cópia que antecede uma retradução passa pela mesma porta. A leitura aceita tanto o documento versionado quanto a lista JSON
+ * histórica.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: um JSON ilegível é preservado (renomeado
- * {@code .corrompido_<ts>.json}) em vez de ignorado/sobrescrito; falha de gravação
- * propaga {@link ArquivoLegendaException} sem deixar o destino truncado.
+ * {@code .corrompido_<ts>.json}) em vez de ignorado/sobrescrito; falha de gravação — inclusive
+ * do backup que a antecede ou da releitura que a confere — propaga
+ * {@link ArquivoLegendaException} sem deixar o destino truncado.
  */
 @Component
 public class CacheTraducaoService {
@@ -47,6 +50,7 @@ public class CacheTraducaoService {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
 
     private final ObjectMapper objectMapper;
+    private final GravacaoSeguraCache gravacao;
 
     /**
      * PROPÓSITO DE NEGÓCIO: marca {@link ProvenienciaCache} para que campos nulos NÃO sejam
@@ -67,9 +71,19 @@ public class CacheTraducaoService {
     abstract static class ProvenienciaSemCamposNulos {
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: monta o serviço com o mapper de leitura e escrita do cache e a porta
+     * de gravação segura que todas as gravações usam.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: construtor ÚNICO — a injeção depende disso; o mapper recebido é
+     * copiado, nunca alterado, e ganha o mixin que omite campos nulos da proveniência.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mapper nulo lança {@link NullPointerException}.
+     */
     public CacheTraducaoService(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper.copy()
             .addMixIn(ProvenienciaCache.class, ProvenienciaSemCamposNulos.class);
+        this.gravacao = GravacaoSeguraCache.padrao(this.objectMapper);
     }
 
     /**
@@ -224,30 +238,98 @@ public class CacheTraducaoService {
         return ResultadoCarga.vazio();
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: grava o cache versionado de um arquivo de legenda sem dizer qual
+     * operação grava — o manifesto registra o motivo genérico.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: as mesmas de
+     * {@link #salvar(Path, ProvenienciaCache, List, String, Path)}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link ArquivoLegendaException}.
+     */
     public void salvar(Path arquivoCache, ProvenienciaCache proveniencia, List<EntradaCache> entradas) {
+        salvar(arquivoCache, proveniencia, entradas, GravacaoSeguraCache.MOTIVO_PADRAO, null);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: grava o cache versionado de um arquivo de legenda — horas de GPU e as
+     * revisões feitas à mão — deixando a versão anterior restaurável e a gravação registrada com o
+     * motivo de quem gravou (fim da tradução, parada no meio, karaokê).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: conteúdo idêntico ao do disco não regrava nem copia; conteúdo
+     * diferente faz backup antes da troca atômica, salvo quando {@code copiaJaFeita} já tem
+     * exatamente os bytes atuais; a releitura confere o que ficou no disco; o JSON é o mesmo de
+     * sempre (documento versionado com impressão indentada).
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link ArquivoLegendaException} — falha no backup
+     * deixa o arquivo ativo intacto; divergência na releitura devolve o conteúdo anterior ao
+     * caminho ativo antes de lançar.
+     *
+     * @param motivo operação que grava, usada no nome do backup e no manifesto
+     * @param copiaJaFeita cópia do estado atual que quem chama já fez, ou {@code null}
+     */
+    public void salvar(Path arquivoCache, ProvenienciaCache proveniencia, List<EntradaCache> entradas,
+            String motivo, Path copiaJaFeita) {
         try {
-            Path pasta = arquivoCache.toAbsolutePath().getParent();
-            if (pasta != null) {
-                Files.createDirectories(pasta);
+            byte[] bytes = objectMapper.writerWithDefaultPrettyPrinter()
+                .writeValueAsBytes(new CacheDocumento(proveniencia, entradas));
+            if (gravacao.gravar(arquivoCache, bytes, motivo, copiaJaFeita).gravou()) {
+                log.info("Cache de traducao salvo em {} ({} entradas, contexto {}, modelo {})",
+                    arquivoCache, entradas.size(),
+                    proveniencia != null ? proveniencia.contextoId() : "?",
+                    proveniencia != null ? proveniencia.modeloLlm() : "?");
             }
-            // Mesmo padrão do EscritorLegendaAss: escreve num temporário e só
-            // substitui o destino com move atômico. Uma queda no meio da
-            // escrita não pode corromper o cache — ele guarda horas de
-            // tradução via LLM.
-            CacheDocumento documento = new CacheDocumento(proveniencia, entradas);
-            Path temp = Files.createTempFile(pasta, arquivoCache.getFileName().toString(), ".tmp");
-            try {
-                objectMapper.writerWithDefaultPrettyPrinter().writeValue(temp.toFile(), documento);
-                ArquivoAtomicoUtil.substituirAtomico(temp, arquivoCache);
-            } finally {
-                Files.deleteIfExists(temp);
-            }
-            log.info("Cache de traducao salvo em {} ({} entradas, contexto {}, modelo {})",
-                arquivoCache, entradas.size(),
-                proveniencia != null ? proveniencia.contextoId() : "?",
-                proveniencia != null ? proveniencia.modeloLlm() : "?");
         } catch (IOException e) {
-            throw new ArquivoLegendaException("Falha ao salvar cache de traducao: " + arquivoCache, e);
+            throw new ArquivoLegendaException("Falha ao salvar cache de traducao: " + arquivoCache
+                + " — " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda uma cópia do cache antes de uma retradução liberada, que ignora
+     * a geração anterior em memória — se a nova sair pior, a anterior continua restaurável.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o cache ativo NUNCA sai do lugar nem muda (é a rede de segurança
+     * até a nova geração ser gravada); a cópia vai para
+     * {@code backups/traducao-cache/<obra>/<arquivo>.versoes/<UTC>_antes-de-retraducao.bak}, é
+     * conferida e entra no manifesto como {@code copia}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link ArquivoLegendaException} sem tocar no cache
+     * ativo; cache inexistente devolve {@code null}.
+     *
+     * @return a cópia criada, ou {@code null} quando não há cache
+     */
+    public Path preservarAntesDaRetraducao(Path arquivoCache) {
+        try {
+            return gravacao.preservarCopia(arquivoCache, "retraducao");
+        } catch (IOException e) {
+            throw new ArquivoLegendaException("Falha ao copiar o cache antes da retradução: " + arquivoCache
+                + " — " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: conferência prévia que a Tradução Local e o karaokê fazem antes de o
+     * modelo trabalhar num episódio cujo cache já existe. Toda gravação que muda esse cache precisa
+     * guardar antes a versão anterior; com a pasta de backups inutilizável (arquivo no lugar da
+     * pasta, sem permissão, disco cheio), a gravação do fim falharia DEPOIS de todo o trabalho do
+     * modelo — e cada reexecução repetiria a conta. Aqui o episódio falha na hora, antes da GPU.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: cache inexistente não exige conferência (a primeira gravação não
+     * faz backup); com cache existente, a raiz de backups tem de aceitar a criação e a remoção de
+     * um arquivo. Não altera o cache nem o manifesto.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link ArquivoLegendaException} com a pasta que
+     * recusou, o motivo e o que fazer; quem chama trata como falha do episódio.
+     */
+    public void conferirPastaDeBackups(Path arquivoCache) {
+        try {
+            gravacao.conferirRaizDeBackups(arquivoCache);
+        } catch (IOException e) {
+            throw new ArquivoLegendaException("O cache " + arquivoCache + " já existe e toda gravação nele "
+                + "precisa antes guardar a versão anterior, mas " + e.getMessage() + ". O episódio parou antes "
+                + "de usar o modelo, para o trabalho não se perder no fim; libere a pasta (arquivo no lugar "
+                + "dela, permissão, espaço em disco) e rode de novo.", e);
         }
     }
 
@@ -284,22 +366,25 @@ public class CacheTraducaoService {
         }
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: grava o cache no formato histórico de lista pura, para quem ainda não
+     * versiona o arquivo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: passa pela mesma porta de gravação segura do formato versionado
+     * — idêntico não regrava, diferente deixa backup, a releitura confere e o manifesto registra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link ArquivoLegendaException} sem deixar o destino
+     * truncado.
+     */
     public void salvar(Path arquivoCache, List<EntradaCache> entradas) {
         try {
-            Path pasta = arquivoCache.toAbsolutePath().getParent();
-            if (pasta != null) {
-                Files.createDirectories(pasta);
+            byte[] bytes = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(entradas);
+            if (gravacao.gravar(arquivoCache, bytes, "gravacao-legado", null).gravou()) {
+                log.info("Cache de traducao salvo em {} ({} entradas)", arquivoCache, entradas.size());
             }
-            Path temp = Files.createTempFile(pasta, arquivoCache.getFileName().toString(), ".tmp");
-            try {
-                objectMapper.writerWithDefaultPrettyPrinter().writeValue(temp.toFile(), entradas);
-                ArquivoAtomicoUtil.substituirAtomico(temp, arquivoCache);
-            } finally {
-                Files.deleteIfExists(temp);
-            }
-            log.info("Cache de traducao salvo em {} ({} entradas)", arquivoCache, entradas.size());
         } catch (IOException e) {
-            throw new ArquivoLegendaException("Falha ao salvar cache de traducao: " + arquivoCache, e);
+            throw new ArquivoLegendaException("Falha ao salvar cache de traducao: " + arquivoCache
+                + " — " + e.getMessage(), e);
         }
     }
 

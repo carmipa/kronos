@@ -31,8 +31,9 @@ import java.util.List;
  *   <li>O arquivamento de cache para retradução NUNCA remove o cache do caminho ativo:
  *       apenas copia. Retirar o arquivo antes de a nova geração existir abriria uma
  *       janela de perda total do episódio se a execução fosse interrompida.</li>
- *   <li>A gravação do cache com {@code preservarAnterior} exige backup bem-sucedido antes
- *       de persistir a nova geração.</li>
+ *   <li>O cache passa sempre pela porta de gravação do serviço de cache: toda gravação que
+ *       muda o conteúdo deixa antes a versão anterior em backup, com ou sem retradução, e a
+ *       cópia do início da retradução é feita pela mesma porta.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
@@ -69,26 +70,32 @@ public class PoliticaBackupTraducao {
      * PROPÓSITO DE NEGÓCIO: inicia uma retradução integral do episódio preservando o
      * cache anterior — o operador liberou explicitamente refazer a obra do zero.
      *
-     * <p>INVARIANTES DO DOMÍNIO: uma cópia fiel passa a existir no backup exclusivo
-     * {@code backups/traducao-cache} ANTES de a tradução começar, e o cache ativo NÃO é
-     * removido — a geração anterior deixa de valer apenas em memória, para o episódio
-     * sobreviver a uma interrupção no meio da retradução. Caches de outras obras nunca são
-     * tocados.
+     * <p>INVARIANTES DO DOMÍNIO: uma cópia fiel e conferida passa a existir em
+     * {@code backups/traducao-cache/<obra>/<arquivo>.versoes/} ANTES de a tradução começar, e o
+     * cache ativo NÃO é removido nem alterado — a geração anterior deixa de valer apenas em
+     * memória, para o episódio sobreviver a uma interrupção no meio da retradução. Caches de
+     * outras obras nunca são tocados.
+     *
+     * <p>Devolve o caminho da cópia para a gravação do fim do episódio aproveitá-la como backup —
+     * com os mesmos bytes, não se faz uma segunda cópia da mesma geração.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: falha ao copiar vira {@link ArquivoLegendaException}
      * e aborta o processamento, sem fingir que a geração anterior foi preservada.
+     *
+     * <p>HISTÓRICO: até 2026-07-22 o arquivamento apagava o cache logo após copiá-lo, deixando o
+     * caminho ativo vazio durante toda a tradução seguinte. Uma interrupção nessa janela perdia
+     * o episódio inteiro — foi o caso do S00E02 do 08th MS Team.
+     *
+     * @return a cópia criada, ou {@code null} quando o cache não existe
      */
-    public void arquivarCacheAntesDaRetraducao(Path arquivoCache) {
-        Path raizBackup = DiretorioBaseKronos.resolver("backups", "traducao-cache").toAbsolutePath().normalize();
-        try {
-            Path backupCache = arquivarCacheParaRetraducao(arquivoCache, raizBackup);
+    public Path arquivarCacheAntesDaRetraducao(Path arquivoCache) {
+        Path backupCache = cacheService.preservarAntesDaRetraducao(arquivoCache);
+        if (backupCache != null) {
             log.warn("Retradução liberada: cache anterior preservado em {} e ignorado nesta execução "
                 + "(o arquivo ativo permanece até a nova geração ser gravada).", backupCache);
             uiLogger.log("[ CACHE REINICIADO ] Geração anterior preservada em: " + backupCache);
-        } catch (IOException e) {
-            throw new ArquivoLegendaException(
-                "Falha ao preservar e reiniciar o cache antes da retradução: " + arquivoCache, e);
         }
+        return backupCache;
     }
 
     /**
@@ -119,31 +126,27 @@ public class PoliticaBackupTraducao {
      * PROPÓSITO DE NEGÓCIO: promove a nova geração validada do cache da obra selecionada
      * sem perder a versão que sustentava a legenda anterior.
      *
-     * <p>INVARIANTES DO DOMÍNIO: a liberação explícita exige backup do cache existente
-     * antes da substituição; sem liberação permanece a gravação atômica normal; caches de
-     * outros episódios ou obras não são acessados.
+     * <p>INVARIANTES DO DOMÍNIO: toda gravação que muda o conteúdo deixa a versão anterior
+     * restaurável — com ou sem retradução —, porque o serviço de cache faz o backup antes da
+     * troca; conteúdo idêntico não regrava. A cópia do início da retradução é entregue ao
+     * serviço e, com os mesmos bytes, dispensa outra cópia da mesma geração. Caches de outros
+     * episódios ou obras não são acessados.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: falha no backup ou na gravação lança
-     * {@link ArquivoLegendaException}; o destino anterior permanece recuperável e a
-     * legenda final não prossegue como se o cache tivesse sido atualizado.
+     * {@link ArquivoLegendaException}; o destino anterior permanece recuperável, os bytes novos
+     * ficam guardados ao lado do cache (o caminho vai na mensagem) e a legenda final não prossegue
+     * como se o cache tivesse sido atualizado.
+     *
+     * @param motivo operação que grava, registrada no nome do backup e no manifesto
+     * @param copiaDaRetraducao cópia feita no início da retradução, ou {@code null}
      */
     public void salvarCacheDaExecucao(
             Path arquivoCache,
             ProvenienciaCache proveniencia,
             List<EntradaCache> entradas,
-            boolean preservarAnterior) {
-        if (preservarAnterior && Files.exists(arquivoCache)) {
-            Path raizBackup = DiretorioBaseKronos.resolver("backups", "traducao-cache").toAbsolutePath().normalize();
-            try {
-                Path backup = copiarParaBackupExclusivo(arquivoCache, raizBackup);
-                log.info("Backup do cache anterior criado em {}", backup);
-                uiLogger.log("[ BACKUP CACHE ] Geração anterior preservada em: " + backup);
-            } catch (IOException e) {
-                throw new ArquivoLegendaException(
-                    "Falha ao criar backup obrigatório antes de atualizar o cache: " + arquivoCache, e);
-            }
-        }
-        cacheService.salvar(arquivoCache, proveniencia, entradas);
+            String motivo,
+            Path copiaDaRetraducao) {
+        cacheService.salvar(arquivoCache, proveniencia, entradas, motivo, copiaDaRetraducao);
     }
 
     /**
@@ -161,26 +164,5 @@ public class PoliticaBackupTraducao {
         Path pastaBackup = Files.createTempDirectory(raizBackup, "sobrescrita_");
         Path backup = pastaBackup.resolve(arquivoFinal.getFileName()).normalize();
         return Files.copy(arquivoFinal, backup, StandardCopyOption.COPY_ATTRIBUTES);
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: preserva o cache atual numa cópia datada antes de uma retradução
-     * integral, sem heurística sobre se o cache antigo ainda é confiável.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: COPIA e NUNCA remove o cache do caminho ativo. A retradução
-     * ignora a geração anterior por decisão EM MEMÓRIA (o chamador não carrega o mapa), não
-     * por o arquivo sumir do disco; o caminho ativo só muda quando a nova geração é gravada
-     * atomicamente ao fim do episódio. Opera exclusivamente sobre o arquivo informado.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: propaga {@link IOException}; sem a cópia fiel, o
-     * chamador aborta e nenhuma retradução começa. O cache ativo permanece intacto em
-     * qualquer desfecho.
-     *
-     * <p>HISTÓRICO: até 2026-07-22 este método apagava o cache logo após copiá-lo, deixando o
-     * caminho ativo vazio durante toda a tradução seguinte. Uma interrupção nessa janela
-     * perdia o episódio inteiro — foi o caso do S00E02 do 08th MS Team.
-     */
-    public static Path arquivarCacheParaRetraducao(Path arquivoCache, Path raizBackup) throws IOException {
-        return copiarParaBackupExclusivo(arquivoCache, raizBackup);
     }
 }

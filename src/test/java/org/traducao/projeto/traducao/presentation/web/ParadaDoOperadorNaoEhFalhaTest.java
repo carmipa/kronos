@@ -23,6 +23,8 @@ import org.traducao.projeto.traducao.infrastructure.AvisoSonoroSistema;
 import org.traducao.projeto.traducao.infrastructure.config.TradutorProperties;
 import org.traducao.projeto.traducao.presentation.ui.PastasExecucao;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,6 +36,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -115,17 +118,24 @@ class ParadaDoOperadorNaoEhFalhaTest {
 
     /**
      * Caso de uso que só sabe abortar como o real aborta: salva o parcial e lança
-     * {@link TraducaoParcialException}. Com {@code interromper}, liga antes o flag de interrupção,
-     * exatamente como a fila faz quando o operador aperta "Sair".
+     * {@link TraducaoParcialException}. Com {@code interromper}, marca a parada pedida pelo
+     * operador, como o caso de uso real faz quando a fila sinaliza o "Sair"; com
+     * {@code naoGravouPorque}, marca que a gravação do progresso falhou, com esse motivo.
      */
     private static final class CasoDeUsoQueAborta extends ProcessarArquivoUseCase {
         private final boolean interromper;
+        private final String naoGravouPorque;
 
         CasoDeUsoQueAborta(boolean interromper) {
+            this(interromper, null);
+        }
+
+        CasoDeUsoQueAborta(boolean interromper, String naoGravouPorque) {
             super(null, null, null, null, null, null, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null,
                 null, null, null);
             this.interromper = interromper;
+            this.naoGravouPorque = naoGravouPorque;
         }
 
         @Override
@@ -136,11 +146,39 @@ class ParadaDoOperadorNaoEhFalhaTest {
             // dublê ligava o flag, o teste passava, e o conserto falhava na aplicação.
             TraducaoParcialException ex = new TraducaoParcialException("Tradução interrompida pelo usuário.",
                 Map.of("Hello there", "Olá"), null);
+            if (naoGravouPorque != null) {
+                ex.marcarFalhaAoGuardarNoCache(naoGravouPorque);
+            }
             throw interromper ? ex.marcarInterrompidaPeloUsuario() : ex;
         }
     }
 
     private String rodar(Path raiz, boolean interromper, TelemetriaEspia telemetria) throws Exception {
+        return rodar(raiz, new CasoDeUsoQueAborta(interromper), telemetria);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: roda o lote com o caso de uso indicado e devolve o que o operador leu
+     * no console do painel.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o {@code System.out} original volta sempre; o texto é lido depois
+     * do evento de fim do lote.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: reprova se o fim não chegar em 10 s.
+     */
+    private String consoleDe(Path raiz, CasoDeUsoQueAborta casoDeUso) throws Exception {
+        PrintStream original = System.out;
+        ByteArrayOutputStream saida = new ByteArrayOutputStream();
+        try (PrintStream captura = new PrintStream(saida, true, StandardCharsets.UTF_8)) {
+            System.setOut(captura);
+            rodar(raiz, casoDeUso, new TelemetriaEspia());
+        } finally {
+            System.setOut(original);
+        }
+        return saida.toString(StandardCharsets.UTF_8);
+    }
+
+    private String rodar(Path raiz, CasoDeUsoQueAborta casoDeUso, TelemetriaEspia telemetria) throws Exception {
         Path entrada = Files.createDirectories(raiz.resolve("Obra").resolve("legendas_originais"));
         Files.writeString(entrada.resolve("ep01.ass"), "[Events]\n", StandardCharsets.UTF_8);
         Files.writeString(entrada.resolve("ep02.ass"), "[Events]\n", StandardCharsets.UTF_8);
@@ -149,7 +187,7 @@ class ParadaDoOperadorNaoEhFalhaTest {
         LogStreamEspiao espiao = new LogStreamEspiao();
         TraducaoController controller = new TraducaoController(
             new PipelineWebSupport(new FilaExecucaoPipeline(), espiao),
-            new CasoDeUsoQueAborta(interromper),
+            casoDeUso,
             new LlmNoAr(),
             new GerenciadorContexto(List.of(new ContextoTeste())),
             new PastasExecucao(),
@@ -231,5 +269,52 @@ class ParadaDoOperadorNaoEhFalhaTest {
             "o LLM caindo no meio NAO e parada do operador: continua FALHOU");
         assertEquals(List.of("FALHOU", "FALHOU"), telemetria.statusRegistrados,
             "cada arquivo abortado sem interrupcao continua registrado como FALHOU");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: com a gravação do progresso falhando, o painel dizia "N linha(s)
+     * salvas no cache para retomar" — e a retomada refazia tudo, porque nada tinha sido salvo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: exceção marcada ⇒ as linhas {@code [PARADO]} (parada do
+     * operador) e {@code [FALHA]} (queda) dizem que as linhas obtidas NÃO foram gravadas, com o
+     * motivo; a parada continua saindo CANCELADO. O controle é
+     * {@link #semFalhaAoGuardarOPainelContinuaDizendoSalvas}: sem a marca, o texto de sempre.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: "salvas" com a gravação falha ou parada virando falha
+     * reprova.
+     */
+    @Test
+    void falhaAoGuardarNoCacheNaoViraLinhasSalvasNoPainel(@TempDir Path raiz) throws Exception {
+        String parado = consoleDe(raiz.resolve("parado"), new CasoDeUsoQueAborta(true, "disco cheio"));
+        String falha = consoleDe(raiz.resolve("falha"), new CasoDeUsoQueAborta(false, "disco cheio"));
+
+        assertTrue(parado.contains("[PARADO] ep01.ass interrompido pelo usuário "
+                + "(as 1 linha(s) obtidas NÃO foram gravadas no cache (disco cheio)); "), parado);
+        assertTrue(falha.contains("[FALHA] ep01.ass abortado sem gerar saída "
+                + "(as 1 linha(s) obtidas NÃO foram gravadas no cache (disco cheio))."), falha);
+        assertFalse(parado.contains("salvas no cache para retomar"), parado);
+        assertFalse(falha.contains("salvas no cache para retomar"), falha);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o controle do teste anterior — com o progresso gravado, o painel
+     * continua dizendo quantas linhas ficaram salvas para retomar.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: sem a marca, {@code [PARADO]} e {@code [FALHA]} trazem
+     * "1 linha(s) salvas no cache para retomar" e nada sobre linhas não gravadas.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto trocado sem a marca reprova.
+     */
+    @Test
+    void semFalhaAoGuardarOPainelContinuaDizendoSalvas(@TempDir Path raiz) throws Exception {
+        String parado = consoleDe(raiz.resolve("parado"), new CasoDeUsoQueAborta(true));
+        String falha = consoleDe(raiz.resolve("falha"), new CasoDeUsoQueAborta(false));
+
+        assertTrue(parado.contains("[PARADO] ep01.ass interrompido pelo usuário "
+                + "(1 linha(s) salvas no cache para retomar); "), parado);
+        assertTrue(falha.contains("[FALHA] ep01.ass abortado sem gerar saída "
+                + "(1 linha(s) salvas no cache para retomar)."), falha);
+        assertFalse(parado.contains("NÃO foram gravadas"), parado);
+        assertFalse(falha.contains("NÃO foram gravadas"), falha);
     }
 }

@@ -118,7 +118,8 @@ public class LimparCacheUseCase {
      * comprometer as demais traduções acumuladas.
      *
      * <p>INVARIANTES DO DOMÍNIO: salva uma única vez por arquivo; backup precede
-     * a troca atômica; decisões relevantes entram no dataset.
+     * a troca atômica; decisões relevantes entram no dataset; a mensagem só cita cópia de
+     * segurança que existe no disco.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: contabiliza e audita o arquivo, sem
      * propagar dano ou substituir o original.
@@ -162,7 +163,8 @@ public class LimparCacheUseCase {
                 Path backup = cacheService.salvarAtomico(doc, sessao);
                 c.arquivosAlterados++;
                 out(AnsiCores.GREEN + "[OK] " + arquivo.getFileName() + ": " + alteradas
-                    + " entrada(s) invalidadas; backup em " + backup + AnsiCores.RESET);
+                    + " entrada(s) invalidadas; " + CacheManutencaoService.descreverBackup(backup)
+                    + AnsiCores.RESET);
             }
         } catch (Exception e) {
             c.falhas++;
