@@ -22,6 +22,7 @@ import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -508,6 +509,42 @@ class TradutorLotesServiceTest {
         assertEquals("Você está me ouvindo, Bell?", r.get(fala));
         assertEquals("{\\pos(10,20)}Corra, Bell!", r.get(comPosicao),
             "a tag com barra volta no lugar");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o espaçador invisível do fansub ({@code \N{\fscx60\alpha&HFF&}...{\r}})
+     * não chega ao modelo, e a fala sai traduzida em vez de voltar em inglês — 31 de 40 assim na
+     * DanMachi S03 (13/12/2026).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a quebra {@code \N} continua na saída; o par transparente
+     * não vira marcador nem texto para o modelo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: marcador do espaçador visto pelo modelo, fala em
+     * inglês ou quebra perdida, reprova.
+     */
+    @Test
+    @DisplayName("Espaçador invisível \\alpha&HFF&...\\r: não vai ao LLM e a fala sai traduzida")
+    void espacadorInvisivelNaoVaiAoLlm() throws Exception {
+        FakeEpisodio ep = new FakeEpisodio();
+        ep.tradutor = l -> l.linhasOriginais().stream()
+            .map(t -> t.replace("When we got separated, we worried", "Quando nos separamos, ficamos")
+                .replace("about what might happen.", "com o que podia acontecer.")).toList();
+        TradutorLotesService s = servico(props(20), ep, new FakeUiLogger(), new FakeProtecao(),
+            new FakeTelemetria());
+
+        String fala = "When we got separated, we worried \\N{\\fscx60\\alpha&HFF&}...{\\r}about what might happen.";
+        Map<String, String> r = s.traduzirPendentes(
+            pendentes(fala), Set.of(), "ep.ass", new ArrayList<>(), null);
+
+        List<String> recebidas = ep.lotesRecebidos.stream()
+            .flatMap(lote -> lote.linhasOriginais().stream()).toList();
+        assertTrue(recebidas.stream().noneMatch(t -> t.contains("alpha") || t.contains("[[TAG1]]")),
+            "o espaçador não vira marcador nem texto para o modelo: " + recebidas);
+        String saida = r.get(fala);
+        assertNotNull(saida, "a fala não pode ficar pendente");
+        assertTrue(saida.startsWith("Quando nos separamos, ficamos"), "traduzida: " + saida);
+        assertTrue(saida.contains("\\N") && !saida.contains("alpha"),
+            "a quebra fica e o espaçador sai: " + saida);
     }
 
     /**

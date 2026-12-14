@@ -116,6 +116,63 @@ class MascaradorTagsTest {
             "{\\i1}I can't believe Bell{-kun}.", "{\\i1}Não acredito no Bell."));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: o espaçador invisível do fansub — reticências transparentes depois
+     * da quebra, {@code \N{\fscx60\alpha&HFF&}...{\r}}, só para recuar a segunda linha — sai
+     * antes do modelo. Na DanMachi S03 (13/12/2026), 31 das 40 falas com ele ficaram em inglês.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só sai o par transparente seguido de {@code {\r}} cujo miolo é
+     * pontuação ou espaço, e só em fala sem outra tag de override (o {@code \r} desfaria a
+     * formatação dela). Texto transparente com LETRAS (efeito de digitação
+     * {@code M{\alpha&HFF&}iach}) fica intacto.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: tirar texto, tirar espaçador de fala formatada ou
+     * deixar o par, reprova; {@code null} entra e sai.
+     */
+    @Test
+    void removerEspacadorInvisivelTiraSoOParTransparenteDePontuacao() {
+        assertEquals("When we got separated, we worried \\Nabout what might happen, but...",
+            mascarador.removerEspacadorInvisivel(
+                "When we got separated, we worried \\N{\\fscx60\\alpha&HFF&}...{\\r}about what might happen, but..."));
+        assertEquals("I do have my \\Nduties here—",
+            mascarador.removerEspacadorInvisivel("I do have my \\N{\\fscx90\\alpha&HFF&}—{\\r}duties here—"));
+        assertEquals("M{\\alpha&HFF&}iach Maf-",
+            mascarador.removerEspacadorInvisivel("M{\\alpha&HFF&}iach Maf-"),
+            "efeito de digitação: o miolo tem letras e não fecha com \\r");
+        assertEquals("{\\alpha&HFF&}secret{\\r} text",
+            mascarador.removerEspacadorInvisivel("{\\alpha&HFF&}secret{\\r} text"),
+            "texto transparente com letras não é espaçador");
+        assertEquals("{\\i1}Wait \\N{\\fscx60\\alpha&HFF&}...{\\r}now",
+            mascarador.removerEspacadorInvisivel("{\\i1}Wait \\N{\\fscx60\\alpha&HFF&}...{\\r}now"),
+            "com outra tag o \\r desfaria o itálico: fica como está");
+        assertNull(mascarador.removerEspacadorInvisivel(null));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tradução sem o espaçador invisível passa no portão de estrutura;
+     * sem isto a fala volta em inglês.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: aceitar o original inteiro OU o original sem o par; nunca a
+     * metade — manter o {@code \alpha&HFF&} sem o {@code {\r}} deixaria o resto da fala
+     * invisível. A quebra {@code \N} continua obrigatória.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aceitar meio par ou quebra perdida reprova.
+     */
+    @Test
+    void espacadorInvisivelPodeSairMasNuncaPelaMetade() {
+        String original = "When we got separated, we worried \\N{\\fscx60\\alpha&HFF&}...{\\r}about it...";
+        assertTrue(mascarador.preservaEstruturaOriginal(original,
+            "Quando nos separamos, ficamos \\Npreocupados..."));
+        assertTrue(mascarador.preservaEstruturaOriginal(original,
+            "Quando nos separamos, ficamos \\N{\\fscx60\\alpha&HFF&}...{\\r}preocupados..."));
+        assertFalse(mascarador.preservaEstruturaOriginal(original,
+            "Quando nos separamos, ficamos \\N{\\fscx60\\alpha&HFF&}...preocupados..."),
+            "sem o \\r o resto da fala some da tela");
+        assertFalse(mascarador.preservaEstruturaOriginal(original,
+            "Quando nos separamos, ficamos preocupados..."),
+            "a quebra continua sendo estrutura");
+    }
+
     @Test
     void rejeitaCacheQueCriaOuReordenaEstrutura() {
         String original = "{\\i1}Wait!{\\i0}";

@@ -355,9 +355,12 @@ public class TradutorLotesService {
             // [[TAGn]] no meio da frase o modelo o perdia ou movia e a fala voltava em ingles --
             // 291 de 403 falas assim na DanMachi S01 (13/12/2026). O portao de estrutura aceita
             // a ausencia (MascaradorTags.preservaEstruturaOriginal); musica continua de fora.
+            // O espacador invisivel ("\N{\fscx60\alpha&HFF&}...{\r}", recuo da 2a linha) sai
+            // pela mesma razao: 31 de 40 falas assim ficaram em ingles na S03.
             String textoParaMascarar = textosDeduplicaveis.contains(original)
                 ? original
-                : mascarador.removerComentarios(removedorItalico.remover(original));
+                : mascarador.removerEspacadorInvisivel(
+                    mascarador.removerComentarios(removedorItalico.remover(original)));
             textoParaMascarar = simplificadorItalico.simplificar(textoParaMascarar);
             boolean quebraIsolavel = textosComQuebraIsolavel == null
                 ? !textosDeduplicaveis.contains(original)

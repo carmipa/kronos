@@ -42,6 +42,14 @@ public class MascaradorTags {
      * de override começa por barra, e é isso que separa os dois lados da fronteira.
      */
     private static final Pattern PADRAO_COMENTARIO = Pattern.compile("\\{[^{}\\\\]*}");
+    /**
+     * Espaçador invisível do fansub: bloco transparente ({@code \alpha&HFF&}) com miolo só de
+     * pontuação ou espaço, fechado por {@code {\r}} — recua a segunda linha e não desenha nada
+     * ({@code \N{\fscx60\alpha&HFF&}...{\r}}). Miolo com letra não casa: é texto escondido.
+     */
+    private static final Pattern PADRAO_ESPACADOR_INVISIVEL = Pattern.compile(
+        "\\{[^{}]*\\\\alpha&H?FF&[^{}]*}[\\s.\\u2026\\u2013\\u2014-]*\\{\\\\r}", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PADRAO_OVERRIDE = Pattern.compile("\\{[^{}]*\\\\[^{}]*}");
     private static final Pattern PADRAO_MODO_DESENHO = Pattern.compile(
         "\\{[^}]*\\\\p[1-9]\\d*[^}]*}", Pattern.CASE_INSENSITIVE);
     /** Índice impossível para um marcador legítimo (0..n-1); sinaliza marcador corrompido. */
@@ -73,7 +81,9 @@ public class MascaradorTags {
      * quebras devem ser idênticos; somente o texto visível pode mudar durante a tradução.
      * Exceção única, o comentário do fansub (bloco sem barra, invisível no ASS): o do
      * original pode ser mantido ou largado; o que a tradução INVENTA reprova, porque
-     * esconderia texto na tela.
+     * esconderia texto na tela. Segunda exceção, o espaçador invisível
+     * ({@link #removerEspacadorInvisivel}): vale o original inteiro OU o original sem o par,
+     * nunca a metade — {@code \alpha&HFF&} sem o {@code {\r}} apagaria o resto da fala.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: devolve {@code false} para argumentos
      * nulos ou qualquer divergência estrutural, fazendo o chamador invalidar e
@@ -83,6 +93,14 @@ public class MascaradorTags {
         if (original == null || traduzido == null) {
             return false;
         }
+        if (estruturaConfere(original, traduzido)) {
+            return true;
+        }
+        String semEspacador = removerEspacadorInvisivel(original);
+        return !semEspacador.equals(original) && estruturaConfere(semEspacador, traduzido);
+    }
+
+    private boolean estruturaConfere(String original, String traduzido) {
         List<String> tagsOriginal = mascarar(original).tags();
         // Comentário do ORIGINAL (bloco sem barra) é invisível: a tradução pode mantê-lo ou
         // largá-lo — o caminho de tradução o tira antes do modelo (removerComentarios). Cada
@@ -127,6 +145,34 @@ public class MascaradorTags {
             return texto;
         }
         return PADRAO_COMENTARIO.matcher(texto).replaceAll("");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: tira da fala o espaçador invisível do fansub antes de ela ir ao
+     * modelo. O Sokudo recua a segunda linha com reticências transparentes,
+     * {@code \N{\fscx60\alpha&HFF&}...{\r}}; mascarado no meio da frase, o modelo perdia os
+     * marcadores e a fala voltava em inglês — 31 de 40 assim na DanMachi S03 (13/12/2026).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: sai só o par transparente cujo miolo é pontuação ou espaço,
+     * fechado por {@code {\r}}; e só em fala SEM outra tag de override, porque o {@code \r}
+     * também desfaria a formatação dela. Texto transparente com letras (efeito de digitação)
+     * fica. O que se perde é só o recuo da segunda linha; o texto visível não muda.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: {@code null} entra, {@code null} sai; fala fora do
+     * critério volta idêntica. Nunca lança.
+     *
+     * @param texto a fala como está na legenda (sem comentários ou com eles)
+     * @return a fala sem o espaçador, ou a própria fala quando ele não se aplica
+     */
+    public String removerEspacadorInvisivel(String texto) {
+        if (texto == null || texto.indexOf('{') < 0) {
+            return texto;
+        }
+        String sem = PADRAO_ESPACADOR_INVISIVEL.matcher(texto).replaceAll("");
+        if (sem.equals(texto) || PADRAO_OVERRIDE.matcher(sem).find()) {
+            return texto;
+        }
+        return sem;
     }
 
     private static boolean isComentario(String tag) {

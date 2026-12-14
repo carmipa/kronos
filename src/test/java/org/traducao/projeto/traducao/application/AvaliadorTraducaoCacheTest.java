@@ -151,6 +151,10 @@ class AvaliadorTraducaoCacheTest {
         // Comentário do fansub (bloco sem barra) é invisível: a tradução sem ele passa no portão
         // final. Antes, 291 falas da DanMachi S01 caíam para o inglês aqui (13/12/2026).
         assertNull(avaliador.motivoFalhaFinal("Thank you so much, Eina{-san}!", "Muito obrigado, Eina!"));
+        // Espaçador invisível (recuo da 2ª linha) também pode sair: 31 de 40 na S03 caíam aqui.
+        assertNull(avaliador.motivoFalhaFinal(
+            "When we got separated, we worried \\N{\\fscx60\\alpha&HFF&}...{\\r}about it.",
+            "Quando nos separamos, ficamos \\Npreocupados com isso."));
     }
 
     /**
