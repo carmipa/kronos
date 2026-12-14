@@ -148,6 +148,9 @@ class AvaliadorTraducaoCacheTest {
     @Test
     void traducaoValidaRetornaNullComoMotivo() {
         assertNull(avaliador.motivoFalhaFinal("Hello", "Olá"));
+        // Comentário do fansub (bloco sem barra) é invisível: a tradução sem ele passa no portão
+        // final. Antes, 291 falas da DanMachi S01 caíam para o inglês aqui (13/12/2026).
+        assertNull(avaliador.motivoFalhaFinal("Thank you so much, Eina{-san}!", "Muito obrigado, Eina!"));
     }
 
     /**

@@ -5,7 +5,9 @@ import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaExceptio
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -57,6 +59,61 @@ class MascaradorTagsTest {
             original, "Um mobile suit...\\NCorra!"));
         assertFalse(mascarador.preservaEstruturaOriginal(
             original, "{\\fad(0,900)}Um mobile suit...\\NCorra!"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o comentário do fansub ({@code Bell{-kun}}) é invisível na tela e
+     * sai da fala que vai ao modelo; a tag de verdade fica.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: comentário é o bloco SEM barra invertida. O sinal é o mesmo
+     * dos dois lados da fronteira (um par de chaves); o que separa é a barra (A1).
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: tag com barra apagada, ou comentário que sobra,
+     * reprova; {@code null} entra e sai.
+     */
+    @Test
+    void removerComentariosTiraSoOBlocoSemBarra() {
+        assertEquals("Are you even listening, Bell?",
+            mascarador.removerComentarios("Are you even listening, Bell{-kun}?"));
+        assertEquals("Bell, can I tell you later tonight?",
+            mascarador.removerComentarios("Bell{-kun}, can I tell you later tonight{, no papers}?"));
+        assertEquals("{\\i1}for accepting something",
+            mascarador.removerComentarios("{\\i1}for accepting{expecting?} something"),
+            "a tag de itálico tem barra e fica; só o comentário sai");
+        assertEquals("{\\pos(10,20)}Run!", mascarador.removerComentarios("{\\pos(10,20)}Run!{}"),
+            "chave vazia também é bloco sem efeito");
+        assertEquals("{\\i1 nota}Wait", mascarador.removerComentarios("{\\i1 nota}Wait"),
+            "bloco com barra é override, mesmo com texto solto dentro");
+        assertEquals("Run!\\NNow!", mascarador.removerComentarios("Run!\\NNow!"));
+        assertNull(mascarador.removerComentarios(null));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tradução que larga o comentário do original é aceita — sem isto
+     * a fala inteira volta em inglês. Medido na DanMachi S01 (13/12/2026): das 403 falas de
+     * diálogo com comentário, 291 ficaram em inglês.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o comentário do ORIGINAL pode ficar ou sair; comentário
+     * INVENTADO na tradução reprova (esconderia texto na tela); tag com barra perdida
+     * continua reprovando, com o mesmo sinal de chaves ao lado.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aceitar a invenção ou a tag perdida reprova.
+     */
+    @Test
+    void comentarioDoOriginalPodeSairMasNaoPodeSerInventado() {
+        assertTrue(mascarador.preservaEstruturaOriginal(
+            "Are you even listening, Bell{-kun}?", "Você está me ouvindo, Bell?"));
+        assertTrue(mascarador.preservaEstruturaOriginal(
+            "Are you even listening, Bell{-kun}?", "Você está me ouvindo, Bell{-kun}?"),
+            "manter o comentário do original continua aceito (cache antigo)");
+        assertFalse(mascarador.preservaEstruturaOriginal(
+            "Thank you, Eina{-san}!", "Obrigado, {Eina}!"),
+            "comentário inventado esconde o nome na tela");
+        assertFalse(mascarador.preservaEstruturaOriginal(
+            "{\\i1}I can't believe Bell{-kun}.", "Não acredito no Bell."),
+            "a tag de itálico tem barra: perdê-la continua reprovando");
+        assertTrue(mascarador.preservaEstruturaOriginal(
+            "{\\i1}I can't believe Bell{-kun}.", "{\\i1}Não acredito no Bell."));
     }
 
     @Test

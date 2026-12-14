@@ -350,9 +350,14 @@ public class TradutorLotesService {
             // MUSICA FICA DE FORA: as camadas deduplicaveis sao karaoke/musica, que esta sessao
             // tem ordem de nao tocar. Medido em 22/08/2026 no acervo: das 201.765 linhas
             // musicais, 18 tem italico -- risco proximo de zero, e mesmo assim vetado.
+            // COMENTARIO DO FANSUB SAI ANTES DO MODELO, PELO MESMO MOTIVO DO ITALICO: bloco sem
+            // barra ("Bell{-kun}", "tonight{, no papers}?") nao se desenha, mas mascarado como
+            // [[TAGn]] no meio da frase o modelo o perdia ou movia e a fala voltava em ingles --
+            // 291 de 403 falas assim na DanMachi S01 (13/12/2026). O portao de estrutura aceita
+            // a ausencia (MascaradorTags.preservaEstruturaOriginal); musica continua de fora.
             String textoParaMascarar = textosDeduplicaveis.contains(original)
                 ? original
-                : removedorItalico.remover(original);
+                : mascarador.removerComentarios(removedorItalico.remover(original));
             textoParaMascarar = simplificadorItalico.simplificar(textoParaMascarar);
             boolean quebraIsolavel = textosComQuebraIsolavel == null
                 ? !textosDeduplicaveis.contains(original)

@@ -472,6 +472,45 @@ class TradutorLotesServiceTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: o comentário do fansub ({@code Bell{-kun}}) não vai ao modelo.
+     * Como {@code [[TAGn]]} no meio da frase, o modelo o perdia ou movia e a fala inteira
+     * voltava em inglês: 291 de 403 falas assim na DanMachi S01 (13/12/2026).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o modelo recebe a frase sem o comentário e sem marcador; a
+     * tag com barra na borda continua separada e volta no lugar.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: comentário ou marcador visto pelo modelo, ou fala
+     * mantida em inglês, reprova.
+     */
+    @Test
+    @DisplayName("Comentário do fansub {-kun}: não vai ao LLM e a fala sai traduzida")
+    void comentarioSemBarraNaoVaiAoLlm() throws Exception {
+        FakeEpisodio ep = new FakeEpisodio();
+        ep.tradutor = l -> l.linhasOriginais().stream()
+            .map(t -> t.replace("Are you even listening, Bell?", "Você está me ouvindo, Bell?")
+                .replace("Run, Bell!", "Corra, Bell!")).toList();
+        TradutorLotesService s = servico(props(20), ep, new FakeUiLogger(), new FakeProtecao(),
+            new FakeTelemetria());
+
+        String fala = "Are you even listening, Bell{-kun}?";
+        String comPosicao = "{\\pos(10,20)}Run, Bell{-kun}!";
+        Map<String, String> r = s.traduzirPendentes(
+            pendentes(fala, comPosicao), Set.of(), "ep.ass", new ArrayList<>(), null);
+
+        List<String> recebidas = ep.lotesRecebidos.stream()
+            .flatMap(lote -> lote.linhasOriginais().stream()).toList();
+        assertTrue(recebidas.contains("Are you even listening, Bell?"),
+            "o LLM recebe a frase sem o comentário e sem [[TAGn]]: " + recebidas);
+        assertTrue(recebidas.stream().anyMatch(t -> t.endsWith("Run, Bell!")),
+            "a fala com tag de borda chega sem o comentário: " + recebidas);
+        assertTrue(recebidas.stream().noneMatch(t -> t.contains("kun") || t.contains("[[TAG1]]")),
+            "o comentário não vira marcador nem texto para o modelo: " + recebidas);
+        assertEquals("Você está me ouvindo, Bell?", r.get(fala));
+        assertEquals("{\\pos(10,20)}Corra, Bell!", r.get(comPosicao),
+            "a tag com barra volta no lugar");
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: congela a INVERSÃO de prioridade decidida pelo Paulo em
      * 2026-07-31 — quando as únicas tags perdidas são itálico, publicar a tradução sem
      * ênfase é melhor que publicar o original em inglês com ênfase.

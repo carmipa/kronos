@@ -21,7 +21,10 @@ import java.util.regex.Pattern;
  *
  * <p>INVARIANTES DO DOMÍNIO: quantidade, conteúdo e ordem das tags do original são
  * preservados na desmascaração; cada tag vira exatamente um marcador {@code [[TAGn]]}
- * sequencial; a classe é sem estado (stateless), só JDK + Spring.
+ * sequencial; a classe é sem estado (stateless), só JDK + Spring. Comentário do fansub
+ * (bloco sem barra, {@code Bell{-kun}}) não é estrutura: sai antes do modelo
+ * ({@link #removerComentarios}) e o portão aceita a ausência dele — cicatriz da DanMachi
+ * S01, 291 de 403 falas com comentário caindo para o inglês (13/12/2026).
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: se o texto retornado pelo LLM perdeu, duplicou
  * ou inventou marcadores, {@link #desmascarar(String, List)} lança
@@ -33,6 +36,12 @@ public class MascaradorTags {
 
     private static final Pattern PADRAO_TAG = Pattern.compile("\\{[^{}]*}|\\\\[Nnh]");
     private static final Pattern PADRAO_PLACEHOLDER = Pattern.compile("\\[\\[TAG(\\d+)]]");
+    /**
+     * Bloco de comentário do ASS: chaves SEM barra invertida. O renderizador não desenha nada
+     * dele — o fansub usa para nota de tradução ({@code Bell{-kun}}, {@code {sic}}). Toda tag
+     * de override começa por barra, e é isso que separa os dois lados da fronteira.
+     */
+    private static final Pattern PADRAO_COMENTARIO = Pattern.compile("\\{[^{}\\\\]*}");
     private static final Pattern PADRAO_MODO_DESENHO = Pattern.compile(
         "\\{[^}]*\\\\p[1-9]\\d*[^}]*}", Pattern.CASE_INSENSITIVE);
     /** Índice impossível para um marcador legítimo (0..n-1); sinaliza marcador corrompido. */
@@ -60,8 +69,11 @@ public class MascaradorTags {
      * PROPÓSITO DE NEGÓCIO: confirma que uma tradução recuperada do cache ainda
      * preserva todas as tags ASS/SSA e quebras de linha estruturais do original.
      *
-     * <p>INVARIANTES DO DOMÍNIO: quantidade, conteúdo e ordem das tags devem ser
-     * idênticos; somente o texto visível pode mudar durante a tradução.
+     * <p>INVARIANTES DO DOMÍNIO: quantidade, conteúdo e ordem das tags de override e das
+     * quebras devem ser idênticos; somente o texto visível pode mudar durante a tradução.
+     * Exceção única, o comentário do fansub (bloco sem barra, invisível no ASS): o do
+     * original pode ser mantido ou largado; o que a tradução INVENTA reprova, porque
+     * esconderia texto na tela.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: devolve {@code false} para argumentos
      * nulos ou qualquer divergência estrutural, fazendo o chamador invalidar e
@@ -71,7 +83,54 @@ public class MascaradorTags {
         if (original == null || traduzido == null) {
             return false;
         }
-        return mascarar(original).tags().equals(mascarar(traduzido).tags());
+        List<String> tagsOriginal = mascarar(original).tags();
+        // Comentário do ORIGINAL (bloco sem barra) é invisível: a tradução pode mantê-lo ou
+        // largá-lo — o caminho de tradução o tira antes do modelo (removerComentarios). Cada
+        // comentário do original abona UMA ocorrência igual na tradução; comentário que a
+        // tradução INVENTA continua contando como estrutura e reprova, porque esconderia
+        // texto na tela ("Obrigado, {Eina}!" sai "Obrigado, !").
+        List<String> comentariosDoOriginal = new ArrayList<>();
+        List<String> estruturaOriginal = new ArrayList<>();
+        for (String tag : tagsOriginal) {
+            (isComentario(tag) ? comentariosDoOriginal : estruturaOriginal).add(tag);
+        }
+        List<String> estruturaTraduzido = new ArrayList<>();
+        for (String tag : mascarar(traduzido).tags()) {
+            if (isComentario(tag) && comentariosDoOriginal.remove(tag)) {
+                continue;
+            }
+            estruturaTraduzido.add(tag);
+        }
+        return estruturaOriginal.equals(estruturaTraduzido);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: tira da fala os comentários do fansub antes de ela ir ao modelo.
+     * O Sokudo escreve honorífico e nota dentro de chaves ({@code Bell{-kun}},
+     * {@code tonight{, no papers}?}); o ASS não desenha nada disso. Mascarado como
+     * {@code [[TAGn]]} no meio da frase, o modelo perdia ou movia o marcador e a fala inteira
+     * voltava em inglês — 291 de 403 falas assim na DanMachi S01, medido em 13/12/2026.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só sai bloco SEM barra invertida; toda tag de override
+     * ({@code {\i1}}, {@code {\pos(..)}}, {@code {\q2\i1}}) começa por barra e fica intacta, assim
+     * como {@code \N}. O texto visível não muda — o comentário não é visível. Fonte única do
+     * critério: {@link #preservaEstruturaOriginal} usa o mesmo padrão.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: {@code null} entra, {@code null} sai; texto sem
+     * comentário volta idêntico. Nunca lança.
+     *
+     * @param texto a fala como está na legenda
+     * @return a fala sem os blocos de comentário
+     */
+    public String removerComentarios(String texto) {
+        if (texto == null || texto.indexOf('{') < 0) {
+            return texto;
+        }
+        return PADRAO_COMENTARIO.matcher(texto).replaceAll("");
+    }
+
+    private static boolean isComentario(String tag) {
+        return PADRAO_COMENTARIO.matcher(tag).matches();
     }
 
     /**
