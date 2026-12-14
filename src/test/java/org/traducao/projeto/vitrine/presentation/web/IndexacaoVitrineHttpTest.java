@@ -38,7 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class IndexacaoVitrineHttpTest {
 
     private static final String NAVEGADOR = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
-    private static final List<String> BUSCADORES = List.of("Googlebot", "Bingbot", "DuckDuckBot", "robo-qualquer");
+    private static final List<String> BUSCADORES = List.of("Googlebot", "Bingbot", "DuckDuckBot", "robo-qualquer",
+        "GPTBot", "ClaudeBot", "Claude-User", "ChatGPT-User", "Google-Extended", "PerplexityBot");
     private static final String CANONICO = IndexacaoVitrine.enderecoAbsoluto("/");
 
     private static LeitorRobotsTxt robots() {
@@ -101,7 +102,7 @@ class IndexacaoVitrineHttpTest {
             // páginas de erro levam noindex: fechá-las aqui impediria a leitura do noindex
             assertTrue(leitor.permitido(robo, "/errors/404.html"), robo + " não pode ler o noindex das páginas de erro");
         }
-        assertFalse(leitor.permitido("GPTBot", "/"), "controle: coletor de IA deveria estar fechado");
+        assertFalse(leitor.permitido("Bytespider", "/"), "controle: a raspagem agressiva deveria estar fechada");
         assertEquals(List.of(IndexacaoVitrine.enderecoAbsoluto(IndexacaoVitrine.CAMINHO_SITEMAP)), leitor.sitemaps(),
             "linha Sitemap do robots.txt fora do endereço canônico");
     }
