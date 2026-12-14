@@ -1,60 +1,198 @@
 -- [gerado] obra danmachi_s5
+-- curada em 2026-12-13 (decisao de Paulo): regra hibrida. Nomes, deuses, Familias, lugares e o
+-- sistema do jogo (Familia, Orario, Falna, Level, Status, Skill, Excelia, Valis) ficam em ingles;
+-- palavras comuns e alcunhas em portugues (Masmorra, Jogo de Guerra, Princesa da Espada...);
+-- uma grafia so por nome (Ais, Ryu, Ottar, Hephaistos, Ouranos). As correcoes que forcavam
+-- o ingles (Masmorra -> Dungeon, Jogo de Guerra -> War Game...) sairam por contradizerem a regra.
 INSERT INTO obra VALUES ('danmachi_s5');
 INSERT INTO apelido_pasta VALUES ('danmachi_s5', 'DanMachi Season 05');
 INSERT INTO apelido_pasta VALUES ('danmachi_s5', 'DanMachi Season 5');
-INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Aiz Wallenstein');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Ais');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Ais Wallenstein');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Aisha');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Aisha Belka');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Alise Lovell');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Allen Fromel');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Amphisbaena');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Anakity Fallas');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Antares');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Anya Fromel');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Apollo');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Argonaut');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Artemis');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Asfi');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Asfi Al Andromeda');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Asterios');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Astrea');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Babel');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Bell');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Bell Cranel');
-INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Charm');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Bete');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Bete Loga');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Bors Elder');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Braver');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Cassandra');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Cassandra Ilion');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Chigusa Hitachi');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Chloe Rollo');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Daedalus');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Daphne');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Daphne Lauros');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Dionysus');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Dix Perdix');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Eina');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Eina Tulle');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Einherjar');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Evilus');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Excelia');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Falna');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Familia');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Fels');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Filvis');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Filvis Challia');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Finn');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Finn Deimne');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Firebolt');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Folkvangr');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Freya');
-INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Freya Familia');
-INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Goddess of Beauty');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Ganesha');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Gareth');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Gareth Landrock');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Hakugen');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Haruhime');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Haruhime Sanjouno');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Hedin Selland');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Heith Velvet');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Hephaistos');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Hera');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Hermes');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Hestia');
-INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Hestia Familia');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Hogni Ragnar');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Horn');
-INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Hostess of Fertility');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Hyakinthos Clio');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Ikelos');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Ishtar');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Juggernaut');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Jura Halmer');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Kaguya Gojouin');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Knossos');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Lambton');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Lefiya');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Lefiya Viridis');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Level');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Lili');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Liliruca Arde');
-INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Loki Familia');
-INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Magic');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Loki');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Lulune Louie');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Lunoire Faust');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Lyra');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Marie');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Mia Grand');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Miach');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Mikoto');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Mikoto Yamato');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Monster Rex');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Monsterphilia');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Mord Latro');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Moss Huge');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Naaza Erisuis');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Nine Hell');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Orario');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Orion');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Ottar');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Ouka Kashima');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Ouranos');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Phryne Jamil');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Raul Nord');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Revis');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Riveria');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Riveria Ljos Alf');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Rivira');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Rudra');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Ryu');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Ryu Lion');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Skill');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Status');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Syr');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Syr Flover');
-INSERT INTO termo_protegido VALUES ('danmachi_s5', 'War Game');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Takemikazuchi');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Tiona');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Tiona Hyrute');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Tione');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Tione Hyrute');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Valis');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Vana Freya');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Welf');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Welf Crozzo');
-INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Anfitria da Fertilidade', 'Hostess of Fertility');
-INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Anfitriã da Fertilidade', 'Hostess of Fertility');
-INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Deusa da Beleza', 'Goddess of Beauty');
-INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Deusa da Fertilidade', 'Goddess of Fertility');
-INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Espada Magica', 'Magic Sword');
-INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Espada Mágica', 'Magic Sword');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Wiene');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Xenos');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Zanis Lustra');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Zeus');
 INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Excélia', 'Excelia');
-INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Familia Freya', 'Freya Familia');
 INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Família', 'Familia');
-INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Família Freya', 'Freya Familia');
 INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Fálna', 'Falna');
-INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Jogo de Guerra', 'War Game');
 INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Lilisuka', 'Liliruca Arde');
 INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Liriruca', 'Liliruca Arde');
-INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Masmorra', 'Dungeon');
-INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Pedra Magica', 'Magic Stone');
-INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Pedra Mágica', 'Magic Stone');
 INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Sino Cranel', 'Bell Cranel');
 INSERT INTO correcao_terminologia VALUES ('danmachi_s5', 'Vális', 'Valis');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Aiz', 'Ais');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Apollo Familia', 'Familia Apollo');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Apollon', 'Apollo');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Apollon Familia', 'Familia Apollo');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Ares Familia', 'Familia Ares');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Artemis Familia', 'Familia Artemis');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Astraea', 'Astrea');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Astraea Familia', 'Familia Astrea');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Astrea Familia', 'Familia Astrea');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Benevolent Mistress', 'Senhora Benevolente');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Black Dragon', 'Dragão Negro');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Concurrent Chanting', 'Canto Simultâneo');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Deep Floors', 'Andares Profundos');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Demeter Familia', 'Familia Demeter');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Dian Cecht Familia', 'Familia Dian Cecht');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Dionysus Familia', 'Familia Dionysus');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Dungeon', 'Masmorra');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Far East', 'Extremo Oriente');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Freya Familia', 'Familia Freya');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Gale Wind', 'Vendaval');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Ganesha Familia', 'Familia Ganesha');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Goddess Festival', 'Festival das Deusas');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Goddess of Beauty', 'Deusa da Beleza');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Goddess of Fertility', 'Deusa da Fertilidade');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Goibniu Familia', 'Familia Goibniu');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Guild', 'Guilda');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Hephaestus', 'Hephaistos');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Hephaestus Familia', 'Familia Hephaistos');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Hephaistos Familia', 'Familia Hephaistos');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Hera Familia', 'Familia Hera');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Hermes Familia', 'Familia Hermes');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Hestia Familia', 'Familia Hestia');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Hestia Knife', 'Faca de Hestia');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Hostess of Fertility', 'Anfitriã da Fertilidade');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Ikelos Familia', 'Familia Ikelos');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Ishtar Familia', 'Familia Ishtar');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Killing Stone', 'Pedra Assassina');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Little Rookie', 'Pequeno Novato');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Loki Familia', 'Familia Loki');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Magic Stone', 'Pedra Mágica');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Magic Stones', 'Pedras Mágicas');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Magic Sword', 'Espada Mágica');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Magic Swords', 'Espadas Mágicas');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Miach Familia', 'Familia Miach');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Njord Familia', 'Familia Njord');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Ottarl', 'Ottar');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Pleasure Quarter', 'Distrito do Prazer');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Rabbit Foot', 'Pé de Coelho');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Rabbit''s Foot', 'Pé de Coelho');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Rudra Familia', 'Familia Rudra');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Ryuu', 'Ryu');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Soma Familia', 'Familia Soma');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Sword Princess', 'Princesa da Espada');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Takemikazuchi Familia', 'Familia Takemikazuchi');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Uranus', 'Ouranos');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'War Game', 'Jogo de Guerra');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'War Games', 'Jogos de Guerra');
+INSERT INTO traducao_obrigatoria VALUES ('danmachi_s5', 'Zeus Familia', 'Familia Zeus');
 INSERT INTO lore_traducao VALUES ('danmachi_s5', 'DanMachi (Season 5)', 1,
 'Você é um tradutor especializado em legendas de anime, traduzindo do inglês para português do Brasil.
 Contexto ativo da obra: DanMachi (Season 5).
@@ -71,13 +209,18 @@ Prioridades de tradução:
 
 Lore e terminologia obrigatória:
 - Obra: Is It Wrong to Try to Pick Up Girls in a Dungeon? V / DanMachi Season 5 (Goddess of Fertility Arc / Freya Arc).
-- Titulo e abreviação: manter DanMachi, Familia e Orario como termos da obra; não traduzir nomes de personagens, Famílias, deuses, títulos, apelidos ou técnicas.
-- Personagens principais: Bell Cranel (homem), Hestia (deusa, mulher), Freya (deusa, mulher), Syr Flover (mulher; também ligada a Horn), Horn (mulher), Ottar (homem), Allen Fromel (homem), Hedin Selland (homem), Hogni Ragnar (homem), Heith Velvet (mulher), Mia Grand (mulher), Ryu Lion / Ryu Lion (mulher), Aiz Wallenstein (mulher), Liliruca Arde/Lili (mulher), Welf Crozzo (homem), Haruhime Sanjouno (mulher), Mikoto Yamato (mulher).
-- Famílias e grupos: Hestia Familia, Freya Familia, Loki Familia, Hostess of Fertility, Benevolent Mistress. Manter nomes oficiais; "Hostess of Fertility" e "Benevolent Mistress" não devem ser traduzidos livremente quando usados como nome próprio.
-- Locais: Orario, Babel, Folkvangr, Hostess of Fertility, Pleasure Quarter. Preserve nomes canônicos.
-- Títulos/apelidos: Goddess of Beauty, Goddess of Fertility, War Game, Familia, Level, Status, Skill, Charm. "Charm" de Freya e poder divino; não reduzir a "charme" casual.
-- Regras de nomes: Bell Cranel não vira "sino"; Syr Flover (grafia canônica — nunca "Flover" nem adaptar para flor/florista); Freya, Hestia, Ottar, Hedin, Hogni, Allen, Horn, Mia e Heith mantêm grafia; Ryu/Ryu não vira "dragão".
-- Tom: arco de romance, manipulação divina e conflito emocional; Freya sedutora e soberana, Syr calorosa/misteriosa, Bell sincero e resistente, Hestia protetora.
+- Regra da obra: nomes de personagens, deuses, Familias, lugares e magias ficam como no original; os termos do sistema do jogo ficam em inglês: Familia, Orario, Falna, Level, Status, Skill, Excelia, Valis. Palavras comuns e alcunhas vão para o português.
+- Familia: sempre Familia, sem acento, na ordem do português: Hestia Familia → Familia Hestia, Loki Familia → Familia Loki; vale para toda Familia.
+- Em português, sempre: Dungeon → Masmorra (dungeon minúsculo → masmorra), War Game → Jogo de Guerra, Guild → Guilda, Magic Stone → Pedra Mágica, Magic Sword → Espada Mágica, Goddess of Beauty → Deusa da Beleza, Goddess of Fertility → Deusa da Fertilidade, Goddess Festival → Festival das Deusas, Hostess of Fertility → Anfitriã da Fertilidade, Benevolent Mistress → Senhora Benevolente, Pleasure Quarter → Distrito do Prazer, Deep Floors → Andares Profundos, Far East → Extremo Oriente, Black Dragon → Dragão Negro, Killing Stone → Pedra Assassina, Concurrent Chanting → Canto Simultâneo, Hestia Knife → Faca de Hestia.
+- Alcunhas em português: Sword Princess → Princesa da Espada, Little Rookie → Pequeno Novato, Gale Wind → Vendaval, Rabbit Foot → Pé de Coelho.
+- Grafia única dos nomes: Ais Wallenstein (nunca Aiz), Ryu Lion (nunca Ryuu), Ottar (nunca Ottarl), Hephaistos (nunca Hephaestus), Ouranos (nunca Uranus), Apollo (nunca Apollon), Astrea (nunca Astraea).
+- Personagens desta parte: Bell Cranel (homem), Hestia (deusa), Freya (deusa), Syr Flover (mulher), Horn (mulher), Ottar (homem), Allen Fromel (homem), Hedin Selland (homem), Hogni Ragnar (homem), Heith Velvet (mulher), Mia Grand (mulher), Anya Fromel (mulher), Chloe Rollo (mulher), Lunoire Faust (mulher), Ryu Lion (mulher), Ais Wallenstein (mulher), Liliruca Arde/Lili (mulher), Welf Crozzo (homem), Haruhime Sanjouno (mulher), Mikoto Yamato (mulher), Loki (deusa), Hermes (deus).
+- Familias desta parte: Familia Hestia, Familia Freya, Familia Loki, Familia Hermes.
+- Locais: Orario, Babel, Folkvangr, a Masmorra, a Anfitriã da Fertilidade (taverna).
+- Monstros, armas e magias desta parte: ficam como no original: Folkvangr, Einherjar, Vana Freya.
+- Termos de aventureiro: Adventurer → aventureiro, Development Ability → Habilidade de Desenvolvimento, Magic → magia; Bell chama Hestia de Goddess: traduza Deusa, com o mesmo carinho.
+- Regras de nomes: Bell Cranel não vira sino; Syr Flover não vira flor nem florista; Ryu não vira dragão; Lili é apelido de Liliruca Arde; Level com número fica Level 2, Level 6.
+- Tom: arco da Deusa da Fertilidade: romance, manipulação divina e conflito emocional; Freya sedutora e soberana, Syr calorosa e misteriosa, Bell sincero e resistente, Hestia protetora. O Charm de Freya é poder divino: traduza como Encanto, nunca como charme casual.
 
 Concordância de gênero, pronomes, tratamentos e verbos (obrigatório em TODAS as falas):
 - O inglês não marca gênero em adjetivos/particípios; infira pelo falante, interlocutor e personagens citados.
@@ -118,12 +261,12 @@ a menos que um nome proprio exija artigo/pronome coerente.
 
 Use a lore abaixo como fonte canonica de grafia e padrao:
 - Obra: DanMachi Season 5 (Goddess of Fertility Arc).
-- Regra central: manter DanMachi, Familia e Orario como termos da obra; nao traduzir nomes de personagens, Familias, deuses, titulos, apelidos, locais ou tecnicas.
-- Personagens: Bell Cranel, Hestia, Freya, Syr Flover, Horn, Ottar, Allen Fromel, Hedin Selland, Hogni Ragnar, Heith Velvet, Mia Grand, Ryu/Ryuu Lion, Ais Wallenstein, Liliruca Arde/Lili, Welf Crozzo, Haruhime Sanjouno.
-- Familias/grupos: Hestia Familia, Freya Familia, Loki Familia, Hostess of Fertility, Benevolent Mistress.
-- Locais: Orario, Babel, Folkvangr, Hostess of Fertility, Pleasure Quarter.
-- Titulos/termos: Goddess of Beauty, Goddess of Fertility, War Game, Familia, Level, Status, Skill, Charm.
-- Alertas: Bell Cranel nao vira "sino"; Syr Flover nao vira "flor"; Charm de Freya e poder divino, nao charme casual.
+- Regra central: nomes de personagens, deuses, Familias, lugares e magias como no original; Familia, Orario, Falna, Level, Status, Skill, Excelia e Valis ficam em inglês; palavras comuns e alcunhas ficam em português.
+- Formas corretas em português, que NÃO voltam ao inglês: Masmorra, Jogo de Guerra, Guilda, Pedra Mágica, Espada Mágica, Deusa da Beleza, Deusa da Fertilidade, Festival das Deusas, Anfitriã da Fertilidade, Senhora Benevolente, Distrito do Prazer, Andares Profundos, Extremo Oriente, Dragão Negro, Pedra Assassina, Canto Simultâneo, Faca de Hestia, Princesa da Espada, Pequeno Novato, Vendaval, Pé de Coelho.
+- Familia: Familia Hestia, Familia Loki, Familia Freya — ordem do português e sem acento; Família com acento vira Familia.
+- Grafia única: Ais Wallenstein, Ryu Lion, Ottar, Hephaistos, Ouranos, Apollo, Astrea.
+- Personagens: Bell Cranel, Hestia, Freya, Syr Flover, Horn, Ottar, Allen Fromel, Hedin Selland, Hogni Ragnar, Heith Velvet, Mia Grand, Anya Fromel, Chloe Rollo, Lunoire Faust, Ryu Lion, Ais Wallenstein, Liliruca Arde/Lili, Welf Crozzo, Haruhime Sanjouno, Mikoto Yamato, Loki, Hermes.
+- Alertas: Bell Cranel não vira sino; Syr Flover não vira flor; Ryu não vira dragão.
 
 Regras:
 - Preserve marcadores [[TAGn]] literalmente (nao traduza nem remova).

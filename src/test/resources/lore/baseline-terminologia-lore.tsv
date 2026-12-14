@@ -9,7 +9,15 @@
 #   EN "I'm Rosamia! Not Rosammy!"  ->  "Eu sou Rosammy! Nao Rosammy!"
 # Selado por ContrasteDeNomesNaoEhFormaRuimTest e por ContextoGundamZetaLoreTest, que
 # agora exige a AUSENCIA da entrada.
-#!total=4102
+# BAIXADA EM 13/12/2026, em 105 entradas, todas de danmachi*: as correcoes que
+# FORCAVAM o ingles sobre a forma portuguesa (Masmorra->Dungeon, Jogo de Guerra->War Game,
+# Pedra/Espada Magica->Magic Stone/Sword, Anfitria da Fertilidade->Hostess of Fertility,
+# Deusa da Beleza/Fertilidade, Familia Freya->Freya Familia, Andares Profundos->Deep
+# Floors, Princesa Espadachim->Sword Princess, Ais->Aiz Wallenstein). NAO foi perda:
+# Paulo decidiu a lore hibrida (termo do sistema em ingles, palavra comum em portugues,
+# uma grafia so: Ais). Com elas a revisao desfaria a traducao escolhida. Selado por
+# ContextosRevisaoLoreMapaTerminologiaTest, que agora exige a AUSENCIA das entradas.
+#!total=3997
 break_blade_1	REVISAO	Cavaleiro Pesado	Heavy Knight
 break_blade_1	REVISAO	Comunidade de Atenas	Athens Commonwealth
 break_blade_1	REVISAO	Cruzao	Cruzon
@@ -394,206 +402,101 @@ break_blade_6	TRADUCAO	Reino de Krishna	Kingdom of Krisna
 break_blade_6	TRADUCAO	Reino de Krisna	Kingdom of Krisna
 break_blade_6	TRADUCAO	Sem-magia	un-sorcerer
 break_blade_6	TRADUCAO	Sub-Golem	Under-Golem
-danmachi	REVISAO	Espada Magica	Magic Sword
-danmachi	REVISAO	Espada Mágica	Magic Sword
 danmachi	REVISAO	Excélia	Excelia
 danmachi	REVISAO	Família	Familia
 danmachi	REVISAO	Fálna	Falna
-danmachi	REVISAO	Jogo de Guerra	War Game
 danmachi	REVISAO	Lilisuka	Liliruca Arde
 danmachi	REVISAO	Liriruca	Liliruca Arde
-danmachi	REVISAO	Masmorra	Dungeon
-danmachi	REVISAO	Pedra Magica	Magic Stone
-danmachi	REVISAO	Pedra Mágica	Magic Stone
 danmachi	REVISAO	Sino Cranel	Bell Cranel
 danmachi	REVISAO	Vális	Valis
-danmachi	TRADUCAO	Espada Magica	Magic Sword
-danmachi	TRADUCAO	Espada Mágica	Magic Sword
 danmachi	TRADUCAO	Excélia	Excelia
 danmachi	TRADUCAO	Família	Familia
 danmachi	TRADUCAO	Fálna	Falna
-danmachi	TRADUCAO	Jogo de Guerra	War Game
-danmachi	TRADUCAO	Masmorra	Dungeon
-danmachi	TRADUCAO	Pedra Magica	Magic Stone
-danmachi	TRADUCAO	Pedra Mágica	Magic Stone
 danmachi	TRADUCAO	Vális	Valis
-danmachi_movie	REVISAO	Espada Magica	Magic Sword
-danmachi_movie	REVISAO	Espada Mágica	Magic Sword
 danmachi_movie	REVISAO	Excélia	Excelia
 danmachi_movie	REVISAO	Família	Familia
 danmachi_movie	REVISAO	Fálna	Falna
-danmachi_movie	REVISAO	Jogo de Guerra	War Game
 danmachi_movie	REVISAO	Lilisuka	Liliruca Arde
 danmachi_movie	REVISAO	Liriruca	Liliruca Arde
-danmachi_movie	REVISAO	Masmorra	Dungeon
-danmachi_movie	REVISAO	Pedra Magica	Magic Stone
-danmachi_movie	REVISAO	Pedra Mágica	Magic Stone
 danmachi_movie	REVISAO	Sino Cranel	Bell Cranel
 danmachi_movie	REVISAO	Vális	Valis
-danmachi_movie	TRADUCAO	Espada Magica	Magic Sword
-danmachi_movie	TRADUCAO	Espada Mágica	Magic Sword
 danmachi_movie	TRADUCAO	Excélia	Excelia
 danmachi_movie	TRADUCAO	Família	Familia
 danmachi_movie	TRADUCAO	Fálna	Falna
-danmachi_movie	TRADUCAO	Jogo de Guerra	War Game
 danmachi_movie	TRADUCAO	Lilisuka	Liliruca Arde
 danmachi_movie	TRADUCAO	Liriruca	Liliruca Arde
-danmachi_movie	TRADUCAO	Masmorra	Dungeon
-danmachi_movie	TRADUCAO	Pedra Magica	Magic Stone
-danmachi_movie	TRADUCAO	Pedra Mágica	Magic Stone
 danmachi_movie	TRADUCAO	Vális	Valis
-danmachi_s1	REVISAO	Espada Magica	Magic Sword
-danmachi_s1	REVISAO	Espada Mágica	Magic Sword
 danmachi_s1	REVISAO	Excélia	Excelia
 danmachi_s1	REVISAO	Família	Familia
 danmachi_s1	REVISAO	Fálna	Falna
-danmachi_s1	REVISAO	Jogo de Guerra	War Game
 danmachi_s1	REVISAO	Lilisuka	Liliruca Arde
 danmachi_s1	REVISAO	Liriruca	Liliruca Arde
-danmachi_s1	REVISAO	Masmorra	Dungeon
-danmachi_s1	REVISAO	Pedra Magica	Magic Stone
-danmachi_s1	REVISAO	Pedra Mágica	Magic Stone
 danmachi_s1	REVISAO	Sino Cranel	Bell Cranel
 danmachi_s1	REVISAO	Vális	Valis
-danmachi_s1	TRADUCAO	Espada Magica	Magic Sword
-danmachi_s1	TRADUCAO	Espada Mágica	Magic Sword
 danmachi_s1	TRADUCAO	Excélia	Excelia
 danmachi_s1	TRADUCAO	Família	Familia
 danmachi_s1	TRADUCAO	Fálna	Falna
-danmachi_s1	TRADUCAO	Jogo de Guerra	War Game
 danmachi_s1	TRADUCAO	Lilisuka	Liliruca Arde
-danmachi_s1	TRADUCAO	Masmorra	Dungeon
-danmachi_s1	TRADUCAO	Pedra Magica	Magic Stone
-danmachi_s1	TRADUCAO	Pedra Mágica	Magic Stone
 danmachi_s1	TRADUCAO	Vális	Valis
-danmachi_s2	REVISAO	Espada Magica	Magic Sword
-danmachi_s2	REVISAO	Espada Mágica	Magic Sword
 danmachi_s2	REVISAO	Excélia	Excelia
 danmachi_s2	REVISAO	Família	Familia
 danmachi_s2	REVISAO	Fálna	Falna
 danmachi_s2	REVISAO	Haruhime Sanjono	Haruhime Sanjouno
 danmachi_s2	REVISAO	Haruhime Sanjouono	Haruhime Sanjouno
-danmachi_s2	REVISAO	Jogo de Guerra	War Game
 danmachi_s2	REVISAO	Lilisuka	Liliruca Arde
 danmachi_s2	REVISAO	Liriruca	Liliruca Arde
-danmachi_s2	REVISAO	Masmorra	Dungeon
-danmachi_s2	REVISAO	Pedra Magica	Magic Stone
-danmachi_s2	REVISAO	Pedra Mágica	Magic Stone
 danmachi_s2	REVISAO	Sino Cranel	Bell Cranel
 danmachi_s2	REVISAO	Vális	Valis
-danmachi_s2	TRADUCAO	Espada Magica	Magic Sword
-danmachi_s2	TRADUCAO	Espada Mágica	Magic Sword
 danmachi_s2	TRADUCAO	Excélia	Excelia
 danmachi_s2	TRADUCAO	Família	Familia
 danmachi_s2	TRADUCAO	Fálna	Falna
-danmachi_s2	TRADUCAO	Jogo de Guerra	War Game
-danmachi_s2	TRADUCAO	Masmorra	Dungeon
-danmachi_s2	TRADUCAO	Pedra Magica	Magic Stone
-danmachi_s2	TRADUCAO	Pedra Mágica	Magic Stone
 danmachi_s2	TRADUCAO	Vális	Valis
-danmachi_s3	REVISAO	Espada Magica	Magic Sword
-danmachi_s3	REVISAO	Espada Mágica	Magic Sword
 danmachi_s3	REVISAO	Excélia	Excelia
 danmachi_s3	REVISAO	Família	Familia
 danmachi_s3	REVISAO	Fálna	Falna
-danmachi_s3	REVISAO	Jogo de Guerra	War Game
 danmachi_s3	REVISAO	Lilisuka	Liliruca Arde
 danmachi_s3	REVISAO	Liriruca	Liliruca Arde
-danmachi_s3	REVISAO	Masmorra	Dungeon
-danmachi_s3	REVISAO	Pedra Magica	Magic Stone
-danmachi_s3	REVISAO	Pedra Mágica	Magic Stone
 danmachi_s3	REVISAO	Sino Cranel	Bell Cranel
 danmachi_s3	REVISAO	Vális	Valis
-danmachi_s3	TRADUCAO	Espada Magica	Magic Sword
-danmachi_s3	TRADUCAO	Espada Mágica	Magic Sword
 danmachi_s3	TRADUCAO	Excélia	Excelia
 danmachi_s3	TRADUCAO	Família	Familia
 danmachi_s3	TRADUCAO	Fálna	Falna
-danmachi_s3	TRADUCAO	Jogo de Guerra	War Game
 danmachi_s3	TRADUCAO	Lilisuka	Liliruca Arde
 danmachi_s3	TRADUCAO	Liriruca	Liliruca Arde
-danmachi_s3	TRADUCAO	Masmorra	Dungeon
-danmachi_s3	TRADUCAO	Pedra Magica	Magic Stone
-danmachi_s3	TRADUCAO	Pedra Mágica	Magic Stone
 danmachi_s3	TRADUCAO	Vális	Valis
 danmachi_s4	REVISAO	Alienigenas	Xenos
 danmachi_s4	REVISAO	Alienígenas	Xenos
-danmachi_s4	REVISAO	Andares Profundos	Deep Floors
-danmachi_s4	REVISAO	Espada Magica	Magic Sword
-danmachi_s4	REVISAO	Espada Mágica	Magic Sword
 danmachi_s4	REVISAO	Excélia	Excelia
 danmachi_s4	REVISAO	Família	Familia
 danmachi_s4	REVISAO	Fálna	Falna
-danmachi_s4	REVISAO	Jogo de Guerra	War Game
 danmachi_s4	REVISAO	Jugernaut	Juggernaut
 danmachi_s4	REVISAO	Lilisuka	Liliruca Arde
 danmachi_s4	REVISAO	Liriruca	Liliruca Arde
-danmachi_s4	REVISAO	Masmorra	Dungeon
-danmachi_s4	REVISAO	Pedra Magica	Magic Stone
-danmachi_s4	REVISAO	Pedra Mágica	Magic Stone
 danmachi_s4	REVISAO	Sino Cranel	Bell Cranel
 danmachi_s4	REVISAO	Vális	Valis
-danmachi_s4	TRADUCAO	Espada Magica	Magic Sword
-danmachi_s4	TRADUCAO	Espada Mágica	Magic Sword
 danmachi_s4	TRADUCAO	Excélia	Excelia
 danmachi_s4	TRADUCAO	Família	Familia
 danmachi_s4	TRADUCAO	Fálna	Falna
-danmachi_s4	TRADUCAO	Jogo de Guerra	War Game
-danmachi_s4	TRADUCAO	Masmorra	Dungeon
-danmachi_s4	TRADUCAO	Pedra Magica	Magic Stone
-danmachi_s4	TRADUCAO	Pedra Mágica	Magic Stone
 danmachi_s4	TRADUCAO	Vális	Valis
-danmachi_s5	REVISAO	Anfitria da Fertilidade	Hostess of Fertility
-danmachi_s5	REVISAO	Anfitriã da Fertilidade	Hostess of Fertility
-danmachi_s5	REVISAO	Deusa da Beleza	Goddess of Beauty
-danmachi_s5	REVISAO	Deusa da Fertilidade	Goddess of Fertility
-danmachi_s5	REVISAO	Espada Magica	Magic Sword
-danmachi_s5	REVISAO	Espada Mágica	Magic Sword
 danmachi_s5	REVISAO	Excélia	Excelia
-danmachi_s5	REVISAO	Familia Freya	Freya Familia
 danmachi_s5	REVISAO	Família	Familia
-danmachi_s5	REVISAO	Família Freya	Freya Familia
 danmachi_s5	REVISAO	Fálna	Falna
-danmachi_s5	REVISAO	Jogo de Guerra	War Game
 danmachi_s5	REVISAO	Lilisuka	Liliruca Arde
 danmachi_s5	REVISAO	Liriruca	Liliruca Arde
-danmachi_s5	REVISAO	Masmorra	Dungeon
-danmachi_s5	REVISAO	Pedra Magica	Magic Stone
-danmachi_s5	REVISAO	Pedra Mágica	Magic Stone
 danmachi_s5	REVISAO	Sino Cranel	Bell Cranel
 danmachi_s5	REVISAO	Vális	Valis
-danmachi_s5	TRADUCAO	Espada Magica	Magic Sword
-danmachi_s5	TRADUCAO	Espada Mágica	Magic Sword
 danmachi_s5	TRADUCAO	Excélia	Excelia
 danmachi_s5	TRADUCAO	Família	Familia
 danmachi_s5	TRADUCAO	Fálna	Falna
-danmachi_s5	TRADUCAO	Jogo de Guerra	War Game
-danmachi_s5	TRADUCAO	Masmorra	Dungeon
-danmachi_s5	TRADUCAO	Pedra Magica	Magic Stone
-danmachi_s5	TRADUCAO	Pedra Mágica	Magic Stone
 danmachi_s5	TRADUCAO	Vális	Valis
-danmachi_so	REVISAO	Ais Wallenstein	Aiz Wallenstein
-danmachi_so	REVISAO	Espada Magica	Magic Sword
-danmachi_so	REVISAO	Espada Mágica	Magic Sword
 danmachi_so	REVISAO	Excélia	Excelia
 danmachi_so	REVISAO	Família	Familia
 danmachi_so	REVISAO	Fálna	Falna
-danmachi_so	REVISAO	Jogo de Guerra	War Game
-danmachi_so	REVISAO	Masmorra	Dungeon
-danmachi_so	REVISAO	Pedra Magica	Magic Stone
-danmachi_so	REVISAO	Pedra Mágica	Magic Stone
-danmachi_so	REVISAO	Princesa Espadachim	Sword Princess
 danmachi_so	REVISAO	Sino Cranel	Bell Cranel
 danmachi_so	REVISAO	Vális	Valis
-danmachi_so	TRADUCAO	Espada Magica	Magic Sword
-danmachi_so	TRADUCAO	Espada Mágica	Magic Sword
 danmachi_so	TRADUCAO	Excélia	Excelia
 danmachi_so	TRADUCAO	Família	Familia
 danmachi_so	TRADUCAO	Fálna	Falna
-danmachi_so	TRADUCAO	Jogo de Guerra	War Game
-danmachi_so	TRADUCAO	Masmorra	Dungeon
-danmachi_so	TRADUCAO	Pedra Magica	Magic Stone
-danmachi_so	TRADUCAO	Pedra Mágica	Magic Stone
 danmachi_so	TRADUCAO	Vális	Valis
 eight_six	REVISAO	Canela	Shin
 eight_six	REVISAO	Carrasco	Undertaker

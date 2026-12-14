@@ -76,8 +76,12 @@ class ContextosRevisaoLoreMapaTerminologiaTest {
     }
 
     @Test
-    @DisplayName("DanMachi — núcleo enriquecido (Familia/Falna/Dungeon/Excelia/Valis)")
+    @DisplayName("DanMachi — núcleo híbrido: sistema em inglês volta, termo comum em português fica")
     void danMachiNucleoEnriquecido() {
+        // Decisão de Paulo em 13/12/2026 (lore curada, opção "Híbrido"): nome e termo do sistema
+        // de jogo ficam em inglês (Familia, Falna, Excelia, Valis); palavra comum vai para o
+        // português (Masmorra, Pedra Mágica, Jogo de Guerra). Por isso as correções que forçavam
+        // "Masmorra"→"Dungeon" saíram: com elas a revisão desfaria a tradução escolhida.
         // Antes isto lia CorrecoesTerminologiaDanMachiRevisao.mapa(), o núcleo NU. Aquela classe
         // não existe mais (a lore virou arquivo em 2026-08-15) e, ao contrário dos outros
         // núcleos, este NUNCA foi usado puro: toda obra DanMachi acrescenta extras. Não há obra
@@ -88,11 +92,11 @@ class ContextosRevisaoLoreMapaTerminologiaTest {
         Map<String, String> nucleo = org.traducao.projeto.lore.LoreDeTeste.terminologiaRevisao("danmachi");
         assertEquals("Familia", nucleo.get("Família"));
         assertEquals("Falna", nucleo.get("Fálna"));
-        assertEquals("Dungeon", nucleo.get("Masmorra"));
         assertEquals("Excelia", nucleo.get("Excélia"));
         assertEquals("Valis", nucleo.get("Vális"));
-        assertEquals("Magic Stone", nucleo.get("Pedra Mágica"));
-        assertEquals("War Game", nucleo.get("Jogo de Guerra"));
+        assertFalse(nucleo.containsKey("Masmorra"), "Masmorra é a forma escolhida, não forma ruim");
+        assertFalse(nucleo.containsKey("Pedra Mágica"), "Pedra Mágica é a forma escolhida");
+        assertFalse(nucleo.containsKey("Jogo de Guerra"), "Jogo de Guerra é a forma escolhida");
     }
 
     @Test
@@ -112,11 +116,15 @@ class ContextosRevisaoLoreMapaTerminologiaTest {
         assertEquals("Xenos", org.traducao.projeto.lore.LoreDeTeste.revisao("danmachi_s4").correcoesTerminologia().get("Alienígenas"));
         assertEquals("Juggernaut", org.traducao.projeto.lore.LoreDeTeste.revisao("danmachi_s4").correcoesTerminologia().get("Jugernaut"));
 
-        assertEquals("Freya Familia", org.traducao.projeto.lore.LoreDeTeste.revisao("danmachi_s5").correcoesTerminologia().get("Família Freya"));
-        assertEquals("Hostess of Fertility", org.traducao.projeto.lore.LoreDeTeste.revisao("danmachi_s5").correcoesTerminologia().get("Anfitriã da Fertilidade"));
-
-        assertEquals("Aiz Wallenstein", org.traducao.projeto.lore.LoreDeTeste.revisao("danmachi_so").correcoesTerminologia().get("Ais Wallenstein"));
-        assertEquals("Sword Princess", org.traducao.projeto.lore.LoreDeTeste.revisao("danmachi_so").correcoesTerminologia().get("Princesa Espadachim"));
+        // Híbrido (Paulo, 13/12/2026): "Familia Freya" na ordem portuguesa, "Anfitriã da
+        // Fertilidade" em português e uma grafia só — Ais Wallenstein, nunca Aiz.
+        Map<String, String> s5 = org.traducao.projeto.lore.LoreDeTeste.revisao("danmachi_s5").correcoesTerminologia();
+        assertFalse(s5.containsKey("Família Freya"));
+        assertFalse(s5.containsKey("Anfitriã da Fertilidade"));
+        Map<String, String> so = org.traducao.projeto.lore.LoreDeTeste.revisao("danmachi_so").correcoesTerminologia();
+        assertFalse(so.containsKey("Ais Wallenstein"), "Ais é a grafia única da obra");
+        assertFalse(so.containsKey("Princesa Espadachim"));
+        assertEquals("Familia", so.get("Família"));
 
         assertEquals("Liliruca Arde", org.traducao.projeto.lore.LoreDeTeste.revisao("danmachi_movie").correcoesTerminologia().get("Lilisuka"));
         assertEquals("Liliruca Arde", org.traducao.projeto.lore.LoreDeTeste.revisao("danmachi_movie").correcoesTerminologia().get("Liriruca"));
