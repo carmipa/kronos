@@ -119,7 +119,13 @@ class FfmpegAdapterTest {
 
         new FfmpegAdapter(new ExtratorProperties(), new ObjectMapper()).extrairTrilha(video, 1, saida);
 
-        assertTrue(java.nio.file.Files.readString(saida).contains("Hello there"),
-            "a faixa ASS tem de ser extraida para o temporario .part");
+        // Le os bytes e decodifica sem lancar: em 13/12/2026 a suite completa (rodando junto com
+        // um jar que tambem chamava o ffmpeg) falhou aqui com MalformedInputException uma vez, e
+        // passou 3 de 3 isolada. A mensagem passa a mostrar O QUE veio no .part.
+        byte[] bytes = java.nio.file.Files.readAllBytes(saida);
+        String texto = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(texto.contains("Hello there"),
+            () -> "a faixa ASS tem de ser extraida para o temporario .part; tamanho=" + bytes.length
+                + " inicio(hex)=" + java.util.HexFormat.of().formatHex(bytes, 0, Math.min(64, bytes.length)));
     }
 }
