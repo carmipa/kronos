@@ -109,8 +109,8 @@ public class ResolvedorCacheTraducao {
      * francesa {@code sem_lore_fr}, pela régua única {@code ProvedorContexto#ehSemLore}) grava em
      * {@code <diretorioCache>/<anime>/sem_lore/<base>.cache.json}; qualquer outro contexto (ou
      * nenhum) mantém o endereço de sempre — o acervo já traduzido continua sendo encontrado.
-     * A base de mescla {@code .publicado} e as gerações arquivadas ficam ao lado do cache, então
-     * se separam junto.
+     * A base de mescla {@code .publicado} fica ao lado do cache, então se separa junto; as versões
+     * anteriores vão para {@code backups/traducao-cache}, na pasta própria de cada arquivo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: função pura, sem I/O; contexto nulo é o caminho comum.
      */

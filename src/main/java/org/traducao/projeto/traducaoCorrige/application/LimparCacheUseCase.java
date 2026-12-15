@@ -121,8 +121,8 @@ public class LimparCacheUseCase {
      * a troca atômica; decisões relevantes entram no dataset; a mensagem só cita cópia de
      * segurança que existe no disco.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: contabiliza e audita o arquivo, sem
-     * propagar dano ou substituir o original.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: contabiliza, audita e mostra na tela o
+     * arquivo com o motivo, sem propagar dano ou substituir o original.
      */
     private void processarArquivo(
         Path arquivo,
@@ -169,6 +169,7 @@ public class LimparCacheUseCase {
         } catch (Exception e) {
             c.falhas++;
             log.error("Falha ao limpar cache {}: {}", arquivo, e.getMessage());
+            out(AnsiCores.RED + "[FALHA] " + arquivo.getFileName() + " | " + e.getMessage() + AnsiCores.RESET);
             auditoria.registrar(new EntradaAuditoriaCorrecaoCache(
                 Instant.now().toString(), "limpeza", arquivo.toAbsolutePath().toString(), -1, null,
                 contextoFallback, null, null, "FALHA_ARQUIVO", e.getMessage(), null, null, null, e.toString()));

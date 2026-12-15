@@ -147,6 +147,69 @@ class ReforcarTerminologiaCacheUseCaseTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a fala pendente fica no cache com a tradução nula. O reforço caía nela e
+     * desistia do arquivo inteiro, então um episódio com uma pendência nunca recebia a terminologia.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a entrada com tradução ou original nulo é pulada e fica como está; as
+     * outras do mesmo arquivo são reforçadas, e nenhuma falha é contada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo contado como falha ou reforço a menos reprova.
+     */
+    @Test
+    @DisplayName("fala pendente (tradução nula) não impede o reforço das outras do arquivo")
+    void falaPendenteNaoImpedeOReforcoDasOutras() throws Exception {
+        Path cache = escreverCacheZZ();
+        var documento = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(cache.toFile());
+        var entradas = (com.fasterxml.jackson.databind.node.ArrayNode) documento.get("entradas");
+        entradas.insertObject(0).put("indice", 900).put("original", "Beam Saber").putNull("traduzido");
+        entradas.insertObject(1).put("indice", 901).putNull("original").put("traduzido", "Sabre de Luz");
+        mapper.writeValue(cache.toFile(), documento);
+
+        ResultadoReforcoTerminologia resultado = useCase.executar(temp.resolve("cache"), null, true);
+
+        assertEquals(0, resultado.falhas(), "pendência não é falha do arquivo");
+        assertEquals(4, auditoria.entradas.stream()
+            .filter(e -> "TERMINOLOGIA_REFORCADA".equals(e.resultado())).count(), "as outras falas são reforçadas");
+        var salvas = mapper.readTree(cache.toFile()).get("entradas");
+        assertTrue(salvas.get(0).get("traduzido").isNull(), "a pendente continua pendente");
+        assertEquals("Sabre de Luz", salvas.get(1).get("traduzido").asText());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: um cache que não abre contava como falha na tela, mas o motivo só ia para o log
+     * de arquivo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a tela diz o arquivo e o motivo; o outro cache da pasta é reforçado; o
+     * quebrado não muda.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: motivo fora da tela, arquivo mudado ou lote parado reprova.
+     */
+    @Test
+    @DisplayName("cache que não abre aparece na tela com o motivo e os outros seguem")
+    void cacheQueNaoAbreApareceNaTelaEOsOutrosSeguem() throws Exception {
+        Path bom = escreverCacheZZ();
+        Path quebrado = bom.resolveSibling("quebrado.cache.json");
+        Files.writeString(quebrado, "{\"entradas\":[");
+
+        java.io.PrintStream original = System.out;
+        java.io.ByteArrayOutputStream tela = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(tela, true, java.nio.charset.StandardCharsets.UTF_8));
+        ResultadoReforcoTerminologia resultado;
+        try {
+            resultado = useCase.executar(temp.resolve("cache"), null, true);
+        } finally {
+            System.setOut(original);
+        }
+
+        String lido = tela.toString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(lido.contains("[FALHA] quebrado.cache.json | [CACHE ILEGÍVEL] quebrado.cache.json"), lido);
+        assertEquals(1, resultado.falhas());
+        assertEquals(4, auditoria.entradas.stream()
+            .filter(e -> "TERMINOLOGIA_REFORCADA".equals(e.resultado())).count(), "o outro cache foi reforçado");
+        assertEquals("{\"entradas\":[", Files.readString(quebrado), "o cache quebrado não muda");
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: a trava de segurança da receita de fatia nova — capacidade que escreve
      * no acervo nasce DESLIGADA. Com a flag em {@code false} o pedido de aplicação é recusado
      * ANTES de abrir qualquer arquivo, e a recusa é RUIDOSA: uma operação que não faz nada em

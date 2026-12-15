@@ -1085,6 +1085,59 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         }
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: o operador corrige uma fala direto no JSON do cache e apaga uma vírgula
+     * sem querer. Até 15/12/2026 o arquivo era renomeado, o episódio inteiro voltava ao modelo e as
+     * revisões saíam do caminho ativo sem aviso na tela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o episódio para antes do modelo, com o cache no lugar byte a byte,
+     * e a mensagem diz o arquivo, a linha e a coluna. A parada é só daquele arquivo: outro episódio
+     * passado ao mesmo caso de uso traduz. O caso legítimo semelhante, a segunda execução sobre um
+     * cache inteiro, é {@link #reexecucaoSemMudancaNaoGeraBackupNemAviso}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache alterado ou fora do lugar, modelo chamado para o
+     * episódio parado, mensagem sem a posição ou segundo episódio sem legenda reprova.
+     */
+    @Test
+    @DisplayName("cache com uma virgula a menos: o episodio para antes do modelo e o arquivo nao e tocado")
+    void cacheQueNaoAbreParaOEpisodioAntesDoModeloSemTocarNoArquivo() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Hello there", "How are you");
+        montar(new FakeLlmPort()).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        Path cache = raiz.resolve("cache").resolve("AnimeTeste").resolve("ep.cache.json");
+        String inteiro = Files.readString(cache, StandardCharsets.UTF_8);
+        String semVirgula = inteiro.replaceFirst("\"Default\",", "\"Default\"");
+        assertEquals(inteiro.length() - 1, semVirgula.length(), "pré-condição: uma vírgula a menos");
+        Files.writeString(cache, semVirgula, StandardCharsets.UTF_8);
+        byte[] quebrado = Files.readAllBytes(cache);
+        Path outraEntrada = escreverAss("ep2.ass", "See you later");
+
+        FakeLlmPort segunda = new FakeLlmPort();
+        ProcessarArquivoUseCase uc = montar(segunda);
+        ArquivoLegendaException parada = null;
+        try {
+            uc.processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        } catch (ArquivoLegendaException e) {
+            parada = e;
+        }
+
+        assertTrue(Files.exists(cache) && java.util.Arrays.equals(quebrado, Files.readAllBytes(cache)),
+            "o cache continua no lugar, byte a byte");
+        assertNotNull(parada, "o episodio tem de parar, nao seguir como se nao houvesse cache");
+        assertEquals(0, segunda.chamadas.get(), "o modelo nao pode trabalhar por cima de um cache que nao abre");
+        assertTrue(parada.getMessage().startsWith("[CACHE ILEGÍVEL] ep.cache.json"), parada.getMessage());
+        assertTrue(parada.getMessage().contains("linha ") && parada.getMessage().contains("coluna "),
+            parada.getMessage());
+        try (Stream<Path> s = Files.list(cache.getParent())) {
+            assertTrue(s.noneMatch(p -> p.getFileName().toString().contains(".corrompido_")),
+                "o arquivo ilegivel nao e renomeado nem copiado para o lado");
+        }
+
+        uc.processar(outraEntrada, false, gerenciadorMontado.snapshotAtivo());
+        assertTrue(Files.exists(raiz.resolve("saida").resolve("ep2_PT-BR.ass")),
+            "a parada e por arquivo: o outro episodio traduz");
+        assertEquals(1, segunda.chamadas.get(), "so o outro episodio foi ao modelo");
+    }
+
     private static ConsoleUILogger espiaoDe(List<String> ditas) {
         return new ConsoleUILogger() {
             @Override
@@ -2447,6 +2500,103 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
             "a retradução copia o cache no início, antes de chamar o LLM");
         assertEquals(copiasAntes + 1, contarBackups(pastaVersoes, ".bak"),
             "exatamente UMA cópia de segurança por retradução — a do início, sem duplicar na gravação");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as cópias guardadas de um cache da obra de teste.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só {@code .bak}; o nome do episódio é único, então a pasta é só dele.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta ausente propaga e reprova.
+     */
+    private static List<Path> copiasDoEpisodio(String nome) throws IOException {
+        Path pasta = DiretorioBaseKronos.resolver("backups", "traducao-cache", "AnimeTeste", nome + ".versoes");
+        try (Stream<Path> s = Files.list(pasta)) {
+            return s.filter(p -> p.getFileName().toString().endsWith(".bak")).toList();
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a retradução liberada refaz o episódio de propósito e não usa o cache, então
+     * um cache que não abre não pode impedi-la. Ele ainda pode ter revisões recuperáveis à mão, e por isso
+     * vai inteiro para a pasta de versões antes de ser substituído.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o modelo trabalha; a pasta de versões ganha uma cópia só, com os bytes
+     * quebrados exatos; o cache no fim é o novo, e abre. A execução sem a liberação, sobre o mesmo defeito,
+     * para: {@link #cacheQueNaoAbreParaOEpisodioAntesDoModeloSemTocarNoArquivo}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: parada, cópia ausente, duplicada ou diferente reprova.
+     */
+    @Test
+    @DisplayName("retraducao liberada nao para em cache que nao abre: guarda os bytes e substitui")
+    void retraducaoLiberadaGuardaOCacheQueNaoAbreESubstitui() throws Exception {
+        String nome = "ep-quebrado-" + java.util.UUID.randomUUID();
+        Path entrada = escreverAss(nome + ".ass", "Hello there", "How are you");
+        Path arquivoCache = raiz.resolve("cache").resolve("AnimeTeste").resolve(nome + ".cache.json");
+        Files.createDirectories(arquivoCache.getParent());
+        Files.writeString(arquivoCache, "{ \"entradas\" : [ { \"original\" : \"Hello there\" ",
+            StandardCharsets.UTF_8);
+        byte[] quebrado = Files.readAllBytes(arquivoCache);
+
+        FakeLlmPort llm = new FakeLlmPort();
+        montar(llm).processar(entrada, true, gerenciadorMontado.snapshotAtivo());
+
+        assertEquals(1, llm.chamadas.get(), "a retraducao liberada nao usa o cache, entao nao para por ele");
+        List<Path> copias = copiasDoEpisodio(nome);
+        assertEquals(1, copias.size(), () -> "uma copia so: " + copias);
+        assertTrue(copias.getFirst().getFileName().toString().endsWith("_antes-de-retraducao.bak"),
+            copias.getFirst().toString());
+        assertTrue(java.util.Arrays.equals(quebrado, Files.readAllBytes(copias.getFirst())),
+            "a copia guarda o arquivo quebrado byte a byte");
+        assertEquals(2, new ObjectMapper().readTree(arquivoCache.toFile()).path("entradas").size(),
+            "o cache no fim e o novo, inteiro");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: com o modelo trocado, a geração anterior era copiada na carga e de novo na
+     * gravação do fim, e a tela não dizia onde. O operador que se arrepende precisa de um caminho só.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: uma cópia, com os bytes do cache recusado e a causa no nome; a tela cita a
+     * cópia; nada é criado ao lado do cache. O cache anterior é montado trocando só o modelo registrado
+     * nele.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nenhuma cópia, duas, ou aviso sem o caminho reprova.
+     */
+    @Test
+    @DisplayName("cache de outro modelo: uma copia so da geracao anterior, e a tela diz onde")
+    void geracaoDeOutroModeloGanhaUmaCopiaSoEATelaDizOnde() throws Exception {
+        String nome = "ep-modelo-" + java.util.UUID.randomUUID();
+        Path entrada = escreverAss(nome + ".ass", "Hello there", "How are you");
+        montar(new FakeLlmPort()).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        Path arquivoCache = raiz.resolve("cache").resolve("AnimeTeste").resolve(nome + ".cache.json");
+        String gravado = Files.readString(arquivoCache, StandardCharsets.UTF_8);
+        String deOutroModelo =
+            gravado.replaceFirst("\"modeloLlm\" : \"[^\"]*\"", "\"modeloLlm\" : \"outro-modelo\"");
+        assertNotEquals(gravado, deOutroModelo, "pré-condição: o cache passa a ser de outro modelo");
+        Files.writeString(arquivoCache, deOutroModelo, StandardCharsets.UTF_8);
+        byte[] anterior = Files.readAllBytes(arquivoCache);
+        List<Path> vizinhos;
+        try (Stream<Path> s = Files.list(arquivoCache.getParent())) {
+            vizinhos = s.sorted().toList();
+        }
+
+        List<String> ditas = new java.util.ArrayList<>();
+        FakeLlmPort llm = new FakeLlmPort();
+        montar(llm, espiaoDe(ditas)).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertEquals(1, llm.chamadas.get(), "cache de outro modelo nao e reaproveitado");
+        List<Path> copias = copiasDoEpisodio(nome);
+        assertEquals(1, copias.size(), () -> "a copia da carga vale como a da gravacao do fim: " + copias);
+        assertTrue(copias.getFirst().getFileName().toString().contains("_antes-de-troca-de-proveniencia-"),
+            copias.getFirst().toString());
+        assertTrue(java.util.Arrays.equals(anterior, Files.readAllBytes(copias.getFirst())),
+            "a copia tem os bytes do cache recusado");
+        String caminho = copias.getFirst().toAbsolutePath().normalize().toString().replace('\\', '/');
+        assertTrue(ditas.stream().anyMatch(l -> l.contains(caminho)),
+            "a tela diz onde esta a versao anterior; console:\n" + String.join("\n", ditas));
+        try (Stream<Path> s = Files.list(arquivoCache.getParent())) {
+            assertEquals(vizinhos, s.sorted().toList(), "nada e criado ao lado do cache");
+        }
     }
 
     /**

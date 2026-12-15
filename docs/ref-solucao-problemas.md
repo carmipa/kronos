@@ -34,6 +34,16 @@
 
 ---
 
+## O episódio para com `[CACHE ILEGÍVEL]` ou `[CACHE NÃO LIDO]`
+
+**Sintoma:** a tradução ou o karaokê de um arquivo falha na hora, sem chamar o modelo, e o mesmo arquivo falha de novo em toda execução. Os outros seguem.
+
+**Causa raiz:** o `.cache.json` daquele arquivo existe e não pôde ser entendido (quase sempre uma vírgula ou aspa perdida numa edição à mão), ou outro programa está com ele aberto.
+
+**Como resolver:** o próprio aviso diz a linha, a coluna, o motivo e as saídas, da que não perde nada à que perde as revisões. **Não apague o arquivo.** O passo a passo está em [Tradução Local](etapa-2.1-traducao-llm.md#quando-o-console-mostra-cache-ilegível).
+
+---
+
 ## LM Studio carregando dois modelos simultaneamente
 
 **Sintoma:** ao rodar uma operação que usa o LLM, o LM Studio sobe uma **segunda instância** de modelo em memória (visível em `lms ps`), mesmo com apenas um modelo configurado como ativo.

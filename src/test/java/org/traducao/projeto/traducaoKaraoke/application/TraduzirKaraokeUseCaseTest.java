@@ -583,6 +583,35 @@ class TraduzirKaraokeUseCaseTest {
         }
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: as cópias do cache do karaokê deste teste, na pasta de versões em
+     * {@code backups/traducao-cache}.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a pasta é a mesma para todos os testes desta classe, que usam o mesmo
+     * nome de arquivo; quem chama compara antes e depois.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta ausente devolve lista vazia.
+     */
+    private static List<Path> copiasDoCache() throws IOException {
+        Path pasta = DiretorioBaseKronos.resolver(
+            "backups", "traducao-cache", "karaoke", "Anime Teste - S01E01.versoes");
+        if (!Files.isDirectory(pasta)) {
+            return List.of();
+        }
+        try (var arquivos = Files.list(pasta)) {
+            return arquivos.filter(p -> p.getFileName().toString().endsWith(".bak")).toList();
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: cache sem lore registrada não serve para as letras, mas guarda o que o
+     * operador corrigiu: vai para a pasta de versões antes de ser substituído.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a letra volta ao modelo; a versão anterior ganha UMA cópia só, com os
+     * bytes exatos, porque a da carga vale como a da gravação; nada é criado ao lado do cache.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nenhuma cópia, duas cópias ou cópia com outros bytes reprova.
+     */
     @Test
     void cacheLegadoSemLoreEhPreservadoMasNaoReaproveitado() throws IOException {
         Path pastaCache = Files.createDirectories(tempDir.resolve("cache").resolve("karaoke"));
@@ -597,6 +626,8 @@ class TraduzirKaraokeUseCaseTest {
               "idiomaTraduzido" : "pt-br"
             } ]
             """, StandardCharsets.UTF_8);
+        byte[] legado = Files.readAllBytes(cache);
+        List<Path> copiasAntes = copiasDoCache();
 
         useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
 
@@ -605,11 +636,48 @@ class TraduzirKaraokeUseCaseTest {
         String novoCache = Files.readString(cache, StandardCharsets.UTF_8);
         assertTrue(novoCache.contains("\"contextoId\" : \"gundam_08ms\""));
         assertFalse(novoCache.contains("TRADUCAO DE LORE DESCONHECIDA"));
-        try (var backups = Files.list(pastaCache)) {
-            assertEquals(1, backups.filter(p -> p.getFileName().toString()
-                .contains(".geracao_anterior_")).count(),
-                "o cache sem proveniência deve continuar recuperável como geração anterior");
+        List<Path> novas = new ArrayList<>(copiasDoCache());
+        novas.removeAll(copiasAntes);
+        assertEquals(1, novas.size(), () -> "uma cópia da geração anterior, não duas: " + novas);
+        assertTrue(novas.getFirst().getFileName().toString().endsWith("_antes-de-troca-de-proveniencia-anterior.bak"),
+            novas.getFirst().toString());
+        assertArrayEquals(legado, Files.readAllBytes(novas.getFirst()),
+            "o cache sem proveniência deve continuar recuperável como geração anterior");
+        try (var vizinhos = Files.list(pastaCache)) {
+            assertEquals(List.of(cache), vizinhos.toList(), "nada é criado ao lado do cache");
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: um cache de letras quebrado numa edição à mão fazia a 4.1 retraduzir a música
+     * inteira e trocar o arquivo, e a correção do operador saía de uso sem aviso.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o episódio do cache quebrado não vai ao modelo, não ganha legenda, fica no
+     * manifesto com o motivo e o cache não muda; o episódio seguinte, da mesma pasta, traduz.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache alterado, falha sem motivo ou segundo episódio parado
+     * reprova.
+     */
+    @Test
+    void cacheQueNaoAbreParaSoAqueleArquivo() throws IOException {
+        Path cache = arquivoCacheDoTeste();
+        Files.createDirectories(cache.getParent());
+        Files.writeString(cache, "{ \"entradas\" : [ { \"original\" : \"Even if\" ", StandardCharsets.UTF_8);
+        byte[] quebrado = Files.readAllBytes(cache);
+        String outro = "Anime Teste - S01E02.ass";
+        escreverLegenda(pastaEntrada.resolve(outro));
+
+        useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+
+        assertArrayEquals(quebrado, Files.readAllBytes(cache), "o cache continua no lugar, byte a byte");
+        var falhas = persistenciaMock.desfechoCapturado.get().falhas();
+        assertEquals(1, falhas.size(), () -> "só o episódio do cache quebrado falha: " + falhas);
+        assertTrue(falhas.getFirst().motivo().contains("[CACHE ILEGÍVEL] " + cache.getFileName()),
+            falhas.getFirst().motivo());
+        Path saida = TraduzirKaraokeUseCase.resolverPastaSaida(pastaEntrada);
+        assertFalse(Files.exists(saida.resolve(NOME_ARQUIVO)), "o episódio parado não ganha legenda");
+        assertTrue(Files.exists(saida.resolve(outro)), "o outro episódio segue");
+        assertEquals(1, llmFake.chamadasTraduzir, "só a letra do outro episódio foi ao modelo");
     }
 
     @Test

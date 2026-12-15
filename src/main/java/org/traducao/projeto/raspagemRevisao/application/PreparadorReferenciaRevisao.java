@@ -32,10 +32,12 @@ import java.util.Set;
  * sem {@code .ass} inglês irmão e sem casamento por texto não validado. No modo <b>Ambos</b>
  * (histórico) o {@code .ass} inglês manda e o cache preenche as lacunas.
  *
- * <h2>Os dois bloqueios</h2>
+ * <h2>Os três bloqueios</h2>
  * <ul>
  *   <li>Modo Cache sem cache correspondente: não há referência possível, e "revisar" seria
  *       inventar.</li>
+ *   <li>Modo Cache com cache que existe e não abre: também não há referência, mas o recado é outro.
+ *       Dizer "não encontrado" mandava o operador procurar um arquivo que estava no lugar.</li>
  *   <li>Modo Cache com cache RESOLVIDO que não casa com nenhuma fala: é cache de outra obra, outro
  *       episódio ou defasado. Recusar é melhor que concluir com sucesso silencioso — foi um buraco
  *       real, em que um cache de mesmo código de episódio e obra diferente passava.</li>
@@ -59,9 +61,10 @@ import java.util.Set;
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
- * Cache ilegível vira aviso e lista vazia, permitindo o {@code .ass} inglês servir de fallback no
- * modo Ambos. Contexto inválido ou obra incompatível propagam a exceção do ativador, antes de
- * qualquer chamada externa.
+ * Cache que existe e não abre bloqueia o arquivo no modo Cache e vira aviso no modo Ambos, em que o
+ * {@code .ass} inglês serve de fallback; nos dois casos a tela diz o defeito, e o cache não é
+ * alterado. Contexto inválido ou obra incompatível propagam a exceção do ativador, antes de qualquer
+ * chamada externa.
  */
 @Service
 public class PreparadorReferenciaRevisao {
@@ -96,7 +99,8 @@ public class PreparadorReferenciaRevisao {
      *
      * <p>INVARIANTES DO DOMÍNIO: a lore é ativada DEPOIS do primeiro bloqueio e ANTES da montagem
      * das referências — bloquear primeiro evita ativar uma lore para um arquivo que não será
-     * revisado, e ela precisa estar ativa para a montagem reconhecer termos canônicos.
+     * revisado, e ela precisa estar ativa para a montagem reconhecer termos canônicos. Cache que não
+     * existe e cache que existe e não abre nunca recebem a mesma mensagem.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: devolve {@link PreparacaoReferencia.Bloqueada} com os
      * deltas de contagem; exceção só vem do ativador de contexto.
@@ -118,7 +122,24 @@ public class PreparadorReferenciaRevisao {
         DocumentoLegenda documentoPt = leitor.ler(arquivoPt);
 
         Path cachePath = resolvedorArtefatos.resolverArquivoCache(arquivoPt, cacheDir);
-        LeitorCacheReferenciaService.DocumentoReferencia cache = carregarDocumentoCache(cachePath);
+        LeitorCacheReferenciaService.DocumentoReferencia cache;
+        String defeitoDoCache = null;
+        try {
+            cache = leitorCache.carregarDocumento(cachePath);
+        } catch (IOException e) {
+            cache = new LeitorCacheReferenciaService.DocumentoReferencia(List.of(), null);
+            defeitoDoCache = e.getMessage();
+        }
+        if (defeitoDoCache != null && referencia == ModoReferenciaRevisao.CACHE) {
+            out(AnsiCores.RED + "  [BLOQUEADO] Modo Cache: " + arquivoPt.getFileName()
+                + " não foi revisado, porque o cache dele existe e não abriu. " + defeitoDoCache
+                + AnsiCores.RESET);
+            return new PreparacaoReferencia.Bloqueada(1, 1);
+        }
+        if (defeitoDoCache != null) {
+            out(AnsiCores.YELLOW + "  Aviso: a revisão segue só com a legenda inglesa, porque o cache não abriu. "
+                + defeitoDoCache + AnsiCores.RESET);
+        }
         List<EntradaCache> entradasCache = cache.entradas();
 
         // Modo Cache: sem cache correspondente não há referência possível. O arquivo
@@ -163,7 +184,7 @@ public class PreparadorReferenciaRevisao {
         if (!entradasCache.isEmpty()) {
             out("  Cache carregado: " + cachePath.getFileName()
                 + " (" + entradasCache.size() + " entradas EN)");
-        } else {
+        } else if (defeitoDoCache == null) {
             out(AnsiCores.YELLOW + "  Aviso: cache EN não encontrado. Procurado em: "
                 + cacheDir.toAbsolutePath()
                 + " (esperado algo como " + cachePath.getFileName() + ")"
@@ -257,29 +278,6 @@ public class PreparadorReferenciaRevisao {
             }
         }
         return new ReferenciaCacheSegura(originaisPorIndice, semReferenciaSegura);
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: fornece à revisão as referências EN/PT e a proveniência produzidas
-     * pelas etapas 4 e 5.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: entradas e contexto pertencem ao mesmo documento e a leitura nunca
-     * modifica o banco de cache.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: registra aviso e devolve lista vazia, permitindo usar uma
-     * legenda inglesa externa como fallback.
-     */
-    private LeitorCacheReferenciaService.DocumentoReferencia carregarDocumentoCache(Path cachePath) {
-        if (!Files.isRegularFile(cachePath)) {
-            return new LeitorCacheReferenciaService.DocumentoReferencia(List.of(), null);
-        }
-        try {
-            return leitorCache.carregarDocumento(cachePath);
-        } catch (IOException e) {
-            out(AnsiCores.YELLOW + "  Aviso: não foi possível ler cache "
-                + cachePath.getFileName() + ": " + e.getMessage() + AnsiCores.RESET);
-            return new LeitorCacheReferenciaService.DocumentoReferencia(List.of(), null);
-        }
     }
 
     /**

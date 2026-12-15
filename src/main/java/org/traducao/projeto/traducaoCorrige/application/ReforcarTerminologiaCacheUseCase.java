@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
+import org.traducao.projeto.core.presentation.ui.AnsiCores;
 import org.traducao.projeto.qualidadeTraducao.application.EnforcadorTermosLore;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
 import org.traducao.projeto.traducaoCorrige.domain.ContextoDoCache;
@@ -281,7 +282,8 @@ public class ReforcarTerminologiaCacheUseCase {
      * obra sem mapa de terminologia sai cedo; a escrita acontece UMA vez por arquivo, e só
      * quando houve mudança e o operador autorizou.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: contabiliza e audita o arquivo; o original permanece.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: contabiliza, audita e mostra na tela o arquivo com o
+     * motivo; o original permanece.
      */
     private void processarArquivo(
         Path arquivo, CacheManutencaoService.Sessao sessao, String contextoFallback, Acumulador acc
@@ -335,6 +337,8 @@ public class ReforcarTerminologiaCacheUseCase {
         } catch (Exception e) {
             acc.falhas++;
             log.error("Falha ao reforçar terminologia em {}: {}", arquivo, e.getMessage());
+            System.out.println(AnsiCores.RED + "[FALHA] " + arquivo.getFileName() + " | " + e.getMessage()
+                + AnsiCores.RESET);
             auditoria.registrar(new EntradaAuditoriaCorrecaoCache(
                 Instant.now().toString(), OPERACAO, arquivo.toAbsolutePath().toString(), -1, null,
                 contextoFallback, null, null, "FALHA_ARQUIVO", e.getMessage(), null, null, null,
@@ -356,7 +360,8 @@ public class ReforcarTerminologiaCacheUseCase {
      * <p>O texto novo só é gravado no nó quando {@code aplicar} é verdadeiro; em ensaio a contagem
      * é idêntica e o documento fica intocado, que é o que torna o ensaio previsão e não estimativa.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: fala sem original ou sem mudança não registra nada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala sem original, sem tradução (campo ausente, nulo ou em
+     * branco) ou sem mudança não registra nada e não impede as outras do arquivo.
      */
     private void reforcarEntrada(
         ObjectNode entrada, Map<String, String> mapa, Set<List<String>> pares, Path arquivo,
@@ -365,7 +370,7 @@ public class ReforcarTerminologiaCacheUseCase {
     ) {
         String original = ClassificadorEntradaCacheService.texto(entrada, "original");
         String antes = ClassificadorEntradaCacheService.texto(entrada, "traduzido");
-        if (original.isBlank() || antes.isBlank()) {
+        if (original == null || original.isBlank() || antes == null || antes.isBlank()) {
             return;
         }
         EnforcadorTermosLore.Reforco reforco = enforcador.reforcarContando(original, antes, mapa);

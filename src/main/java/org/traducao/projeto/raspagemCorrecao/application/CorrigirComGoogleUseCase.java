@@ -128,7 +128,8 @@ public class CorrigirComGoogleUseCase {
      * cópia de segurança que existe no disco.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: audita o motivo, mantém o valor anterior
-     * e salva atomicamente qualquer progresso válido do mesmo arquivo.
+     * e salva atomicamente qualquer progresso válido do mesmo arquivo; falha do
+     * arquivo inteiro também aparece na tela, com o motivo.
      */
     private void processarArquivo(
         Path arquivo,
@@ -221,6 +222,7 @@ public class CorrigirComGoogleUseCase {
         } catch (Exception e) {
             c.falhas++;
             log.error("Falha na correção Google do cache {}: {}", arquivo, e.getMessage());
+            out(AnsiCores.RED + "[FALHA] " + arquivo.getFileName() + " | " + e.getMessage() + AnsiCores.RESET);
             auditoria.registrar(new EntradaAuditoriaCorrecaoCache(
                 Instant.now().toString(), "google", arquivo.toAbsolutePath().toString(), -1, null,
                 contextoFallback, null, null, "FALHA_ARQUIVO", e.getMessage(), null, null, null, e.toString()));

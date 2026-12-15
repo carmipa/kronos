@@ -128,9 +128,10 @@ public class PoliticaBackupTraducao {
      *
      * <p>INVARIANTES DO DOMÍNIO: toda gravação que muda o conteúdo deixa a versão anterior
      * restaurável — com ou sem retradução —, porque o serviço de cache faz o backup antes da
-     * troca; conteúdo idêntico não regrava. A cópia do início da retradução é entregue ao
-     * serviço e, com os mesmos bytes, dispensa outra cópia da mesma geração. Caches de outros
-     * episódios ou obras não são acessados.
+     * troca; conteúdo idêntico não regrava. A cópia feita no início do episódio (retradução
+     * liberada, ou geração anterior à troca de lore ou modelo) é entregue ao serviço e, com os
+     * mesmos bytes, dispensa outra cópia da mesma geração. Caches de outros episódios ou obras não
+     * são acessados.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: falha no backup ou na gravação lança
      * {@link ArquivoLegendaException}; o destino anterior permanece recuperável, os bytes novos
@@ -138,15 +139,15 @@ public class PoliticaBackupTraducao {
      * como se o cache tivesse sido atualizado.
      *
      * @param motivo operação que grava, registrada no nome do backup e no manifesto
-     * @param copiaDaRetraducao cópia feita no início da retradução, ou {@code null}
+     * @param copiaJaFeita cópia do cache ativo feita no início do episódio, ou {@code null}
      */
     public void salvarCacheDaExecucao(
             Path arquivoCache,
             ProvenienciaCache proveniencia,
             List<EntradaCache> entradas,
             String motivo,
-            Path copiaDaRetraducao) {
-        cacheService.salvar(arquivoCache, proveniencia, entradas, motivo, copiaDaRetraducao);
+            Path copiaJaFeita) {
+        cacheService.salvar(arquivoCache, proveniencia, entradas, motivo, copiaJaFeita);
     }
 
     /**

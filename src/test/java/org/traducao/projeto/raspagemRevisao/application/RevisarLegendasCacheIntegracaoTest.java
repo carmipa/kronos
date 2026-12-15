@@ -11,7 +11,9 @@ import org.traducao.projeto.cachetraducao.domain.CacheDocumento;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -125,6 +127,93 @@ class RevisarLegendasCacheIntegracaoTest {
         assertTrue(resultado.falasPendentes() >= 1, "arquivo sem cache deve ficar pendente");
         assertEquals("CONCLUIDO_COM_PENDENCIAS", resultado.status());
         assertEquals(antes, Files.readString(ass, StandardCharsets.UTF_8), "o ASS não pode ser alterado");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: com o cache quebrado, a 3.1 dizia "nenhum cache correspondente" e mandava o
+     * operador procurar um arquivo que estava no lugar.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: no modo Cache, o cache que existe e não abre bloqueia a legenda dizendo o
+     * defeito, e o ausente continua dizendo que não achou; nenhum dos dois recebe a mensagem do outro;
+     * legenda e cache não mudam.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mensagem trocada, legenda concluída ou arquivo mudado reprova.
+     */
+    @Test
+    void modoCacheDizSeOCacheNaoExisteOuNaoAbre(@TempDir Path tempDir) throws IOException {
+        Path pastaPt = Files.createDirectory(tempDir.resolve("pt"));
+        Path pastaCache = Files.createDirectory(tempDir.resolve("cache"));
+        Path ass = pastaPt.resolve("show_PT-BR.ass");
+        escreverAss(ass, "Uma fala qualquer");
+        String legenda = Files.readString(ass, StandardCharsets.UTF_8);
+
+        String semCache = telaDaRevisao(pastaPt, null, pastaCache, ModoReferenciaRevisao.CACHE);
+        assertTrue(semCache.contains("nenhum cache correspondente"), semCache);
+        assertFalse(semCache.contains("[CACHE ILEGÍVEL]"), semCache);
+
+        Path cache = pastaCache.resolve("show_ENG.cache.json");
+        String quebrado = "{ \"entradas\" : [ { \"original\" : \"Any line\" ";
+        Files.writeString(cache, quebrado, StandardCharsets.UTF_8);
+        String naoAbre = telaDaRevisao(pastaPt, null, pastaCache, ModoReferenciaRevisao.CACHE);
+
+        assertTrue(naoAbre.contains("[BLOQUEADO] Modo Cache: show_PT-BR.ass não foi revisado"), naoAbre);
+        assertTrue(naoAbre.contains("[CACHE ILEGÍVEL] show_ENG.cache.json"), naoAbre);
+        assertFalse(naoAbre.contains("nenhum cache correspondente"), naoAbre);
+        assertEquals(quebrado, Files.readString(cache, StandardCharsets.UTF_8), "o cache não muda");
+        assertEquals(legenda, Files.readString(ass, StandardCharsets.UTF_8), "a legenda não muda");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: no modo Ambos a legenda inglesa basta para revisar, então o cache quebrado não
+     * para o episódio; o operador precisa saber que a revisão saiu sem ele.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a tela diz o defeito e não diz que o cache não foi encontrado; com o cache
+     * ausente, é o contrário; o cache não muda.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: bloqueio, mensagem trocada ou cache mudado reprova.
+     */
+    @Test
+    void modoAmbosSegueSemOCacheQueNaoAbreEDizPorQue(@TempDir Path tempDir) throws IOException {
+        Path pastaPt = Files.createDirectory(tempDir.resolve("pt"));
+        Path pastaEn = Files.createDirectory(tempDir.resolve("en"));
+        Path pastaCache = Files.createDirectory(tempDir.resolve("cache"));
+        escreverAss(pastaPt.resolve("show_PT-BR.ass"), "Bom dia");
+        escreverAss(pastaEn.resolve("show.ass"), "Good morning");
+
+        String semCache = telaDaRevisao(pastaPt, pastaEn, pastaCache, ModoReferenciaRevisao.AMBOS);
+        assertTrue(semCache.contains("cache EN não encontrado"), semCache);
+        assertFalse(semCache.contains("o cache não abriu"), semCache);
+
+        Path cache = pastaCache.resolve("show_ENG.cache.json");
+        Files.writeString(cache, "", StandardCharsets.UTF_8);
+        String naoAbre = telaDaRevisao(pastaPt, pastaEn, pastaCache, ModoReferenciaRevisao.AMBOS);
+
+        assertTrue(naoAbre.contains("a revisão segue só com a legenda inglesa, porque o cache não abriu. "
+            + "[CACHE ILEGÍVEL] show_ENG.cache.json"), naoAbre);
+        assertFalse(naoAbre.contains("cache EN não encontrado"), naoAbre);
+        assertFalse(naoAbre.contains("[BLOQUEADO]"), naoAbre);
+        assertEquals(0, Files.size(cache), "o cache não muda");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: roda a revisão e devolve o que o operador leu.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: uma legenda analisada; o {@code System.out} original volta sempre.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: exceção da revisão propaga e reprova o teste.
+     */
+    private String telaDaRevisao(Path pastaPt, Path pastaEn, Path pastaCache, ModoReferenciaRevisao modo)
+            throws IOException {
+        PrintStream original = System.out;
+        ByteArrayOutputStream tela = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(tela, true, StandardCharsets.UTF_8));
+        try {
+            assertEquals(1, useCase.executar(pastaPt, pastaEn, pastaCache, null,
+                ModoRevisaoLegendas.GOOGLE, "danmachi", modo).arquivosAnalisados());
+        } finally {
+            System.setOut(original);
+        }
+        return tela.toString(StandardCharsets.UTF_8);
     }
 
     /**

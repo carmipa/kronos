@@ -12,7 +12,10 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
@@ -32,6 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 /**
@@ -172,6 +176,10 @@ final class GravacaoSeguraCache {
             conteúdo novo de uma gravação que não chegou a ser trocada (o programa caiu ou foi
             fechado no meio). Trate como um .nao-gravado (confira antes que ele abre como JSON) ou
             apague.
+        - Ao lado do próprio cache: arquivos .geracao_*.json e .corrompido_*.json
+            cópias de versões antigas do KRONOS. Desde 15/12/2026 a tradução anterior a uma troca de
+            lore ou de modelo também vem para cá, com "antes-de-troca-de-proveniencia" no nome, e um
+            cache que não abre não é mais renomeado.
         - Na pasta vizinha backups/correcao-cache/<operação>_<hora local>/
             as telas de correção do cache (Google, revisão, limpeza, reforço) guardam ali a versão
             de antes da correção, uma por arquivo e por sessão; a coluna backup do manifesto
@@ -186,6 +194,19 @@ final class GravacaoSeguraCache {
           sha256_backup da linha. Nunca escolha só pelo nome ou pela data do arquivo.
         - O manifesto ainda NÃO indica quais versões têm revisão feita à mão: as colunas
           humanas_antes e humanas_depois saem nao_medido.
+
+        Quando o KRONOS avisa [CACHE ILEGÍVEL]
+        O episódio parou antes de usar o modelo e o cache ficou como estava, no mesmo lugar. O aviso
+        diz a linha, a coluna e o motivo. Da saída que não perde nada à que perde:
+        1. Conserte o arquivo no ponto indicado (o defeito costuma estar ali ou logo antes: uma
+           vírgula, uma aspa, uma chave) e rode de novo. Nenhuma revisão se perde.
+        2. Devolva uma versão desta pasta, como explicado abaixo. Perde-se o que mudou depois dela.
+           Abra o .bak num editor antes: se o cache já estava quebrado quando foi copiado, a cópia
+           também está, e vale a anterior.
+        3. Para traduzir do zero, mova o cache para outra pasta, sem apagar. As revisões feitas nele
+           deixam de valer.
+        Se o aviso falar em versão mais nova do KRONOS, o arquivo está inteiro: atualize o programa e
+        não mexa nele. [CACHE NÃO LIDO] é outra coisa: um programa está com o arquivo aberto.
 
         Como restaurar uma versão à mão
         Use o PowerShell e SEMPRE -LiteralPath: colchetes no caminho (comuns em nome de episódio)
@@ -212,15 +233,15 @@ final class GravacaoSeguraCache {
         """;
 
     /**
-     * PROPÓSITO DE NEGÓCIO: lê o arquivo ativo do cache — na comparação que abre a gravação, na
-     * conferência antes de cada tentativa de troca, na medição depois de uma falha e na
-     * conferência depois da troca. Existe para o teste simular o disco que muda, trava ou devolve
+     * PROPÓSITO DE NEGÓCIO: lê o arquivo ativo do cache — na carga, na comparação que abre a
+     * gravação, na conferência antes de cada tentativa de troca, na medição depois de uma falha e
+     * na conferência depois da troca. Existe para o teste simular o disco que muda, trava ou devolve
      * outra coisa, sem depender de corrida real.
      *
      * <p>INVARIANTES DO DOMÍNIO: em produção é {@link Files#readAllBytes}.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException}; na comparação e antes de cada
-     * tentativa de troca, a trava passageira é repetida pela política de
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException}; na carga, na comparação e antes
+     * de cada tentativa de troca, a trava passageira é repetida pela política de
      * {@link ArquivoAtomicoUtil}; na medição depois de uma falha, não há nova tentativa; na
      * conferência depois da troca, a leitura é repetida antes de concluir qualquer coisa.
      */
@@ -421,16 +442,130 @@ final class GravacaoSeguraCache {
      */
     Path preservarCopia(Path destino, String motivoBruto) throws IOException {
         Objects.requireNonNull(destino, "destino");
+        byte[] atuais = lerSeExistir(destino.toAbsolutePath().normalize());
+        return atuais == null ? null : preservarCopia(destino, atuais, motivoBruto);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda a geração anterior de um cache cuja lore ou cujo modelo mudou, a
+     * partir dos bytes que a carga acabou de analisar.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a cópia tem exatamente {@code conteudo}, sem reler o arquivo: o que
+     * se guarda é o que foi julgado; o arquivo ativo nunca é tocado; mesmo lugar, nome em UTC,
+     * conferência e linha {@code copia} no manifesto da variante que lê o disco.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} sem tocar no arquivo ativo.
+     *
+     * @return a cópia criada
+     */
+    Path preservarCopia(Path destino, byte[] conteudo, String motivoBruto) throws IOException {
         Path arquivo = destino.toAbsolutePath().normalize();
         String motivo = motivoSeguro(motivoBruto);
         Instant agora = relogio.instant();
-        byte[] atuais = lerSeExistir(arquivo);
-        if (atuais == null) {
-            return null;
-        }
-        Path copia = preservar(arquivo, atuais, motivo, agora, dataDe(arquivo));
-        registrar(agora, motivo, "copia", arquivo, copia, lado(atuais), lado(atuais));
+        Path copia = preservar(arquivo, conteudo, motivo, agora, dataDe(arquivo));
+        registrar(agora, motivo, "copia", arquivo, copia, lado(conteudo), lado(conteudo));
         return copia;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a leitura de um cache por quem vai usá-lo (tradução, karaokê,
+     * manutenção), com a mesma paciência da gravação: a trava de alguns décimos de segundo de um
+     * antivírus ou indexador não pode parar um episódio.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: {@code null} só para arquivo que não existe; os bytes vêm de uma
+     * leitura só.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} cuja mensagem é o motivo do
+     * sistema entre parênteses e, quando houve repetição, quantas tentativas foram feitas.
+     */
+    byte[] lerComTentativas(Path destino) throws IOException {
+        Path arquivo = destino.toAbsolutePath().normalize();
+        AtomicInteger tentativas = new AtomicInteger();
+        try {
+            return ArquivoAtomicoUtil.executarComTentativas(() -> {
+                tentativas.incrementAndGet();
+                return lerSeExistir(arquivo);
+            });
+        } catch (IOException e) {
+            throw new IOException("(" + motivoDoSistema(e) + ")" + (tentativas.get() > 1
+                ? ", mesmo depois de " + tentativas.get() + " tentativas" : ""), e);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: por que o sistema recusou o arquivo, sem repetir o caminho — a mensagem
+     * de {@link AccessDeniedException}, por exemplo, é só o caminho e não diz nada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: nunca devolve vazio nem nulo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem motivo conhecido, devolve o nome do erro.
+     */
+    private static String motivoDoSistema(IOException e) {
+        String motivo = e instanceof FileSystemException f ? f.getReason() : e.getMessage();
+        if (motivo != null && !motivo.isBlank()) {
+            return motivo.strip();
+        }
+        return e instanceof AccessDeniedException ? "acesso negado" : e.getClass().getSimpleName();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a saída "devolver uma versão anterior" na mensagem de um cache que não
+     * abre, com a pasta onde ela está. Mandar procurar numa pasta vazia faz o operador concluir que
+     * perdeu tudo e apagar o arquivo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a pasta é a mesma que a gravação calcula para este arquivo; só conta
+     * como cópia um {@value #EXTENSAO_BACKUP}; sem cópia ali, aponta a pasta das telas de correção
+     * do cache, que guardam o "antes" em outro lugar, se ela existir. O caminho fica no fim do texto.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; sem cópia em nenhum dos dois lugares devolve
+     * {@code null}; pasta que não pode ser consultada vira um pedido para conferi-la.
+     */
+    String comoDevolverVersaoAnterior(Path destino) {
+        try {
+            Path raiz = raiz();
+            Path pasta = pastaDoArquivo(raiz, destino.toAbsolutePath().normalize());
+            if (temCopia(pasta)) {
+                return "devolva uma versão anterior que esteja boa (o " + NOME_LEIA_ME + " da pasta de backups "
+                    + "explica como). Elas estão em: " + paraTela(pasta);
+            }
+            Path dasTelas = raiz.resolveSibling("correcao-cache");
+            return Files.isDirectory(dasTelas)
+                ? "a tradução não guardou nenhuma versão anterior deste arquivo; se ele já passou por uma tela "
+                    + "de correção do cache, devolva a cópia de antes dela. Procure em: " + paraTela(dasTelas)
+                : null;
+        } catch (IOException | RuntimeException e) {
+            log.warn("Pasta de versões do cache {} não pôde ser consultada: {}", destino, e.getMessage());
+            return "confira se há versão anterior na pasta de backups do cache, que não pôde ser consultada agora";
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: responde se uma pasta de versões tem ao menos uma cópia.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: pasta ausente não tem cópia; {@code divergencias/} não conta.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro ao listar propaga.
+     */
+    private static boolean temCopia(Path pasta) throws IOException {
+        if (!Files.isDirectory(pasta)) {
+            return false;
+        }
+        try (DirectoryStream<Path> copias = Files.newDirectoryStream(pasta, "*" + EXTENSAO_BACKUP)) {
+            return copias.iterator().hasNext();
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: escreve um caminho do jeito que o operador pode copiar da tela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: absoluto e com barras normais: o painel troca a barra invertida
+     * seguida de {@code n} por quebra de linha, e uma pasta começada por "n" sairia partida. O
+     * Windows aceita as duas barras.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança para caminho já resolvido.
+     */
+    static String paraTela(Path caminho) {
+        return caminho.toAbsolutePath().normalize().toString().replace('\\', '/');
     }
 
     /**
@@ -1015,12 +1150,13 @@ final class GravacaoSeguraCache {
      * PROPÓSITO DE NEGÓCIO: lê o arquivo ativo, se ele existir.
      *
      * <p>INVARIANTES DO DOMÍNIO: arquivo ausente (inclusive apagado entre a checagem e a leitura)
-     * devolve {@code null}.
+     * devolve {@code null}; arquivo cuja existência o sistema não deixa confirmar NÃO conta como
+     * ausente: segue para a leitura, que falha com o motivo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: outros erros de leitura propagam {@link IOException}.
      */
     private byte[] lerSeExistir(Path arquivo) throws IOException {
-        if (!Files.exists(arquivo)) {
+        if (Files.notExists(arquivo)) {
             return null;
         }
         try {

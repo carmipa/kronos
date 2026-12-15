@@ -103,6 +103,46 @@ class LimparCacheUseCaseTest {
         assertEquals(original, Files.readString(arquivo));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a limpeza contava a falha de um cache que não abre, mas o motivo só ia para o
+     * log de arquivo: na tela aparecia "1 falha" e mais nada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a tela diz o arquivo, a linha e o motivo; o cache quebrado não muda; o
+     * outro cache da pasta é limpo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: motivo fora da tela, arquivo mudado ou lote parado reprova.
+     */
+    @Test
+    void cacheQueNaoAbreApareceNaTelaEOsOutrosSeguem() throws Exception {
+        Path cache = temp.resolve("cache-quebrado");
+        Path quebrado = cache.resolve("anime/ep01.cache.json");
+        Path bom = cache.resolve("anime/ep02.cache.json");
+        Files.createDirectories(quebrado.getParent());
+        String semVirgula = "{\"entradas\":[\n{\"indice\":1 \"original\":\"Run!\"}]}";
+        Files.writeString(quebrado, semVirgula);
+        Files.writeString(bom, """
+            {"proveniencia":{"schemaVersion":1,"contextoId":"danmachi","contextoHash":"abc","modeloLlm":"gemma","idiomaOrigem":"en","idiomaDestino":"pt-br"},
+             "entradas":[{"indice":1,"estilo":"Default","original":"Good Morning","traduzido":"Good Morning"}]}
+            """);
+
+        java.io.PrintStream original = System.out;
+        java.io.ByteArrayOutputStream tela = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(tela, true, java.nio.charset.StandardCharsets.UTF_8));
+        ResultadoManutencaoCache resultado;
+        try {
+            resultado = useCase.executar(cache, null);
+        } finally {
+            System.setOut(original);
+        }
+
+        String lido = tela.toString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(lido.contains("[FALHA] ep01.cache.json | [CACHE ILEGÍVEL] ep01.cache.json"), lido);
+        assertTrue(lido.contains("na linha 2, coluna "), lido);
+        assertEquals(1, resultado.falhas());
+        assertEquals(1, resultado.itensCorrigidos(), "o outro cache foi limpo");
+        assertEquals(semVirgula, Files.readString(quebrado), "o cache quebrado não muda");
+    }
+
     /** Cache de teste que redireciona backups para o diretório temporário. */
     private static final class CacheServiceTeste extends CacheManutencaoService {
         private final Path backup;

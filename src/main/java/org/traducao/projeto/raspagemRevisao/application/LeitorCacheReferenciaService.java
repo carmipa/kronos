@@ -1,7 +1,9 @@
 package org.traducao.projeto.raspagemRevisao.application;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
@@ -71,14 +73,24 @@ public class LeitorCacheReferenciaService {
      * legado devolve proveniência nula e depende de fallback explícito.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo ausente produz documento vazio;
-     * JSON corrompido propaga {@link IOException} sem alterar o cache.
+     * JSON corrompido, ou entrada com campo que esta versão não conhece, propaga
+     * {@link IOException} com a mensagem pronta para a tela, sem alterar o cache.
      */
     public DocumentoReferencia carregarDocumento(Path arquivo) throws IOException {
         if (!Files.isRegularFile(arquivo)) return new DocumentoReferencia(List.of(), null);
         CacheManutencaoService.DocumentoEditavel documento = cacheService.carregar(arquivo);
         List<EntradaCache> entradas = new ArrayList<>();
         for (JsonNode no : documento.entradas()) {
-            if (no.isObject()) entradas.add(mapper.treeToValue(no, EntradaCache.class));
+            if (!no.isObject()) continue;
+            try {
+                entradas.add(mapper.treeToValue(no, EntradaCache.class));
+            } catch (JsonProcessingException e) {
+                throw new IOException("[CACHE ILEGÍVEL] " + arquivo.getFileName() + ": a entrada de índice "
+                    + no.path("indice").asText("?") + (e instanceof UnrecognizedPropertyException campo
+                        ? " tem o campo \"" + campo.getPropertyName() + "\", que esta versão do KRONOS não conhece"
+                        : " tem um valor do tipo errado")
+                    + ". O arquivo não foi alterado; os outros seguem.", e);
+            }
         }
         return new DocumentoReferencia(List.copyOf(entradas), documento.proveniencia());
     }

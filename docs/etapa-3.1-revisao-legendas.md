@@ -245,7 +245,9 @@ realmente observadas — `Dogosse Giar → Dogosse Gier`, `Quem → Qum`, `Manca
 em **inglês** (nome histórico do campo). `modoReferencia` é `AMBOS` (padrão) ou `CACHE`; no modo
 `CACHE`, `caminhoCache` aponta a pasta de cache, e pasta inexistente ou sem nenhum `.cache.json`
 devolve **HTTP 400**. `contextoId` desconhecido também devolve **HTTP 400**. Indisponibilidade do
-LLM aparece no console SSE **sem derrubar a fila**.
+LLM aparece no console SSE **sem derrubar a fila**. Cache que existe e não abre aparece como
+`[CACHE ILEGÍVEL]`, com linha, coluna e motivo: no modo `CACHE` aquela legenda fica bloqueada, e no
+modo `AMBOS` ela é revisada só com a legenda inglesa, sem as correções que estavam no cache.
 
 ---
 

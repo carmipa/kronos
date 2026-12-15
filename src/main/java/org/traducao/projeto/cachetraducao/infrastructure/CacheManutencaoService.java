@@ -9,6 +9,7 @@ import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -37,17 +38,20 @@ public class CacheManutencaoService {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS");
 
     private final ObjectMapper mapper;
+    private final CacheTraducaoService.LeitorEstrito leitor;
     private final GravacaoSeguraCache gravacao;
 
     /**
      * PROPÓSITO DE NEGÓCIO: configura a serialização canônica usada para abrir e
      * regravar os bancos de cache, e a porta de gravação segura comum a todo o cache.
-     * <p>INVARIANTES DO DOMÍNIO: o mesmo mapper lê, escreve e valida a serialização.
+     * <p>INVARIANTES DO DOMÍNIO: o mesmo mapper escreve e valida a serialização; a
+     * leitura usa uma cópia estrita dele, a mesma da tradução, e o recebido não muda.
      * <p>COMPORTAMENTO EM CASO DE FALHA: mapper nulo lança {@link NullPointerException}
      * na construção.
      */
     public CacheManutencaoService(ObjectMapper mapper) {
         this.mapper = mapper;
+        this.leitor = new CacheTraducaoService.LeitorEstrito(mapper);
         this.gravacao = GravacaoSeguraCache.padrao(mapper);
     }
 
@@ -87,22 +91,37 @@ public class CacheManutencaoService {
      * dois formatos persistidos pelo projeto.
      *
      * <p>INVARIANTES DO DOMÍNIO: objeto versionado precisa possuir
-     * {@code entradas} como array; escalares e objetos incompletos são
-     * rejeitados; nenhuma leitura modifica o disco.
+     * {@code entradas} como array; escalares, objetos incompletos, campo repetido e
+     * texto depois do fim do documento são rejeitados, porque a correção regrava a
+     * árvore e o que o leitor ignorasse sumiria do arquivo; campo desconhecido é
+     * aceito, porque fica na árvore; nenhuma leitura modifica o disco.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} para JSON
-     * ilegível ou estrutura incompatível, preservando o arquivo original.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} com a mensagem
+     * pronta para a tela, numa linha: {@code [CACHE ILEGÍVEL]} com linha, coluna,
+     * motivo e o primeiro passo, ou {@code [CACHE NÃO LIDO]} quando outro programa
+     * segura o arquivo. O original fica intacto.
      */
     public DocumentoEditavel carregar(Path arquivo) throws IOException {
-        JsonNode raiz = mapper.readTree(arquivo.toFile());
-        if (raiz == null || raiz.isNull()) {
-            throw new IOException("Cache vazio ou nulo: " + arquivo);
+        byte[] bytes;
+        try {
+            bytes = gravacao.lerComTentativas(arquivo);
+        } catch (IOException e) {
+            throw new IOException("[CACHE NÃO LIDO] " + arquivo.getFileName() + " existe mas não pôde ser lido "
+                + e.getMessage() + ". O arquivo não foi alterado; os outros seguem. Feche o programa que o "
+                + "estiver usando (editor, antivírus, sincronizador) e rode de novo.", e);
+        }
+        if (bytes == null) {
+            throw new NoSuchFileException(arquivo.toString());
+        }
+        JsonNode raiz;
+        try {
+            raiz = leitor.abrir(bytes);
+        } catch (CacheTraducaoService.ConteudoIlegivel e) {
+            throw new IOException(e.descricao(arquivo) + " O arquivo não foi alterado; os outros seguem."
+                + (e.conserto() == null ? "" : " Para seguir, " + e.conserto() + "."), e);
         }
         if (raiz.isArray()) {
             return new DocumentoEditavel(arquivo, raiz, (ArrayNode) raiz, null, false);
-        }
-        if (!raiz.isObject() || !raiz.path("entradas").isArray()) {
-            throw new IOException("Formato de cache desconhecido (esperado array legado ou objeto com entradas): " + arquivo);
         }
 
         ProvenienciaCache proveniencia = null;

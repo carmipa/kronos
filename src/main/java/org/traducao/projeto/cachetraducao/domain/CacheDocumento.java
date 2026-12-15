@@ -12,10 +12,9 @@ import java.util.List;
  * documento (um arquivo de cache = uma geração/proveniência). Entradas de
  * proveniências diferentes nunca convivem no mesmo documento.
  *
- * <p>COMPORTAMENTO EM CASO DE FALHA: record imutável; a leitura de um JSON que
- * não seja este objeto (ex.: lista pura do formato antigo) falha na
- * desserialização e é tratada pelo {@code CacheTraducaoService} como formato
- * legado ou corrompido.
+ * <p>COMPORTAMENTO EM CASO DE FALHA: record imutável; o {@code CacheTraducaoService}
+ * reconhece a lista pura do formato antigo antes de desserializar, e um JSON que não
+ * seja nem ela nem este objeto para o episódio, com o arquivo intacto no lugar.
  *
  * @param proveniencia origem (lore/hash/modelo/idiomas) que gerou TODAS as entradas
  * @param entradas linhas do cache de tradução deste documento

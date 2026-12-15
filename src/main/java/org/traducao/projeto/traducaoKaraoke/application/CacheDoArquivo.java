@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * PROPOSITO DE NEGOCIO: dono do cache JSON por arquivo desta fatia — onde ele mora, o que se
@@ -29,7 +30,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <ul>
  *   <li><b>Proveniencia divergente descarta TUDO.</b> Contexto ou modelo diferentes significam
  *       que aquelas traducoes nasceram sob outra lore — reaproveita-las e propagar o erro. O
- *       cache antigo e PRESERVADO em arquivo, nunca apagado, e o sinal sobe para o manifesto:
+ *       cache antigo e COPIADO antes para {@code backups/traducao-cache}, nunca apagado, e o
+ *       sinal sobe para o manifesto:
  *       descartar cache multiplica tempo e chamadas ao LLM, e sem aviso o pico aparece no
  *       historico sem explicacao.</li>
  *   <li><b>Grava-se so o que foi APLICADO.</b> E por isso que a limpeza do cache e automatica:
@@ -39,10 +41,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
- * Dry-run nao le nem escreve cache. Mapa vazio de traducoes nao grava arquivo. A leitura nunca
- * lanca (cache ilegivel e preservado e vira mapa vazio). A gravacao deixa a versao anterior em
- * backup antes de trocar o arquivo e propaga a {@code ArquivoLegendaException} do servico de
- * cache quando o backup, a troca ou a releitura falham — o arquivo ativo fica como estava.
+ * Dry-run nao le nem escreve cache. Mapa vazio de traducoes nao grava arquivo. Cache que existe e
+ * nao abre propaga a {@code ArquivoLegendaException} do servico de cache: aquele arquivo para antes
+ * do LLM, com o cache intacto no lugar, e os outros do lote seguem. A gravacao deixa a versao
+ * anterior em backup antes de trocar o arquivo e propaga a mesma excecao quando o backup, a troca ou
+ * a releitura falham — o arquivo ativo fica como estava.
  */
 @ApplicationScoped
 public class CacheDoArquivo {
@@ -105,7 +108,8 @@ public class CacheDoArquivo {
         Path arquivoCache, boolean gravar, ProvenienciaCache proveniencia,
         java.util.concurrent.atomic.AtomicBoolean cacheIgnorado
     ) {
-        return carregar(arquivoCache, gravar, proveniencia, cacheIgnorado, new java.util.HashMap<>());
+        return carregar(arquivoCache, gravar, proveniencia, cacheIgnorado, new java.util.HashMap<>(),
+            new AtomicReference<>());
     }
 
     /**
@@ -116,34 +120,53 @@ public class CacheDoArquivo {
      * <p>INVARIANTES DO DOMÍNIO: proveniência divergente (lore, prompt ou modelo mudaram) liga
      * {@code cacheIgnorado} e avisa no console, como o cache legado — até 28/10/2026 só o legado
      * ligava, e o Guilty Crown de 09/10 teve 20 caches arquivados e 560 letras retraduzidas com o
-     * manifesto dizendo {@code cacheIgnorado=false}.
+     * manifesto dizendo {@code cacheIgnorado=false}. Nos dois casos {@code copiaDaGeracao} sai com
+     * a cópia do cache recusado, para a gravação do fim não copiar a mesma geração de novo.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: simulação devolve mapa vazio sem ler nada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: simulação devolve mapa vazio sem ler nada; cache que não
+     * abre, e geração anterior que não pôde ser copiada, propagam a {@code ArquivoLegendaException}
+     * do serviço antes do LLM, com o cache intacto no lugar.
      */
     public Map<String, String> carregar(
         Path arquivoCache, boolean gravar, ProvenienciaCache proveniencia,
-        java.util.concurrent.atomic.AtomicBoolean cacheIgnorado, Map<String, String> suspeitas
+        java.util.concurrent.atomic.AtomicBoolean cacheIgnorado, Map<String, String> suspeitas,
+        AtomicReference<Path> copiaDaGeracao
     ) {
         if (!gravar) {
             return Map.of();
         }
         CacheTraducaoService.ResultadoCarga carga = cacheService.carregar(arquivoCache, proveniencia);
+        copiaDaGeracao.set(carga.copiaDaGeracao());
         if (!carga.migrado() && carga.invalidadas() > 0) {
             cacheIgnorado.set(true);
             logStream.publicarLog(CANAL_LOG, "   [CACHE IGNORADO] a lore, o prompt ou o modelo mudaram: "
-                + carga.invalidadas() + " entrada(s) da geração anterior foram arquivadas e as letras serão "
-                + "retraduzidas (uma correção feita à mão no cache está na geração arquivada).");
+                + carga.invalidadas() + " entrada(s) da geração anterior não serão usadas e as letras serão "
+                + "retraduzidas. Uma correção feita à mão no cache está na cópia: "
+                + paraTela(carga.copiaDaGeracao()));
         }
         if (carga.migrado()) {
-            cacheService.arquivarGeracaoSemProveniencia(arquivoCache);
+            copiaDaGeracao.set(cacheService.arquivarGeracaoSemProveniencia(arquivoCache));
             // Sobe para o manifesto: descartar o cache multiplica tempo e chamadas ao LLM, e sem
             // esse sinal o pico aparece no histórico sem explicação nenhuma.
             cacheIgnorado.set(true);
             logStream.publicarLog(CANAL_LOG,
-                "   [CACHE IGNORADO] cache antigo sem contexto/lore foi preservado; linhas serão retraduzidas e carimbadas.");
+                "   [CACHE IGNORADO] cache antigo sem contexto/lore; linhas serão retraduzidas e carimbadas. "
+                    + "Cópia dele: " + paraTela(copiaDaGeracao.get()));
             return Map.of();
         }
         return semVersoPerdido(carga.mapa(), suspeitas);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: escreve o caminho de uma cópia no console da tela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: barras normais — o painel troca a barra invertida seguida de
+     * {@code n} por quebra de linha, e o caminho sairia partido.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cópia nula vira texto vazio.
+     */
+    private static String paraTela(Path copia) {
+        return copia == null ? "" : copia.toString().replace('\\', '/');
     }
 
     /**
@@ -183,14 +206,17 @@ public class CacheDoArquivo {
      * reexecução respeita a edição.
      *
      * <p>INVARIANTES DO DOMÍNIO: grava-se só o que foi aplicado, uma entrada por original; a versão
-     * anterior do arquivo vai para backup antes da troca e conteúdo idêntico não regrava.
+     * anterior do arquivo vai para backup antes da troca, salvo quando {@code copiaJaFeita} já a
+     * guarda, e conteúdo idêntico não regrava.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem traduções, não toca no arquivo; falha no backup, na
      * troca ou na releitura propaga a {@code ArquivoLegendaException} do serviço de cache.
+     *
+     * @param copiaJaFeita cópia do cache feita na carga desta execução, ou {@code null}
      */
     public void salvar(Path arquivoCache, DocumentoLegenda documento, Map<String, String> traducoes,
-                             ProvenienciaCache proveniencia) {
-        gravar(arquivoCache, documento, traducoes, proveniencia, "karaoke");
+                             ProvenienciaCache proveniencia, Path copiaJaFeita) {
+        gravar(arquivoCache, documento, traducoes, proveniencia, "karaoke", copiaJaFeita);
     }
 
     /**
@@ -203,7 +229,7 @@ public class CacheDoArquivo {
      * <p>COMPORTAMENTO EM CASO DE FALHA: mapa vazio não grava; erro de gravação propaga.
      */
     private void gravar(Path arquivoCache, DocumentoLegenda documento, Map<String, String> traducoes,
-                        ProvenienciaCache proveniencia, String motivo) {
+                        ProvenienciaCache proveniencia, String motivo, Path copiaJaFeita) {
         if (traducoes.isEmpty()) {
             return;
         }
@@ -217,7 +243,8 @@ public class CacheDoArquivo {
                     idiomaTraduzido.filter(s -> !s.isBlank()).orElse("pt-br")));
             }
         }
-        cacheService.salvar(arquivoCache, proveniencia, new ArrayList<>(porOriginal.values()), motivo, null);
+        cacheService.salvar(arquivoCache, proveniencia, new ArrayList<>(porOriginal.values()), motivo,
+            copiaJaFeita);
     }
 
     /**
@@ -228,15 +255,19 @@ public class CacheDoArquivo {
      *
      * <p>INVARIANTES DO DOMÍNIO: a tradução desta execução vence a do cache para o mesmo original;
      * nada que estava no cache é perdido; a versão anterior vai para backup com o motivo
-     * {@code karaoke-parcial}, para a parada no meio ser distinguível no manifesto.
+     * {@code karaoke-parcial}, para a parada no meio ser distinguível no manifesto, salvo quando
+     * {@code copiaJaFeita} já a guarda.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem nada a guardar, não toca no arquivo; erro de gravação
      * propaga como na gravação normal.
+     *
+     * @param copiaJaFeita cópia do cache feita na carga desta execução, ou {@code null}
      */
     public void salvarParcial(Path arquivoCache, DocumentoLegenda documento, Map<String, String> traducoes,
-                              Map<String, String> cacheExistente, ProvenienciaCache proveniencia) {
+                              Map<String, String> cacheExistente, ProvenienciaCache proveniencia,
+                              Path copiaJaFeita) {
         Map<String, String> unido = new LinkedHashMap<>(cacheExistente);
         unido.putAll(traducoes);
-        gravar(arquivoCache, documento, unido, proveniencia, "karaoke-parcial");
+        gravar(arquivoCache, documento, unido, proveniencia, "karaoke-parcial", copiaJaFeita);
     }
 }

@@ -90,6 +90,12 @@ graph TD
 
 ---
 
+## Cache que não abre
+
+Nos quatro fluxos acima, um `.cache.json` que não pode ser entendido conta como falha **daquele arquivo**: a tela mostra `[CACHE ILEGÍVEL]` com a linha, a coluna e o motivo, o arquivo não é alterado e os outros seguem. A partir de 15/12/2026 isso inclui o arquivo com texto depois do fim do documento (uma chave fechada cedo demais) ou com campo repetido: antes ele era aceito pela metade e a correção regravava só o pedaço lido. Campo que esta versão não conhece continua aceito aqui, porque a correção regrava o arquivo inteiro e o preserva. O significado de cada motivo está na [2.1 Tradução Local](etapa-2.1-traducao-llm.md#quando-o-console-mostra-cache-ilegível).
+
+---
+
 ## Fluxos de arquivo — mudaram de lugar (e por quê)
 
 Esta página já descreveu também dois fluxos que atuam **direto no arquivo `.ass` entregue**. Eles

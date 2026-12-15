@@ -857,6 +857,70 @@ class GravacaoSeguraCacheTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a mensagem de um cache que não abre oferece a versão anterior guardada. Se
+     * apontasse uma pasta sem cópia, o operador concluiria que não há volta e apagaria o arquivo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: sem cópia em lugar nenhum, nada é oferecido, mesmo que a pasta de versões
+     * exista com outros arquivos; sem cópia ali e com a pasta das telas de correção, é ela que se cita; com
+     * cópia, a pasta de versões vence. Os caminhos saem com barras normais.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta vazia oferecida, ou pasta com cópia omitida, reprova.
+     */
+    @Test
+    void versaoAnteriorSoEhOferecidaDeOndeHaCopia() throws Exception {
+        Path raiz = temp.resolve("backups").resolve("traducao-cache");
+        Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        Path versoes = raiz.resolve("obra").resolve("ep.versoes");
+        assertNull(porta(raiz).comoDevolverVersaoAnterior(arquivo), "nenhuma pasta de backup existe");
+
+        Files.createDirectories(versoes.resolve("divergencias"));
+        Files.write(versoes.resolve("anotacao.txt"), OUTRO);
+        assertNull(porta(raiz).comoDevolverVersaoAnterior(arquivo), "pasta sem nenhuma cópia não é saída");
+
+        Path dasTelas = Files.createDirectories(raiz.resolveSibling("correcao-cache"));
+        String pelasTelas = porta(raiz).comoDevolverVersaoAnterior(arquivo);
+        assertTrue(pelasTelas.endsWith("Procure em: " + dasTelas.toString().replace('\\', '/')), pelasTelas);
+
+        Path copia = porta(raiz).preservarCopia(arquivo, "retraducao");
+        assertEquals(versoes, copia.getParent(), "pré-condição: a cópia está na pasta de versões");
+        String pelaPasta = porta(raiz).comoDevolverVersaoAnterior(arquivo);
+        assertTrue(pelaPasta.endsWith("Elas estão em: " + versoes.toString().replace('\\', '/')), pelaPasta);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a carga espera a trava passageira de um antivírus, como a gravação, e desiste
+     * com o motivo quando a trava não sai. Arquivo que sumiu é ausência, não falha.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: três recusas e a quarta leitura devolve os bytes; recusa permanente lança
+     * depois de seis tentativas com o motivo do sistema e sem repetir o caminho; ausente devolve
+     * {@code null}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: desistir na primeira recusa, ou tratar a recusa como ausência,
+     * reprova.
+     */
+    @Test
+    void leituraDaCargaEsperaATravaPassageiraEDizOMotivoDaPermanente() throws Exception {
+        Path raiz = temp.resolve("backups");
+        Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        AtomicInteger leituras = new AtomicInteger();
+        GravacaoSeguraCache.LeitorDoArquivo passageira = p -> {
+            if (leituras.incrementAndGet() <= 3) {
+                throw new FileSystemException(p.toString(), null, "arquivo em uso por outro processo");
+            }
+            return Files.readAllBytes(p);
+        };
+        assertArrayEquals(ANTIGO, porta(raiz, passageira).lerComTentativas(arquivo));
+        assertEquals(4, leituras.get());
+
+        IOException erro = assertThrows(IOException.class, () -> porta(raiz, p -> {
+            throw new FileSystemException(p.toString(), null, "arquivo em uso por outro processo");
+        }).lerComTentativas(arquivo));
+        assertEquals("(arquivo em uso por outro processo), mesmo depois de 6 tentativas", erro.getMessage());
+
+        assertNull(porta(raiz).lerComTentativas(cache("obra", "nao-existe.cache.json", null)));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: no Windows, a troca recusada (arquivo ativo aberto por outro programa
      * durante todas as tentativas) não pode custar o trabalho novo.
      *

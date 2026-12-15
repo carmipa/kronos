@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
+import org.traducao.projeto.core.io.DiretorioBaseKronos;
+import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -12,18 +14,20 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Cobre o cache versionado por proveniência: reuso só quando lore/modelo batem,
  * invalidação + arquivamento quando divergem, migração do formato antigo e
- * preservação (não sobrescrita) de cache corrompido.
+ * parada, com o arquivo intacto, quando o cache não pode ser entendido.
  *
  * <p>Cobre também a propriedade TRANSACIONAL do caminho ativo (hotfix de 2026-07-22):
- * invalidar por proveniência é decisão de memória e copia a geração anterior para o lado,
- * mas nunca esvazia o caminho ativo — só {@code salvar} troca o conteúdo ativo, de uma vez.
+ * invalidar por proveniência é decisão de memória e copia a geração anterior para a pasta de
+ * versões em {@code backups/traducao-cache}, mas nunca esvazia o caminho ativo — só {@code salvar} troca o conteúdo ativo, de uma vez.
  * Antes do hotfix o arquivo era MOVIDO na invalidação, e uma interrupção durante a
  * retradução deixava o episódio sem cache nenhum.
  */
@@ -42,9 +46,23 @@ class CacheTraducaoServiceTest {
         return new EntradaCache(0, "Default", original, traduzido, "en", "pt-BR");
     }
 
-    private boolean existeArquivoContendo(String fragmento) throws IOException {
-        try (Stream<Path> s = Files.list(dir)) {
-            return s.anyMatch(p -> p.getFileName().toString().contains(fragmento));
+    /**
+     * PROPÓSITO DE NEGÓCIO: as cópias da geração anterior do {@code ep.cache.json}, onde o operador as
+     * procura: a pasta de versões do arquivo em {@code backups/traducao-cache}.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só conta cópia feita por troca de proveniência; a pasta temporária do
+     * teste, de nome único, faz o papel da obra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta ausente devolve lista vazia.
+     */
+    private List<Path> copiasDaGeracao() throws IOException {
+        Path pasta = DiretorioBaseKronos.resolver(
+            "backups", "traducao-cache", dir.getFileName().toString(), "ep.versoes");
+        if (!Files.isDirectory(pasta)) {
+            return List.of();
+        }
+        try (Stream<Path> s = Files.list(pasta)) {
+            return s.filter(p -> p.getFileName().toString().contains("_antes-de-troca-de-proveniencia-")).toList();
         }
     }
 
@@ -84,7 +102,7 @@ class CacheTraducaoServiceTest {
         assertTrue(Files.exists(f),
             "o cache ativo NÃO pode sair do lugar: a invalidação é em memória, e o arquivo só "
                 + "será substituído quando a nova geração estiver inteira");
-        assertTrue(existeArquivoContendo(".geracao_"), "geração anterior deve ser preservada");
+        assertEquals(1, copiasDaGeracao().size(), "geração anterior deve ser preservada");
     }
 
     /**
@@ -127,7 +145,7 @@ class CacheTraducaoServiceTest {
      * uma vez só — é o único momento em que o conteúdo ativo troca.
      *
      * <p>INVARIANTES DO DOMÍNIO: depois de {@code salvar}, o ativo tem exatamente a geração
-     * nova e a cópia datada da anterior continua ao lado para auditoria.
+     * nova e a cópia datada da anterior continua na pasta de versões para auditoria.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: cache ativo com conteúdo velho após a gravação, ou
      * cópia histórica ausente.
@@ -142,7 +160,7 @@ class CacheTraducaoServiceTest {
 
         CacheTraducaoService.ResultadoCarga r = svc.carregar(f, prov("h2"));
         assertEquals("Olá", r.mapa().get("Hi"), "o ativo passa a ser a geração nova");
-        assertTrue(existeArquivoContendo(".geracao_"), "a geração anterior segue auditável ao lado");
+        assertEquals(1, copiasDaGeracao().size(), "a geração anterior segue auditável na pasta de versões");
     }
 
     @Test
@@ -157,8 +175,8 @@ class CacheTraducaoServiceTest {
 
         assertTrue(r.mapa().isEmpty(), "schema divergente não pode ser reutilizado");
         assertEquals(1, r.invalidadas());
-        assertTrue(Files.exists(f), "o cache ativo permanece; a cópia da geração fica ao lado");
-        assertTrue(existeArquivoContendo(".geracao_"));
+        assertTrue(Files.exists(f), "o cache ativo permanece; a cópia da geração fica na pasta de versões");
+        assertEquals(1, copiasDaGeracao().size());
     }
 
     @Test
@@ -172,8 +190,8 @@ class CacheTraducaoServiceTest {
 
         assertTrue(r.mapa().isEmpty(), "schema 0 não é normalizado para atual");
         assertEquals(1, r.invalidadas());
-        assertTrue(Files.exists(f), "o cache ativo permanece; a cópia da geração fica ao lado");
-        assertTrue(existeArquivoContendo(".geracao_"));
+        assertTrue(Files.exists(f), "o cache ativo permanece; a cópia da geração fica na pasta de versões");
+        assertEquals(1, copiasDaGeracao().size());
     }
 
     @Test
@@ -188,8 +206,8 @@ class CacheTraducaoServiceTest {
         assertTrue(r.mapa().isEmpty(), "objeto sem schema não é reutilizado");
         assertEquals(1, r.invalidadas());
         assertFalse(r.migrado(), "objeto sem schema NÃO é a lista pura legada — são formatos diferentes");
-        assertTrue(Files.exists(f), "o cache ativo permanece; a cópia da geração fica ao lado");
-        assertTrue(existeArquivoContendo(".geracao_"));
+        assertTrue(Files.exists(f), "o cache ativo permanece; a cópia da geração fica na pasta de versões");
+        assertEquals(1, copiasDaGeracao().size());
     }
 
     @Test
@@ -206,16 +224,28 @@ class CacheTraducaoServiceTest {
         assertTrue(r.migrado());
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: um cache quebrado numa edição à mão ainda guarda as traduções e as revisões.
+     * Lido como vazio, o episódio inteiro ia ao modelo de novo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a carga para, o arquivo fica no lugar com os mesmos bytes e nada é
+     * criado ao lado dele.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: carga que devolve vazio, arquivo mudado ou vizinho novo reprova.
+     */
     @Test
-    void cacheCorrompidoEhPreservadoENaoSobrescrito() throws IOException {
+    void cacheCorrompidoParaACargaEFicaIntactoNoLugar() throws IOException {
         Path f = dir.resolve("ep.cache.json");
         Files.writeString(f, "{ isto nao e json valido ");
+        byte[] antes = Files.readAllBytes(f);
 
-        CacheTraducaoService.ResultadoCarga r = svc.carregar(f, prov("h1"));
+        assertThrows(CacheTraducaoService.CacheIlegivelException.class, () -> svc.carregar(f, prov("h1")),
+            "cache que não abre não pode ser lido como vazio");
 
-        assertTrue(r.mapa().isEmpty());
-        assertFalse(Files.exists(f), "corrompido deve ser movido, não lido como vazio");
-        assertTrue(existeArquivoContendo(".corrompido_"));
+        assertArrayEquals(antes, Files.readAllBytes(f), "o arquivo fica no lugar, byte a byte");
+        try (Stream<Path> s = Files.list(dir)) {
+            assertEquals(List.of(f), s.toList(), "nada é criado ao lado do cache");
+        }
     }
 
     @Test
@@ -233,9 +263,32 @@ class CacheTraducaoServiceTest {
         assertEquals("Oi", svc.carregar(f).get("Hi"));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a leitura sem proveniência devolvia vazio para um cache da tradução, e quem a
+     * chamasse gravaria uma lista simples por cima das falas e do registro de lore e modelo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: cache com proveniência para a leitura antiga com o arquivo intacto; a
+     * lista simples continua abrindo (teste anterior).
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: devolver vazio ou mudar o arquivo reprova.
+     */
+    @Test
+    void metodoAntigoRecusaCacheComProvenienciaSemTocarNele() throws IOException {
+        Path f = dir.resolve("ep.cache.json");
+        svc.salvar(f, prov("h1"), List.of(ent("Hi", "Oi")));
+        byte[] antes = Files.readAllBytes(f);
+
+        ArquivoLegendaException erro = assertThrows(ArquivoLegendaException.class, () -> svc.carregar(f));
+
+        assertFalse(erro instanceof CacheTraducaoService.CacheIlegivelException,
+            "o arquivo está bom; quem está errado é a forma de abrir: " + erro.getMessage());
+        assertTrue(erro.getMessage().contains("ep.cache.json"), erro.getMessage());
+        assertArrayEquals(antes, Files.readAllBytes(f));
+    }
+
     // ------------------------------------------------------------------------------------------
-    // ENGANO DE BOA-FÉ: os testes acima provam que o arquivo .geracao_ é CRIADO. Nenhum
-    // prova que ele SERVE. A promessa feita ao operador — "o trabalho daquela geração continua
+    // ENGANO DE BOA-FÉ: os testes acima provam que a cópia da geração é CRIADA. Nenhum
+    // prova que ela SERVE. A promessa feita ao operador — "o trabalho daquela geração continua
     // recuperável" — só é verdadeira se o arquivo voltar a ser um cache carregável, e é nisso que
     // ele vai confiar depois de horas de LLM.
     // ------------------------------------------------------------------------------------------
@@ -245,9 +298,8 @@ class CacheTraducaoServiceTest {
      * no caminho ativo, ele volta a servir para a proveniência que o gerou, com as mesmas falas.
      *
      * <p>É a pergunta de boa-fé aplicada ao cache: o operador troca o modelo sem perceber, perde a
-     * geração anterior do caminho ativo, e vai buscar o {@code .geracao_}. Se o que ele encontrar
-     * for ilegível, truncado ou sem proveniência, a promessa do Javadoc de {@code arquivarGeracao}
-     * é falsa — e ele só descobre no pior momento possível.
+     * geração anterior do caminho ativo, e vai buscar a cópia na pasta de versões. Se o que ele
+     * encontrar for ilegível, truncado ou sem proveniência, a promessa de que ela é recuperável é falsa — e ele só descobre no pior momento possível.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: reprova se o arquivamento gravar algo que o próprio
      * serviço não consegue reler, ou se as falas não voltarem.
@@ -260,12 +312,8 @@ class CacheTraducaoServiceTest {
         svc.carregar(f, prov("h2"));                        // troca de lore: arquiva a geração h1
         svc.salvar(f, prov("h2"), List.of(ent("Hi", "Olá"))); // a retradução conclui e ocupa o ativo
 
-        Path arquivada;
-        try (Stream<Path> s = Files.list(dir)) {
-            arquivada = s.filter(p -> p.getFileName().toString().contains(".geracao_"))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("nenhuma geração foi arquivada"));
-        }
+        assertEquals(1, copiasDaGeracao().size(), "a geração anterior foi arquivada uma vez");
+        Path arquivada = copiasDaGeracao().getFirst();
 
         // O operador faz o que qualquer um faria: devolve a cópia ao caminho ativo.
         Path restaurado = dir.resolve("restaurado.cache.json");
@@ -273,7 +321,7 @@ class CacheTraducaoServiceTest {
         CacheTraducaoService.ResultadoCarga r = svc.carregar(restaurado, prov("h1"));
 
         assertEquals(2, r.mapa().size(),
-            "O BACKUP NÃO SERVE. O .geracao_ foi criado, mas recolocado no lugar não devolve as "
+            "O BACKUP NÃO SERVE. A cópia foi criada, mas recolocada no lugar não devolve as "
                 + "falas — a promessa de 'continua recuperável' seria falsa justamente para quem "
                 + "acabou de perder horas de LLM.");
         assertEquals("Oi", r.mapa().get("Hi"), "a tradução da geração antiga tem de voltar íntegra");
@@ -298,11 +346,8 @@ class CacheTraducaoServiceTest {
         svc.carregar(f, prov("h2"));
         svc.salvar(f, prov("h2"), List.of(ent("Hi", "Olá")));
 
-        Path arquivada;
-        try (Stream<Path> s = Files.list(dir)) {
-            arquivada = s.filter(p -> p.getFileName().toString().contains(".geracao_"))
-                .findFirst().orElseThrow(() -> new AssertionError("nenhuma geração arquivada"));
-        }
+        assertEquals(1, copiasDaGeracao().size(), "a geração anterior foi arquivada uma vez");
+        Path arquivada = copiasDaGeracao().getFirst();
 
         assertTrue(Files.readString(f).contains("Olá"), "o ativo tem de ser a geração NOVA");
         assertTrue(Files.readString(arquivada).contains("Oi"),
@@ -366,7 +411,7 @@ class CacheTraducaoServiceTest {
         assertEquals(0, r.invalidadas(), "reaproveitado não é invalidado");
         assertTrue(r.herdouDeOutroModelo(), "quem salvar precisa saber que herdou");
         assertEquals("mistral-nemo", r.modeloHerdado());
-        assertTrue(existeArquivoContendo(".geracao_"),
+        assertEquals(1, copiasDaGeracao().size(),
             "reuso NÃO dispensa o histórico: a geração anterior continua arquivada");
     }
 

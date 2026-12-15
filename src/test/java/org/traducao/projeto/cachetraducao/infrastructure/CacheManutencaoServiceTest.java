@@ -82,6 +82,48 @@ class CacheManutencaoServiceTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: um cache gravado por um KRONOS mais novo pode passar por uma tela de correção
+     * desta versão. A tradução o recusa, porque reescreveria o arquivo no formato dela; a correção troca
+     * uma fala na árvore lida e devolve o resto como estava.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: depois de uma correção, o arquivo relido é o mesmo documento com uma fala
+     * trocada: o número do formato não baixa, e os campos que esta versão não conhece (na raiz, na
+     * proveniência e nas entradas) saem com o mesmo valor e na mesma ordem. O esperado é montado pela troca
+     * da fala no texto original. A tradução recusa este mesmo arquivo sem mudá-lo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: formato rebaixado, campo perdido, mudado ou fora de ordem, ou
+     * tradução que aceita o arquivo, reprova.
+     */
+    @Test
+    void formatoMaisNovoEhCorrigidoSemRebaixarNemPerderCampo() throws Exception {
+        Path raiz = temp.resolve("cache-mais-novo");
+        Path arquivo = raiz.resolve("ep.cache.json");
+        Files.createDirectories(raiz);
+        String original = """
+            {"versaoDoPrograma":"9.1","proveniencia":{"schemaVersion":2,"contextoId":"danmachi","contextoHash":"abc","modeloLlm":"gemma","idiomaOrigem":"en","idiomaDestino":"pt-br","temperatura":0.35},
+             "entradas":[{"indice":1,"original":"Run!","traduzido":"Run!","origem":"revisao","historico":[{"em":1765800000000,"de":null},"Fuja!"]},
+                         {"indice":2,"original":"Stop!","traduzido":"Pare!","confirmada":true}],
+             "resumo":{"humanas":1,"notas":[]}}
+            """;
+        Files.writeString(arquivo, original);
+        var provenienciaAtual = new org.traducao.projeto.cachetraducao.domain.ProvenienciaCache(
+            1, "danmachi", "abc", "gemma", "en", "pt-br");
+        assertThrows(CacheTraducaoService.CacheIlegivelException.class,
+            () -> new CacheTraducaoService(mapper).carregar(arquivo, provenienciaAtual), "a tradução recusa");
+        assertEquals(original, Files.readString(arquivo), "a recusa da tradução não muda o arquivo");
+
+        CacheManutencaoService.DocumentoEditavel doc = service.carregar(arquivo);
+        ((ObjectNode) doc.entradas().get(0)).put("traduzido", "Corra!");
+        service.salvarAtomico(doc, new CacheManutencaoService.Sessao(
+            raiz.toAbsolutePath(), temp.resolve("backup-mais-novo").toAbsolutePath(), "teste"));
+
+        var salvo = mapper.readTree(arquivo.toFile());
+        assertEquals(2, salvo.path("proveniencia").path("schemaVersion").asInt(), "o formato não é rebaixado");
+        assertEquals(mapper.readTree(original.replace("\"traduzido\":\"Run!\"", "\"traduzido\":\"Corra!\"")).toString(),
+            salvo.toString(), "só a fala corrigida muda");
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: garante rollback para o estado anterior ao primeiro
      * checkpoint de uma correção longa.
      * <p>INVARIANTES DO DOMÍNIO: checkpoints atualizam o cache, não o backup-base.
@@ -115,6 +157,70 @@ class CacheManutencaoServiceTest {
 
         assertThrows(IOException.class, () -> service.carregar(arquivo));
         assertEquals(original, Files.readString(arquivo));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as telas de correção regravam a árvore que leram. O que o leitor ignorasse
+     * (as falas depois de uma chave fechada cedo, o primeiro valor de um campo repetido) sumiria do
+     * arquivo na primeira correção.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: texto depois do fim, campo repetido e arquivo vazio param com o motivo,
+     * numa linha só e sem mudar o arquivo; linhas em branco no fim não são defeito; o campo desconhecido,
+     * que fica na árvore, é aceito ({@link #formatoVersionadoPreservaProvenienciaECampoDesconhecido}).
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: defeito aceito, cache bom recusado ou arquivo mudado reprova.
+     */
+    @Test
+    void oQueOLeitorIgnorariaParaACorrecao() throws Exception {
+        Path arquivo = temp.resolve("ep.cache.json");
+        Files.writeString(arquivo, "{\"entradas\":[{\"original\":\"Hi\",\"traduzido\":\"Oi\"}]}\n\n  \n");
+        assertEquals(1, service.carregar(arquivo).entradas().size(), "linhas em branco no fim não são defeito");
+
+        java.util.Map<String, String> defeitos = java.util.Map.of(
+            "{\"entradas\":[{\"original\":\"Hi\"}]}\n,{\"original\":\"Bye\"}]}",
+            "na linha 2, coluna 1: há texto depois do fim do documento",
+            "{\"entradas\":[\n{\"traduzido\":\"Oi\",\"traduzido\":\"Olá\"}]}",
+            "o campo \"traduzido\" aparece duas vezes no mesmo bloco",
+            "", "o arquivo está vazio");
+        for (var defeito : defeitos.entrySet()) {
+            Files.writeString(arquivo, defeito.getKey());
+
+            IOException erro = assertThrows(IOException.class, () -> service.carregar(arquivo), defeito.getValue());
+
+            assertTrue(erro.getMessage().startsWith("[CACHE ILEGÍVEL] ep.cache.json"), erro.getMessage());
+            assertTrue(erro.getMessage().contains(defeito.getValue()), erro.getMessage());
+            assertTrue(erro.getMessage().contains("O arquivo não foi alterado"), erro.getMessage());
+            assertEquals(-1, erro.getMessage().indexOf('\n'), "uma linha só na tela: " + erro.getMessage());
+            assertEquals(defeito.getKey(), Files.readString(arquivo), "o arquivo não muda");
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: cache aberto por outro programa não é cache estragado, e a tela de correção
+     * não pode mandar consertar um arquivo bom.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: preso, diz {@code [CACHE NÃO LIDO]}; solto, o mesmo arquivo abre; ausente,
+     * é a exceção de arquivo que não existe, sem nenhum dos dois avisos.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aviso trocado reprova.
+     */
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void cachePresoPorOutroProgramaNaoEhChamadoDeIlegivel() throws Exception {
+        Path arquivo = temp.resolve("ep.cache.json");
+        Files.writeString(arquivo, "[{\"original\":\"Hi\",\"traduzido\":\"Oi\"}]");
+
+        IOException preso;
+        try (var trava = java.nio.channels.FileChannel.open(arquivo, java.nio.file.StandardOpenOption.READ,
+                com.sun.nio.file.ExtendedOpenOption.NOSHARE_READ)) {
+            assertTrue(trava.isOpen());
+            preso = assertThrows(IOException.class, () -> service.carregar(arquivo));
+        }
+
+        assertTrue(preso.getMessage().startsWith("[CACHE NÃO LIDO] ep.cache.json existe mas não pôde ser lido ("),
+            preso.getMessage());
+        assertEquals(1, service.carregar(arquivo).entradas().size(), "solta a trava, o mesmo arquivo abre");
+        assertThrows(java.nio.file.NoSuchFileException.class, () -> service.carregar(temp.resolve("nao-existe.json")));
     }
 
     @Test
