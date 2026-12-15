@@ -63,4 +63,48 @@ public record EventoLegenda(
     public EventoLegenda comTexto(String novoTexto) {
         return new EventoLegenda(indice, tipoLinha, estilo, prefixo, novoTexto);
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a regra única da quebra de linha crua, isto é, o caractere de verdade
+     * (LF, CR ou CRLF) dentro do texto de uma fala, e não a marca {@code \N}. No {@code .ass} o
+     * evento é uma linha só: gravada como está, a quebra encerra a linha e o resto da fala some da
+     * tela sem aviso. Quem grava, quem confere o que foi gravado e quem compara a estrutura da
+     * tradução com a do original consultam esta regra.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a quebra no meio do texto vira {@code \N}, uma marca por quebra
+     * (CRLF conta como uma só). A quebra na ponta do texto é descartada: ali ela não separa texto
+     * nenhum, e convertê-la acrescentaria uma linha em branco que desloca a fala na tela. É o caso
+     * do arquivo com o fim de linha dobrado (CR, CR, LF), em que cada fala chega do leitor com um CR
+     * no fim. A marca {@code \N} que já estava no texto não é tocada, nem dupla, nem na ponta. Texto
+     * sem CR nem LF volta como a mesma instância. Não altera o evento: {@link #comTexto} continua
+     * guardando o texto como o recebe.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nulo devolve nulo; texto só de quebras devolve vazio; nunca
+     * lança.
+     */
+    public static String semQuebraCrua(String texto) {
+        if (texto == null || (texto.indexOf('\n') < 0 && texto.indexOf('\r') < 0)) {
+            return texto;
+        }
+        int inicio = 0;
+        int fim = texto.length();
+        while (inicio < fim && ehQuebraCrua(texto.charAt(inicio))) {
+            inicio++;
+        }
+        while (fim > inicio && ehQuebraCrua(texto.charAt(fim - 1))) {
+            fim--;
+        }
+        return texto.substring(inicio, fim)
+            .replace("\r\n", "\\N").replace("\r", "\\N").replace("\n", "\\N");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se o caractere é uma quebra de linha de verdade.
+     * <p>INVARIANTES DO DOMÍNIO: só LF e CR; os outros separadores de linha do Unicode não encerram a
+     * linha para os leitores da legenda e ficam de fora.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private static boolean ehQuebraCrua(char c) {
+        return c == '\n' || c == '\r';
+    }
 }

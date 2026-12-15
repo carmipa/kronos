@@ -50,7 +50,7 @@ public class LeitorLegendaSrt {
         int i = 0;
         int n = linhas.length;
         while (i < n) {
-            while (i < n && linhas[i].strip().isEmpty()) {
+            while (i < n && linhaVazia(linhas[i])) {
                 i++;
             }
             if (i >= n) {
@@ -65,7 +65,7 @@ public class LeitorLegendaSrt {
             i++;
 
             List<String> textoLinhas = new ArrayList<>();
-            while (i < n && !linhas[i].strip().isEmpty()) {
+            while (i < n && !linhaVazia(linhas[i])) {
                 textoLinhas.add(linhas[i]);
                 i++;
             }
@@ -84,5 +84,18 @@ public class LeitorLegendaSrt {
         }
 
         return new DocumentoLegenda("", eventos, eol, comBom);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se uma linha do {@code .srt} encerra a deixa. É o critério com que
+     * este leitor separa as deixas, e o {@link EscritorLegendaSrt} o consulta para nunca gravar uma
+     * linha dessas no meio da fala.
+     * <p>INVARIANTES DO DOMÍNIO: linha sem nada e linha só de espaços valem o mesmo; um critério só
+     * para quem lê e para quem grava.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha nula lança {@link NullPointerException}; quem chama
+     * passa sempre um pedaço de texto já partido.
+     */
+    static boolean linhaVazia(String linha) {
+        return linha.strip().isEmpty();
     }
 }

@@ -701,6 +701,49 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a tradução validada traz a quebra como caractere de verdade e o arquivo a
+     * grava como a marca {@code \N}. É a regra da gravação, e não alguém mexendo no texto depois da
+     * validação: acusar aqui acenderia o alerta em toda fala ajustada.
+     * <p>INVARIANTES DO DOMÍNIO: vale no {@code .ass} e no {@code .srt}, e também para a fala
+     * pendente e para a mantida porque a fonte já estava em português: nas duas o original é
+     * publicado sem o CR que sobra do fim de linha dobrado, e cada uma continua declarada no placar.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: alerta no console, ou placar limpo que não é dito, reprova.
+     */
+    @Test
+    void quebraCruaAjustadaNaGravacaoNaoEhDivergencia() throws Exception {
+        String fonteEmPortugues = "Você não vai sair daqui agora.\r";
+        Path ass = Files.writeString(raiz.resolve("quebra-crua.ass"), CABECALHO_ASS
+            + "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Ele esta chegando.\\NEle esta perto.\n"
+            + "Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,Are you even listening?\n"
+            + "Dialogue: 0,0:00:05.00,0:00:06.00,Default,,0,0,0,,Você não vai sair daqui agora.\n",
+            StandardCharsets.UTF_8);
+        LoggerCapturador consoleAss = new LoggerCapturador();
+        montar(new FakeLlmPort(), consoleAss).conferirArquivoGravado(ass, false, List.of(
+            new EntradaCache(0, "Default", "He is coming.\\NHe is near.",
+                "Ele esta chegando.\nEle esta perto.", "en", "pt-br"),
+            new EntradaCache(1, "Default", "Are you even listening?\r", "", "en", "pt-br"),
+            new EntradaCache(2, "Default", fonteEmPortugues, fonteEmPortugues, "en", "pt-br")),
+            Set.of(fonteEmPortugues));
+        assertTrue(consoleAss.mensagens.stream().anyMatch(l ->
+                l.contains("1 pendente(s) com o original preservado") && l.contains("1 mantida(s) por fonte")),
+            () -> "pendente e mantida tem de continuar declaradas; console: " + consoleAss.mensagens);
+
+        Path srt = Files.writeString(raiz.resolve("quebra-crua.srt"),
+            "1\n00:00:01,000 --> 00:00:02,000\nEle esta chegando.\nEle esta perto.\n\n", StandardCharsets.UTF_8);
+        LoggerCapturador consoleSrt = new LoggerCapturador();
+        montar(new FakeLlmPort(), consoleSrt).conferirArquivoGravado(srt, true, List.of(
+            new EntradaCache(1, "Default", "He is coming.\\NHe is near.",
+                "Ele esta chegando.\n\nEle esta perto.\n", "en", "pt-br")));
+
+        for (LoggerCapturador console : List.of(consoleAss, consoleSrt)) {
+            assertTrue(console.mensagens.stream().noneMatch(l -> l.contains("ATENCAO")),
+                () -> "a quebra ajustada na gravacao virou divergencia; console: " + console.mensagens);
+            assertTrue(console.mensagens.stream().anyMatch(l -> l.contains("nenhuma divergencia")),
+                () -> "o placar limpo tem de ser dito; console: " + console.mensagens);
+        }
+    }
+
+    /**
      * A7 — CAUSA E AUTORIA PRESERVADAS. Medido na auditoria de 25/09/2026: o aya devolveu quatro
      * linhas para "3, 2, 1, go!", o pipeline descartou a resposta e manteve o original, e o relatório
      * dizia "modelo devolveu o texto original sem tradução", com a pendência no balde ECO. O sistema
@@ -2985,6 +3028,34 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         }
         assertTrue(gravado.contains("Por que você\\Ndesviou? - Sim."), gravado);
         assertFalse(gravado.contains("Why did you dodge?"), "a fala voltou ao ingles");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tradução do cache com a quebra escrita como caractere de verdade (Enter
+     * digitado no JSON) chega inteira ao arquivo publicado, sem gastar o modelo e sem alerta falso na
+     * conferência do fim.
+     * <p>INVARIANTES DO DOMÍNIO: a prova relê o arquivo publicado, depois da última transformação: o
+     * mesmo número de eventos da entrada, a quebra como a marca {@code \N} e a fala vizinha intacta.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala cortada, evento a mais, chamada ao modelo ou alerta da
+     * conferência reprova.
+     */
+    @Test
+    void quebraCruaNoCacheChegaInteiraAoArquivoPublicado() throws Exception {
+        Path entrada = escreverAss("ep.ass", "He is coming.\\NHe is near.", "Hello there.");
+        semearCacheDeFalas("He is coming.\\NHe is near.", "Ele está chegando.\nEle está perto.",
+            "Hello there.", "Olá, pessoal.");
+        LoggerCapturador console = new LoggerCapturador();
+        FakeLlmPort llm = new FakeLlmPort();
+
+        montar(llm, console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        List<String> publicadas = new LeitorLegendaAss().ler(raiz.resolve("saida").resolve("ep_PT-BR.ass"))
+            .eventos().stream().map(e -> e.texto()).toList();
+        assertEquals(List.of("Ele está chegando.\\NEle está perto.", "Olá, pessoal."), publicadas);
+        assertEquals(0, llm.chamadas.get(), "a entrada boa do cache foi ao modelo");
+        assertTrue(console.mensagens.stream().noneMatch(l -> l.contains("ATENCAO")), () -> todoOConsole(console));
+        assertTrue(console.mensagens.stream().anyMatch(l -> l.contains("nenhuma divergencia")),
+            () -> todoOConsole(console));
     }
 
     // ---- Recusa do cache com causa (auditoria de 14/12/2026) ----

@@ -27,7 +27,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | peers | **5** |
 | infra transversal | **2** |
 | classes em `src/main` | **518** |
-| classes em `src/test` | **506** |
+| classes em `src/test` | **508** |
 
 ---
 
@@ -938,7 +938,7 @@ core/
 
 ---
 
-## Testes — 506 classes
+## Testes — 508 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1142,7 +1142,7 @@ correcaoLegendas/
     └── CorrigirLegendasUseCaseTest.java
 ```
 
-#### `legenda` — 14 classes
+#### `legenda` — 16 classes
 
 ```text
 legenda/
@@ -1156,6 +1156,7 @@ legenda/
 │   └── FronteiraLegendaArchTest.java
 ├── domain/
 │   ├── CarimboCabecalhoLegendaTest.java
+│   ├── EventoLegendaTest.java
 │   ├── HierarquiaExcecaoLegendaTest.java
 │   ├── PadraoEstiloMusicalTest.java
 │   ├── PareamentoCamadasMusicaisTest.java
@@ -1164,7 +1165,8 @@ legenda/
     ├── config/
     │   └── PoliticaEstiloMusicalProducerIT.java
     ├── EscritorLegendaAssTest.java
-    └── LeitorEscritorSrtTest.java
+    ├── LeitorEscritorSrtTest.java
+    └── QuebraCruaNaGravacaoTest.java
 ```
 
 #### `legendasExtracao` — 8 classes

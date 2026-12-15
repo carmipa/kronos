@@ -3,6 +3,7 @@ package org.traducao.projeto.traducao.application;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.qualidadeTraducao.application.DetectorTraducaoIdenticaService;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
@@ -445,6 +446,10 @@ public class AvaliadorTraducaoCache {
      *       itálico e em nenhuma outra.</li>
      *   <li>Toda tag que não é itálico continua exigida em quantidade, conteúdo e ordem —
      *       {@code \pos} perdido, {@code \N} perdido e tag INVENTADA seguem reprovando.</li>
+     *   <li>A quebra de linha crua (LF ou CR de verdade dentro do texto) conta como a marca
+     *       {@code \N} que a gravação põe no lugar dela, pela mesma regra
+     *       ({@link EventoLegenda#semQuebraCrua}): fala de duas linhas com quebra crua passa, e quebra
+     *       crua que o original não tem reprova como a marca a mais.</li>
      * </ul>
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: nulo em qualquer lado devolve {@code false}, como antes.
@@ -454,6 +459,7 @@ public class AvaliadorTraducaoCache {
             return false;
         }
         return mascarador.preservaEstruturaOriginal(
-            removedorItalico.remover(original), removedorItalico.remover(traduzido));
+            EventoLegenda.semQuebraCrua(removedorItalico.remover(original)),
+            EventoLegenda.semQuebraCrua(removedorItalico.remover(traduzido)));
     }
 }

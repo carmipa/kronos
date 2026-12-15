@@ -1690,6 +1690,10 @@ public class ProcessarArquivoUseCase {
      *       que foi validado e o arquivo recebe {@link RemovedorItalico#remover}. Comparar os dois
      *       sem a mesma regra fabricava divergência em toda fala itálica — medido em 25/09/2026, 4
      *       de 4 alarmes do 0080 eram isso. A regra é CONSULTADA, não reimplementada.</li>
+     *   <li>Depois do itálico vale a regra do escritor, também consultada e não reimplementada
+     *       ({@link #esperadoNoDisco}): no {@code .ass} a quebra de linha crua vira a marca
+     *       {@code \N}; no {@code .srt}, além disso, a linha vazia sai do meio da fala. O ajuste que
+     *       a gravação faz para não cortar a fala não é divergência.</li>
      *   <li>Fala mantida por fonte já no alvo é declarada NÃO VERIFICADA, com exemplos, e não
      *       reprovada: o portão canônico só sabe dizer que ela é idêntica ao original, o que é
      *       verdade por construção e não prova nada sobre o idioma. Reprová-la com "o modelo
@@ -1752,7 +1756,7 @@ public class ProcessarArquivoUseCase {
                 continue;
             }
             if (mantidasPorFonteNoAlvo.contains(entrada.original())
-                    && gravado.equals(removedorItalico.remover(entrada.original()))) {
+                    && gravado.equals(esperadoNoDisco(entrada.original(), ehSrt))) {
                 naoVerificadasFonteNoAlvo.add(gravado);
                 continue;
             }
@@ -1770,12 +1774,12 @@ public class ProcessarArquivoUseCase {
             // motivo, em vez de uma traducao que nao existe.
             boolean pendenteComOriginalPreservado =
                 (entrada.traduzido() == null || entrada.traduzido().isBlank())
-                    && gravado.equals(removedorItalico.remover(entrada.original()));
+                    && gravado.equals(esperadoNoDisco(entrada.original(), ehSrt));
             if (pendenteComOriginalPreservado) {
                 pendentesPreservadas++;
                 continue;
             }
-            if (!gravado.equals(removedorItalico.remover(entrada.traduzido()))) {
+            if (!gravado.equals(esperadoNoDisco(entrada.traduzido(), ehSrt))) {
                 divergentes++;
                 log.warn("A6: o disco divergiu do que foi validado na fala {}.\n  validado: \"{}\"\n  no disco: \"{}\"",
                     entrada.indice(), entrada.traduzido(), gravado);
@@ -1816,6 +1820,23 @@ public class ProcessarArquivoUseCase {
             + " divergencia(s) entre disco e validado, " + reprovadosAgora
             + " fala(s) que passaram antes e reprovam agora (de " + entradasCache.size()
             + " relidas" + pendentes + "). Detalhe no log; o arquivo NAO foi alterado.");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz como um texto validado tem de estar no arquivo depois de gravado e
+     * relido, para a conferência comparar o disco com o que a gravação devia ter produzido.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: aplica, na ordem da saída, a regra do itálico e a do escritor do
+     * formato: {@link EscritorLegendaSrt#textoComoSeraRelido} no {@code .srt},
+     * {@link EventoLegenda#semQuebraCrua} no {@code .ass}. Consulta as regras de quem grava; não tem
+     * regra própria.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto nulo devolve nulo, que não é igual a texto nenhum do
+     * disco; nunca lança.
+     */
+    private String esperadoNoDisco(String texto, boolean ehSrt) {
+        String semItalico = removedorItalico.remover(texto);
+        return ehSrt ? EscritorLegendaSrt.textoComoSeraRelido(semItalico) : EventoLegenda.semQuebraCrua(semItalico);
     }
 
 }

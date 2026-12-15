@@ -125,7 +125,10 @@ sequenceDiagram
   texto não herda (outro estilo).
 - **Conferência pós-gravação (A6):** relê o arquivo gravado. O itálico removido na saída não é
   divergência; fala mantida porque a fonte já estava em português aparece como NÃO VERIFICADA, com
-  exemplos, porque não passou pelo LLM nem pela validação.
+  exemplos, porque não passou pelo LLM nem pela validação. Também não é divergência o ajuste que a
+  gravação faz para não cortar a fala: a quebra de linha de verdade dentro do texto (um Enter no
+  cache) vira `\N`, ou sai quando está na ponta, e no `.srt` sai a linha vazia do meio da fala, que
+  encerraria a deixa. O log avisa uma vez por arquivo gravado, com o total e os índices ajustados.
 - **Portão depois da última transformação (08/10/2026):** a terminologia, as aspas, os acentos, o
   dicionário, o homógrafo, o cartão de data e o glossário mexem na fala DEPOIS do portão. Antes de gravar, cada fala transformada é
   conferida de novo; se a transformação a deixou reprovável e a versão que o portão aprovou passa,

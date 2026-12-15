@@ -504,6 +504,35 @@ class TraduzirKaraokeUseCaseTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: o cache do karaokê é editável à mão. Um Enter digitado no meio da letra
+     * chega ao arquivo como a marca {@code \N}, e o verso não é cortado na tela.
+     * <p>INVARIANTES DO DOMÍNIO: a letra vem do cache, sem nova chamada ao modelo; a legenda relida
+     * tem o mesmo número de eventos da entrada e nenhuma quebra de linha crua no texto.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: evento a mais (o resto do verso virou linha solta), quebra
+     * crua no texto ou nova chamada ao modelo reprova.
+     */
+    @Test
+    void quebraCruaNaLetraDoCacheNaoCortaOVerso() throws IOException {
+        useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+        Path cache = arquivoCacheDoTeste();
+        String json = Files.readString(cache, StandardCharsets.UTF_8);
+        String editado = json.replace("Mesmo que o mundo acabe amanhã", "Mesmo que o mundo\\nacabe amanhã");
+        assertNotEquals(json, editado, "a letra nao estava no cache: o teste nao provaria nada");
+        Files.writeString(cache, editado, StandardCharsets.UTF_8);
+
+        useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+
+        assertEquals(1, llmFake.chamadasTraduzir, "a letra editada no cache tem de ser reaproveitada");
+        List<String> gravadas = useCase.leitor.ler(
+                TraduzirKaraokeUseCase.resolverPastaSaida(pastaEntrada).resolve(NOME_ARQUIVO))
+            .eventos().stream().map(e -> e.texto()).toList();
+        assertEquals(useCase.leitor.ler(pastaEntrada.resolve(NOME_ARQUIVO)).eventos().size(), gravadas.size(),
+            () -> "textos gravados: " + gravadas);
+        assertTrue(gravadas.stream().anyMatch(t -> t != null && t.contains("Mesmo que o mundo\\Nacabe amanhã")),
+            () -> "textos gravados: " + gravadas);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: com a pasta de backups do cache inutilizável, a gravação do fim de um
      * arquivo cujo cache já existe falharia depois de o modelo traduzir as letras — e cada
      * reexecução repetiria o trabalho para falhar de novo.

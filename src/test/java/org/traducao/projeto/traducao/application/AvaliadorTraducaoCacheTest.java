@@ -465,4 +465,43 @@ class AvaliadorTraducaoCacheTest {
         assertEquals(MotivoRecusa.VALIDACAO, avaliador.avaliarEntradaDoCache("algo", "the same (o mesmo)").motivo(),
             "resíduo e parêntese inventado: a validação roda antes da alternativa inventada");
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala de duas linhas cuja tradução, no cache, traz a quebra como
+     * caractere de verdade (Enter digitado no JSON) tem a mesma estrutura do original: a gravação
+     * troca essa quebra pela marca {@code \N}. Recusá-la jogaria fora uma tradução boa.
+     * <p>INVARIANTES DO DOMÍNIO: LF, CR e CRLF contam como uma marca {@code \N}; a quebra na ponta do
+     * texto não conta, porque a gravação a descarta. Vale no reaproveitamento e na validação final.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: recusa por estrutura diferente reprova.
+     */
+    @Test
+    void quebraCruaNoCacheContaComoAQuebraDoOriginal() {
+        String original = "He is coming.\\NHe is near.";
+        for (String quebra : List.of("\n", "\r", "\r\n")) {
+            String doCache = "Ele está chegando." + quebra + "Ele está perto.";
+            assertEquals(AvaliadorTraducaoCache.Veredicto.ACEITA, avaliador.avaliarEntradaDoCache(original, doCache));
+            assertNull(avaliador.motivoFalhaFinal(original, doCache));
+        }
+        assertEquals(AvaliadorTraducaoCache.Veredicto.ACEITA,
+            avaliador.avaliarEntradaDoCache("He is near.", "Ele está perto.\n"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o outro lado da mesma fronteira. A fala de uma linha cuja tradução traz
+     * quebra crua no meio sairia em duas linhas na tela; ela é recusada como já era a que traz a
+     * marca {@code \N} a mais.
+     * <p>INVARIANTES DO DOMÍNIO: mesmo motivo nos dois jeitos de escrever a quebra, no
+     * reaproveitamento e na validação final.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada aceita, ou recusada por outro motivo, reprova.
+     */
+    @Test
+    void quebraCruaQueOOriginalNaoTemEhRecusada() {
+        String original = "He is coming and he is near.";
+        for (String quebra : List.of("\\N", "\n", "\r", "\r\n")) {
+            String doCache = "Ele está chegando" + quebra + "e está perto.";
+            assertEquals(MotivoRecusa.TAGS_DIVERGENTES, avaliador.avaliarEntradaDoCache(original, doCache).motivo());
+            assertEquals("tags ASS/SSA ou quebras de linha divergentes do original",
+                avaliador.motivoFalhaFinal(original, doCache));
+        }
+    }
 }
