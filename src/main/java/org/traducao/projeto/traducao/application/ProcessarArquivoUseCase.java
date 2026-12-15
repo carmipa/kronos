@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.traducao.domain.fallback.ResultadoRecuperacao;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.traducao.domain.CategoriaConteudo;
 import org.traducao.projeto.traducao.domain.CausaRaizPendencia;
 import org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo;
@@ -353,48 +354,12 @@ public class ProcessarArquivoUseCase {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: troca por um escape textual visível (barra invertida, a letra u e o
-     * código hexadecimal de quatro dígitos: u000A para a quebra de linha) todo caractere que
-     * partiria a linha do registro ou mexeria no terminal. O registro da recusa cita texto de
-     * legenda (valor do cache, original, detalhe da regra), e uma quebra de linha real dentro dele
-     * fazia a segunda metade chegar ao painel e ao log como linha própria, sem o prefixo.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: escapa os controles C0 e C1 (inclusive LF, CR, TAB, DEL e U+0085),
-     * os separadores U+2028 e U+2029 e os caracteres invisíveis de formatação (categoria Cf:
-     * espaço de largura zero, hífen opcional e as marcas de direção, que fariam o console exibir o
-     * resto da linha ao contrário). O resto passa intacto, acentos e espaço inseparável inclusive.
-     * A barra seguida de {@code n} ou {@code N} que já estava no texto também passa: é a quebra da
-     * legenda, e o painel a mostra como está nas linhas do registro. O caractere fora do plano
-     * básico sai com um escape por metade. O texto devolvido é só para exibição: nada dele volta ao
-     * cache nem à legenda.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: {@code null} vira o texto {@code "null"}; nunca lança.
-     */
-    static String semControles(String texto) {
-        if (texto == null) {
-            return "null";
-        }
-        StringBuilder limpo = new StringBuilder(texto.length());
-        texto.codePoints().forEach(codigo -> {
-            if (Character.isISOControl(codigo) || codigo == 0x2028 || codigo == 0x2029
-                    || Character.getType(codigo) == Character.FORMAT) {
-                for (char c : Character.toChars(codigo)) {
-                    limpo.append(String.format("\\u%04X", (int) c));
-                }
-            } else {
-                limpo.appendCodePoint(codigo);
-            }
-        });
-        return limpo.toString();
-    }
-
-    /**
      * PROPÓSITO DE NEGÓCIO: corta o texto citado num registro de recusa para a cópia do painel, e
      * diz quantos caracteres ficaram de fora e onde está o texto inteiro.
      *
      * <p>INVARIANTES DO DOMÍNIO: até {@link #MAX_CARACTERES_DO_TEXTO_CITADO_NO_PAINEL} caracteres o
      * texto sai inteiro; acima, sai exatamente esse tanto mais o aviso. Conta e corta por ponto de
-     * código, sem partir o caractere fora do plano básico. Roda antes de {@link #semControles}, para
+     * código, sem partir o caractere fora do plano básico. Roda antes de {@link TextoEmUmaLinha#semControles}, para
      * o corte nunca partir um escape.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@code null} vira o texto {@code "null"}; nunca lança.
@@ -418,7 +383,7 @@ public class ProcessarArquivoUseCase {
      * <p>INVARIANTES DO DOMÍNIO: chamado ANTES da ação; uma linha por texto distinto recusado, com
      * o primeiro evento que o carrega e quantas vezes ele aparece no arquivo. Nunca entra em
      * 'avisos': recusa do cache não é pendência e não muda o status do episódio. O registro sai
-     * numa linha só ({@link #semControles}), e o console a pinta com uma cor fixa pelo prefixo
+     * numa linha só ({@link TextoEmUmaLinha#semControles}), e o console a pinta com uma cor fixa pelo prefixo
      * {@code [ CACHE ]}, sem olhar as palavras do texto citado. O log da execução recebe todos os
      * registros com o mesmo prefixo e o texto inteiro, sem parâmetros de formatação (apóstrofo e
      * chave chegam intactos); o painel recebe os que {@code mostrarNoPainel} permite, com cada texto
@@ -434,7 +399,7 @@ public class ProcessarArquivoUseCase {
                                         String etapa, String acao, String valorReparado,
                                         boolean mostrarNoPainel) {
         java.util.function.Function<java.util.function.UnaryOperator<String>, String> linha = citar ->
-            ConsoleUILogger.PREFIXO_REGISTRO_DO_CACHE + " " + semControles(arquivoEntrada.getFileName() + ", evento "
+            ConsoleUILogger.PREFIXO_REGISTRO_DO_CACHE + " " + TextoEmUmaLinha.semControles(arquivoEntrada.getFileName() + ", evento "
                 + (evento == null ? "?" : String.valueOf(evento.indice()))
                 + " (" + instanteDe(evento) + "; " + ocorrencias + " ocorrência(s)): entrada do cache recusada pelo"
                 + " portão de reaproveitamento (motivo " + veredicto.motivo() + "); etapa que decidiu o destino: "
@@ -855,7 +820,7 @@ public class ProcessarArquivoUseCase {
             // O resumo sai também com zero recusas: sem ele, "nenhuma recusa" e "o registro não rodou"
             // eram iguais no console. Recusa em massa não empurra o painel: passado o teto, uma linha
             // diz quantas ficaram só no log da execução, que recebe todas.
-            String nomeDoArquivo = semControles(String.valueOf(arquivoEntrada.getFileName()));
+            String nomeDoArquivo = TextoEmUmaLinha.semControles(String.valueOf(arquivoEntrada.getFileName()));
             if (recusasRegistradas > MAX_RECUSAS_DO_CACHE_NO_PAINEL) {
                 registrarFechamentoDoCache(nomeDoArquivo + ": mais "
                     + (recusasRegistradas - MAX_RECUSAS_DO_CACHE_NO_PAINEL)
@@ -1041,8 +1006,8 @@ public class ProcessarArquivoUseCase {
             String reparado = avaliadorCache.repararSePossivel(original, traduzido);
             if (reparado != null) {
                 traducoesValidadas.put(original, reparado);
-                String aviso = "Troca de entidade DESFEITA: \"" + traduzido + "\" -> \"" + reparado
-                    + "\". Original: " + original;
+                String aviso = TextoEmUmaLinha.semControles("Troca de entidade DESFEITA: \"" + traduzido
+                    + "\" -> \"" + reparado + "\". Original: " + original);
                 log.info(aviso);
                 uiLogger.log("[REPARADA] " + aviso);
                 continue;
@@ -1056,7 +1021,7 @@ public class ProcessarArquivoUseCase {
             if (identicaRestaurada != null) {
                 traducoesValidadas.put(original, identicaRestaurada);
                 String aviso = "Itálico restaurado em fala-nome: o modelo perdeu a tag mas não mudou"
-                    + " o texto. Publicado o original. Original: " + original;
+                    + " o texto. Publicado o original. Original: " + TextoEmUmaLinha.semControles(original);
                 log.info(aviso);
                 uiLogger.log("[RESTAURADA] " + aviso);
                 continue;
@@ -1069,9 +1034,9 @@ public class ProcessarArquivoUseCase {
                 traducoesValidadas.put(original, antigaDoCache);
                 publicadasSemOModelo.add(original);
                 String causaDaRefacao = desfecho.causaDoOriginalMantido().getOrDefault(original, motivoFalha);
-                String aviso = "Refacao por locutor nao fechou (" + causaDaRefacao + "); mantida a traducao"
-                    + " anterior do cache, com a separacao dos locutores torta: \"" + antigaDoCache
-                    + "\". Original: " + original;
+                String aviso = TextoEmUmaLinha.semControles("Refacao por locutor nao fechou (" + causaDaRefacao
+                    + "); mantida a traducao anterior do cache, com a separacao dos locutores torta: \""
+                    + antigaDoCache + "\". Original: " + original);
                 log.warn(aviso);
                 uiLogger.log("[RECUO] " + aviso);
                 continue;
@@ -1117,7 +1082,8 @@ public class ProcessarArquivoUseCase {
                 falhasDistintas.remove(original);
                 motivoPorFalha.remove(original);
                 telemetriaTraducao.registrarFalhaTraducaoRecuperada();
-                String recuperada = "Fala recuperada via fallback (último recurso): " + original;
+                String recuperada = "Fala recuperada via fallback (último recurso): "
+                    + TextoEmUmaLinha.semControles(original);
                 log.info(recuperada);
                 uiLogger.log("[ OK ] " + recuperada);
             }
@@ -1144,9 +1110,11 @@ public class ProcessarArquivoUseCase {
                 motivoFalha = "o LLM não produziu tradução aceitável nas tentativas ("
                     + causaRegistrada + ") e o sistema manteve o original";
             }
+            // O escape é só da linha exibida: 'avisos' vai para a telemetria com a fala como ela é.
             String aviso = "Fala pendente após tentativas do LLM: " + motivoFalha + ". Original: " + original;
-            log.warn(aviso);
-            uiLogger.log("[ WARN ] " + aviso);
+            String linhaDoAviso = TextoEmUmaLinha.semControles(aviso);
+            log.warn(linhaDoAviso);
+            uiLogger.log("[ WARN ] " + linhaDoAviso);
             avisos.add(aviso);
 
             CausaRaizPendencia causa = falasComTagCorrompida.contains(original)
@@ -1338,7 +1306,7 @@ public class ProcessarArquivoUseCase {
         // registrava — o arquivo já estava gravado. Medido no log: 8 casos desde 17/09/2026.
         List<String> desfeitas = desfazerTransformacoesQueReprovam(
             traducoesValidadas, aprovadasPeloPortao, avaliadorCache::motivoFalhaFinal);
-        desfeitas.forEach(aviso -> {
+        desfeitas.stream().map(TextoEmUmaLinha::semControles).forEach(aviso -> {
             log.warn(aviso);
             uiLogger.log("[ DESFEITA ] " + aviso);
         });
@@ -1725,6 +1693,10 @@ public class ProcessarArquivoUseCase {
      * MANTEVE do arquivo (corrigidas nele por outra tela ou à mão). Elas diferem do validado por
      * decisão, não por defeito: são declaradas no placar e não viram divergência.
      *
+     * <p>INVARIANTES DO DOMÍNIO: os da sobrecarga de quatro argumentos. A fala e a causa citadas no
+     * painel e no log passam por {@link TextoEmUmaLinha#semControles}; o registro da divergência tem uma
+     * linha por lado de propósito, e só as citações dele são escapadas.
+     *
      * <p>COMPORTAMENTO EM CASO DE FALHA: igual à sobrecarga de quatro argumentos.
      */
     void conferirArquivoGravado(Path arquivoSaida, boolean ehSrt, List<EntradaCache> entradasCache,
@@ -1738,7 +1710,7 @@ public class ProcessarArquivoUseCase {
             relido = ehSrt ? leitorSrt.ler(arquivoSaida) : leitor.ler(arquivoSaida);
         } catch (RuntimeException naoDeu) {
             uiLogger.log("   [ CONFERENCIA ] NAO VERIFICADO: nao consegui reler " + arquivoSaida.getFileName()
-                + " para conferir a gravacao (" + naoDeu.getMessage() + ")");
+                + " para conferir a gravacao (" + TextoEmUmaLinha.semControles(naoDeu.getMessage()) + ")");
             log.warn("Conferencia do arquivo gravado: releitura de {} falhou; a conferencia pos-gravacao NAO rodou", arquivoSaida, naoDeu);
             return;
         }
@@ -1791,14 +1763,16 @@ public class ProcessarArquivoUseCase {
             if (!gravado.equals(esperadoNoDisco(entrada.traduzido(), ehSrt))) {
                 divergentes++;
                 log.warn("Conferencia do arquivo gravado: o disco divergiu do que foi validado na fala {}.\n  validado: \"{}\"\n  no disco: \"{}\"",
-                    entrada.indice(), entrada.traduzido(), gravado);
+                    entrada.indice(), TextoEmUmaLinha.semControles(entrada.traduzido()),
+                    TextoEmUmaLinha.semControles(gravado));
                 continue;
             }
             String motivo = avaliadorCache.motivoFalhaFinal(entrada.original(), gravado);
             if (motivo != null) {
                 reprovadosAgora++;
                 log.warn("Conferencia do arquivo gravado: fala {} PASSOU antes das transformacoes e REPROVA no arquivo gravado: {}\n  original: \"{}\"\n  gravado : \"{}\"",
-                    entrada.indice(), motivo, entrada.original(), gravado);
+                    entrada.indice(), TextoEmUmaLinha.semControles(motivo),
+                    TextoEmUmaLinha.semControles(entrada.original()), TextoEmUmaLinha.semControles(gravado));
             }
         }
 
@@ -1817,7 +1791,7 @@ public class ProcessarArquivoUseCase {
                 + " mantida(s) por fonte ja no idioma-alvo, NAO VERIFICADA(s) — nao passaram pelo LLM"
                 + " nem pela validacao; confira se sao mesmo portugues: "
                 + naoVerificadasFonteNoAlvo.stream().limit(3)
-                    .map(t -> "\"" + (t.length() > 60 ? t.substring(0, 60) + "…" : t) + "\"")
+                    .map(t -> "\"" + TextoEmUmaLinha.semControles(t.length() > 60 ? t.substring(0, 60) + "…" : t) + "\"")
                     .collect(java.util.stream.Collectors.joining(", "));
         }
         if (divergentes == 0 && reprovadosAgora == 0) {

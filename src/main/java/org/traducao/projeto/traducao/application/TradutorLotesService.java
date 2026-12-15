@@ -10,6 +10,7 @@ import org.traducao.projeto.qualidadeTraducao.application.IsoladorQuebraDialogo;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
 import org.traducao.projeto.traducao.domain.SaneadorEnfaseDegenerada;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.core.texto.TextoSemTags;
 import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
 import org.traducao.projeto.traducao.domain.ports.TelemetriaTraducaoPort;
@@ -593,12 +594,11 @@ public class TradutorLotesService {
      * segunda passada usa lotes de UMA linha, onde a divergência de contagem é estruturalmente
      * improvável.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: se a segunda passada falhar (cancelamento, erro do
-     * LLM), a tradução agrupada é MANTIDA — pior que a individual, melhor que fala sem
-     * tradução. A barra de progresso não contabiliza esta passada extra; o total exibido pode
+     * <p>COMPORTAMENTO EM CASO DE FALHA: se a segunda passada falhar, as falas da corrente
+     * reprovada ficam pendentes com a causa registrada como veio; no log a causa sai numa linha
+     * só. A barra de progresso não contabiliza esta passada extra; o total exibido pode
      * ficar aquém do executado quando há correntes reprovadas.
-     */
-    /**
+     *
      * @return {@code true} quando o operador pediu a parada durante a retradução individual
      */
     private boolean retraduzirCorrentesReprovadas(
@@ -629,7 +629,7 @@ public class TradutorLotesService {
             // agrupada e o arquivo saía CONCLUIDO com o deslocamento dentro. Agora as falas viram
             // pendência com a causa dita — o original fica, e a próxima execução tenta de novo.
             log.warn("Segunda passada individual falhou ({}); {} fala(s) da corrente reprovada ficam pendentes.",
-                e.getMessage(), aRefazer.size());
+                TextoEmUmaLinha.semControles(e.getMessage()), aRefazer.size());
             for (String representante : aRefazer) {
                 mascaradoPorRepresentante.remove(representante);
                 procedencia.registrarCausa(representante, "corrente de frase partida reprovada pela guarda de"
@@ -669,7 +669,8 @@ public class TradutorLotesService {
             }
             GuardaCorrenteTraduzida.Veredito veredito = guardaCorrente.avaliar(enviados, recebidos);
             if (!veredito.aceita()) {
-                log.warn("Corrente de {} falas reprovada pela guarda ({}).", chunk.size(), veredito.motivo());
+                log.warn("Corrente de {} falas reprovada pela guarda ({}).", chunk.size(),
+                    TextoEmUmaLinha.semControles(veredito.motivo()));
                 reprovados.addAll(chunk);
             }
         }
@@ -824,7 +825,8 @@ public class TradutorLotesService {
      *
      * <p>INVARIANTES DO DOMÍNIO: tags corrompidas ou linha ASS pesada contaminada mantêm o
      * original e registram a alucinação prevenida na telemetria; nenhuma exceção escapa
-     * para o laço de lotes.
+     * para o laço de lotes. No painel e no log a fala citada sai numa linha só; a lista de avisos,
+     * que vai para a telemetria, recebe a fala como ela é.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: em {@link AlucinacaoDetectadaException} ou resposta
      * suspeita devolve o texto original (que já contém suas quebras) e acrescenta um aviso;
@@ -832,13 +834,14 @@ public class TradutorLotesService {
      */
     private String desmascararComFallback(String original, String traduzidoMascarado, List<String> tags,
             IsoladorQuebraDialogo.FalaIsolada quebrasIsoladas, List<String> avisos, DesfechoDasFalas desfecho) {
+        String originalCitado = TextoEmUmaLinha.semControles(original);
         try {
             String traduzido = mascarador.desmascarar(traduzidoMascarado, tags);
             if (protecaoAss.respostaSuspeita(original, traduzido)) {
                 telemetriaTraducao.registrarAlucinacaoPrevenida();
                 log.warn("LLM contaminou linha ASS pesada — mantendo original. Original: \"{}\" Traduzido: \"{}\"",
-                    original, traduzido);
-                uiLogger.log("[ WARN ] Linha ASS pesada contaminada pelo LLM — mantida sem tradução (revise manualmente): " + original);
+                    originalCitado, TextoEmUmaLinha.semControles(traduzido));
+                uiLogger.log("[ WARN ] Linha ASS pesada contaminada pelo LLM — mantida sem tradução (revise manualmente): " + originalCitado);
                 avisos.add("Linha ASS pesada mantida sem tradução por resposta suspeita do LLM: " + original);
                 // O PIPELINE desistiu e devolveu o original. Sem a causa no desfecho, a fala de
                 // locutores remontava com este trecho em inglês ("- Vá até lá.\N- Sorry.") e nada
@@ -855,15 +858,15 @@ public class TradutorLotesService {
             String semItalico = descarteItalico.salvarSemItalico(tags, traduzidoMascarado);
             if (semItalico != null) {
                 log.info("Itálico descartado para salvar a tradução (marcador perdido pelo LLM). "
-                    + "Original: \"{}\" -> \"{}\"", original, semItalico);
-                uiLogger.log("[ INFO ] Itálico descartado para preservar a tradução: " + original);
+                    + "Original: \"{}\" -> \"{}\"", originalCitado, TextoEmUmaLinha.semControles(semItalico));
+                uiLogger.log("[ INFO ] Itálico descartado para preservar a tradução: " + originalCitado);
                 avisos.add("Itálico descartado (marcador perdido pelo LLM): " + original);
                 return isoladorQuebra.reaplicar(semItalico, quebrasIsoladas);
             }
             telemetriaTraducao.registrarAlucinacaoPrevenida();
             log.warn("Tags corrompidas pelo LLM nesta fala — mantendo o texto original sem tradução. Motivo: {}. Original: \"{}\"",
-                e.getMessage(), original);
-            uiLogger.log("[ WARN ] Tags corrompidas pelo LLM — fala mantida sem tradução (revise manualmente): " + original);
+                TextoEmUmaLinha.semControles(e.getMessage()), originalCitado);
+            uiLogger.log("[ WARN ] Tags corrompidas pelo LLM — fala mantida sem tradução (revise manualmente): " + originalCitado);
             avisos.add("Fala mantida sem tradução (tags corrompidas pelo LLM): " + original);
             desfecho.registrarOriginalMantido(original, "marcadores de formatação corrompidos pelo LLM");
             return original;

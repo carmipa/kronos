@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.llm.domain.Lote;
 import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
@@ -279,8 +280,9 @@ public class ProcessarEpisodioUseCase {
             return new TraducaoLote(lote.idLote(), traduzidas, true, null,
                 SEGUNDA_OPINIAO_DO_LOTE.get(), false, CAUSAS_DO_LOTE.get());
         } catch (TradutorException | AlucinacaoDetectadaException e) {
-            log.error("Falha crítica no lote {}: {}", lote.idLote(), e.getMessage());
-            uiLogger.log("[ FAIL ] ERRO CRÍTICO no Lote " + lote.idLote() + ": " + e.getMessage());
+            String causa = TextoEmUmaLinha.semControles(e.getMessage());
+            log.error("Falha crítica no lote {}: {}", lote.idLote(), causa);
+            uiLogger.log("[ FAIL ] ERRO CRÍTICO no Lote " + lote.idLote() + ": " + causa);
             throw e;
         } finally {
             MDC.remove(MDC_LOTE_ID);
@@ -293,7 +295,7 @@ public class ProcessarEpisodioUseCase {
     }
 
     /**
-     * Tenta traduzir o lote de uma vez; se o LLM devolver a contagem errada de
+     * PROPÓSITO DE NEGÓCIO: tenta traduzir o lote de uma vez; se o LLM devolver a contagem errada de
      * linhas, uma fala com resíduo/preâmbulo, ou se o servidor RECUSAR o pedido
      * (HTTP 4xx permanente), divide o lote pela metade e tenta cada metade
      * recursivamente, isolando o trecho problemático em vez de descartar o lote
@@ -303,6 +305,12 @@ public class ProcessarEpisodioUseCase {
      * (verso de karaokê com um marcador por letra), e tratá-la como "servidor caiu"
      * custou 373 falas de diálogo no DanMachi E03. Ver
      * {@link org.traducao.projeto.traducao.domain.exceptions.RequisicaoRecusadaPeloLlmException}.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: as metades preservam a ordem das falas; a causa da divisão é exibida
+     * numa linha só, e a exceção segue com a mensagem como veio.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lote de uma fala segue para
+     * {@link #traduzirLinhaUnicaComFallback}; falha que não é de conteúdo sobe sem divisão.
      */
     private List<String> traduzirComDivisao(Lote lote, String promptSistemaCongelado,
             DisjuntorRecusas disjuntor) {
@@ -320,9 +328,10 @@ public class ProcessarEpisodioUseCase {
                 | RequisicaoRecusadaPeloLlmException e) {
             int total = lote.linhasOriginais().size();
             int meio = total / 2;
+            String causa = TextoEmUmaLinha.semControles(e.getMessage());
             log.warn("Lote {} (tamanho {}) falhou na validação ({}). Dividindo em 2 partes e tentando novamente...",
-                lote.idLote(), total, e.getMessage());
-            uiLogger.log("[ WARN ] Lote " + lote.idLote() + " dividido após falha de validação: " + e.getMessage());
+                lote.idLote(), total, causa);
+            uiLogger.log("[ WARN ] Lote " + lote.idLote() + " dividido após falha de validação: " + causa);
 
             Lote primeiraMetade = new Lote(lote.idLote(), lote.linhasOriginais().subList(0, meio));
             Lote segundaMetade = new Lote(lote.idLote(), lote.linhasOriginais().subList(meio, total));
@@ -392,17 +401,19 @@ public class ProcessarEpisodioUseCase {
                 log.info("Lote {}: recuperado pela segunda opiniao do modelo \"{}\".",
                     lote.idLote(), modeloRecuperacao);
                 uiLogger.log("[ SEGUNDA-OPINIAO ] Lote " + lote.idLote()
-                    + " recuperado por \"" + modeloRecuperacao + "\": " + lote.linhasOriginais().getFirst());
+                    + " recuperado por \"" + modeloRecuperacao + "\": "
+                    + TextoEmUmaLinha.semControles(lote.linhasOriginais().getFirst()));
                 return recuperada;
             } catch (RuntimeException e) {
                 // Reprovou na MESMA régua do principal: segue pendente, como sem a segunda
                 // opinião. Nunca silenciosa — sem esta linha, um modelo de recuperação mal
                 // configurado ficaria eternamente "ligado e sem efeito", indistinguível de
                 // desligado.
+                String causa = TextoEmUmaLinha.semControles(e.getMessage());
                 log.warn("Lote {}: segunda opiniao de \"{}\" tambem reprovada ({}). Fala segue pendente.",
-                    lote.idLote(), modeloRecuperacao, e.getMessage());
+                    lote.idLote(), modeloRecuperacao, causa);
                 uiLogger.log("[ SEGUNDA-OPINIAO ] Lote " + lote.idLote() + " tambem reprovado por \""
-                    + modeloRecuperacao + "\": " + e.getMessage());
+                    + modeloRecuperacao + "\": " + causa);
             }
         }
 
@@ -418,9 +429,11 @@ public class ProcessarEpisodioUseCase {
         String original = lote.linhasOriginais().getFirst();
         log.warn("Lote {}: fala não pôde ser traduzida com confiança após tentativas extras ({}). " +
                 "Mantendo o texto original sem tradução: \"{}\"",
-            lote.idLote(), ultimaFalha != null ? ultimaFalha.getMessage() : "motivo desconhecido", original);
+            lote.idLote(),
+            ultimaFalha != null ? TextoEmUmaLinha.semControles(ultimaFalha.getMessage()) : "motivo desconhecido",
+            TextoEmUmaLinha.semControles(original));
         uiLogger.log("[ WARN ] Fala mantida sem tradução no Lote " + lote.idLote()
-            + " (revise manualmente no cache): " + original);
+            + " (revise manualmente no cache): " + TextoEmUmaLinha.semControles(original));
 
         // Quando a causa foi marcador corrompido, devolve a TENTATIVA recusada em vez do
         // original: o desmascaramento em TradutorLotesService a reprova pela mesma régua
@@ -444,6 +457,9 @@ public class ProcessarEpisodioUseCase {
      * modelo. É de propósito que a régua seja uma só — segunda opinião não é passe livre, e o
      * texto que vier do modelo de recuperação passa pelas mesmas checagens de linhas,
      * marcadores e alucinação que o do principal.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a resposta recusada e a reparada aparecem no log numa linha só; a
+     * exceção e o texto devolvido levam a resposta como o modelo a escreveu.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: distingue os dois desfechos de {@code sucesso == false}.
      * Recusa DESTA requisição (HTTP 4xx permanente) vira
@@ -500,7 +516,7 @@ public class ProcessarEpisodioUseCase {
                     .orElseThrow(() -> new MarcadorCorrompidoException(
                         "Marcadores [[TAGn]] corrompidos pelo LLM na tentativa: " + recusada, recusada));
                 log.info("Marcador [[TAGn]] reparado no lote {}: \"{}\" -> \"{}\"",
-                    lote.idLote(), recusada, linha);
+                    lote.idLote(), TextoEmUmaLinha.semControles(recusada), TextoEmUmaLinha.semControles(linha));
             }
             // O ORIGINAL ENTRA AQUI porque ele existe aqui. Até 2026-09-09 esta chamada era
             // cega, e a auditoria mostrou o custo: "I don't have access to the hangar." era
@@ -551,7 +567,7 @@ public class ProcessarEpisodioUseCase {
      *       estava. Juntar por espaço deixaria o {@code reaplicar} pôr a quebra no ponto de
      *       equilíbrio ({@code "Quem é você? Por\Nque está aqui?"}); o {@code reaplicar} só insere
      *       as quebras que ainda faltam.</li>
-     *   <li>A junção vai ao log e ao console ({@code [ JUNTADA ]}), com as partes.</li>
+     *   <li>A junção vai ao log e ao console ({@code [ JUNTADA ]}), com as partes, numa linha só.</li>
      * </ul>
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer condição não satisfeita devolve a lista recebida,
@@ -572,13 +588,13 @@ public class ProcessarEpisodioUseCase {
                     TAG_ASS.matcher(partesOriginais.get(i)).replaceAll("").strip());
             } catch (RuntimeException parteReprovada) {
                 log.info("Lote {}: resposta em {} linhas NAO juntada, a parte {} reprovou: {}",
-                    lote.idLote(), linhas.size(), i + 1, parteReprovada.getMessage());
+                    lote.idLote(), linhas.size(), i + 1, TextoEmUmaLinha.semControles(parteReprovada.getMessage()));
                 return linhas;
             }
         }
         String juntada = String.join("\\N", linhas.stream().map(String::strip).toList());
         String aviso = "lote " + lote.idLote() + ": o modelo separou a fala onde estava a quebra; "
-            + linhas.size() + " partes juntadas: \"" + juntada + "\"";
+            + linhas.size() + " partes juntadas: \"" + TextoEmUmaLinha.semControles(juntada) + "\"";
         log.info(aviso);
         uiLogger.log("[ JUNTADA ] " + aviso);
         return List.of(juntada);
@@ -623,8 +639,8 @@ public class ProcessarEpisodioUseCase {
             // pela alternativa inventada logo a seguir, e o laço de temperaturas contava de novo
             // (auditoria de 28/10/2026). Quem devolve a tradução com sucesso é quem conta.
             REPAROS_NA_TENTATIVA.get()[0]++;
-            String aviso = "Lote " + lote.idLote() + ": fala reparada na tentativa (" + reprovada.getMessage()
-                + "): \"" + linha + "\" -> \"" + reparada + "\". Original: " + original;
+            String aviso = TextoEmUmaLinha.semControles("Lote " + lote.idLote() + ": fala reparada na tentativa ("
+                + reprovada.getMessage() + "): \"" + linha + "\" -> \"" + reparada + "\". Original: " + original);
             log.info(aviso);
             uiLogger.log("[REPARADA] " + aviso);
             return reparada;
@@ -658,7 +674,8 @@ public class ProcessarEpisodioUseCase {
         if (!ultimaTentativa) {
             throw new AlucinacaoDetectadaException(alternativa);
         }
-        String aviso = "Lote " + lote.idLote() + ": alternativa mantida na última tentativa (" + alternativa + ")";
+        String aviso = "Lote " + lote.idLote() + ": alternativa mantida na última tentativa ("
+            + TextoEmUmaLinha.semControles(alternativa) + ")";
         log.warn(aviso);
         uiLogger.log("[ ALTERNATIVA ] " + aviso);
         return linha;

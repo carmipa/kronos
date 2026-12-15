@@ -1146,11 +1146,11 @@ const LINHA_DO_REGISTRO_DO_CACHE = /^(?:\[?\d[\d\-/.:, T]*\d\]?\s+)?(?:\[[a-z][a
 
 /**
  * PROPÓSITO DE NEGÓCIO: reconhece a linha da tradução sobre entradas do cache, que cita texto de
- * legenda (valor do cache e original). "[ERRO]", "[FAIL]", "[SUCESSO]" ou "PROCESSAMENTO
- * FINALIZADO" dentro dela são dado, não estado da execução, e não podem abrir alerta.
+ * legenda (valor do cache e original), para o painel mostrar a barra seguida de "n" como está
+ * ali, em vez de quebrar a linha.
  *
  * INVARIANTES DO DOMÍNIO: só conta a marca no COMEÇO da linha (depois do carimbo opcional); a
- * marca no meio de outra linha não muda nada, e linha que começa por "[ERRO]" continua alerta.
+ * marca no meio de outra linha não muda nada.
  *
  * COMPORTAMENTO EM CASO DE FALHA: valor que não é texto devolve false; nunca lança.
  */
@@ -1159,31 +1159,40 @@ function ehLinhaDoRegistroDoCache(msgLimpa) {
 }
 
 /**
+ * Marca que abre alerta, aceita só no começo da linha. Antes dela só podem vir espaços, horário
+ * completo (com ou sem data, com ou sem colchetes), nível/classe/thread do log, canal em
+ * minúsculas entre colchetes e emoji. Qualquer outro texto antes, número solto de nome de arquivo
+ * inclusive, faz da marca uma citação. O grupo 1 é a marca.
+ */
+const ALERTA_NO_COMECO_DA_LINHA =
+    /^\s*(?:(?:\[?(?:\d{4}-\d{2}-\d{2}[ T])?\d{2}:\d{2}:\d{2}(?:[.,]\d{1,3})?\]?|[A-Z]+\s+\[[^\]\s]*\]\s+\([^)]*\)|\[[a-z][a-z0-9_-]*\])\s+|\p{So}\p{Mn}*\s*)*\[(ERRO|FAIL|SUCESSO)\]/u;
+
+/**
  * PROPÓSITO DE NEGÓCIO: analisa as mensagens recebidas via SSE e dispara alertas caso sejam de
  * erro fatal ou sucesso.
  *
- * INVARIANTES DO DOMÍNIO: decide pelo texto sem códigos ANSI; a linha sobre entradas do cache
- * nunca abre alerta, diga o texto citado o que disser.
+ * INVARIANTES DO DOMÍNIO: decide pelo texto sem códigos ANSI e só pela marca no COMEÇO da linha;
+ * "[ERRO]", "[FAIL]" ou "[SUCESSO]" no meio dela é fala de legenda, valor do cache ou nome de
+ * arquivo citado, não estado da execução, e não abre alerta nem troca o tipo dele.
  *
- * COMPORTAMENTO EM CASO DE FALHA: mensagem sem nenhuma das marcas não faz nada; o botão de
+ * COMPORTAMENTO EM CASO DE FALHA: mensagem sem marca no começo não faz nada; o botão de
  * atualizar a telemetria ausente na página é ignorado.
  */
 export function verificarAlertaSSE(mensagem) {
     // Remove códigos ANSI limpos para exibir no Toast
     const msgLimpa = mensagem.replace(/\u001B\[[0-9;]*m/g, '').replace(/\033\[[0-9;]*m/g, '').trim();
 
-    if (ehLinhaDoRegistroDoCache(msgLimpa)) {
+    const alerta = ALERTA_NO_COMECO_DA_LINHA.exec(msgLimpa);
+    if (!alerta) {
         return;
     }
-    if (msgLimpa.includes('[ERRO]') || msgLimpa.includes('[FAIL]')) {
-        const erroMsg = msgLimpa.replace(/\[ERRO\]|\[FAIL\]/, '').trim();
-        mostrarAlerta(erroMsg, 'erro');
-    } 
-    else if (msgLimpa.includes('PROCESSAMENTO FINALIZADO') || msgLimpa.includes('[SUCESSO]')) {
+    if (alerta[1] === 'SUCESSO') {
         mostrarAlerta(msgLimpa, 'sucesso');
         const btnRefresh = document.getElementById('btn-refresh-telemetria');
         if (btnRefresh) btnRefresh.click();
+        return;
     }
+    mostrarAlerta(msgLimpa.replace(/\[ERRO\]|\[FAIL\]/, '').trim(), 'erro');
 }
 
 /**

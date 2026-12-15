@@ -3,6 +3,7 @@ package org.traducao.projeto.traducao.application;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legenda.domain.CarimboCabecalhoLegenda;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
@@ -151,6 +152,16 @@ final class PublicadorLegendaMescla {
         return new ResultadoPublicacao(backup, mescla != null ? mescla.preservadas() : Set.of());
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: junta a legenda recém-gerada com a que já estava publicada, usando a
+     * publicação anterior como base, para a correção feita direto no arquivo não ser desfeita.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: no conflito vale a fala do arquivo; a fala e a causa citadas no resumo
+     * saem numa linha só, no painel e no log, e a legenda devolvida leva o texto como ele é.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem base, ou com arquivo ou base ilegível, devolve
+     * {@code null} e diz no painel que a mesclagem não foi feita.
+     */
     private Mescla mesclar(Path destino, DocumentoLegenda gerado, boolean ehSrt, Path base) {
         if (base == null || !Files.isRegularFile(base)) {
             uiLogger.log("[ MESCLA ] " + destino.getFileName() + ": sem registro da publicação anterior"
@@ -164,7 +175,7 @@ final class PublicadorLegendaMescla {
             publicadoAntes = ehSrt ? leitorSrt.ler(base) : leitor.ler(base);
         } catch (RuntimeException naoDeu) {
             uiLogger.log("[ MESCLA ] " + destino.getFileName() + ": não consegui ler o arquivo ou a base ("
-                + naoDeu.getMessage() + ") — mesclagem NÃO feita.");
+                + TextoEmUmaLinha.semControles(naoDeu.getMessage()) + ") — mesclagem NÃO feita.");
             return null;
         }
         List<EventoLegenda> d = noArquivo.eventos();
@@ -221,7 +232,7 @@ final class PublicadorLegendaMescla {
                 + " fala(s) corrigida(s) direto no arquivo mantida(s) (o cache não as conhece), "
                 + atualizadas + " atualizada(s) pelo cache"
                 + (conflitos > 0 ? ", " + conflitos + " CONFLITO(s) — mudou no arquivo E no cache;"
-                    + " mantida a do arquivo" + (exemplo != null ? ". Ex.: " + exemplo : "") : "")
+                    + " mantida a do arquivo" + (exemplo != null ? ". Ex.: " + TextoEmUmaLinha.semControles(exemplo) : "") : "")
                 + (cabecalhoPreservado ? "; cabeçalho editado no arquivo (estilos/fonte) mantido" : "")
                 + ".";
             log.info("[ MESCLA ] {}", resumo);
@@ -275,6 +286,15 @@ final class PublicadorLegendaMescla {
         return arquivoCache.getParent().resolve(".publicado").resolve(arquivoSaida.getFileName().toString());
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda a legenda gerada como base da próxima mesclagem.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: registra o que foi gerado, não o que foi publicado; sem caminho de base
+     * não faz nada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; avisa no painel e no log, com a causa numa linha só,
+     * que a próxima execução não vai preservar correções feitas no arquivo.
+     */
     private void registrarBase(Path base, DocumentoLegenda gerado, boolean ehSrt, Path destino) {
         if (base == null) {
             return;
@@ -289,8 +309,9 @@ final class PublicadorLegendaMescla {
                     java.nio.charset.StandardCharsets.UTF_8);
             }
         } catch (RuntimeException | java.io.IOException naoDeu) {
-            log.warn("Registro da publicação {} não gravado: {}", base, naoDeu.getMessage());
-            uiLogger.log("[ MESCLA ] registro da publicação NÃO gravado (" + naoDeu.getMessage()
+            String causa = TextoEmUmaLinha.semControles(naoDeu.getMessage());
+            log.warn("Registro da publicação {} não gravado: {}", base, causa);
+            uiLogger.log("[ MESCLA ] registro da publicação NÃO gravado (" + causa
                 + ") — a próxima reexecução não conseguirá preservar correções feitas no arquivo.");
         }
     }
@@ -302,7 +323,8 @@ final class PublicadorLegendaMescla {
      * <p>INVARIANTES DO DOMÍNIO: backup antes de qualquer substituição; troca atômica; conteúdo
      * idêntico não é regravado; sem mesclagem ({@code mesclado == false}) a diferença é avisada com
      * os dois casos possíveis, porque aí o sistema não sabe separar correção do cache de correção
-     * feita no arquivo.
+     * feita no arquivo. O exemplo citado nesse aviso sai numa linha só no painel e no log, e vai como é
+     * para a lista de avisos.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: falha ao gerar, comparar ou fazer backup lança
      * {@link ArquivoLegendaException} antes de o destino ser tocado; o temporário é sempre apagado.
@@ -356,8 +378,9 @@ final class PublicadorLegendaMescla {
                     + " Se a legenda tinha sido corrigida direto no .ass (Revisão de Lore, Concordância,"
                     + " edição manual), essa correção está no backup e não no arquivo."
                     + (exemplo != null ? " Exemplo: " + exemplo : "");
-                log.warn("{} Backup: {}", aviso, backup);
-                uiLogger.log("[ ATENÇÃO ] " + aviso + " Backup: " + backup);
+                String linhaDoAviso = TextoEmUmaLinha.semControles(aviso);
+                log.warn("{} Backup: {}", linhaDoAviso, backup);
+                uiLogger.log("[ ATENÇÃO ] " + linhaDoAviso + " Backup: " + backup);
                 avisos.add(aviso);
             }
             org.traducao.projeto.core.util.ArquivoAtomicoUtil.substituirAtomico(gerado, destino);

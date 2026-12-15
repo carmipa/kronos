@@ -114,6 +114,9 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     // Lore que o validador do harness enxerga (pares inconfundíveis do conserto de entidade). Vazia
     // por padrão, como sempre foi; só o cenário do conserto do cache declara um par.
     private LoreAtivaFake loreDoValidadorTeste = LoreAtivaFake.vazia();
+    // Lore que só o validador da tentativa enxerga; nula, ele é o mesmo do portão final, como em
+    // produção. Só o cenário do conserto no portão final separa os dois.
+    private LoreAtivaFake loreDaTentativaTeste = null;
 
     /**
      * PROPÓSITO DE NEGÓCIO: adapta a intenção simples destas caracterizações ("traduziu isto" /
@@ -1814,8 +1817,10 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * de ASS e SRT, cache, avaliador do cache, validador, lotes) e o modelo falso do cenário, para
      * o teste percorrer o arquivo inteiro sem servidor de modelo.
      * <p>INVARIANTES DO DOMÍNIO: o validador enxerga só a lore do campo
-     * {@code loreDoValidadorTeste}, vazia por padrão (só o cenário do conserto do cache declara um
-     * par); o mesmo adaptador de lore ativa serve ao detector e à guarda do recurso de último caso;
+     * {@code loreDoValidadorTeste}, vazia por padrão (só os cenários de conserto declaram um par); o da
+     * tentativa é o mesmo, salvo quando {@code loreDaTentativaTeste} é declarada; o restaurador de
+     * fala-nome enxerga a mesma lore do validador; o mesmo adaptador de lore ativa serve ao detector e
+     * à guarda do recurso de último caso;
      * todas as peças escrevem no {@code uiLogger} recebido; o gerenciador montado fica em
      * {@code gerenciadorMontado}.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não trata erro: exceção na construção de uma peça propaga
@@ -1858,8 +1863,9 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         pastas.configurar(props.diretorioEntrada(), props.diretorioSaida(), props.diretorioCache(), props);
 
         ProcessarEpisodioUseCase episodio =
-            new ProcessarEpisodioUseCase(llm, validador, uiLogger, telemetria, mascarador,
-                new ReparadorMarcadoresLlm(mascarador));
+            new ProcessarEpisodioUseCase(llm,
+                loreDaTentativaTeste == null ? validador : new ValidadorTraducaoService(loreDaTentativaTeste),
+                uiLogger, telemetria, mascarador, new ReparadorMarcadoresLlm(mascarador));
 
         ResolvedorSaidaLegenda resolvedorSaida = new ResolvedorSaidaLegenda();
         ResolvedorCacheTraducao resolvedorCache =
@@ -1873,7 +1879,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
                 new VerificadorIdentificadorNumerico(LoreAtivaFake.vazia()),
                 new RemovedorItalico(),
                 new RestauradorFalaIdenticaSemItalico(mascarador, detectorIdentica,
-                    new DescarteItalicoUltimoRecurso(), LoreAtivaFake.vazia()));
+                    new DescarteItalicoUltimoRecurso(), loreDoValidadorTeste));
         TradutorLotesService tradutorLotes =
             new TradutorLotesService(mascarador, props, uiLogger, episodio, protecao, telemetria,
                 new IsoladorQuebraDialogo(), new RemovedorItalico(), new SimplificadorItalicoRedundante(),
@@ -3482,6 +3488,183 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
             () -> todoOConsole(console));
     }
 
+    // ---- Texto citado nas linhas do console ----
+
+    /** Tabulação: caractere de controle que cabe numa fala de .ass e não é quebra de linha. */
+    private static final String CONTROLE = String.valueOf((char) 0x09);
+    /** Como a tabulação citada tem de sair na linha do painel e na do log. */
+    private static final String ESCAPE_DO_CONTROLE = "\\" + "u0009";
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: roda o arquivo no pipeline inteiro e confere a linha que cita a fala, no
+     * painel e no log da execução.
+     * <p>INVARIANTES DO DOMÍNIO: a linha que começa pela marca, e o registro que traz o mesmo trecho, não
+     * têm caractere de controle e mostram o escape no lugar dele.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha ou registro ausente, com controle cru ou sem o escape
+     * reprova, com o console inteiro.
+     */
+    private ResultadoTraducaoArquivo processarEConferirLinha(Path entrada, FakeLlmPort llm, String comecoNoPainel,
+            String trechoNoLog) throws Exception {
+        LoggerCapturador console = new LoggerCapturador();
+        CapturaDoLogDaExecucao captura = CapturaDoLogDaExecucao.prender();
+        ResultadoTraducaoArquivo resultado;
+        try {
+            resultado = montar(llm, console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        } finally {
+            captura.soltar();
+        }
+        List<String> linhas = console.mensagens.stream().filter(l -> l.startsWith(comecoNoPainel)).toList();
+        assertEquals(1, linhas.size(), () -> comecoNoPainel + " no console:\n" + todoOConsole(console));
+        List<String> registros = captura.textos().stream().filter(l -> l.contains(trechoNoLog)).toList();
+        assertEquals(1, registros.size(), () -> trechoNoLog + " no log: " + captura.textos());
+        for (String linha : List.of(linhas.getFirst(), registros.getFirst())) {
+            assertTrue(linha.chars().noneMatch(Character::isISOControl), () -> "controle cru em: " + linha);
+            assertTrue(linha.contains(ESCAPE_DO_CONTROLE), () -> "falta o escape em: " + linha);
+        }
+        return resultado;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala pendente cita o original no painel e no log com o escape, e segue para
+     * a telemetria como está na legenda; o arquivo parcial mantém a fala de origem.
+     * <p>INVARIANTES DO DOMÍNIO: o escape é só de exibição.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha com controle cru, ou escape no arquivo ou na telemetria,
+     * reprova.
+     */
+    @Test
+    void falaPendenteCitaOOriginalNumaLinhaSoSemMudarATelemetria() throws Exception {
+        String fala = "KEEPME" + CONTROLE + "stays";
+
+        ResultadoTraducaoArquivo r = processarEConferirLinha(escreverAss("ep.ass", fala), new FakeLlmPort(),
+            "[ WARN ] Fala pendente após tentativas do LLM", "Fala pendente após tentativas do LLM");
+
+        List<String> erros = telemetriaCaptor.ultima.errosOcorridos();
+        assertTrue(erros.stream().anyMatch(e -> e.contains(fala)), () -> "telemetria sem a fala original: " + erros);
+        assertTrue(erros.stream().noneMatch(e -> e.contains(ESCAPE_DO_CONTROLE)), erros::toString);
+        assertTrue(Files.readString(r.arquivoSaida(), StandardCharsets.UTF_8).contains(fala),
+            "a legenda gravada perdeu o texto de origem");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala que voltou do tradutor de máquina é anunciada com o original citado.
+     * <p>INVARIANTES DO DOMÍNIO: a linha sai inteira; o episódio conclui.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha com controle cru reprova.
+     */
+    @Test
+    void falaRecuperadaPeloTradutorDeMaquinaSaiNumaLinhaSo() throws Exception {
+        fallbackOnlineAtivo = true;
+        fallbackPort = portaFallback(original -> Optional.of("KEEPME permanece aqui"));
+
+        ResultadoTraducaoArquivo r = processarEConferirLinha(escreverAss("ep.ass", "KEEPME" + CONTROLE + "stays"),
+            new FakeLlmPort(), "[ OK ] Fala recuperada via fallback", "Fala recuperada via fallback");
+
+        assertEquals(StatusArquivoTraducao.CONCLUIDO, r.status());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a troca de nome consertada no portão final cita a fala errada, a certa e o
+     * original. O validador da tentativa não conhece o par, senão o conserto aconteceria antes.
+     * <p>INVARIANTES DO DOMÍNIO: a linha sai inteira.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha ausente ou com controle cru reprova.
+     */
+    @Test
+    void trocaDeNomeConsertadaNoPortaoFinalSaiNumaLinhaSo() throws Exception {
+        loreDoValidadorTeste = LoreAtivaFake.comPares(List.of("Uraki", "Kou"));
+        loreDaTentativaTeste = LoreAtivaFake.vazia();
+
+        processarEConferirLinha(escreverAss("ep.ass", "Uraki, you're with" + CONTROLE + "me."),
+            FakeLlmPort.comResposta("Uraki", "Kou, fique" + CONTROLE + "comigo."),
+            "[REPARADA] Troca de entidade", "Troca de entidade DESFEITA");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala-nome que perdeu a tag de itálico e foi publicada como o original é
+     * anunciada com o original citado.
+     * <p>INVARIANTES DO DOMÍNIO: a linha sai inteira, e a legenda recebe o original com a tag.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha ausente ou com controle cru reprova.
+     */
+    @Test
+    void falaNomeRestauradaSaiNumaLinhaSo() throws Exception {
+        loreDoValidadorTeste = LoreAtivaFake.com("Eledore");
+        String original = "Eledore,{\\i0}" + CONTROLE + "Eledore!";
+
+        ResultadoTraducaoArquivo r = processarEConferirLinha(escreverAss("ep.ass", original),
+            FakeLlmPort.comResposta("Eledore", "Eledore, Eledore!"), "[RESTAURADA]", "Itálico restaurado em fala-nome");
+
+        assertTrue(Files.readString(r.arquivoSaida(), StandardCharsets.UTF_8).contains(original));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a transformação desfeita cita o resultado recusado e a versão aprovada. Aqui
+     * o reforço de glossário transforma a tradução aprovada no próprio original, que o portão recusa.
+     * <p>INVARIANTES DO DOMÍNIO: a linha sai inteira, e a legenda fica com a versão aprovada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha ausente ou com controle cru reprova.
+     */
+    @Test
+    void transformacaoDesfeitaSaiNumaLinhaSo() throws Exception {
+        ResultadoTraducaoArquivo r = processarEConferirLinha(
+            escreverAss("ep.ass", "Legion," + CONTROLE + "retreat!"),
+            FakeLlmPort.comResposta("Legion", "fala traduzida," + CONTROLE + "retreat!"),
+            "[ DESFEITA ]", "Transformação desfeita");
+
+        assertTrue(Files.readString(r.arquivoSaida(), StandardCharsets.UTF_8).contains("fala traduzida," + CONTROLE + "retreat!"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tradução antiga do cache mantida quando a refação por locutor não fecha
+     * cita a causa, a antiga e o original.
+     * <p>INVARIANTES DO DOMÍNIO: a linha sai inteira, e a legenda recebe a antiga sem escape.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha ausente, com controle cru ou escape na legenda reprova.
+     */
+    @Test
+    void traducaoAntigaMantidaSaiNumaLinhaSo() throws Exception {
+        String original = "- Why did you" + CONTROLE + "dodge?\\N- Yes.";
+        Path entrada = escreverAss("ep.ass", original);
+        semearCacheDeUmaFala(original, "Por que" + CONTROLE + "você\\Ndesviou? - Sim.");
+
+        ResultadoTraducaoArquivo r = processarEConferirLinha(entrada, FakeLlmPort.queParteAFala("Yes"),
+            "[RECUO]", "Refacao por locutor nao fechou");
+
+        assertTrue(Files.readString(r.arquivoSaida(), StandardCharsets.UTF_8).contains("Por que" + CONTROLE + "você"),
+            "a legenda gravada recebeu o texto escapado");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a conferência do arquivo gravado cita fala no painel (exemplos da fonte já em
+     * português) e no log (os dois lados da divergência). O registro da divergência tem linhas próprias
+     * de propósito, uma por lado, e continua com elas.
+     * <p>INVARIANTES DO DOMÍNIO: o painel sai em uma linha; o log da divergência tem exatamente as
+     * quebras do formato (duas), e a quebra real da citação vira escape.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: citação que abre linha nova, ou formato do registro achatado,
+     * reprova.
+     */
+    @Test
+    void conferenciaCitaAFalaSemAbrirLinhaEMantemAsLinhasDoFormato() throws Exception {
+        String fonte = "Você não vai" + CONTROLE + "sair daqui agora.";
+        Path gravado = Files.writeString(raiz.resolve("conferido.ass"), CABECALHO_ASS
+            + "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,," + fonte + "\n"
+            + "Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,Texto do disco.\n", StandardCharsets.UTF_8);
+        LoggerCapturador console = new LoggerCapturador();
+        CapturaDoLogDaExecucao captura = CapturaDoLogDaExecucao.prender();
+        try {
+            montar(new FakeLlmPort(), console).conferirArquivoGravado(gravado, false, List.of(
+                new EntradaCache(0, "Default", fonte, fonte, "en", "pt-BR"),
+                new EntradaCache(1, "Default", "It was approved.", "Texto aprovado." + (char) 0x0A + "[FAIL] forjada",
+                    "en", "pt-BR")), Set.of(fonte));
+        } finally {
+            captura.soltar();
+        }
+
+        String painel = console.mensagens.stream().filter(l -> l.contains("[ CONFERENCIA ]")).findFirst().orElseThrow();
+        assertTrue(painel.chars().noneMatch(Character::isISOControl), painel);
+        assertTrue(painel.contains("Você não vai" + ESCAPE_DO_CONTROLE + "sair"), painel);
+        String divergencia = captura.registros.stream().filter(l -> l.getMessage().contains("o disco divergiu"))
+            .map(l -> l.getMessage() + " " + java.util.Arrays.toString(l.getParameters())).findFirst().orElseThrow();
+        assertTrue(divergencia.contains("Texto aprovado.\\" + "u000A[FAIL] forjada"), divergencia);
+        assertTrue(divergencia.contains("\n  validado: ") && divergencia.contains("\n  no disco: "), divergencia);
+        assertFalse(divergencia.contains("\n[FAIL]"), divergencia);
+    }
+
     // ---- Recusa do cache com causa (auditoria de 14/12/2026) ----
 
     /**
@@ -4022,28 +4205,6 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         assertTrue(console.mensagens.stream().noneMatch(l -> l.startsWith("[ CACHE ] ep.ass: mais ")),
             () -> "linha de excedente sem excedente. Console:\n" + todoOConsole(console));
         assertEquals(20, captura.avisosDeRecusa().size(), "o log da execucao recebe todas as recusas");
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: caractere invisível dentro do texto citado (marca de direção, espaço de
-     * largura zero, hífen opcional) fazia o console exibir o resto da linha ao contrário, ou dois
-     * textos diferentes parecerem iguais. Sai escrito como escape.
-     * <p>INVARIANTES DO DOMÍNIO: todo caractere da categoria Cf é escapado, inclusive fora do plano
-     * básico (um escape por metade do par); acento, espaço inseparável, U+2027, emoji e a quebra da
-     * legenda passam intactos.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: invisível que passa, ou caractere visível escapado, reprova.
-     */
-    @Test
-    void semControlesEscapaOInvisivelDeFormatacaoEPreservaOVisivel() {
-        String barraU = "\\" + "u";
-        assertEquals("a" + barraU + "202Eb", ProcessarArquivoUseCase.semControles("a" + (char) 0x202E + "b"));
-        assertEquals(barraU + "200B" + barraU + "00AD",
-            ProcessarArquivoUseCase.semControles("" + (char) 0x200B + (char) 0xAD));
-        assertEquals(barraU + "DB40" + barraU + "DC01",
-            ProcessarArquivoUseCase.semControles(Character.toString(0xE0001)));
-        String visivel = "Olá, coração" + (char) 0xA0 + (char) 0x2027 + Character.toString(0x1F600) + "\\Nsim\\nnão";
-        assertEquals(visivel, ProcessarArquivoUseCase.semControles(visivel));
-        assertEquals("null", ProcessarArquivoUseCase.semControles(null));
     }
 
     /**

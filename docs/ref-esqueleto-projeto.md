@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **518** |
-| classes em `src/test` | **511** |
+| classes em `src/main` | **519** |
+| classes em `src/test` | **513** |
 
 ---
 
@@ -42,7 +42,7 @@ graph TB
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
     PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (6)<br/>legenda (15)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (17)"]:::peer
-    BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (36)"]:::base
+    BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (37)"]:::base
     G0 --> PEERS
     G1 --> PEERS
     G2 --> PEERS
@@ -880,7 +880,7 @@ config/
 └── ModoExecucaoStartup.java
 ```
 
-#### `core` — 36 classes
+#### `core` — 37 classes
 
 ```text
 core/
@@ -925,6 +925,7 @@ core/
 │   │   └── RevisorGramaticalPort.java
 │   ├── FonteVietnamitaLegada.java
 │   ├── FronteiraTermoAss.java
+│   ├── TextoEmUmaLinha.java
 │   ├── TextoSemTags.java
 │   └── TokenDeControleLlm.java
 ├── util/
@@ -938,7 +939,7 @@ core/
 
 ---
 
-## Testes — 511 classes
+## Testes — 513 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1087,7 +1088,7 @@ config/
 └── ModoExecucaoDispatcherTest.java
 ```
 
-#### `core` — 34 classes
+#### `core` — 35 classes
 
 ```text
 core/
@@ -1127,6 +1128,7 @@ core/
 │   │   └── RevisorGramaticalMudo.java
 │   ├── FonteVietnamitaLegadaTest.java
 │   ├── FronteiraTermoAssTest.java
+│   ├── TextoEmUmaLinhaTest.java
 │   ├── TextoSemTagsTest.java
 │   └── TokenDeControleLlmTest.java
 ├── util/
@@ -1559,7 +1561,7 @@ telemetria/
 └── TelemetriaServiceRevisaoLoreTest.java
 ```
 
-#### `traducao` — 71 classes
+#### `traducao` — 72 classes
 
 ```text
 traducao/
@@ -1598,6 +1600,7 @@ traducao/
 │   ├── RestauradorFalaIdenticaSemItalicoTest.java
 │   ├── SegundaOpiniaoModeloRecuperacaoTest.java
 │   ├── SimplificadorItalicoRedundanteTest.java
+│   ├── TextoCitadoNumaLinhaSoTest.java
 │   ├── TradutorLotesServiceTest.java
 │   ├── VerificadorIdentificadorNumericoTest.java
 │   └── ZeroDeOrdinalEDecimalTest.java

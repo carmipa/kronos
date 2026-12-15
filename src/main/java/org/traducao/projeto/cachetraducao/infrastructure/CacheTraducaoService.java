@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.cachetraducao.domain.CacheDocumento;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
@@ -937,7 +938,9 @@ public class CacheTraducaoService {
      * no JSON (o tradutor grava uma tradução por texto). Até 25/09/2026 vencia a última, em
      * silêncio: quem corrigia a PRIMEIRA ocorrência perdia a correção sem saber. Agora: com
      * duas traduções de frequências diferentes, vence a MENOS frequente — a editada; em
-     * empate ou com três ou mais, vence a última, como antes. Toda divergência é avisada.
+     * empate ou com três ou mais, vence a última, como antes. Toda divergência é avisada, e o
+     * exemplo citado no aviso sai numa linha só no painel e no log; o mapa leva o valor como está
+     * no arquivo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lista nula devolve mapa vazio; entrada com tradução
      * vazia é ignorada.
@@ -972,8 +975,8 @@ public class CacheTraducaoService {
                 }
             }
             if (exemplo == null) {
-                exemplo = "\"" + e.getKey() + "\" -> " + traducoes.keySet() + " (usada: \""
-                    + mapa.get(e.getKey()) + "\")";
+                exemplo = TextoEmUmaLinha.semControles("\"" + e.getKey() + "\" -> " + traducoes.keySet()
+                    + " (usada: \"" + mapa.get(e.getKey()) + "\")");
             }
         }
         if (divergentes > 0) {

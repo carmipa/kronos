@@ -243,7 +243,17 @@ class FronteiraTraducaoArchTest {
         // Javadoc de la afirmava cobrir "os DOIS pontos que leem message.content()" — sem saber
         // que a Revisao de Lore tem o proprio cliente. Mecanica presa numa fatia repete o
         // prejuizo na fatia vizinha; e por isso que sobe para o core.
-        RAIZ + ".core.texto.TokenDeControleLlm"
+        RAIZ + ".core.texto.TokenDeControleLlm",
+        // Homologado em 2026-12-15: o escape que mantem numa linha so a mensagem que cita texto de
+        // terceiro. E mecanica de EXIBICAO, nao regra de negocio de fatia nenhuma, como os vizinhos
+        // acima. Vivia dentro da fatia traducao; o cachetraducao emite linha do mesmo tipo e nao pode
+        // depender dela.
+        //
+        // O prejuizo que justifica: um valor do cache com quebra de linha de verdade, citado no aviso
+        // "[CACHE] ATENCAO", partia a linha no painel e no log, e a segunda metade aparecia com cara
+        // de mensagem do sistema. So a linha sobre entradas do cache, emitida pela traducao, tinha o
+        // escape.
+        RAIZ + ".core.texto.TextoEmUmaLinha"
     );
 
     /**

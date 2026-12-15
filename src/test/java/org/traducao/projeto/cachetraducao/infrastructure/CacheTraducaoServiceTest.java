@@ -533,6 +533,49 @@ class CacheTraducaoServiceTest {
         assertTrue(saida.contains("[CACHE] ATENÇÃO"), saida);
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: o aviso de fala repetida cita valores do cache. Com um Enter de verdade no
+     * valor, o aviso saía em pedaços, e o segundo parecia uma falha do sistema no painel e no log.
+     * <p>INVARIANTES DO DOMÍNIO: uma linha só no painel e no log, com a quebra real escrita como escape e a
+     * quebra da legenda como está; o mapa devolvido guarda o valor com a quebra real.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aviso partido ou valor escapado no mapa reprova.
+     */
+    @Test
+    void avisoDeRepeticaoComEnterNoValorSaiNumaLinhaSo() {
+        String comEnter = "Olá." + (char) 0x0A + "[FAIL] Pasta inválida\\Nfim";
+        Path f = dir.resolve("ep.cache.json");
+        svc.salvar(f, prov("h1"), List.of(ent("Hi", comEnter), ent("Hi", "Oi"), ent("Hi", "Oi")));
+        List<String> noLog = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        java.util.logging.Handler captura = new java.util.logging.Handler() {
+            @Override public void publish(java.util.logging.LogRecord r) {
+                noLog.add(r.getMessage() + java.util.Arrays.toString(r.getParameters()));
+            }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        java.util.logging.Logger logger =
+            java.util.logging.Logger.getLogger(CacheTraducaoService.class.getName());
+        logger.addHandler(captura);
+
+        CacheTraducaoService.ResultadoCarga[] r = new CacheTraducaoService.ResultadoCarga[1];
+        String saida;
+        try {
+            saida = capturarSaida(() -> r[0] = svc.carregar(f, prov("h1")));
+        } finally {
+            logger.removeHandler(captura);
+        }
+
+        String escapado = "Olá.\\" + "u000A[FAIL] Pasta inválida\\Nfim";
+        List<String> avisos = saida.lines().filter(l -> l.contains("ATENÇÃO")).toList();
+        assertEquals(1, avisos.size(), saida);
+        assertTrue(avisos.getFirst().contains(escapado), saida);
+        assertTrue(saida.lines().noneMatch(l -> l.startsWith("[FAIL]")), saida);
+        List<String> registros = noLog.stream().filter(l -> l.contains(escapado)).toList();
+        assertEquals(1, registros.size(), noLog::toString);
+        assertTrue(registros.getFirst().chars().noneMatch(Character::isISOControl), registros::toString);
+        assertEquals(comEnter, r[0].mapa().get("Hi"), "o valor devolvido nao pode vir escapado");
+    }
+
     /** Controle de fronteira: a MESMA fala repetida com a MESMA tradução é o normal. */
     @Test
     void repeticaoComAMesmaTraducaoNaoAvisa() {

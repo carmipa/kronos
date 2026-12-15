@@ -1,6 +1,7 @@
 package org.traducao.projeto.traducao.application;
 
 import org.traducao.projeto.core.texto.FronteiraTermoAss;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -204,7 +205,8 @@ public class RecuperarPendenciaFallbackService {
                 // A causa NUNCA é descartada: sem ela, uma pendência vira um número sem diagnóstico.
                 porCausa.merge(resultado.status(), 1, Integer::sum);
                 log.warn("Fallback [{}] {}: {} — fala mantida pendente: {}",
-                    resultado.provedor(), resultado.status(), resultado.motivo(), original);
+                    resultado.provedor(), resultado.status(),
+                    TextoEmUmaLinha.semControles(resultado.motivo()), TextoEmUmaLinha.semControles(original));
                 continue;
             }
             String traduzido = resultado.traducao();
@@ -212,7 +214,8 @@ public class RecuperarPendenciaFallbackService {
             if (termoPerdido != null) {
                 porCausa.merge(StatusFallback.GUARDA_LORE, 1, Integer::sum);
                 log.warn("Fallback [{}] {}: termo protegido \"{}\" não sobreviveu — fala mantida pendente: {}",
-                    resultado.provedor(), StatusFallback.GUARDA_LORE, termoPerdido, original);
+                    resultado.provedor(), StatusFallback.GUARDA_LORE,
+                    TextoEmUmaLinha.semControles(termoPerdido), TextoEmUmaLinha.semControles(original));
                 continue;
             }
             porCausa.merge(StatusFallback.RECUPERADA, 1, Integer::sum);

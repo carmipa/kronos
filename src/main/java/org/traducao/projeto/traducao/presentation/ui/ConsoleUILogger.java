@@ -8,6 +8,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.regex.Pattern;
+
 /**
  * Wrapper thread-safe em torno da barra de progresso (estilo tqdm). Todo
  * acesso a {@code pb} e sincronizado porque mensagens podem chegar
@@ -36,10 +40,27 @@ public class ConsoleUILogger {
 
     /**
      * Prefixo das linhas da tradução sobre entradas do cache (registro de recusa, resumo e
-     * excedente). Só a 2.1 o emite com os espaços; o {@code [CACHE]} sem espaços de outras
-     * etapas segue as regras comuns de cor.
+     * excedente). Só a 2.1 o emite com os espaços.
      */
     public static final String PREFIXO_REGISTRO_DO_CACHE = "[ CACHE ]";
+
+    /**
+     * Começo da linha e a cor dela, na ordem em que são testados. As duas últimas linhas só eram
+     * vermelhas quando a causa citada trazia "Falha" ou "Erro"; são falhas pelo texto do próprio
+     * sistema, e por isso têm cor própria aqui. Marca fora deste mapa sai sem cor.
+     */
+    private static final Map<String, String> COR_PELO_COMECO = new LinkedHashMap<>();
+    static {
+        COR_PELO_COMECO.put(PREFIXO_REGISTRO_DO_CACHE, ANSI_BRIGHT_BLUE);
+        COR_PELO_COMECO.put("[ FAIL ]", ANSI_RED);
+        COR_PELO_COMECO.put("[ OK ]", ANSI_GREEN);
+        COR_PELO_COMECO.put("[ WARN ]", ANSI_YELLOW);
+        COR_PELO_COMECO.put("[ CONFERENCIA ] NAO VERIFICADO", ANSI_RED);
+        COR_PELO_COMECO.put("[ MESCLA ] registro da publicação NÃO gravado", ANSI_RED);
+    }
+
+    /** Linha que começa por uma marca entre colchetes, qualquer que seja. */
+    private static final Pattern COMECA_POR_MARCA = Pattern.compile("\\[[^\\[\\]\\r\\n]+]");
 
     // O apagar-linha ANSI (ESC[K) só faz sentido num terminal interativo real; em modo web
     // (System.out redirecionado, sem console anexado) ele vazaria como lixo no painel SSE e
@@ -94,10 +115,8 @@ public class ConsoleUILogger {
      * acompanhado pelo Paulo durante traduções e correções.
      *
      * <p>INVARIANTES DO DOMÍNIO: cada mensagem é emitida exatamente uma vez;
-     * avisos incrementam o contador visual; falha cosmética da barra não afeta o job.
-     * A linha que começa por {@link #PREFIXO_REGISTRO_DO_CACHE} cita texto de legenda
-     * (valor do cache, original): sai sempre na mesma cor e não entra em total nenhum,
-     * porque "Falha", "Sucesso" ou "[ WARN ]" dentro dela são dado, não estado da execução.
+     * a linha amarela (aviso) incrementa o contador de avisos, e só ela; a cor vem de
+     * {@link #corDaLinha}; falha cosmética da barra não afeta o job.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: desativa a barra incompatível e escreve
      * diretamente no console, sem propagar exceção para o pipeline.
@@ -106,16 +125,8 @@ public class ConsoleUILogger {
         // INFO fica sem cor (herda o foreground padrão do terminal): cor é
         // reservada para o que precisa de atenção (sucesso/aviso/erro) e para
         // cabeçalhos, evitando fadiga visual em telas com muita linha de info.
-        String cor = null;
-
-        if (mensagem.startsWith(PREFIXO_REGISTRO_DO_CACHE)) {
-            cor = ANSI_BRIGHT_BLUE;
-        } else if (mensagem.contains("[ FAIL ]") || mensagem.contains("Erro") || mensagem.contains("Falha")) {
-            cor = ANSI_RED;
-        } else if (mensagem.contains("[ OK ]") || mensagem.contains("Sucesso") || mensagem.contains("Concluido") || mensagem.contains("concluido")) {
-            cor = ANSI_GREEN;
-        } else if (mensagem.contains("[ WARN ]")) {
-            cor = ANSI_YELLOW;
+        String cor = corDaLinha(mensagem);
+        if (ANSI_YELLOW.equals(cor)) {
             totalAvisos++;
         }
 
@@ -156,6 +167,37 @@ public class ConsoleUILogger {
                 System.out.println(msgVisual);
             }
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: escolhe a cor da linha pelo que o sistema diz nela, e não pelo texto que
+     * ela cita. As linhas do painel citam fala de legenda, valor do cache, nome de arquivo e causa de
+     * terceiro; "System Error!" numa fala pintava o aviso de vermelho e o tirava do total de avisos.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: linha que começa (depois dos espaços) por marca entre colchetes é
+     * decidida só pelo começo, em {@link #COR_PELO_COMECO}; marca fora do mapa fica sem cor, diga o
+     * resto o que disser. Linha sem marca no começo segue a escolha por palavra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem marca e sem palavra conhecida devolve {@code null}, que
+     * é a cor padrão do terminal; nunca lança.
+     */
+    private static String corDaLinha(String mensagem) {
+        String linha = mensagem.stripLeading();
+        for (Map.Entry<String, String> comeco : COR_PELO_COMECO.entrySet()) {
+            if (linha.startsWith(comeco.getKey())) {
+                return comeco.getValue();
+            }
+        }
+        if (COMECA_POR_MARCA.matcher(linha).lookingAt()) {
+            return null;
+        }
+        if (mensagem.contains("[ FAIL ]") || mensagem.contains("Erro") || mensagem.contains("Falha")) {
+            return ANSI_RED;
+        }
+        if (mensagem.contains("[ OK ]") || mensagem.contains("Sucesso") || mensagem.contains("Concluido") || mensagem.contains("concluido")) {
+            return ANSI_GREEN;
+        }
+        return mensagem.contains("[ WARN ]") ? ANSI_YELLOW : null;
     }
 
     public synchronized void passoConcluido(int lotes) {
