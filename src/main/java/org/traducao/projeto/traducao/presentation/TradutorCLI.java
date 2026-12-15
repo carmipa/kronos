@@ -208,7 +208,8 @@ public class TradutorCLI {
                         : MensagemTraducaoParcial.linhasObtidas(e) + " traduções salvas",
                     e.getMessage());
                 uiLogger.log("[ PARCIAL ] " + arquivo.getFileName() + " ("
-                    + MensagemTraducaoParcial.naLinhaDeComando(e) + ")");
+                    + MensagemTraducaoParcial.naLinhaDeComando(e) + ")"
+                    + MensagemTraducaoParcial.motivoDepoisDaLinha(e));
                 falha++;
                 arquivosComFalha.add(arquivo.getFileName().toString() + " ("
                     + MensagemTraducaoParcial.noResumoDaLinhaDeComando(e) + ")");

@@ -423,7 +423,7 @@ class CacheQueNaoAbreTest {
         assertFalse(semCopia.contains("ep.versoes"), semCopia);
 
         Path arquivo = cache(INTEIRO);
-        servico.preservarAntesDaRetraducao(arquivo);
+        servico.preservarAntesDaRetraducao(arquivo, false);
         String comCopia = exigirParada(INTEIRO.replace("\"Tchau\",", "\"Tchau\""));
 
         assertEquals(1, nomes(versoes()).size(), "pré-condição: há uma cópia na pasta");
@@ -549,30 +549,31 @@ class CacheQueNaoAbreTest {
      * como o backup da gravação do fim.
      *
      * <p>INVARIANTES DO DOMÍNIO: com a cópia da carga entregue, uma cópia ao todo; com o cache mudado por
-     * fora entre a carga e a gravação, a versão encontrada ganha a própria cópia.
+     * fora entre a carga e a gravação, ela não autoriza a troca: a alteração fica no cache.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: geração duplicada, ou alteração por fora sem cópia, reprova.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: geração duplicada, ou alteração por fora substituída, reprova.
      */
     @Test
-    @DisplayName("a cópia da carga vale como backup da gravação do fim, salvo se o cache mudou no meio")
+    @DisplayName("a cópia da carga vale como backup da gravação do fim, e não autoriza trocar um cache que mudou")
     void copiaDaCargaNaoDuplicaNaGravacaoDoFim() throws IOException {
         Path arquivo = cache(INTEIRO);
         ProvenienciaCache outraLore = new ProvenienciaCache(
             ProvenienciaCache.SCHEMA_ATUAL, "danmachi", "fedcba9876543210", "gemma", "en", "pt-BR");
         List<EntradaCache> novas = List.of(new EntradaCache(0, "Default", "Hi", "Olá", "en", "pt-BR"));
 
-        Path copia = servico.carregar(arquivo, outraLore).copiaDaGeracao();
-        servico.salvar(arquivo, outraLore, novas, "traducao-fim", copia);
+        CacheTraducaoService.ResultadoCarga carga = servico.carregar(arquivo, outraLore);
+        Path copia = carga.copiaDaGeracao();
+        servico.salvar(arquivo, outraLore, novas, "traducao-fim", copia, carga.versaoLida());
         assertEquals(List.of(copia.getFileName().toString()), nomes(versoes()), "uma cópia da geração, não duas");
 
         cache(INTEIRO);
-        Path segunda = servico.carregar(arquivo, outraLore).copiaDaGeracao();
-        cache(INTEIRO.replace("Tchau", "Adeus"));
-        servico.salvar(arquivo, outraLore, novas, "traducao-fim", segunda);
-        List<String> todas = nomes(versoes());
-        assertEquals(3, todas.size(), "a versão mudada por fora ganha a própria cópia: " + todas);
-        assertTrue(todas.getLast().endsWith("_antes-de-traducao-fim.bak"), todas.toString());
-        assertTrue(Files.readString(versoes().resolve(todas.getLast())).contains("Adeus"));
+        CacheTraducaoService.ResultadoCarga segunda = servico.carregar(arquivo, outraLore);
+        String corrigido = INTEIRO.replace("Tchau", "Adeus");
+        cache(corrigido);
+        assertThrows(CacheTraducaoService.CacheEmConflitoException.class, () -> servico.salvar(
+            arquivo, outraLore, novas, "traducao-fim", segunda.copiaDaGeracao(), segunda.versaoLida()));
+        assertEquals(corrigido, Files.readString(arquivo), "a alteração feita por fora ficou no cache");
+        assertEquals(2, nomes(versoes()).size(), "uma cópia por carga; nada foi substituído na segunda");
     }
 
     /**
@@ -590,7 +591,7 @@ class CacheQueNaoAbreTest {
         Path arquivo = cache("{ \"entradas\" : [ quebrado");
         byte[] antes = Files.readAllBytes(arquivo);
 
-        Path copia = servico.preservarAntesDaRetraducao(arquivo);
+        Path copia = servico.preservarAntesDaRetraducao(arquivo, false).copiaDaGeracao();
 
         assertArrayEquals(antes, Files.readAllBytes(copia));
         assertArrayEquals(antes, Files.readAllBytes(arquivo));

@@ -108,7 +108,8 @@ class TradutorCLIAlucinacaoCaracterizacaoTest {
 
     /**
      * Para no meio de cada arquivo com duas linhas obtidas; no arquivo com "naogravou" no nome, a
-     * gravação do progresso falhou (exceção marcada com o motivo "disco cheio").
+     * gravação do progresso falhou (exceção marcada com o motivo "disco cheio"); no arquivo com
+     * "conflito" no nome, o motivo tem duas linhas.
      */
     private static final class ProcessarArquivoQueParaNoMeio extends ProcessarArquivoUseCase {
         ProcessarArquivoQueParaNoMeio() {
@@ -123,6 +124,8 @@ class TradutorCLIAlucinacaoCaracterizacaoTest {
                 Map.of("Hello there", "Olá", "How are you", "Como vai"), null);
             if (arquivoEntrada.getFileName().toString().contains("naogravou")) {
                 parada.marcarFalhaAoGuardarNoCache("disco cheio");
+            } else if (arquivoEntrada.getFileName().toString().contains("conflito")) {
+                parada.marcarFalhaAoGuardarNoCache("o cache mudou.\n1) rode de novo");
             }
             throw parada;
         }
@@ -134,16 +137,18 @@ class TradutorCLIAlucinacaoCaracterizacaoTest {
      *
      * <p>INVARIANTES DO DOMÍNIO: exceção marcada ⇒ a linha {@code [ PARCIAL ]} diz que as linhas
      * obtidas NÃO foram gravadas, com o motivo, e a lista final diz "obtidas, NÃO gravadas"; no
-     * mesmo lote, o arquivo sem a marca (o controle) mantém os textos de sempre.
+     * mesmo lote, o arquivo sem a marca (o controle) mantém os textos de sempre; motivo de várias
+     * linhas vem depois da linha do arquivo.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: "Salvas" para o arquivo não gravado, ou texto trocado no
-     * arquivo gravado, reprova.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: "Salvas" para o arquivo não gravado, motivo com passos dentro
+     * dos parênteses, ou texto trocado no arquivo gravado, reprova.
      */
     @Test
     @DisplayName("PARCIAL com o cache nao gravado nao diz que as linhas foram salvas")
     void parcialComCacheNaoGravadoNaoDizSalvas(@TempDir Path entrada) throws Exception {
         Files.writeString(entrada.resolve("ep1-naogravou.ass"), "conteudo");
         Files.writeString(entrada.resolve("ep2.ass"), "conteudo");
+        Files.writeString(entrada.resolve("ep3-conflito.ass"), "conteudo");
 
         UiLoggerCaptor uiLogger = new UiLoggerCaptor();
         TradutorProperties props = new TradutorProperties(
@@ -156,6 +161,9 @@ class TradutorCLIAlucinacaoCaracterizacaoTest {
             "a linha do arquivo nao gravado: " + uiLogger.linhas);
         assertTrue(uiLogger.linhas.contains("[ PARCIAL ] ep2.ass (Salvas: 2 antes de abortar)"),
             "CONTROLE: o arquivo gravado mantem o texto de sempre: " + uiLogger.linhas);
+        assertTrue(uiLogger.linhas.contains("[ PARCIAL ] ep3-conflito.ass (as 2 linha(s) obtidas NÃO foram gravadas no "
+            + "cache; o motivo e o que fazer estão logo abaixo)\no cache mudou.\n1) rode de novo"),
+            "motivo com passos: " + uiLogger.linhas);
         String resumo = uiLogger.linhas.stream().filter(l -> l.startsWith("[ WARN ] Arquivos com falha"))
             .findFirst().orElse("");
         assertTrue(resumo.contains("ep1-naogravou.ass (parcial: 2 obtidas, NÃO gravadas no cache)"), resumo);

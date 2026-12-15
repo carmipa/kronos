@@ -86,6 +86,7 @@ sequenceDiagram
 - **Gravação:** o cache é gravado **uma vez por arquivo**, no fim — e também quando a execução para no meio, com o que já foi traduzido —, não a cada fala. Desde 28/10/2026 ele é gravado **antes** da publicação da legenda: uma falha ao publicar (disco cheio, arquivo travado pelo player) não joga fora o trabalho do modelo, e a reexecução publica a partir do cache sem retraduzir.
 - **Cópia antes de cada gravação (14/12/2026):** toda gravação que **muda** o conteúdo de um `.cache.json` primeiro copia a versão que estava no disco para `backups/traducao-cache/<pasta da obra>/<arquivo>.versoes/<instante UTC>_antes-de-<operação>.bak`. Depois troca o arquivo inteiro com um movimento atômico do sistema de arquivos e relê o que ficou gravado. Gravação com o mesmo conteúdo não grava nem copia: reexecutar uma obra sem mudança não mexe na data do cache. Cada gravação, inclusive a que falha, ganha uma linha em `backups/traducao-cache/MANIFESTO.tsv` (instante UTC, operação, resultado, caminhos e SHA-256 do backup, de antes e de depois). Se o manifesto estiver travado por outro programa (uma planilha com ele aberto, por exemplo), a linha vai para `MANIFESTO.pendente.tsv` e entra no manifesto, na ordem, na próxima gravação; para ler o manifesto numa planilha, abra uma cópia. O `LEIA-ME.txt` da mesma pasta explica como escolher uma versão (pelo instante UTC e pela operação, confirmada pelo SHA-256) e restaurá-la à mão. Se a gravação falhar (disco cheio, arquivo preso por outro programa), o cache ativo não é trocado, a mensagem e o manifesto dizem o que a releitura encontrou no disco e o conteúdo novo é guardado ao lado dele, em `<arquivo>.cache.json.nao-gravado_<instante UTC>.json`. Antes de o modelo traduzir um episódio cujo cache já existe, a pasta `backups/traducao-cache` é conferida: se ela não aceitar arquivos, o episódio para na hora, dizendo a pasta e o motivo, em vez de falhar no fim depois de todo o trabalho. Isso vale para a Tradução Local, o karaokê e a cópia antes de uma retradução. Nas telas de correção do cache, a fotografia da sessão em `backups/correcao-cache/<operação>_<hora local>/` continua sendo a cópia, com a mesma conferência e a mesma linha no manifesto.
 - **Cache que existe e não abre: o episódio para (15/12/2026):** um `.cache.json` com vírgula sobrando, cortado no meio, com texto depois do fim, com um campo que esta versão não conhece ou gravado num formato mais novo não é mais tratado como "não existe". O episódio para **antes** de usar o modelo, o arquivo fica no lugar, byte a byte, e os outros episódios da pasta seguem. Antes ele era renomeado para `.corrompido_<data>` e o episódio inteiro era retraduzido sem aviso, sem as revisões feitas à mão. O que fazer está na seção [Quando o console mostra `[CACHE ILEGÍVEL]`](#quando-o-console-mostra-cache-ilegível). A retradução liberada é a exceção: ela ignora o cache de qualquer jeito, então guarda o arquivo inteiro em `backups/traducao-cache/` e o substitui.
+- **Cache que mudou durante a tradução: ninguém grava por cima (15/12/2026):** um episódio leva dezenas de minutos, e é nesse intervalo que alguém corrige uma fala no `.cache.json` ou abre o mesmo episódio noutra janela. Na hora de gravar, o KRONOS compara o arquivo com os bytes que leu no começo. Se mudou, surgiu ou foi apagado nesse meio tempo, o arquivo **não é trocado**: fica a versão de quem mexeu, o que a execução ia gravar vai para `<arquivo>.cache.json.conflito_<instante UTC>.json`, ao lado, e o episódio falha com `[CACHE EM CONFLITO]`, sem gravar a legenda. Os outros episódios seguem. Antes a correção ia para um `.bak` e sumia do cache e da legenda sem aviso. Vale também para a retradução liberada e para a parada no meio (que continua sendo uma parada, e diz que o progresso não foi para o cache). Só a data do arquivo diferente não conta, e gravar duas vezes na mesma execução também não. O aviso confere o cache que está no disco naquele momento e diz se basta rodar de novo. O que fazer está na seção [Quando o console mostra `[CACHE EM CONFLITO]`](#quando-o-console-mostra-cache-em-conflito).
 - **Glossário de fala completa:** fala que é inteira um termo do glossário (`No.`, `Roger.`) recebe a tradução sabida sem ir ao modelo (`[ GLOSSARIO ]`, 28/10/2026). Antes ela ia, o modelo era recusado nas três temperaturas e a fala saía em inglês — 49 das 165 falas com esse defeito no acervo de 28/10/2026.
 - **Chave de lookup:** o **texto original**, não o índice — se a mesma frase aparecer em falas diferentes, a mesma tradução é reaproveitada (cada evento mantém seu próprio timestamp, então isso nunca afeta sincronismo).
 - **Editável manualmente:** o operador pode abrir o `.cache.json` e corrigir uma tradução na mão. Na próxima execução a correção só é reaproveitada se passar no `AvaliadorTraducaoCache` (a mesma régua aplicada à saída do LLM); se não passar, é reparada sem chamar o modelo quando o defeito tem conserto conhecido, ou volta ao modelo. Nos dois casos o console registra a recusa numa linha `[ CACHE ]` (formato abaixo).
@@ -122,6 +123,58 @@ A ordem das saídas é a do prejuízo: a primeira não perde nada, a segunda per
 A coluna é contada em caracteres, como nos editores de texto, e não em bytes.
 
 `[CACHE NÃO LIDO]` é outra coisa: o arquivo está bom, mas outro programa (editor, antivírus, sincronizador) não deixou o KRONOS abri-lo, nem depois de algumas tentativas. Feche o programa e rode de novo.
+
+### Quando o console mostra `[CACHE EM CONFLITO]`
+
+O cache mudou depois que a execução o leu, e o KRONOS não gravou por cima. São dois arquivos na pasta, e nenhum se perdeu:
+
+| Arquivo | O que tem |
+|---|---|
+| `ep05.cache.json` | a versão de quem mexeu: a sua correção, ou o que a outra execução gravou |
+| `ep05.cache.json.conflito_….json` | o que esta execução ia gravar no cache (fala que ela deixou fora do cache, como a da segunda opinião, não está nele) |
+
+**Siga os passos do aviso.** Eles mudam porque nem sempre basta rodar de novo: antes de escrever o aviso, o KRONOS confere se o cache que está no disco **agora** serviria para esta mesma execução.
+
+**Caso 1 — o cache de agora serve.** É o comum: uma fala corrigida à mão, ou o mesmo episódio em duas janelas.
+
+```text
+[CACHE EM CONFLITO] ep05.cache.json mudou depois que esta execução o leu: foi corrigido à mão, ou outra execução gravou nele.
+O KRONOS não gravou por cima: o cache ficou como está agora, no mesmo lugar: D:/kronos/cache/Obra/ep05.cache.json
+O que esta execução ia gravar no cache está no arquivo de conflito, na mesma pasta: D:/kronos/cache/Obra/ep05.cache.json.conflito_20261215T153516933Z.json
+A legenda deste arquivo não foi gravada nesta execução.
+Para seguir:
+1) se foi você que mexeu no cache, termine, salve e feche o editor
+2) rode este arquivo de novo, sem pedir para refazer o cache (na Tradução Local, deixe "Liberar proteção, refazer o cache" desmarcada: marcada, ela ignora o cache e o que mudou nele). Só vai ao modelo o que não puder ser reaproveitado do cache de agora
+3) se quiser uma fala do arquivo de conflito, copie só a fala para o cache. Não ponha o arquivo de conflito no lugar do cache: isso apaga o que mudou nele
+```
+
+**Caso 2 — só rodar de novo perderia alguma coisa.** As quatro primeiras linhas são as mesmas. Depois vem o motivo e outro caminho:
+
+```text
+Você pediu para refazer este arquivo, e a tradução nova não está no cache. Rodar de novo com "Liberar proteção, refazer o cache" desmarcada publica o que está no cache agora: a tradução ANTIGA com a correção, ou a de outra execução, se foi ela que gravou. Marcada, refaz tudo no modelo e ignora o que mudou.
+Para ficar com a tradução desta execução e com o que mudou no cache:
+1) se foi você que mexeu no cache, termine, salve e feche o editor
+2) copie a fala corrigida no cache para a mesma fala do arquivo de conflito e salve (se ninguém corrigiu nada, pule este passo)
+3) mova o cache para outra pasta, sem apagar
+4) renomeie o arquivo de conflito para ep05.cache.json
+5) rode este arquivo de novo, sem pedir para refazer o cache (na Tradução Local, deixe "Liberar proteção, refazer o cache" desmarcada). Só vai ao modelo o que faltar nele
+```
+
+| O aviso diz | Por quê | Se você só rodar de novo |
+|---|---|---|
+| Você pediu para refazer este arquivo | a execução era uma retradução liberada, e o cache de agora tem a tradução anterior | desmarcada, sai a tradução antiga com a correção; marcada, refaz tudo e ignora a correção |
+| O cache de agora não registra a mesma lore, o mesmo modelo e os mesmos idiomas | a lore, o prompt ou o modelo mudou desde que aquele cache foi gravado | refaz tudo no modelo, e a correção fica só na pasta de backups |
+| O cache de agora não abre | ele foi salvo pela metade, ou com um erro de digitação | o episódio para com `[CACHE ILEGÍVEL]` se ele continuar assim |
+
+Na retradução, se a tradução que você quer é mesmo a antiga com a correção, só rode de novo com a caixa desmarcada.
+
+Com a caixa desmarcada, a legenda que já existe é mesclada, e não substituída: linha que alguém corrigiu direto no `.ass` (Revisão de Lore, Concordância, edição manual) continua como está lá, com aviso `[ MESCLA ]`. Se quiser a tradução nova também nela, troque essa linha no `.ass`.
+
+**Caso 3 — o cache foi apagado ou movido.** Ele não é recriado, e o aviso traz as saídas. Se a execução tinha aproveitado o cache, devolva o arquivo ao lugar; se ele foi apagado sem querer e não há outro ali, renomeie o `.conflito_` para o nome do cache; para traduzir do zero, só rode de novo. Se a execução era uma retradução, ou o cache era de outra lore ou modelo, o aviso pede para **não** devolver o antigo e usar o `.conflito_`.
+
+**Quando apagar os arquivos que sobram:** só apague o `.conflito_`, ou o cache que você moveu, depois de abrir a legenda e conferir que ela está com a tradução que você quer. O KRONOS nunca lê um `.conflito_` como cache, nenhuma tela o corrige, e eles não são apagados sozinhos.
+
+Para não passar por isso: feche o episódio no editor antes de mandar traduzir, e não rode o mesmo episódio em duas janelas. Um editor que reformata o JSON ao salvar também muda o arquivo, mesmo sem mudar nenhuma fala. E o contrário o KRONOS não tem como ver: com o cache aberto no editor desde **antes** da tradução, salvar no fim põe a versão velha por cima do que o KRONOS gravou. Reabra o arquivo antes de corrigir.
 
 ---
 

@@ -44,6 +44,21 @@
 
 ---
 
+## O episódio falha no fim com `[CACHE EM CONFLITO]`
+
+**Sintoma:** o modelo traduziu, mas a legenda daquele arquivo não foi gravada, e apareceu um `.conflito_<instante UTC>.json` ao lado do cache. Os outros arquivos seguem.
+
+**Causa raiz:** o `.cache.json` mudou (ou foi apagado) depois que a execução o leu: alguém corrigiu uma fala no editor, ou o mesmo episódio rodou em duas janelas. O KRONOS não grava por cima do que mudou.
+
+**Como resolver:** siga os passos do aviso, que confere se o cache de agora ainda serve:
+
+- **O aviso manda só rodar de novo:** salve e feche o editor e rode o arquivo **sem** marcar "Liberar proteção, refazer o cache". A correção entra na legenda, e só vai ao modelo o que não puder ser reaproveitado do cache. Não ponha o arquivo de conflito no lugar do cache.
+- **O aviso diz que você pediu para refazer, ou que o cache é de outra lore ou modelo, ou que ele não abre:** só rodar de novo publicaria a tradução antiga ou deixaria a correção de fora. Copie a fala corrigida para o arquivo de conflito, mova o cache para outra pasta (sem apagar), renomeie o arquivo de conflito para o nome do cache e rode de novo, também **sem** marcar a caixa.
+
+Só apague o `.conflito_` depois de conferir que a legenda está com a tradução que você quer. O passo a passo está em [Tradução Local](etapa-2.1-traducao-llm.md#quando-o-console-mostra-cache-em-conflito).
+
+---
+
 ## LM Studio carregando dois modelos simultaneamente
 
 **Sintoma:** ao rodar uma operação que usa o LLM, o LM Studio sobe uma **segunda instância** de modelo em memória (visível em `lms ps`), mesmo com apenas um modelo configurado como ativo.

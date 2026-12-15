@@ -27,7 +27,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | peers | **5** |
 | infra transversal | **2** |
 | classes em `src/main` | **518** |
-| classes em `src/test` | **509** |
+| classes em `src/test` | **511** |
 
 ---
 
@@ -938,7 +938,7 @@ core/
 
 ---
 
-## Testes — 509 classes
+## Testes — 511 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1060,7 +1060,7 @@ auditoria/
 └── OndeOAchatamentoValeriaIT.java
 ```
 
-#### `cachetraducao` — 9 classes
+#### `cachetraducao` — 11 classes
 
 ```text
 cachetraducao/
@@ -1071,10 +1071,12 @@ cachetraducao/
 └── infrastructure/
     ├── CacheLegadoPreservaCorrompidoTest.java
     ├── CacheManutencaoServiceTest.java
+    ├── CacheQueMudouNoMeioTest.java
     ├── CacheQueNaoAbreTest.java
     ├── CacheTraducaoServiceTest.java
     ├── CompatibilidadeCacheJsonLegadoTest.java
     ├── GravacaoSeguraCacheTest.java
+    ├── InstrucaoDoConflito.java
     └── ManutencaoCacheEscopoPorObraTest.java
 ```
 

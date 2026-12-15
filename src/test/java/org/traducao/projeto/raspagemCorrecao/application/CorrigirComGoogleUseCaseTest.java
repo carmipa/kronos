@@ -24,9 +24,12 @@ import org.traducao.projeto.traducaoCorrige.domain.EntradaAuditoriaCorrecaoCache
 import org.traducao.projeto.traducaoCorrige.domain.ResultadoManutencaoCache;
 import org.traducao.projeto.traducaoCorrige.domain.ports.AuditoriaCorrecaoCachePort;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -112,6 +115,73 @@ class CorrigirComGoogleUseCaseTest {
             assertEquals("", salvo.path("entradas").get(1).path("traduzido").asText());
         } finally {
             Thread.interrupted();
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a correção pelo Google grava a cada resposta e leva minutos por arquivo. Uma
+     * fala corrigida no editor entre duas respostas era regravada por cima, com cópia mas sem aviso claro.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a fala corrigida por fora continua no cache; aquele arquivo para na
+     * primeira gravação recusada, com um único arquivo de conflito ao lado, conta como uma falha e não pede
+     * mais nada ao Google; o arquivo seguinte é corrigido. O caso legítimo semelhante, duas gravações
+     * seguidas sem ninguém mexer, é o do segundo arquivo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala substituída, um arquivo de conflito por resposta ou segundo
+     * arquivo parado reprova.
+     */
+    @Test
+    void falaCorrigidaNoEditorEntreDuasRespostasNaoESubstituida() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        GerenciadorContexto contexto = new GerenciadorContexto(List.of(new ContextoTeste()));
+        ClassificadorEntradaCacheService classificador = new ClassificadorEntradaCacheService(
+            new DetectorTraducaoIdenticaService(
+                new LoreAtivaContextoAdapter(contexto, new ContextoCongeladoDaExecucao())),
+            new ValidadorTraducaoService(LoreAtivaFake.vazia()), new PoliticaEstiloMusical(List.of("Song JP")),
+            new DetectorEfeitoKaraokeService(), new ProtecaoLegendaAssService());
+        Path cache = Files.createDirectories(temp.resolve("cache-editado"));
+        Path editado = cache.resolve("ep1.cache.json");
+        Path intocado = cache.resolve("ep2.cache.json");
+        for (Path arquivo : List.of(editado, intocado)) {
+            Files.writeString(arquivo, """
+                {"proveniencia":{"schemaVersion":1,"contextoId":"danmachi","contextoHash":"abc",
+                                 "modeloLlm":"gemma","idiomaOrigem":"en","idiomaDestino":"pt-br"},
+                 "entradas":[{"indice":1,"estilo":"Default","original":"Help!","traduzido":""},
+                             {"indice":2,"estilo":"Default","original":"Run!","traduzido":""},
+                             {"indice":3,"estilo":"Default","original":"Stop!","traduzido":""}]}
+                """);
+        }
+        AtomicInteger respostas = new AtomicInteger();
+        RecuperacaoExternaPort google = texto -> {
+            if (respostas.incrementAndGet() == 2) {
+                try {
+                    Files.writeString(editado, Files.readString(editado).replace("Ajude!", "Socorro!"));
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+            return ResultadoRaspagem.sucesso("Ajude!");
+        };
+        CorrigirComGoogleUseCase useCase = new CorrigirComGoogleUseCase(
+            new CacheServiceTeste(mapper, temp.resolve("backups-editado")), classificador,
+            new ContextoManutencaoCacheService(contexto, new ValidadorCompatibilidadeObraContexto()),
+            new ProtetorTermosLoreService(), google, new AuditoriaStub(), new TelemetriaStub());
+
+        ResultadoManutencaoCache resultado = useCase.executar(cache, null);
+
+        var noEditado = mapper.readTree(editado.toFile()).path("entradas");
+        assertEquals("Socorro!", noEditado.get(0).path("traduzido").asText(), "a correção do editor fica");
+        assertEquals("", noEditado.get(1).path("traduzido").asText(), "o cache ficou como o editor o deixou");
+        for (var entrada : mapper.readTree(intocado.toFile()).path("entradas")) {
+            assertEquals("Ajude!", entrada.path("traduzido").asText(), "o outro arquivo é corrigido inteiro");
+        }
+        assertEquals(1, resultado.falhas(), "uma falha, a do arquivo editado");
+        assertEquals(5, respostas.get(), "o arquivo recusado não pede a terceira resposta");
+        try (var s = Files.list(cache)) {
+            List<String> conflitos = s.map(p -> p.getFileName().toString()).filter(n -> n.contains(".conflito_"))
+                .toList();
+            assertEquals(1, conflitos.size(), "um arquivo de conflito: " + conflitos);
+            assertTrue(conflitos.getFirst().startsWith("ep1.cache.json.conflito_"), conflitos.toString());
         }
     }
 

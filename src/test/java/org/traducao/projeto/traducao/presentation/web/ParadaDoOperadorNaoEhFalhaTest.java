@@ -297,6 +297,30 @@ class ParadaDoOperadorNaoEhFalhaTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: parada com o cache corrigido no meio: o motivo tem passos numerados, e dentro dos
+     * parênteses a lista partia ao meio a frase que diz quantos arquivos ficaram de fora.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: as linhas {@code [PARADO]} e {@code [FALHA]} saem inteiras numa linha só e
+     * avisam que o motivo vem abaixo; o motivo vem logo depois, uma vez e sem corte. O motivo de uma linha
+     * continua nos parênteses: {@link #falhaAoGuardarNoCacheNaoViraLinhasSalvasNoPainel}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: frase partida, motivo cortado ou repetido reprova.
+     */
+    @Test
+    void motivoComPassosSaiDepoisDaLinhaDoPainel(@TempDir Path raiz) throws Exception {
+        String motivo = "[CACHE EM CONFLITO] ep01.cache.json mudou.\nPara seguir:\n1) feche o editor\n2) rode de novo";
+        String parado = consoleDe(raiz.resolve("parado"), new CasoDeUsoQueAborta(true, motivo)).replace("\r\n", "\n");
+        String falha = consoleDe(raiz.resolve("falha"), new CasoDeUsoQueAborta(false, motivo)).replace("\r\n", "\n");
+
+        assertTrue(parado.contains("[PARADO] ep01.ass interrompido pelo usuário (as 1 linha(s) obtidas NÃO foram "
+            + "gravadas no cache; o motivo e o que fazer estão logo abaixo); 1 arquivo(s) seguinte(s) não "
+            + "processado(s).\n" + motivo + "\n"), parado);
+        assertEquals(parado.indexOf(motivo), parado.lastIndexOf(motivo), "o motivo sai uma vez: " + parado);
+        assertTrue(falha.contains("[FALHA] ep01.ass abortado sem gerar saída (as 1 linha(s) obtidas NÃO foram gravadas "
+            + "no cache; o motivo e o que fazer estão logo abaixo).\n" + motivo + "\n"), falha);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: o controle do teste anterior — com o progresso gravado, o painel
      * continua dizendo quantas linhas ficaram salvas para retomar.
      *

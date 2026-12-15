@@ -17,6 +17,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * PROPÓSITO DE NEGÓCIO: limpa do banco persistente apenas traduções comprovadas
@@ -118,8 +120,9 @@ public class LimparCacheUseCase {
      * comprometer as demais traduções acumuladas.
      *
      * <p>INVARIANTES DO DOMÍNIO: salva uma única vez por arquivo; backup precede
-     * a troca atômica; decisões relevantes entram no dataset; a mensagem só cita cópia de
-     * segurança que existe no disco.
+     * a troca atômica; decisões relevantes entram no dataset; a entrada só conta como
+     * invalidada, e só entra na auditoria, depois de o arquivo estar gravado; a mensagem só cita
+     * cópia de segurança que existe no disco.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: contabiliza, audita e mostra na tela o
      * arquivo com o motivo, sem propagar dano ou substituir o original.
@@ -135,7 +138,7 @@ public class LimparCacheUseCase {
             CacheManutencaoService.DocumentoEditavel doc = cacheService.carregar(arquivo);
             String contextoId = contextoService.ativar(doc, contextoFallback);
             ProvenienciaCache prov = doc.proveniencia();
-            int alteradas = 0;
+            List<EntradaAuditoriaCorrecaoCache> invalidadas = new ArrayList<>();
             for (JsonNode no : doc.entradas()) {
                 if (Thread.currentThread().isInterrupted()) {
                     c.cancelado = true;
@@ -151,20 +154,22 @@ public class LimparCacheUseCase {
                 String antes = ClassificadorEntradaCacheService.texto(entrada, "traduzido");
                 if (cls.status() == ClassificadorEntradaCacheService.Status.VAZIA) {
                     c.itensIgnorados++;
-                    auditar("limpeza", arquivo, entrada, prov, contextoId, "JA_VAZIA", cls.motivo(), antes, antes, null);
+                    auditoria.registrar(entradaDeAuditoria("limpeza", arquivo, entrada, prov, contextoId, "JA_VAZIA",
+                        cls.motivo(), antes, antes, null));
                     continue;
                 }
                 entrada.put("traduzido", "");
-                alteradas++;
-                c.itensCorrigidos++;
-                auditar("limpeza", arquivo, entrada, prov, contextoId, "INVALIDADA", cls.motivo(), antes, "", null);
+                invalidadas.add(entradaDeAuditoria("limpeza", arquivo, entrada, prov, contextoId, "INVALIDADA",
+                    cls.motivo(), antes, "", null));
             }
-            if (alteradas > 0) {
+            if (!invalidadas.isEmpty()) {
                 Path backup = cacheService.salvarAtomico(doc, sessao);
                 c.arquivosAlterados++;
-                out(AnsiCores.GREEN + "[OK] " + arquivo.getFileName() + ": " + alteradas
+                c.itensCorrigidos += invalidadas.size();
+                out(AnsiCores.GREEN + "[OK] " + arquivo.getFileName() + ": " + invalidadas.size()
                     + " entrada(s) invalidadas; " + CacheManutencaoService.descreverBackup(backup)
                     + AnsiCores.RESET);
+                invalidadas.forEach(auditoria::registrar);
             }
         } catch (Exception e) {
             c.falhas++;
@@ -177,24 +182,25 @@ public class LimparCacheUseCase {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: registra a transformação granular com sua
-     * proveniência para auditoria e aprendizado do sistema.
+     * PROPÓSITO DE NEGÓCIO: monta o registro da transformação granular com sua
+     * proveniência, para auditoria e aprendizado do sistema, sem publicá-lo: a entrada
+     * invalidada só vira registro depois de gravada.
      *
      * <p>INVARIANTES DO DOMÍNIO: antes/depois representam exatamente o valor
-     * observado e persistido.
+     * observado e o que vai para o arquivo; nada é escrito aqui.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: a infraestrutura de auditoria absorve
-     * erro de I/O sem interromper a manutenção.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança para entrada válida; proveniência ausente
+     * vira nulo.
      */
-    private void auditar(
+    private EntradaAuditoriaCorrecaoCache entradaDeAuditoria(
         String operacao, Path arquivo, ObjectNode entrada, ProvenienciaCache prov, String contextoId,
         String resultado, String motivo, String antes, String depois, String detalhe
     ) {
-        auditoria.registrar(new EntradaAuditoriaCorrecaoCache(
+        return new EntradaAuditoriaCorrecaoCache(
             Instant.now().toString(), operacao, arquivo.toAbsolutePath().toString(), entrada.path("indice").asInt(-1),
             ClassificadorEntradaCacheService.texto(entrada, "estilo"), contextoId,
             prov != null ? prov.contextoHash() : null, prov != null ? prov.modeloLlm() : null,
-            resultado, motivo, ClassificadorEntradaCacheService.texto(entrada, "original"), antes, depois, detalhe));
+            resultado, motivo, ClassificadorEntradaCacheService.texto(entrada, "original"), antes, depois, detalhe);
     }
 
     /**

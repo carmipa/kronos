@@ -440,7 +440,9 @@ public class TraduzirKaraokeUseCase {
      * pedindo a 1.3, o arquivo entra nas falhas do manifesto e nada é gravado. Em modo gravar, com
      * o cache do arquivo já existente e a pasta de backups sem aceitar arquivos, ou com o cache que
      * existe e não abre, o arquivo para antes do LLM com a {@code ArquivoLegendaException} do serviço
-     * de cache e entra nas falhas; o cache fica intacto no lugar.
+     * de cache e entra nas falhas; o cache fica intacto no lugar. Cache que mudou enquanto o LLM
+     * trabalhava também não é substituído: o arquivo entra nas falhas antes de a legenda ser gravada, e
+     * a mensagem diz onde ficou o que esta execução traduziu.
      */
     private ResultadoTraducaoKaraoke processarArquivo(Path arquivo, Path pastaDestino, boolean gravar,
                                                        AtomicInteger sequencialLote,
@@ -465,9 +467,13 @@ public class TraduzirKaraokeUseCase {
         // Cópia do cache que a troca de lore ou modelo recusou: vale como backup das gravações abaixo.
         java.util.concurrent.atomic.AtomicReference<Path> copiaDaGeracao =
             new java.util.concurrent.atomic.AtomicReference<>();
+        // A versão do cache que esta execução leu: as gravações abaixo só trocam o arquivo se ele
+        // continuar sendo ela. Fica sem valor na simulação, que não lê nem grava.
+        java.util.concurrent.atomic.AtomicReference<CacheTraducaoService.VersaoLida> versaoLida =
+            new java.util.concurrent.atomic.AtomicReference<>();
         Map<String, String> cacheExistente =
             cacheDoArquivo.carregar(arquivoCache, gravar, proveniencia, cacheIgnorado, suspeitasDoCache,
-                copiaDaGeracao);
+                copiaDaGeracao, versaoLida);
         // Tudo o que estava no cache, inclusive o suspeito: e o que a gravacao PARCIAL tem de preservar.
         Map<String, String> cacheCompleto = new HashMap<>(suspeitasDoCache);
         cacheCompleto.putAll(cacheExistente);
@@ -585,7 +591,7 @@ public class TraduzirKaraokeUseCase {
                         } else if (gravar) {
                             if (Thread.currentThread().isInterrupted()) {
                                 throw interrompido(nome, arquivoCache, documento, traducoes, cacheCompleto,
-                                    proveniencia, copiaDaGeracao.get());
+                                    proveniencia, copiaDaGeracao.get(), versaoLida.get());
                             }
                             try {
                                 traduzido = tradutorDeLetra.traduzirViaLlm(
@@ -596,7 +602,7 @@ public class TraduzirKaraokeUseCase {
                                 // a falha segue suprimida: quem sobe é o servidor fora do ar.
                                 try {
                                     cacheDoArquivo.salvarParcial(arquivoCache, documento, traducoes, cacheCompleto,
-                                        proveniencia, copiaDaGeracao.get());
+                                        proveniencia, copiaDaGeracao.get(), versaoLida.get());
                                 } catch (RuntimeException falhaAoGuardar) {
                                     e.addSuppressed(falhaAoGuardar);
                                     log.error("As traducoes ja obtidas de {} nao puderam ser guardadas no cache: {}",
@@ -606,7 +612,7 @@ public class TraduzirKaraokeUseCase {
                             }
                             if (traduzido == null && Thread.currentThread().isInterrupted()) {
                                 throw interrompido(nome, arquivoCache, documento, traducoes, cacheCompleto,
-                                    proveniencia, copiaDaGeracao.get());
+                                    proveniencia, copiaDaGeracao.get(), versaoLida.get());
                             }
                             String suspeita = suspeitasDoCache.get(original);
                             if (traduzido == null && suspeita != null) {
@@ -741,7 +747,8 @@ public class TraduzirKaraokeUseCase {
             // Cache ANTES da legenda (a 2.1 fez a mesma troca em ea4c57ff): se a gravação do .ass
             // falhar — arquivo travado pelo player, disco cheio —, o trabalho do LLM fica guardado e
             // a próxima execução não paga de novo.
-            cacheDoArquivo.salvar(arquivoCache, documento, traducoes, proveniencia, copiaDaGeracao.get());
+            cacheDoArquivo.salvar(arquivoCache, documento, traducoes, proveniencia, copiaDaGeracao.get(),
+                versaoLida.get());
             escritor.escrever(destino, new DocumentoLegenda(
                 documento.cabecalho(), eventosFinais, documento.quebraDeLinha(), documento.comBom()));
             nomeDestino = destino.toString();
@@ -849,26 +856,29 @@ public class TraduzirKaraokeUseCase {
      * de interrupção — o "Parar" do operador não pode custar o trabalho feito nem virar outro erro.
      *
      * <p>INVARIANTES DO DOMÍNIO: o sinal de interrupção é SEMPRE devolvido, mesmo que guardar
-     * falhe; a mensagem diz a verdade sobre onde as traduções ficaram.
+     * falhe; a mensagem diz a verdade sobre onde as traduções ficaram; motivo de várias linhas vem
+     * depois da frase, nunca dentro dos parênteses.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: falha ao guardar não lança — vai para a mensagem do sinal
      * (com o caminho do conteúdo guardado ao lado do cache, quando houve) e para o log ERROR.
      */
     private InterrompidoNoArquivo interrompido(String nome, Path arquivoCache, DocumentoLegenda documento,
             Map<String, String> traducoes, Map<String, String> cacheExistente, ProvenienciaCache proveniencia,
-            Path copiaJaFeita) {
+            Path copiaJaFeita, CacheTraducaoService.VersaoLida versaoLida) {
         String destino;
         try {
             cacheDoArquivo.salvarParcial(arquivoCache, documento, traducoes, cacheExistente, proveniencia,
-                copiaJaFeita);
-            destino = "ficaram no cache";
+                copiaJaFeita, versaoLida);
+            destino = "ficaram no cache.";
         } catch (RuntimeException falhaAoGuardar) {
             log.error("As traducoes ja obtidas de {} nao puderam ser guardadas no cache: {}",
                 nome, falhaAoGuardar.getMessage());
-            destino = "NÃO puderam ser gravadas no cache (" + falhaAoGuardar.getMessage() + ")";
+            String motivo = String.valueOf(falhaAoGuardar.getMessage());
+            destino = "NÃO puderam ser gravadas no cache"
+                + (motivo.indexOf('\n') < 0 ? " (" + motivo + ")." : ".\n" + motivo);
         }
         return new InterrompidoNoArquivo("Execução cancelada durante " + nome + "; o arquivo NÃO foi gravado "
-            + "(sairia meio em inglês) e as " + traducoes.size() + " tradução(ões) já obtidas " + destino + ".");
+            + "(sairia meio em inglês) e as " + traducoes.size() + " tradução(ões) já obtidas " + destino);
     }
 
     /**

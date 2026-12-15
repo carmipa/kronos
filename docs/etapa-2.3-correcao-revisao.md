@@ -94,6 +94,18 @@ graph TD
 
 Nos quatro fluxos acima, um `.cache.json` que não pode ser entendido conta como falha **daquele arquivo**: a tela mostra `[CACHE ILEGÍVEL]` com a linha, a coluna e o motivo, o arquivo não é alterado e os outros seguem. A partir de 15/12/2026 isso inclui o arquivo com texto depois do fim do documento (uma chave fechada cedo demais) ou com campo repetido: antes ele era aceito pela metade e a correção regravava só o pedaço lido. Campo que esta versão não conhece continua aceito aqui, porque a correção regrava o arquivo inteiro e o preserva. O significado de cada motivo está na [2.1 Tradução Local](etapa-2.1-traducao-llm.md#quando-o-console-mostra-cache-ilegível).
 
+## Cache que mudou durante a correção
+
+Entre abrir um `.cache.json` e gravá-lo, estas telas podem levar minutos (o Google e o modelo respondem fala a fala). A partir de 15/12/2026, se o arquivo mudar nesse intervalo, porque alguém o corrigiu no editor ou porque outra execução gravou nele, a correção **não grava por cima**: conta como falha **daquele arquivo**, com `[CACHE EM CONFLITO]`, e os outros seguem. O cache fica com a versão de quem mexeu, e o resultado desta correção fica ao lado, em `<arquivo>.cache.json.conflito_<instante UTC>.json`.
+
+1. Se foi você que mexeu, salve e feche o editor.
+2. Rode a correção de novo: ela parte do cache de agora, com a sua alteração.
+3. Não ponha o arquivo de conflito no lugar do cache: isso apaga o que mudou nele.
+
+Na revisão gramatical, a tela mostra cada proposta como `[PROPOSTA ACEITA n/m]` enquanto o modelo trabalha; o cache só é gravado no fim do arquivo. Por isso a fala só conta como corrigida (no resumo, no relatório e na auditoria) depois da gravação, e a limpeza faz o mesmo com as entradas invalidadas. Se a gravação falhar, por conflito ou outro motivo, o arquivo conta como falha e nenhuma fala dele conta como corrigida.
+
+Se o cache foi apagado ou movido, ele não é recriado: devolva-o ao lugar e rode de novo. Os detalhes estão na [2.1 Tradução Local](etapa-2.1-traducao-llm.md#quando-o-console-mostra-cache-em-conflito).
+
 ---
 
 ## Fluxos de arquivo — mudaram de lugar (e por quê)

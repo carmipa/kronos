@@ -7,11 +7,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService.VersaoLida;
 
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
@@ -47,8 +49,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * PROPÓSITO DE NEGÓCIO: prova, sem depender da raiz operacional, que a porta de gravação do cache
- * deixa a versão anterior restaurável, não regrava o que não mudou, confere o que ficou no disco,
- * guarda o trabalho que não pôde ser gravado e registra cada troca (e cada falha) no manifesto.
+ * deixa a versão anterior restaurável, não regrava o que não mudou, não substitui um cache que mudou
+ * depois de lido, confere o que ficou no disco, guarda o trabalho que não pôde ser gravado e registra
+ * cada troca (e cada falha) no manifesto.
  *
  * <p>INVARIANTES DO DOMÍNIO: raiz de backups numa pasta temporária do teste e relógio fixo em
  * {@code 2026-12-14T15:30:45.123Z} — os nomes de backup e as linhas do manifesto são exatos. O
@@ -111,6 +114,18 @@ class GravacaoSeguraCacheTest {
 
     private static String sha(byte[] bytes) {
         return GravacaoSeguraCache.sha256(bytes);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a versão que uma execução teria lido agora.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: lê direto do disco, sem passar pelo leitor trocado do teste; arquivo
+     * ausente vira versão ausente.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo travado lança {@link IOException}.
+     */
+    private static VersaoLida lida(Path arquivo) throws IOException {
+        return Files.exists(arquivo) ? VersaoLida.de(Files.readAllBytes(arquivo)) : VersaoLida.ausente();
     }
 
     /**
@@ -244,7 +259,7 @@ class GravacaoSeguraCacheTest {
         Path raiz = temp.resolve("backups");
         Path arquivo = cache("obra", "ep.cache.json", null);
 
-        GravacaoSeguraCache.Resultado r = porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null);
+        GravacaoSeguraCache.Resultado r = porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo));
 
         assertTrue(r.gravou());
         assertNull(r.backup());
@@ -285,7 +300,7 @@ class GravacaoSeguraCacheTest {
         FileTime dataAntiga = FileTime.fromMillis(1_000_000_000_000L);
         Files.setLastModifiedTime(arquivo, dataAntiga);
 
-        GravacaoSeguraCache.Resultado r = porta(raiz).gravar(arquivo, NOVO, "karaoke", null);
+        GravacaoSeguraCache.Resultado r = porta(raiz).gravar(arquivo, NOVO, "karaoke", null, lida(arquivo));
 
         Path esperado = raiz.resolve("Obra X").resolve("ep.versoes").resolve(CARIMBO + "_antes-de-karaoke.bak");
         assertEquals(esperado, r.backup());
@@ -318,7 +333,8 @@ class GravacaoSeguraCacheTest {
         FileTime dataAntiga = FileTime.fromMillis(1_000_000_000_000L);
         Files.setLastModifiedTime(arquivo, dataAntiga);
 
-        GravacaoSeguraCache.Resultado r = porta(raiz).gravar(arquivo, ANTIGO.clone(), "traducao-fim", null);
+        GravacaoSeguraCache.Resultado r =
+            porta(raiz).gravar(arquivo, ANTIGO.clone(), "traducao-fim", null, lida(arquivo));
 
         assertFalse(r.gravou());
         assertNull(r.backup());
@@ -345,7 +361,7 @@ class GravacaoSeguraCacheTest {
         Files.writeString(raiz.resolve("obra").resolve("ep.versoes"), "um arquivo no lugar da pasta");
 
         IOException erro = assertThrows(IOException.class,
-            () -> porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null));
+            () -> porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo)));
 
         assertArrayEquals(ANTIGO, Files.readAllBytes(arquivo), "o cache ativo ficou como estava");
         Path naoGravado = arquivo.resolveSibling("ep.cache.json.nao-gravado_" + CARIMBO + ".json");
@@ -375,7 +391,7 @@ class GravacaoSeguraCacheTest {
         Path ocupado = pasta.resolve(CARIMBO + "_antes-de-karaoke.bak");
         Files.writeString(ocupado, "ocupante");
 
-        GravacaoSeguraCache.Resultado r = porta(raiz).gravar(arquivo, NOVO, "karaoke", null);
+        GravacaoSeguraCache.Resultado r = porta(raiz).gravar(arquivo, NOVO, "karaoke", null, lida(arquivo));
 
         assertEquals(pasta.resolve(CARIMBO + "_antes-de-karaoke_2.bak"), r.backup());
         assertEquals("ocupante", Files.readString(ocupado));
@@ -395,9 +411,9 @@ class GravacaoSeguraCacheTest {
         Path raiz = temp.resolve("backups");
         Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
         GravacaoSeguraCache porta = porta(raiz);
-        Path copia = porta.preservarCopia(arquivo, "retraducao");
+        Path copia = porta.preservarCopia(arquivo, Files.readAllBytes(arquivo), "retraducao");
 
-        GravacaoSeguraCache.Resultado r = porta.gravar(arquivo, NOVO, "traducao-fim", copia);
+        GravacaoSeguraCache.Resultado r = porta.gravar(arquivo, NOVO, "traducao-fim", copia, lida(arquivo));
 
         assertEquals(copia, r.backup());
         assertEquals(List.of(copia), arquivosEm(copia.getParent()), "nenhuma segunda cópia");
@@ -417,10 +433,10 @@ class GravacaoSeguraCacheTest {
         Path raiz = temp.resolve("backups");
         Path arquivo = cache("obra", "ep.cache.json", OUTRO);
         GravacaoSeguraCache porta = porta(raiz);
-        Path copia = porta.preservarCopia(arquivo, "retraducao");
+        Path copia = porta.preservarCopia(arquivo, Files.readAllBytes(arquivo), "retraducao");
         Files.write(arquivo, ANTIGO);
 
-        GravacaoSeguraCache.Resultado r = porta.gravar(arquivo, NOVO, "traducao-fim", copia);
+        GravacaoSeguraCache.Resultado r = porta.gravar(arquivo, NOVO, "traducao-fim", copia, lida(arquivo));
 
         assertFalse(copia.equals(r.backup()));
         assertArrayEquals(ANTIGO, Files.readAllBytes(r.backup()), "o estado editado tem cópia própria");
@@ -442,7 +458,8 @@ class GravacaoSeguraCacheTest {
     void copiaPreviaQueEhOProprioCacheOuFicaForaDaRaizEhIgnorada() throws Exception {
         Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
 
-        GravacaoSeguraCache.Resultado proprio = porta(temp).gravar(arquivo, NOVO, "traducao-fim", arquivo);
+        GravacaoSeguraCache.Resultado proprio =
+            porta(temp).gravar(arquivo, NOVO, "traducao-fim", arquivo, lida(arquivo));
         assertFalse(arquivo.equals(proprio.backup()), "o próprio cache não é aceito como cópia");
         assertArrayEquals(ANTIGO, Files.readAllBytes(proprio.backup()), "o anterior ficou guardado");
 
@@ -450,19 +467,21 @@ class GravacaoSeguraCacheTest {
         Path raiz = temp.resolve("backups");
         Path fora = temp.resolve("fora.bak");
         Files.write(fora, ANTIGO);
-        GravacaoSeguraCache.Resultado deFora = porta(raiz).gravar(arquivo, NOVO, "traducao-fim", fora);
+        GravacaoSeguraCache.Resultado deFora = porta(raiz).gravar(arquivo, NOVO, "traducao-fim", fora, lida(arquivo));
         assertTrue(deFora.backup().startsWith(raiz), "cópia fora da raiz não é aceita");
         assertArrayEquals(ANTIGO, Files.readAllBytes(deFora.backup()));
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: outro programa grava o cache entre a comparação e a troca — essa versão
-     * também precisa de backup antes de ser substituída.
+     * PROPÓSITO DE NEGÓCIO: outro programa grava o cache entre a comparação e a troca de uma gravação
+     * que não diz que versão leu (a API antiga) — essa versão também precisa de backup antes de ser
+     * substituída.
      *
      * <p>INVARIANTES DO DOMÍNIO: duas cópias (a lida e a que apareceu), a mudança registrada no
      * manifesto ({@code copia_cache_mudou_antes_da_troca}) e a gravação partindo da versão nova. O
      * controle legítimo é {@link #gravacaoQueMudaGuardaOAnteriorExatoEDatadoNaPastaDeVersoes}:
-     * sem mudança no meio, uma cópia só.
+     * sem mudança no meio, uma cópia só. Com a versão lida em mãos, o mesmo caso é conflito:
+     * {@link #mudancaEntreAComparacaoEATrocaEConflitoParaQuemDizOQueLeu}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: versão intermediária perdida sem backup reprova.
      */
@@ -478,7 +497,8 @@ class GravacaoSeguraCacheTest {
             return Files.readAllBytes(p);
         };
 
-        GravacaoSeguraCache.Resultado r = porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null);
+        GravacaoSeguraCache.Resultado r =
+            porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null, VersaoLida.semConferencia());
 
         Path pasta = raiz.resolve("obra").resolve("ep.versoes");
         List<Path> copias = arquivosEm(pasta);
@@ -496,7 +516,8 @@ class GravacaoSeguraCacheTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: um cache que não para de mudar não pode ser trocado às cegas.
+     * PROPÓSITO DE NEGÓCIO: um cache que não para de mudar não pode ser trocado às cegas, nem por
+     * uma gravação que não diz que versão leu.
      *
      * <p>INVARIANTES DO DOMÍNIO: depois de três rodadas a gravação desiste, não troca, guarda o
      * conteúdo novo ao lado e registra a falha.
@@ -518,7 +539,7 @@ class GravacaoSeguraCacheTest {
         };
 
         IOException erro = assertThrows(IOException.class,
-            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null));
+            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null, VersaoLida.semConferencia()));
 
         assertFalse(Files.readString(arquivo).equals(new String(NOVO, StandardCharsets.UTF_8)), "não trocou");
         Path naoGravado = arquivo.resolveSibling("ep.cache.json.nao-gravado_" + CARIMBO + ".json");
@@ -548,11 +569,15 @@ class GravacaoSeguraCacheTest {
         FileTime dataAntiga = FileTime.fromMillis(1_000_000_000_000L);
         Files.setLastModifiedTime(arquivo, dataAntiga);
         AtomicInteger leituras = new AtomicInteger();
-        GravacaoSeguraCache.LeitorDoArquivo leitor =
-            p -> leituras.incrementAndGet() == 3 ? ESTRAGADO.clone() : Files.readAllBytes(p);
+        GravacaoSeguraCache.LeitorDoArquivo leitor = p -> {
+            if (leituras.incrementAndGet() == 3) {
+                Files.write(p, ESTRAGADO);
+            }
+            return Files.readAllBytes(p);
+        };
 
         IOException erro = assertThrows(IOException.class,
-            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null));
+            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo)));
 
         assertTrue(erro.getMessage().contains("divergente_restaurado"), erro.getMessage());
         assertArrayEquals(ANTIGO, Files.readAllBytes(arquivo));
@@ -589,7 +614,7 @@ class GravacaoSeguraCacheTest {
         };
 
         IOException erro = assertThrows(IOException.class,
-            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null));
+            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo)));
 
         assertTrue(erro.getMessage().contains("divergente_outro_conteudo"), erro.getMessage());
         assertArrayEquals(OUTRO, Files.readAllBytes(arquivo), "o trabalho do outro programa fica");
@@ -617,7 +642,8 @@ class GravacaoSeguraCacheTest {
             return Files.readAllBytes(p);
         };
 
-        GravacaoSeguraCache.Resultado r = porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null);
+        GravacaoSeguraCache.Resultado r = porta(raiz, leitor)
+            .gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo));
 
         assertTrue(r.gravou());
         assertArrayEquals(NOVO, Files.readAllBytes(arquivo));
@@ -647,7 +673,7 @@ class GravacaoSeguraCacheTest {
         };
 
         IOException erro = assertThrows(IOException.class,
-            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null));
+            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo)));
 
         assertTrue(erro.getMessage().contains("NÃO foi verificada"), erro.getMessage());
         assertArrayEquals(NOVO, Files.readAllBytes(arquivo), "nada foi restaurado");
@@ -672,7 +698,7 @@ class GravacaoSeguraCacheTest {
         GravacaoSeguraCache.LeitorDoArquivo leitor = p -> ESTRAGADO.clone();
 
         IOException erro = assertThrows(IOException.class,
-            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null));
+            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo)));
 
         assertTrue(erro.getMessage().contains("divergente_sem_anterior"), erro.getMessage());
         assertTrue(Files.exists(arquivo));
@@ -692,7 +718,7 @@ class GravacaoSeguraCacheTest {
         Files.createDirectories(raiz.resolve(GravacaoSeguraCache.NOME_MANIFESTO));
         Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
 
-        GravacaoSeguraCache.Resultado r = porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null);
+        GravacaoSeguraCache.Resultado r = porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo));
 
         assertTrue(r.gravou());
         assertArrayEquals(NOVO, Files.readAllBytes(arquivo));
@@ -714,7 +740,7 @@ class GravacaoSeguraCacheTest {
         Files.createFile(raiz.resolve(GravacaoSeguraCache.NOME_MANIFESTO));
         Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
 
-        porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null);
+        porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo));
 
         assertEquals(1, linhasDoManifesto(raiz).size());
     }
@@ -724,7 +750,8 @@ class GravacaoSeguraCacheTest {
      * tirada uma vez; checkpoints que só encontram o que a própria sessão gravou não criam cópia.
      *
      * <p>INVARIANTES DO DOMÍNIO: fotografia com os bytes anteriores à sessão, nunca sobrescrita;
-     * nenhuma cópia extra em {@code .versoes}; arquivo apagado não é recriado.
+     * nenhuma cópia extra em {@code .versoes}; o segundo checkpoint encontra a gravação do primeiro e
+     * não é conflito; arquivo apagado não é recriado, e o resultado fica ao lado.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: fotografia sobrescrita, cópia extra ou arquivo recriado
      * reprova.
@@ -735,10 +762,12 @@ class GravacaoSeguraCacheTest {
         Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
         Path fotografia = temp.resolve("correcao").resolve("sessao").resolve("obra").resolve("ep.cache.json");
         GravacaoSeguraCache porta = porta(raiz);
+        VersaoLida versaoLida = lida(arquivo);
 
-        GravacaoSeguraCache.Resultado primeira = porta.gravarComBackupDaSessao(arquivo, NOVO, "correcao-teste", fotografia);
+        GravacaoSeguraCache.Resultado primeira =
+            porta.gravarComBackupDaSessao(arquivo, NOVO, "correcao-teste", fotografia, versaoLida);
         GravacaoSeguraCache.Resultado segunda =
-            porta.gravarComBackupDaSessao(arquivo, OUTRO, "correcao-teste", fotografia);
+            porta.gravarComBackupDaSessao(arquivo, OUTRO, "correcao-teste", fotografia, versaoLida);
 
         assertEquals(fotografia, primeira.backup());
         assertEquals(fotografia, segunda.backup());
@@ -751,33 +780,70 @@ class GravacaoSeguraCacheTest {
         assertEquals(sha(ANTIGO), linhas.get(1)[5], "a impressão do backup mostra que ele é o início da sessão");
 
         Files.delete(arquivo);
-        assertThrows(IOException.class,
-            () -> porta.gravarComBackupDaSessao(arquivo, NOVO, "correcao-teste", fotografia));
+        GravacaoSeguraCache.CacheEmConflito conflito = assertThrows(GravacaoSeguraCache.CacheEmConflito.class,
+            () -> porta.gravarComBackupDaSessao(arquivo, NOVO, "correcao-teste", fotografia, versaoLida));
         assertFalse(Files.exists(arquivo), "a manutenção não recria cache apagado");
+        assertNull(conflito.noDisco());
+        assertArrayEquals(NOVO, Files.readAllBytes(conflito.guardado()));
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: uma edição feita à mão (ou por outro programa) entre dois checkpoints
-     * de uma correção era sobrescrita sem cópia — a fotografia só guarda o início da sessão.
+     * PROPÓSITO DE NEGÓCIO: uma edição feita à mão (ou por outro programa) entre dois checkpoints de
+     * uma correção fica valendo: o checkpoint seguinte não a substitui pelo que a correção tinha em
+     * memória.
      *
-     * <p>INVARIANTES DO DOMÍNIO: o checkpoint que encontra no disco algo que a sessão não gravou
-     * guarda essa versão em {@code .versoes} antes de substituí-la, e o manifesto diz
-     * {@code gravado_apos_alteracao_externa} com a impressão do backup igual à do anterior. O
-     * controle legítimo é {@link #modoSessaoFotografaUmaVezENaoRecriaArquivoApagado}.
+     * <p>INVARIANTES DO DOMÍNIO: o cache fica com a edição; a fotografia não muda; nenhum backup extra,
+     * porque nada foi substituído; o resultado do checkpoint vai para {@code .conflito_<UTC>.json}. O
+     * controle legítimo é {@link #modoSessaoFotografaUmaVezENaoRecriaArquivoApagado}: sem edição no
+     * meio, o segundo checkpoint grava.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: edição externa sem backup reprova.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: edição substituída, mesmo com cópia, reprova.
      */
     @Test
-    void modoSessaoGuardaAlteracaoFeitaPorForaEntreCheckpoints() throws Exception {
+    void modoSessaoNaoSubstituiAlteracaoFeitaPorForaEntreCheckpoints() throws Exception {
         Path raiz = temp.resolve("backups");
         Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
         Path fotografia = temp.resolve("correcao").resolve("sessao").resolve("obra").resolve("ep.cache.json");
         GravacaoSeguraCache porta = porta(raiz);
-        porta.gravarComBackupDaSessao(arquivo, NOVO, "correcao-teste", fotografia);
+        VersaoLida versaoLida = lida(arquivo);
+        porta.gravarComBackupDaSessao(arquivo, NOVO, "correcao-teste", fotografia, versaoLida);
         byte[] editadoAMao = "{\"editado\":\"a mao\"}".getBytes(StandardCharsets.UTF_8);
         Files.write(arquivo, editadoAMao);
 
-        GravacaoSeguraCache.Resultado r = porta.gravarComBackupDaSessao(arquivo, OUTRO, "correcao-teste", fotografia);
+        GravacaoSeguraCache.CacheEmConflito conflito = assertThrows(GravacaoSeguraCache.CacheEmConflito.class,
+            () -> porta.gravarComBackupDaSessao(arquivo, OUTRO, "correcao-teste", fotografia, versaoLida));
+
+        assertArrayEquals(editadoAMao, Files.readAllBytes(arquivo), "a edição de fora ficou valendo");
+        assertArrayEquals(OUTRO, Files.readAllBytes(conflito.guardado()), "o resultado do checkpoint ficou ao lado");
+        assertArrayEquals(ANTIGO, Files.readAllBytes(fotografia), "a fotografia não muda");
+        assertFalse(Files.exists(raiz.resolve("obra").resolve("ep.versoes")), "nada substituído, nada copiado");
+        assertTrue(linhasDoManifesto(raiz).getLast()[2].startsWith("conflito_mudou_desde_a_carga"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mesma correção que abre o arquivo de novo depois de uma edição de fora
+     * parte da edição e pode gravar; como a fotografia só guarda o início da sessão, a edição ganha
+     * cópia própria.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a versão encontrada vai para {@code .versoes} antes da troca, e o
+     * manifesto diz {@code gravado_apos_alteracao_externa} com a impressão do backup igual à do
+     * anterior.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: edição externa substituída sem backup, ou conflito acusado
+     * depois de reabrir, reprova.
+     */
+    @Test
+    void modoSessaoGuardaAVersaoDeForaQuandoOArquivoEReaberto() throws Exception {
+        Path raiz = temp.resolve("backups");
+        Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        Path fotografia = temp.resolve("correcao").resolve("sessao").resolve("obra").resolve("ep.cache.json");
+        GravacaoSeguraCache porta = porta(raiz);
+        porta.gravarComBackupDaSessao(arquivo, NOVO, "correcao-teste", fotografia, lida(arquivo));
+        byte[] editadoAMao = "{\"editado\":\"a mao\"}".getBytes(StandardCharsets.UTF_8);
+        Files.write(arquivo, editadoAMao);
+
+        GravacaoSeguraCache.Resultado r =
+            porta.gravarComBackupDaSessao(arquivo, OUTRO, "correcao-teste", fotografia, lida(arquivo));
 
         Path esperado = raiz.resolve("obra").resolve("ep.versoes").resolve(CARIMBO + "_antes-de-correcao-teste.bak");
         assertEquals(esperado, r.backup());
@@ -807,9 +873,9 @@ class GravacaoSeguraCacheTest {
         Files.createLink(outroNome, arquivo);
 
         assertThrows(IOException.class,
-            () -> porta(raiz).gravarComBackupDaSessao(arquivo, NOVO, "correcao-teste", arquivo));
+            () -> porta(raiz).gravarComBackupDaSessao(arquivo, NOVO, "correcao-teste", arquivo, lida(arquivo)));
         assertThrows(IOException.class,
-            () -> porta(raiz).gravarComBackupDaSessao(arquivo, NOVO, "correcao-teste", outroNome));
+            () -> porta(raiz).gravarComBackupDaSessao(arquivo, NOVO, "correcao-teste", outroNome, lida(arquivo)));
 
         assertArrayEquals(ANTIGO, Files.readAllBytes(arquivo));
         assertFalse(Files.exists(raiz.resolve("obra")), "nenhuma cópia foi feita");
@@ -832,8 +898,7 @@ class GravacaoSeguraCacheTest {
      * 08th MS Team.
      *
      * <p>INVARIANTES DO DOMÍNIO: cópia fiel em {@code .versoes} com {@code antes-de-retraducao};
-     * cache ativo existente e byte a byte igual; linha {@code copia} no manifesto; cache
-     * inexistente não gera cópia nem linha.
+     * cache ativo existente e byte a byte igual; linha {@code copia} no manifesto.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: cache ativo removido ou alterado reprova.
      */
@@ -842,7 +907,7 @@ class GravacaoSeguraCacheTest {
         Path raiz = temp.resolve("backups");
         Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
 
-        Path copia = porta(raiz).preservarCopia(arquivo, "retraducao");
+        Path copia = porta(raiz).preservarCopia(arquivo, ANTIGO, "retraducao");
 
         assertEquals(raiz.resolve("obra").resolve("ep.versoes").resolve(CARIMBO + "_antes-de-retraducao.bak"), copia);
         assertArrayEquals(ANTIGO, Files.readAllBytes(copia));
@@ -851,9 +916,6 @@ class GravacaoSeguraCacheTest {
         assertEquals("copia", linha[2]);
         assertEquals(sha(ANTIGO), linha[5]);
         assertEquals(sha(ANTIGO), linha[7]);
-
-        assertNull(porta(temp.resolve("vazia")).preservarCopia(cache("obra", "sem.cache.json", null), "retraducao"));
-        assertFalse(Files.exists(temp.resolve("vazia")));
     }
 
     /**
@@ -881,7 +943,7 @@ class GravacaoSeguraCacheTest {
         String pelasTelas = porta(raiz).comoDevolverVersaoAnterior(arquivo);
         assertTrue(pelasTelas.endsWith("Procure em: " + dasTelas.toString().replace('\\', '/')), pelasTelas);
 
-        Path copia = porta(raiz).preservarCopia(arquivo, "retraducao");
+        Path copia = porta(raiz).preservarCopia(arquivo, ANTIGO, "retraducao");
         assertEquals(versoes, copia.getParent(), "pré-condição: a cópia está na pasta de versões");
         String pelaPasta = porta(raiz).comoDevolverVersaoAnterior(arquivo);
         assertTrue(pelaPasta.endsWith("Elas estão em: " + versoes.toString().replace('\\', '/')), pelaPasta);
@@ -939,7 +1001,7 @@ class GravacaoSeguraCacheTest {
         try (FileInputStream aberto = new FileInputStream(arquivo.toFile())) {
             assertNotNull(aberto);
             erro = assertThrows(IOException.class,
-                () -> porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null));
+                () -> porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo)));
         }
 
         assertArrayEquals(ANTIGO, Files.readAllBytes(arquivo));
@@ -990,7 +1052,9 @@ class GravacaoSeguraCacheTest {
      * {@code *.tmp} de uma queda, as fotografias das telas de correção, como escolher a versão
      * (instante e operação; autoria ainda {@code nao_medido}), quando um {@code .nao-gravado} pode
      * ser restaurado, o caminho longo, a cópia obrigatória antes de restaurar e a data de
-     * modificação a atualizar depois; todo comando do PowerShell usa {@code -LiteralPath} (e há
+     * modificação a atualizar depois; o que fazer em cada caso de conflito, quando o {@code .conflito_}
+     * pode ser apagado e que ele nunca vai por
+     * cima de um cache que existe; todo comando do PowerShell usa {@code -LiteralPath} (e há
      * comandos a conferir); LEIA-ME existente não é sobrescrito.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: texto ausente, comando sem {@code -LiteralPath} ou LEIA-ME
@@ -999,14 +1063,19 @@ class GravacaoSeguraCacheTest {
     @Test
     void leiaMeExplicaAPastaENuncaESobrescrito() throws Exception {
         Path raiz = temp.resolve("backups");
-        porta(raiz).gravar(cache("obra", "ep.cache.json", ANTIGO), NOVO, "traducao-fim", null);
+        Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo));
         String texto = Files.readString(raiz.resolve(GravacaoSeguraCache.NOME_LEIA_ME));
         for (String trecho : List.of(".versoes/<UTC>_antes-de-", "divergencias/", "MANIFESTO.tsv",
                 ".nao-gravado_", "sha256", "Get-FileHash", "MANIFESTO.pendente.tsv", "abra uma CÓPIA",
                 "*.tmp", "backups/correcao-cache/<operação>_<hora local>/", "Pelo instante UTC e pela operação",
                 "nao_medido", "sha256_antes", "_pretendido", "260 caracteres",
                 "OBRIGATÓRIO: guarde uma cópia do cache atual", ".LastWriteTime = Get-Date",
-                "rode o episódio de novo")) {
+                "rode o episódio de novo", ".conflito_<UTC>.json", "[CACHE EM CONFLITO]",
+                "copie só a fala para o cache. NÃO ponha o", "isso apaga o que mudou nele",
+                "publicaria a tradução antiga",
+                "Mova o cache para outra pasta, sem apagar", "depois de conferir que a legenda está com a",
+                "cima de um cache que existe")) {
             assertTrue(texto.contains(trecho), "o LEIA-ME explica " + trecho);
         }
         int comandos = 0;
@@ -1022,7 +1091,8 @@ class GravacaoSeguraCacheTest {
         Path outraRaiz = temp.resolve("backups2");
         Files.createDirectories(outraRaiz);
         Files.writeString(outraRaiz.resolve(GravacaoSeguraCache.NOME_LEIA_ME), "nota do operador");
-        porta(outraRaiz).gravar(cache("obra", "ep2.cache.json", ANTIGO), NOVO, "traducao-fim", null);
+        Path outroArquivo = cache("obra", "ep2.cache.json", ANTIGO);
+        porta(outraRaiz).gravar(outroArquivo, NOVO, "traducao-fim", null, lida(outroArquivo));
         assertEquals("nota do operador", Files.readString(outraRaiz.resolve(GravacaoSeguraCache.NOME_LEIA_ME)));
     }
 
@@ -1049,7 +1119,8 @@ class GravacaoSeguraCacheTest {
             return Files.readAllBytes(p);
         };
 
-        GravacaoSeguraCache.Resultado r = porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null);
+        GravacaoSeguraCache.Resultado r = porta(raiz, leitor)
+            .gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo));
 
         assertTrue(r.gravou());
         assertArrayEquals(NOVO, Files.readAllBytes(arquivo));
@@ -1084,7 +1155,7 @@ class GravacaoSeguraCacheTest {
 
         long inicio = System.nanoTime();
         Console<GravacaoSeguraCache.Resultado> console =
-            capturarConsole(() -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null));
+            capturarConsole(() -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo)));
         long decorridoMs = (System.nanoTime() - inicio) / 1_000_000;
 
         IOException erro = assertInstanceOf(IOException.class, console.erro());
@@ -1121,6 +1192,7 @@ class GravacaoSeguraCacheTest {
     void leituraInicialComArquivoTravadoDeVerdadeEsperaATravaSair() throws Exception {
         Path raiz = temp.resolve("backups");
         Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        VersaoLida versaoLida = lida(arquivo);
         FileChannel trava = FileChannel.open(arquivo, StandardOpenOption.READ, ExtendedOpenOption.NOSHARE_READ,
             ExtendedOpenOption.NOSHARE_WRITE, ExtendedOpenOption.NOSHARE_DELETE);
         Thread soltar = null;
@@ -1144,7 +1216,7 @@ class GravacaoSeguraCacheTest {
                     }
                 }
             });
-            r = porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null);
+            r = porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, versaoLida);
         } finally {
             if (soltar == null) {
                 trava.close();
@@ -1162,7 +1234,8 @@ class GravacaoSeguraCacheTest {
     /**
      * PROPÓSITO DE NEGÓCIO: uma edição feita por outro programa durante as esperas da troca (o
      * destino preso por um antivírus) era substituída sem cópia, e o manifesto registrava o
-     * "antes" errado.
+     * "antes" errado. Vale para a gravação que não diz que versão leu; com ela, é conflito
+     * ({@link #edicaoDuranteAsEsperasDaTrocaEConflitoParaQuemDizOQueLeu}).
      *
      * <p>INVARIANTES DO DOMÍNIO: com o cache preso, a primeira tentativa de troca falha; enquanto
      * a política espera, outro programa grava; a conferência que antecede a tentativa seguinte vê
@@ -1207,7 +1280,7 @@ class GravacaoSeguraCacheTest {
 
         GravacaoSeguraCache.Resultado r;
         try {
-            r = porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null);
+            r = porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null, VersaoLida.semConferencia());
         } finally {
             Thread t = outroPrograma.get();
             if (t != null) {
@@ -1255,7 +1328,7 @@ class GravacaoSeguraCacheTest {
         };
 
         IOException erro = assertThrows(IOException.class,
-            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null));
+            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo)));
 
         assertTrue(erro.getMessage().contains("(falha na troca: o disco não respondeu)"), erro.getMessage());
         assertFalse(erro.getMessage().contains("falha no backup"), erro.getMessage());
@@ -1340,7 +1413,7 @@ class GravacaoSeguraCacheTest {
         GravacaoSeguraCache.LeitorDoArquivo leitor =
             p -> leituras.incrementAndGet() == 1 ? Files.readAllBytes(p) : medicao.ler(p);
         IOException erro = assertThrows(IOException.class,
-            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null));
+            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo)));
         assertTrue(erro.getMessage().contains("(falha no backup:"), erro.getMessage());
         return erro;
     }
@@ -1370,7 +1443,8 @@ class GravacaoSeguraCacheTest {
         criarJuncaoPendurada(fotografia, temp.resolve("alvo-apagado"));
         try {
             Console<GravacaoSeguraCache.Resultado> console = capturarConsole(
-                () -> porta(raiz).gravarComBackupDaSessao(arquivo, NOVO, "correcao-teste", fotografia));
+                () -> porta(raiz).gravarComBackupDaSessao(arquivo, NOVO, "correcao-teste", fotografia,
+                    lida(arquivo)));
 
             assertNull(console.erro(), () -> "a gravação não falha: " + console.erro());
             GravacaoSeguraCache.Resultado r = console.valor();
@@ -1413,7 +1487,7 @@ class GravacaoSeguraCacheTest {
             Path arquivo = cache("obra-" + tamanho, nome, ANTIGO);
 
             IOException erro = assertThrows(IOException.class,
-                () -> porta(raizInutilizavel).gravar(arquivo, NOVO, "traducao-fim", null));
+                () -> porta(raizInutilizavel).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo)));
 
             assertArrayEquals(ANTIGO, Files.readAllBytes(arquivo), "o cache ativo ficou como estava");
             List<Path> guardados = arquivosEm(arquivo.getParent()).stream()
@@ -1493,7 +1567,7 @@ class GravacaoSeguraCacheTest {
             GravacaoSeguraCache.CABECALHO_MANIFESTO + "\n" + antiga);
         Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
 
-        porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null);
+        porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo));
 
         List<String[]> linhas = linhasDoManifesto(raiz);
         assertEquals(2, linhas.size(), "a linha nova não foi colada na anterior");
@@ -1523,7 +1597,7 @@ class GravacaoSeguraCacheTest {
         Path primeiro = cache("obra", "ep1.cache.json", ANTIGO);
 
         Console<GravacaoSeguraCache.Resultado> console =
-            capturarConsole(() -> porta(raiz).gravar(primeiro, NOVO, "traducao-fim", null));
+            capturarConsole(() -> porta(raiz).gravar(primeiro, NOVO, "traducao-fim", null, lida(primeiro)));
 
         assertNull(console.erro(), () -> "a gravação não depende do manifesto: " + console.erro());
         assertTrue(console.valor().gravou());
@@ -1535,7 +1609,7 @@ class GravacaoSeguraCacheTest {
 
         Files.delete(manifesto);
         Path segundo = cache("obra", "ep2.cache.json", ANTIGO);
-        porta(raiz).gravar(segundo, NOVO, "traducao-fim", null);
+        porta(raiz).gravar(segundo, NOVO, "traducao-fim", null, lida(segundo));
 
         List<String[]> linhas = linhasDoManifesto(raiz);
         assertEquals(2, linhas.size());
@@ -1564,7 +1638,7 @@ class GravacaoSeguraCacheTest {
         Path primeiro = cache("obra", "ep1.cache.json", ANTIGO);
         Path segundo = cache("obra", "ep2.cache.json", ANTIGO);
         Path terceiro = cache("obra", "ep3.cache.json", ANTIGO);
-        porta(raiz).gravar(primeiro, NOVO, "traducao-fim", null);
+        porta(raiz).gravar(primeiro, NOVO, "traducao-fim", null, lida(primeiro));
         byte[] antesDaTrava = Files.readAllBytes(manifesto);
 
         Console<GravacaoSeguraCache.Resultado> console;
@@ -1577,7 +1651,7 @@ class GravacaoSeguraCacheTest {
             } catch (IOException bloqueada) {
                 // a trava impede outro canal de ler o manifesto: é a condição do teste
             }
-            console = capturarConsole(() -> porta(raiz).gravar(segundo, NOVO, "traducao-fim", null));
+            console = capturarConsole(() -> porta(raiz).gravar(segundo, NOVO, "traducao-fim", null, lida(segundo)));
         }
 
         assertNull(console.erro(), () -> "a gravação não depende do manifesto: " + console.erro());
@@ -1588,7 +1662,7 @@ class GravacaoSeguraCacheTest {
         assertTrue(guardadas.getFirst().contains("\t" + segundo + "\t"), guardadas.getFirst());
         assertTrue(console.texto().contains("recusou a escrita"), console.texto());
 
-        porta(raiz).gravar(terceiro, NOVO, "traducao-fim", null);
+        porta(raiz).gravar(terceiro, NOVO, "traducao-fim", null, lida(terceiro));
 
         List<String[]> linhas = linhasDoManifesto(raiz);
         assertEquals(List.of(primeiro.toString(), segundo.toString(), terceiro.toString()),
@@ -1615,7 +1689,7 @@ class GravacaoSeguraCacheTest {
         Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
 
         Console<GravacaoSeguraCache.Resultado> console =
-            capturarConsole(() -> porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null));
+            capturarConsole(() -> porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo)));
 
         assertNull(console.erro(), () -> "a gravação não depende do manifesto: " + console.erro());
         assertArrayEquals(NOVO, Files.readAllBytes(arquivo));
@@ -1656,5 +1730,448 @@ class GravacaoSeguraCacheTest {
         assertTrue(erro.getMessage().contains(inutilizavel.toAbsolutePath().normalize().toString()), erro.getMessage());
         assertTrue(erro.getMessage().contains("não aceita arquivos"), erro.getMessage());
         assertArrayEquals(ANTIGO, Files.readAllBytes(existente), "o cache não foi tocado");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o caso que dá nome à conferência: uma tradução corrigida à mão enquanto o
+     * modelo trabalhava. Os dois lados ficam: a correção no cache, e o trabalho do modelo ao lado dele.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: um byte diferente já é conflito; o cache fica byte a byte e com a data
+     * de quem mexeu; nada é copiado para {@code .versoes}, porque nada foi substituído; a linha do
+     * manifesto tem a coluna de backup vazia, cita o arquivo de conflito e traz o disco nos dois lados;
+     * o console avisa; nenhum temporário sobra. O par legítimo é
+     * {@link #soADataDeModificacaoDiferenteNaoEConflito}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache trocado, mesmo com cópia da correção, reprova.
+     */
+    @Test
+    void umByteMudadoDepoisDaLeituraEConflitoEOsDoisLadosFicam() throws Exception {
+        Path raiz = temp.resolve("backups");
+        Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        VersaoLida versaoLida = lida(arquivo);
+        byte[] corrigido = ANTIGO.clone();
+        corrigido[5] = '9';
+        Files.write(arquivo, corrigido);
+        FileTime dataDaCorrecao = FileTime.fromMillis(1_000_000_000_000L);
+        Files.setLastModifiedTime(arquivo, dataDaCorrecao);
+
+        Console<GravacaoSeguraCache.Resultado> console = capturarConsole(
+            () -> porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, versaoLida));
+
+        assertArrayEquals(corrigido, Files.readAllBytes(arquivo), "o cache ficou com a correção");
+        assertEquals(dataDaCorrecao, Files.getLastModifiedTime(arquivo), "o arquivo não foi tocado");
+        GravacaoSeguraCache.CacheEmConflito conflito =
+            assertInstanceOf(GravacaoSeguraCache.CacheEmConflito.class, console.erro());
+        Path guardado = arquivo.resolveSibling("ep.cache.json.conflito_" + CARIMBO + ".json");
+        assertEquals(guardado, conflito.guardado());
+        assertEquals(arquivo, conflito.arquivo());
+        assertArrayEquals(Files.readAllBytes(arquivo), conflito.noDisco(), "leva o que está no disco");
+        assertArrayEquals(NOVO, Files.readAllBytes(guardado), "o que a execução ia gravar não se perdeu");
+        assertEquals(List.of(arquivo, guardado), arquivosEm(arquivo.getParent()), "sem temporário órfão");
+        assertFalse(Files.exists(raiz.resolve("obra")), "nada foi substituído, nada foi copiado");
+        List<String[]> linhas = linhasDoManifesto(raiz);
+        assertEquals(1, linhas.size(), "uma linha só: conflito não é também falha de gravação");
+        String[] linha = linhas.getFirst();
+        assertEquals("traducao-fim", linha[1]);
+        assertEquals("conflito_mudou_desde_a_carga conflito=" + guardado, linha[2]);
+        assertEquals("nenhum", linha[4]);
+        assertEquals(GravacaoSeguraCache.AUSENTE, linha[5]);
+        assertEquals(sha(corrigido), linha[6]);
+        assertEquals(sha(corrigido), linha[7]);
+        assertTrue(console.texto().contains("[CACHE EM CONFLITO] ep.cache.json mudou depois que esta execução o leu"),
+            console.texto());
+        assertTrue(console.texto().strip().endsWith(guardado.toString().replace('\\', '/')), console.texto());
+        assertFalse(console.texto().contains("[CACHE] ERRO"), console.texto());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: abrir e salvar sem mudar nada, sincronizador de pasta e cópia restaurada
+     * mudam só a data do arquivo. Não houve correção a proteger, e parar o episódio seria perder horas
+     * por nada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: mesmos bytes com outra data gravam normalmente, com o backup do
+     * anterior; conteúdo que mudou e voltou a ser o lido também. O par que reprova é
+     * {@link #umByteMudadoDepoisDaLeituraEConflitoEOsDoisLadosFicam}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conflito acusado pela data reprova.
+     */
+    @Test
+    void soADataDeModificacaoDiferenteNaoEConflito() throws Exception {
+        Path raiz = temp.resolve("backups");
+        Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        VersaoLida versaoLida = lida(arquivo);
+        Files.write(arquivo, OUTRO);
+        Files.write(arquivo, ANTIGO);
+        Files.setLastModifiedTime(arquivo, FileTime.fromMillis(1_000_000_000_000L));
+
+        GravacaoSeguraCache.Resultado r = porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, versaoLida);
+
+        assertTrue(r.gravou());
+        assertArrayEquals(NOVO, Files.readAllBytes(arquivo));
+        assertArrayEquals(ANTIGO, Files.readAllBytes(r.backup()));
+        assertEquals("gravado", linhasDoManifesto(raiz).getLast()[2]);
+        assertEquals(List.of(arquivo), arquivosEm(arquivo.getParent()), "nenhum arquivo de conflito");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: duas execuções que chegam ao mesmo resultado não brigam: se o disco já tem
+     * o que se queria gravar, não há o que perder.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: disco diferente do lido, mas igual ao pretendido, na abertura e
+     * também entre a comparação e a troca: não grava, não acusa conflito e não cria arquivo ao lado; a
+     * gravação seguinte da mesma execução parte desse conteúdo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conflito ou regravação reprova.
+     */
+    @Test
+    void discoQueJaTemOPretendidoNaoEConflitoNemEGravadoDeNovo() throws Exception {
+        Path raiz = temp.resolve("backups");
+        Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        VersaoLida versaoLida = lida(arquivo);
+        Files.write(arquivo, NOVO);
+        FileTime data = FileTime.fromMillis(1_000_000_000_000L);
+        Files.setLastModifiedTime(arquivo, data);
+
+        assertFalse(porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, versaoLida).gravou());
+        assertEquals(data, Files.getLastModifiedTime(arquivo), "o arquivo não foi regravado");
+        assertTrue(porta(raiz).gravar(arquivo, OUTRO, "traducao-fim", null, versaoLida).gravou(),
+            "a execução segue a partir do que encontrou");
+
+        Path noMeio = cache("obra", "ep2.cache.json", ANTIGO);
+        VersaoLida versaoLidaNoMeio = lida(noMeio);
+        AtomicInteger leituras = new AtomicInteger();
+        GravacaoSeguraCache.LeitorDoArquivo leitor = p -> {
+            if (leituras.incrementAndGet() == 2) {
+                Files.write(p, NOVO);
+            }
+            return Files.readAllBytes(p);
+        };
+        assertFalse(porta(raiz, leitor).gravar(noMeio, NOVO, "traducao-fim", null, versaoLidaNoMeio).gravou());
+        assertArrayEquals(NOVO, Files.readAllBytes(noMeio));
+        assertEquals(List.of(arquivo, noMeio), arquivosEm(arquivo.getParent()), "nenhum arquivo de conflito");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: um episódio novo, sem cache na hora da leitura, pode ter ganhado um durante
+     * a execução: outra janela traduzindo o mesmo episódio, ou o cache de outra máquina posto ali.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: ausente na leitura e presente na gravação é conflito, na abertura e
+     * entre a comparação e a troca, e o que apareceu fica. O par legítimo é
+     * {@link #primeiraGravacaoNaoTemBackupERegistraAnteriorAusente}: continuou ausente, o cache é
+     * criado.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache alheio substituído reprova.
+     */
+    @Test
+    void cacheQueNaoExistiaEApareceuNoMeioNaoESubstituido() throws Exception {
+        Path raiz = temp.resolve("backups");
+        Path arquivo = cache("obra", "ep.cache.json", null);
+        VersaoLida versaoLida = lida(arquivo);
+        Files.write(arquivo, OUTRO);
+
+        GravacaoSeguraCache.CacheEmConflito conflito = assertThrows(GravacaoSeguraCache.CacheEmConflito.class,
+            () -> porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, versaoLida));
+
+        assertArrayEquals(OUTRO, Files.readAllBytes(arquivo));
+        assertArrayEquals(NOVO, Files.readAllBytes(conflito.guardado()));
+        assertTrue(conflito.getMessage().startsWith("ep.cache.json não existia quando esta execução começou"),
+            conflito.getMessage());
+
+        // a raiz de backups é resolvida depois da comparação da abertura: o arquivo aparece nesse ponto
+        Path noMeio = cache("obra-2", "ep.cache.json", null);
+        Files.createDirectories(raiz);
+        Path copia = Files.write(raiz.resolve("copia.bak"), ANTIGO);
+        GravacaoSeguraCache porta = new GravacaoSeguraCache(() -> {
+            try {
+                if (Files.notExists(noMeio)) {
+                    Files.write(noMeio, OUTRO);
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            return raiz;
+        }, mapper, Clock.fixed(AGORA, ZoneOffset.UTC), Files::readAllBytes);
+        VersaoLida ausenteNoMeio = lida(noMeio);
+        GravacaoSeguraCache.CacheEmConflito depois = assertThrows(GravacaoSeguraCache.CacheEmConflito.class,
+            () -> porta.gravar(noMeio, NOVO, "traducao-fim", copia, ausenteNoMeio));
+        assertArrayEquals(OUTRO, Files.readAllBytes(noMeio));
+        assertArrayEquals(NOVO, Files.readAllBytes(depois.guardado()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: um cache apagado ou movido durante a execução não é recriado às escondidas:
+     * quem o moveu pode estar guardando a versão boa em outro lugar.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o arquivo continua ausente; o sinal diz que foi apagado; o que a
+     * execução ia gravar fica ao lado; o manifesto registra o disco como ausente.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo recriado reprova.
+     */
+    @Test
+    void cacheApagadoDuranteAExecucaoNaoERecriado() throws Exception {
+        Path raiz = temp.resolve("backups");
+        Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        VersaoLida versaoLida = lida(arquivo);
+        Files.delete(arquivo);
+
+        GravacaoSeguraCache.CacheEmConflito conflito = assertThrows(GravacaoSeguraCache.CacheEmConflito.class,
+            () -> porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, versaoLida));
+
+        assertFalse(Files.exists(arquivo));
+        assertNull(conflito.noDisco());
+        assertArrayEquals(NOVO, Files.readAllBytes(conflito.guardado()));
+        assertTrue(conflito.getMessage().startsWith("ep.cache.json foi apagado ou movido depois que esta execução o "
+            + "leu"), conflito.getMessage());
+        String[] linha = linhasDoManifesto(raiz).getLast();
+        assertEquals(GravacaoSeguraCache.AUSENTE, linha[6]);
+        assertEquals(GravacaoSeguraCache.AUSENTE, linha[7]);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a correção salva entre a comparação e a troca, que antes ia para backup e
+     * saía do cache, agora fica.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o cache fica com a versão que apareceu; a cópia feita antes de ela
+     * aparecer continua no manifesto, e a linha seguinte é a do conflito. O par sem versão lida é
+     * {@link #cacheQueMudaDuranteAGravacaoTemAVersaoIntermediariaPreservada}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: versão que apareceu no meio substituída reprova.
+     */
+    @Test
+    void mudancaEntreAComparacaoEATrocaEConflitoParaQuemDizOQueLeu() throws Exception {
+        Path raiz = temp.resolve("backups");
+        Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        VersaoLida versaoLida = lida(arquivo);
+        AtomicInteger leituras = new AtomicInteger();
+        GravacaoSeguraCache.LeitorDoArquivo leitor = p -> {
+            if (leituras.incrementAndGet() == 2) {
+                Files.write(p, OUTRO);
+            }
+            return Files.readAllBytes(p);
+        };
+
+        GravacaoSeguraCache.CacheEmConflito conflito = assertThrows(GravacaoSeguraCache.CacheEmConflito.class,
+            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null, versaoLida));
+
+        assertArrayEquals(OUTRO, Files.readAllBytes(arquivo), "a versão que apareceu no meio ficou valendo");
+        assertArrayEquals(NOVO, Files.readAllBytes(conflito.guardado()));
+        assertEquals(List.of(arquivo, conflito.guardado()), arquivosEm(arquivo.getParent()), "sem temporário órfão");
+        List<String[]> linhas = linhasDoManifesto(raiz);
+        assertEquals(2, linhas.size());
+        assertEquals("copia_cache_mudou_antes_da_troca", linhas.get(0)[2]);
+        assertTrue(linhas.get(1)[2].startsWith("conflito_mudou_desde_a_carga"), linhas.get(1)[2]);
+        assertEquals(sha(OUTRO), linhas.get(1)[7]);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mesma correção, salva enquanto a troca esperava um antivírus soltar o
+     * arquivo: são quase dois segundos em que dá tempo de alguém salvar.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: com o cache preso, a primeira tentativa de troca falha; a edição
+     * acontece antes de a trava sair; a conferência da tentativa seguinte a vê e a troca não acontece.
+     * O par sem versão lida é {@link #edicaoDuranteAsEsperasDaTrocaGanhaBackupAntesDeSerSubstituida}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: edição substituída reprova; trava que não impede a troca
+     * aborta o teste como não verificado.
+     */
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void edicaoDuranteAsEsperasDaTrocaEConflitoParaQuemDizOQueLeu() throws Exception {
+        exigirQueLeituraAbertaPrendaOArquivo();
+        Path raiz = temp.resolve("backups");
+        Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        VersaoLida versaoLida = lida(arquivo);
+        AtomicInteger leituras = new AtomicInteger();
+        AtomicReference<Thread> outroPrograma = new AtomicReference<>();
+        GravacaoSeguraCache.LeitorDoArquivo leitor = p -> {
+            byte[] lidos = Files.readAllBytes(p);
+            if (leituras.incrementAndGet() == 2) {
+                FileInputStream preso = new FileInputStream(p.toFile());
+                outroPrograma.set(Thread.ofPlatform().start(() -> {
+                    try {
+                        Thread.sleep(20);
+                        Files.write(p, OUTRO);
+                        Thread.sleep(200);
+                    } catch (IOException | InterruptedException e) {
+                        // o teste confere o disco no fim
+                    } finally {
+                        try {
+                            preso.close();
+                        } catch (IOException ignorada) {
+                            // fecha de qualquer forma quando o processo de teste termina
+                        }
+                    }
+                }));
+            }
+            return lidos;
+        };
+
+        GravacaoSeguraCache.CacheEmConflito conflito;
+        try {
+            conflito = assertThrows(GravacaoSeguraCache.CacheEmConflito.class,
+                () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null, versaoLida));
+        } finally {
+            Thread t = outroPrograma.get();
+            if (t != null) {
+                t.join();
+            }
+        }
+
+        assertArrayEquals(OUTRO, Files.readAllBytes(arquivo), "a edição feita durante as esperas ficou valendo");
+        assertArrayEquals(NOVO, Files.readAllBytes(conflito.guardado()));
+        assertEquals(List.of(arquivo, conflito.guardado()), arquivosEm(arquivo.getParent()), "sem temporário órfão");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mesma execução grava mais de uma vez (parada e fim, checkpoints), e duas
+     * execuções seguidas do mesmo episódio também gravam. Nada disso é conflito.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a versão lida avança para o que a execução gravou, partindo de cache
+     * ausente ou existente; uma execução nova, que lê de novo, grava; a execução velha, que leu antes
+     * da nova gravar, não.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conflito com a própria gravação, ou gravação da execução velha
+     * por cima da nova, reprova.
+     */
+    @Test
+    void gravacoesSeguidasDaMesmaExecucaoNaoSaoConflitoComElaMesma() throws Exception {
+        Path raiz = temp.resolve("backups");
+        Path arquivo = cache("obra", "ep.cache.json", null);
+        GravacaoSeguraCache porta = porta(raiz);
+        VersaoLida primeiraExecucao = lida(arquivo);
+        assertTrue(porta.gravar(arquivo, ANTIGO, "traducao-parcial", null, primeiraExecucao).gravou());
+        assertTrue(porta.gravar(arquivo, NOVO, "traducao-fim", null, primeiraExecucao).gravou());
+        assertFalse(porta.gravar(arquivo, NOVO, "traducao-fim", null, primeiraExecucao).gravou());
+
+        VersaoLida segundaExecucao = lida(arquivo);
+        assertTrue(porta.gravar(arquivo, OUTRO, "traducao-fim", null, segundaExecucao).gravou());
+        assertEquals(List.of(arquivo), arquivosEm(arquivo.getParent()), "nenhum arquivo de conflito");
+
+        assertThrows(GravacaoSeguraCache.CacheEmConflito.class,
+            () -> porta.gravar(arquivo, ANTIGO, "traducao-fim", null, primeiraExecucao));
+        assertArrayEquals(OUTRO, Files.readAllBytes(arquivo), "a execução velha não desfaz a nova");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: se nem ao lado do cache o resultado pôde ser guardado, a pessoa precisa saber
+     * que ele se perdeu, e a correção dela continua a salvo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: com os mil nomes possíveis ocupados, o cache fica intacto, os ocupantes
+     * também, a mensagem diz {@code NÃO pôde ser guardado} com o motivo e o manifesto registra
+     * {@code conflito=nenhum}; nenhum temporário sobra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache trocado, ocupante sobrescrito ou mensagem que aponta um
+     * arquivo inexistente reprova.
+     */
+    @Test
+    void conflitoQueNaoPodeSerGuardadoDizIssoENaoTocaNoCache() throws Exception {
+        Path raiz = temp.resolve("backups");
+        Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        VersaoLida versaoLida = lida(arquivo);
+        Files.write(arquivo, OUTRO);
+        for (int n = 1; n <= 1000; n++) {
+            Files.writeString(arquivo.resolveSibling("ep.cache.json.conflito_" + CARIMBO + (n == 1 ? "" : "_" + n)
+                + ".json"), "ocupante");
+        }
+
+        Console<GravacaoSeguraCache.Resultado> console = capturarConsole(
+            () -> porta(raiz).gravar(arquivo, NOVO, "traducao-fim", null, versaoLida));
+
+        GravacaoSeguraCache.CacheEmConflito conflito =
+            assertInstanceOf(GravacaoSeguraCache.CacheEmConflito.class, console.erro());
+        assertNull(conflito.guardado());
+        assertArrayEquals(OUTRO, Files.readAllBytes(arquivo), "o cache ficou com a correção");
+        assertTrue(conflito.motivoDeNaoGuardar().startsWith("Sem nome livre em "), conflito.motivoDeNaoGuardar());
+        assertTrue(conflito.getMessage().contains("NÃO pôde ser guardado: Sem nome livre em "), conflito.getMessage());
+        assertTrue(console.texto().contains("NÃO pôde ser guardado"), console.texto());
+        assertEquals("conflito_mudou_desde_a_carga conflito=nenhum", linhasDoManifesto(raiz).getLast()[2]);
+        List<Path> noFim = arquivosEm(arquivo.getParent());
+        assertEquals(1001, noFim.size(), "o cache e os mil ocupantes, sem temporário órfão");
+        for (Path p : noFim) {
+            if (!p.equals(arquivo)) {
+                assertEquals("ocupante", Files.readString(p));
+            }
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a cópia do início de uma retradução serve de backup, mas não autoriza a
+     * troca: se alguém corrigiu o cache depois da cópia, a correção fica.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: com a versão lida igual à da cópia e o disco diferente, é conflito. O
+     * par legítimo é {@link #copiaPreviaValidaComOsMesmosBytesEhOBackup}: disco igual à cópia, grava.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: correção substituída reprova.
+     */
+    @Test
+    void correcaoDepoisDaCopiaPreviaNaoESubstituida() throws Exception {
+        Path raiz = temp.resolve("backups");
+        Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        GravacaoSeguraCache porta = porta(raiz);
+        VersaoLida versaoLida = lida(arquivo);
+        Path copia = porta.preservarCopia(arquivo, ANTIGO, "retraducao");
+        Files.write(arquivo, OUTRO);
+
+        assertThrows(GravacaoSeguraCache.CacheEmConflito.class,
+            () -> porta.gravar(arquivo, NOVO, "traducao-fim", copia, versaoLida));
+
+        assertArrayEquals(OUTRO, Files.readAllBytes(arquivo));
+        assertArrayEquals(ANTIGO, Files.readAllBytes(copia), "a cópia do início continua guardada");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: depois de uma releitura estragada, a versão anterior só volta por cima do
+     * conteúdo estragado. Se nesse meio tempo o arquivo passou a ter outra coisa, devolvê-la apagaria
+     * um conserto, ou a própria gravação, que tinha saído certa.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a conferência antes da devolução vê outro conteúdo e desiste; o disco
+     * fica como está e o manifesto registra o que ele tem. O par é
+     * {@link #divergenciaComConteudoEstragadoRestauraOAnteriorComADataAnterior}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: anterior devolvido por cima de um conteúdo bom reprova.
+     */
+    @Test
+    void restauracaoDesisteQuandoOConteudoEstragadoJaNaoEstaNoDisco() throws Exception {
+        Path raiz = temp.resolve("backups");
+        Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        AtomicInteger leituras = new AtomicInteger();
+        GravacaoSeguraCache.LeitorDoArquivo leitor =
+            p -> leituras.incrementAndGet() == 3 ? ESTRAGADO.clone() : Files.readAllBytes(p);
+
+        IOException erro = assertThrows(IOException.class,
+            () -> porta(raiz, leitor).gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo)));
+
+        assertTrue(erro.getMessage().contains("divergente_restauracao_desistiu"), erro.getMessage());
+        assertArrayEquals(NOVO, Files.readAllBytes(arquivo), "o conteúdo bom ficou");
+        String[] linha = linhasDoManifesto(raiz).getLast();
+        assertTrue(linha[2].startsWith("divergente_restauracao_desistiu"), linha[2]);
+        assertEquals(sha(NOVO), linha[7]);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: episódio de nome longo também guarda o que a execução ia gravar no conflito, e
+     * o nome do arquivo de conflito nunca termina como um cache, para nenhuma tela o abrir no lugar
+     * dele.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: cache de 250 caracteres: nome abreviado dentro do limite do sistema; o
+     * nome termina em {@code .conflito_<UTC>.json}, nunca em {@code .cache.json}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conteúdo perdido ou nome que passa por cache reprova.
+     */
+    @Test
+    void nomeDoArquivoDeConflitoCabeNoLimiteENaoPassaPorCache() throws Exception {
+        String nome = "e".repeat(250 - GravacaoSeguraCache.SUFIXO_CACHE.length()) + GravacaoSeguraCache.SUFIXO_CACHE;
+        Path arquivo = cache("obra", nome, ANTIGO);
+        VersaoLida versaoLida = lida(arquivo);
+        Files.write(arquivo, OUTRO);
+
+        GravacaoSeguraCache.CacheEmConflito conflito = assertThrows(GravacaoSeguraCache.CacheEmConflito.class,
+            () -> porta(temp.resolve("backups")).gravar(arquivo, NOVO, "traducao-fim", null, versaoLida));
+
+        String nomeGuardado = conflito.guardado().getFileName().toString();
+        assertTrue(nomeGuardado.length() <= GravacaoSeguraCache.MAX_NOME_ARQUIVO, nomeGuardado);
+        assertTrue(nomeGuardado.endsWith(".conflito_" + CARIMBO + ".json"), nomeGuardado);
+        assertFalse(nomeGuardado.endsWith(GravacaoSeguraCache.SUFIXO_CACHE), nomeGuardado);
+        assertArrayEquals(NOVO, Files.readAllBytes(conflito.guardado()));
     }
 }

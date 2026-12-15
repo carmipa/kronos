@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.traducao.projeto.qualidadeTraducao.application.LoreAtivaFake;
 
@@ -47,6 +48,7 @@ class LimparCacheUseCaseTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
     private AuditoriaStub auditoria;
+    private CacheServiceTeste cacheService;
     private LimparCacheUseCase useCase;
 
     @BeforeEach
@@ -56,8 +58,9 @@ class LimparCacheUseCaseTest {
             new DetectorTraducaoIdenticaService(new LoreAtivaContextoAdapter(contexto, new ContextoCongeladoDaExecucao())), new ValidadorTraducaoService(LoreAtivaFake.vazia()),
             new PoliticaEstiloMusical(List.of("Song JP")), new DetectorEfeitoKaraokeService(), new ProtecaoLegendaAssService());
         auditoria = new AuditoriaStub();
+        cacheService = new CacheServiceTeste(mapper, temp.resolve("backups"));
         useCase = new LimparCacheUseCase(
-            new CacheServiceTeste(mapper, temp.resolve("backups")), classificador,
+            cacheService, classificador,
             new ContextoManutencaoCacheService(contexto, new ValidadorCompatibilidadeObraContexto()), auditoria, new TelemetriaStub());
     }
 
@@ -85,6 +88,9 @@ class LimparCacheUseCaseTest {
         assertEquals(1, resultado.itensCorrigidos());
         assertEquals("CONCLUIDO", resultado.status());
         assertEquals(2, auditoria.entradas.size());
+        assertEquals(List.of("INVALIDADA", "JA_VAZIA"),
+            auditoria.entradas.stream().map(EntradaAuditoriaCorrecaoCache::resultado).sorted().toList());
+        assertEquals(1, resultado.arquivosAlterados());
         assertTrue(Files.walk(temp.resolve("backups")).anyMatch(Files::isRegularFile));
     }
 
@@ -143,9 +149,76 @@ class LimparCacheUseCaseTest {
         assertEquals(semVirgula, Files.readString(quebrado), "o cache quebrado não muda");
     }
 
-    /** Cache de teste que redireciona backups para o diretório temporário. */
+    /**
+     * PROPÓSITO DE NEGÓCIO: alguém corrige uma fala no cache enquanto a limpeza está com ele aberto. A limpeza
+     * não grava por cima, mas a tela e o histórico diziam que as entradas tinham sido invalidadas.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o que não chegou ao disco não conta como corrigido, nem o arquivo como
+     * alterado, e não entra na auditoria como {@code INVALIDADA}; o que é fato sem gravação (a entrada que já
+     * estava vazia) entra; a falha do arquivo entra com o motivo; o cache relido é o de quem corrigiu. O mesmo
+     * arquivo sem ninguém mexer é {@link #limpaVersionadoPreservandoLoreEProveniencia}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: contador, auditoria ou tela que afirme a limpeza reprova.
+     */
+    @Test
+    void limpezaQueNaoChegouAoDiscoNaoContaNemEntraNaAuditoria() throws Exception {
+        Path cache = temp.resolve("cache");
+        Path arquivo = cache.resolve("anime/ep.cache.json");
+        Files.createDirectories(arquivo.getParent());
+        Files.writeString(arquivo, """
+            {"proveniencia":{"schemaVersion":1,"contextoId":"danmachi","contextoHash":"abc","modeloLlm":"gemma",
+               "idiomaOrigem":"en","idiomaDestino":"pt-br"},
+             "entradas":[
+               {"indice":1,"estilo":"Default","original":"Good Morning","traduzido":"Good Morning"},
+               {"indice":2,"estilo":"Default","original":"Help!","traduzido":""}
+             ]}
+            """);
+        String corrigido = Files.readString(arquivo).replace("\"traduzido\":\"Good Morning\"",
+            "\"traduzido\":\"Bom dia\"");
+        cacheService.depoisDeAbrir = () -> Files.writeString(arquivo, corrigido);
+
+        java.io.PrintStream original = System.out;
+        java.io.ByteArrayOutputStream tela = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(tela, true, java.nio.charset.StandardCharsets.UTF_8));
+        ResultadoManutencaoCache resultado;
+        try {
+            resultado = useCase.executar(cache, null);
+        } finally {
+            System.setOut(original);
+        }
+
+        String lido = tela.toString(java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals("Bom dia", mapper.readTree(arquivo.toFile()).path("entradas").get(0).path("traduzido").asText());
+        assertEquals(0, resultado.itensCorrigidos(), "nenhuma entrada foi limpa no disco:\n" + lido);
+        assertEquals(0, resultado.arquivosAlterados());
+        assertEquals(1, resultado.falhas());
+        assertEquals("CONCLUIDO_COM_FALHAS", resultado.status());
+        assertEquals(List.of("JA_VAZIA", "FALHA_ARQUIVO"),
+            auditoria.entradas.stream().map(EntradaAuditoriaCorrecaoCache::resultado).toList(),
+            "a auditoria não pode afirmar uma limpeza que não chegou ao disco");
+        assertTrue(lido.contains("[FALHA] ep.cache.json | [CACHE EM CONFLITO] ep.cache.json"), lido);
+        assertFalse(lido.contains("entrada(s) invalidadas"), lido);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: cache de teste que redireciona backups para o diretório temporário e deixa alguém
+     * mexer no arquivo enquanto a tela está com ele aberto.
+     * <p>INVARIANTES DO DOMÍNIO: a leitura e a gravação são as de produção; a ação roda depois da leitura.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro da ação propaga como falha daquele arquivo.
+     */
     private static final class CacheServiceTeste extends CacheManutencaoService {
+        /** O que alguém faz com o arquivo, ou nada. */
+        interface AcaoNoDisco {
+            void executar() throws java.io.IOException;
+        }
+
         private final Path backup;
+        private AcaoNoDisco depoisDeAbrir = () -> { };
+        @Override public DocumentoEditavel carregar(Path arquivo) throws java.io.IOException {
+            DocumentoEditavel documento = super.carregar(arquivo);
+            depoisDeAbrir.executar();
+            return documento;
+        }
         CacheServiceTeste(ObjectMapper mapper, Path backup) { super(mapper); this.backup = backup; }
         @Override public Sessao iniciarSessao(Path raizCache, String operacao) {
             return new Sessao(raizCache.toAbsolutePath().normalize(), backup.toAbsolutePath().normalize(), operacao);

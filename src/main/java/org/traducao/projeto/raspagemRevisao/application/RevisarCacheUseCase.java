@@ -142,11 +142,13 @@ public class RevisarCacheUseCase {
      *
      * <p>INVARIANTES DO DOMÍNIO: somente entrada classificada como válida chega
      * ao detector; uma proposta só é aplicada se passar validação e reduzir os
-     * indícios; o arquivo é salvo uma vez; a mensagem só cita cópia de segurança que existe
-     * no disco.
+     * indícios; o arquivo é salvo uma vez; a fala só conta como corrigida, e só entra na
+     * auditoria, depois de o arquivo estar gravado; a mensagem só cita cópia de segurança que
+     * existe no disco.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: registra descarte/falha no dataset,
-     * mantém o texto anterior e preserva o arquivo original.
+     * mantém o texto anterior e preserva o arquivo original; propostas aceitas que não chegaram
+     * ao disco são anunciadas como não gravadas.
      */
     private void processarArquivo(
         Path arquivo,
@@ -155,11 +157,11 @@ public class RevisarCacheUseCase {
         Contadores c
     ) {
         c.arquivosAnalisados++;
+        List<EntradaAuditoriaCorrecaoCache> aceitas = new ArrayList<>();
         try {
             CacheManutencaoService.DocumentoEditavel doc = cacheService.carregar(arquivo);
             String contextoId = contextoService.ativar(doc, contextoFallback);
             ProvenienciaCache prov = doc.proveniencia();
-            int alteradas = 0;
             List<CandidatoRevisao> candidatos = new ArrayList<>();
             for (JsonNode no : doc.entradas()) {
                 if (!(no instanceof ObjectNode entrada)) {
@@ -236,26 +238,32 @@ public class RevisarCacheUseCase {
                 }
 
                 entrada.put("traduzido", revisado);
-                alteradas++;
-                c.itensCorrigidos++;
-                out(AnsiCores.GREEN + "[CORRIGIDA " + progresso + "] Evento " + indice + AnsiCores.RESET);
+                aceitas.add(entradaDeAuditoria(arquivo, entrada, prov, contextoId, "CORRIGIDA", motivos,
+                    traduzido, revisado, null));
+                out(AnsiCores.GREEN + "[PROPOSTA ACEITA " + progresso + "] Evento " + indice
+                    + " | O cache é gravado no fim do arquivo." + AnsiCores.RESET);
                 out("  Antes: " + resumirFala(traduzido));
                 out("  Depois: " + resumirFala(revisado));
-                auditar(arquivo, entrada, prov, contextoId, "CORRIGIDA", motivos,
-                    traduzido, revisado, null);
             }
-            if (alteradas > 0) {
+            if (!aceitas.isEmpty()) {
                 Path backup = cacheService.salvarAtomico(doc, sessao);
                 c.arquivosAlterados++;
-                out(AnsiCores.GREEN + "[OK] " + arquivo.getFileName() + ": " + alteradas
+                c.itensCorrigidos += aceitas.size();
+                out(AnsiCores.GREEN + "[OK] " + arquivo.getFileName() + ": " + aceitas.size()
                     + " revisão(ões) aplicadas; " + CacheManutencaoService.descreverBackup(backup)
                     + AnsiCores.RESET);
+                aceitas.forEach(auditoria::registrar);
+                aceitas.clear();
             }
         } catch (Exception e) {
             c.falhas++;
             log.error("Falha na revisão LLM do cache {}: {}", arquivo, e.getMessage());
             out(AnsiCores.RED + "[FALHA] " + arquivo.getFileName() + " | "
                 + mensagemFalha(e) + AnsiCores.RESET);
+            if (!aceitas.isEmpty()) {
+                out(AnsiCores.YELLOW + "  " + aceitas.size() + " proposta(s) aceita(s) neste arquivo NÃO foram "
+                    + "gravadas no cache." + AnsiCores.RESET);
+            }
             auditoria.registrar(new EntradaAuditoriaCorrecaoCache(
                 Instant.now().toString(), "revisao_llm", arquivo.toAbsolutePath().toString(), -1, null,
                 contextoFallback, null, null, "FALHA_ARQUIVO", e.getMessage(), null, null, null, e.toString()));
@@ -342,11 +350,28 @@ public class RevisarCacheUseCase {
         Path arquivo, ObjectNode entrada, ProvenienciaCache prov, String contextoId,
         String resultado, String motivo, String antes, String depois, String detalhe
     ) {
-        auditoria.registrar(new EntradaAuditoriaCorrecaoCache(
+        auditoria.registrar(entradaDeAuditoria(arquivo, entrada, prov, contextoId, resultado, motivo, antes,
+            depois, detalhe));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: monta o registro de uma decisão sem publicá-lo: a fala corrigida só vira
+     * registro depois de gravada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: traz a lore, a proveniência e a tradução anterior e a posterior; nada é
+     * escrito aqui.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança para entrada válida; proveniência ausente vira nulo.
+     */
+    private EntradaAuditoriaCorrecaoCache entradaDeAuditoria(
+        Path arquivo, ObjectNode entrada, ProvenienciaCache prov, String contextoId,
+        String resultado, String motivo, String antes, String depois, String detalhe
+    ) {
+        return new EntradaAuditoriaCorrecaoCache(
             Instant.now().toString(), "revisao_llm", arquivo.toAbsolutePath().toString(),
             entrada.path("indice").asInt(-1), ClassificadorEntradaCacheService.texto(entrada, "estilo"), contextoId,
             prov != null ? prov.contextoHash() : null, prov != null ? prov.modeloLlm() : null,
-            resultado, motivo, ClassificadorEntradaCacheService.texto(entrada, "original"), antes, depois, detalhe));
+            resultado, motivo, ClassificadorEntradaCacheService.texto(entrada, "original"), antes, depois, detalhe);
     }
 
     /**

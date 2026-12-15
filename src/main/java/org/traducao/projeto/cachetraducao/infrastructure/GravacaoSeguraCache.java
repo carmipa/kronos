@@ -59,17 +59,24 @@ import java.util.function.Supplier;
  *       cópia por cache.</li>
  *   <li>A leitura que abre a gravação usa a política de tentativas de {@link ArquivoAtomicoUtil}:
  *       a trava passageira de antivírus ou indexador não derruba a gravação.</li>
+ *   <li>A troca só acontece se o disco ainda tem exatamente os bytes que a execução leu
+ *       ({@link CacheTraducaoService.VersaoLida}), ou se o arquivo continua ausente como estava.
+ *       Senão é CONFLITO: o arquivo ativo fica com a versão de quem mexeu, sem nenhuma mudança, e o
+ *       que a execução ia gravar vai para {@code <arquivo>.conflito_<UTC>.json}, ao lado dele. A
+ *       comparação é pelo conteúdo: só a data de modificação diferente não é conflito. Disco que já
+ *       tem o conteúdo pretendido também não é. Só a API antiga, que não carrega essa informação,
+ *       grava sem conferência, e então a versão encontrada é copiada antes de ser substituída.</li>
  *   <li>Imediatamente antes de CADA tentativa de troca, o arquivo ativo é relido e comparado com
  *       o conteúdo que o backup da rodada protege: se mudou (outro programa gravou, inclusive
- *       durante as esperas entre tentativas), a versão nova também é copiada antes de ser
- *       substituída. Entre essa conferência e o move resta uma janela de microssegundos, que só
- *       uma trava entre processos fecharia.</li>
+ *       durante as esperas entre tentativas), vale a regra acima. Entre essa conferência e o move
+ *       resta uma janela de microssegundos, que só uma trava entre processos fecharia: quem gravar
+ *       exatamente nela tem a versão substituída.</li>
  *   <li>Cópia já feita por quem chamou só dispensa a nova se for um arquivo comum dentro da raiz
  *       de backups, diferente do próprio cache e com EXATAMENTE os bytes atuais.</li>
- *   <li>Na manutenção, a fotografia da sessão guarda o estado anterior à operação inteira; se o
- *       cache mudar por fora entre dois checkpoints, ou se o nome da fotografia já estiver ocupado
- *       por algo que a sessão não criou e que não guarda o conteúdo atual, a versão encontrada
- *       ganha backup próprio antes de ser substituída.</li>
+ *   <li>Na manutenção, a fotografia da sessão guarda o estado anterior à operação inteira; se ela
+ *       não guardar o conteúdo que vai ser substituído (o arquivo foi aberto de novo depois de mudar
+ *       por fora, ou o nome da fotografia já estava ocupado por algo que a sessão não criou), esse
+ *       conteúdo ganha backup próprio antes da troca.</li>
  *   <li>Temporários são gravados com escrita síncrona no disco antes de ganhar o nome final.
  *       Nome derivado do cache que passaria de 255 caracteres é abreviado (início do nome,
  *       {@code ~} e oito hexadecimais do SHA-256 do nome completo).</li>
@@ -85,16 +92,19 @@ import java.util.function.Supplier;
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
- * Falha antes da troca (leitura do cache, temporário, backup, arquivo que não para de mudar, troca
- * recusada) lança {@link IOException}, não troca o arquivo ativo, registra a falha no manifesto e
- * guarda os bytes novos ao lado do cache em {@code <arquivo>.nao-gravado_<UTC>.json}, citado na
+ * Conflito lança {@link CacheEmConflito} com o caminho do {@code .conflito_}; se nem ele pôde ser
+ * gravado, o sinal diz por quê, e o arquivo ativo continua intacto do mesmo jeito. Falha antes da
+ * troca (leitura do cache, temporário, backup, arquivo que não para de mudar, troca recusada) lança
+ * {@link IOException}, não troca o arquivo ativo, registra a falha no manifesto e guarda os bytes
+ * novos ao lado do cache em {@code <arquivo>.nao-gravado_<UTC>.json}, citado na
  * mensagem — o trabalho feito não se perde. A mensagem e o manifesto dizem o que a releitura
  * encontrou no disco (como estava, já com o conteúdo novo, alterado por outro programa ou
  * ilegível). Uma morte do processo deixa o arquivo antigo ou o novo, nunca um parcial. Na
  * releitura: leitura que continua falhando lança sem restaurar ({@code conferencia_inconclusiva});
  * conteúdo que é JSON válido mas de outra gravação lança sem restaurar, para não desfazer o
  * trabalho alheio; conteúdo inválido devolve o anterior ao caminho ativo, com a data de modificação
- * anterior, e lança. As cópias de diagnóstico ficam em {@code divergencias/}. Falha ao escrever no
+ * anterior, e lança; a devolução também confere o disco antes e desiste se ele mudou de novo. As
+ * cópias de diagnóstico ficam em {@code divergencias/}. Falha ao escrever no
  * manifesto e no pendente NÃO desfaz uma gravação conferida: vira log ERROR e aviso no console, e
  * o backup segue como evidência.
  */
@@ -114,6 +124,8 @@ final class GravacaoSeguraCache {
     static final String PASTA_DIVERGENCIAS = "divergencias";
     static final String PREFIXO_ANTES = "antes-de-";
     static final String MARCA_NAO_GRAVADO = ".nao-gravado_";
+    /** O que uma execução ia gravar quando o cache mudou no meio dela. */
+    static final String MARCA_CONFLITO = ".conflito_";
     /** Valor das colunas de autoria, que só a marcação de origem por entrada vai preencher. */
     static final String NAO_MEDIDO = "nao_medido";
     static final String AUSENTE = "ausente";
@@ -138,8 +150,8 @@ final class GravacaoSeguraCache {
      */
     static final int MAX_PREFIXO_TEMPORARIO = MAX_NOME_ARQUIVO - 20 - ".tmp".length();
     /**
-     * Parte do nome do cache no {@code .nao-gravado}: sobra para a marca, o carimbo UTC, o sufixo
-     * de colisão ({@code _1000}) e {@code .json}.
+     * Parte do nome do cache no {@code .nao-gravado} e no {@code .conflito}, de marca mais curta:
+     * sobra para a marca, o carimbo UTC, o sufixo de colisão ({@code _1000}) e {@code .json}.
      */
     static final int MAX_NOME_NO_NAO_GRAVADO = MAX_NOME_ARQUIVO - MARCA_NAO_GRAVADO.length()
         - "yyyyMMddTHHmmssSSSZ".length() - "_1000".length() - ".json".length();
@@ -172,6 +184,10 @@ final class GravacaoSeguraCache {
             conteúdo novo que NÃO pôde ser gravado. Guarda o trabalho feito para não se perder. Nome
             que passaria de 255 caracteres é abreviado: início do nome, "~" e oito caracteres de
             controle.
+        - Ao lado do próprio cache: <arquivo>.cache.json.conflito_<UTC>.json
+            o que uma execução ia gravar quando o cache mudou no meio dela (uma correção à mão, outra
+            execução). O cache ficou com a versão de quem mexeu. Nenhuma tela lê este arquivo: veja
+            "Quando o KRONOS avisa [CACHE EM CONFLITO]", abaixo.
         - Ao lado do próprio cache: arquivos *.tmp
             conteúdo novo de uma gravação que não chegou a ser trocada (o programa caiu ou foi
             fechado no meio). Trate como um .nao-gravado (confira antes que ele abre como JSON) ou
@@ -208,6 +224,31 @@ final class GravacaoSeguraCache {
         Se o aviso falar em versão mais nova do KRONOS, o arquivo está inteiro: atualize o programa e
         não mexa nele. [CACHE NÃO LIDO] é outra coisa: um programa está com o arquivo aberto.
 
+        Quando o KRONOS avisa [CACHE EM CONFLITO]
+        O cache mudou depois que a execução o leu, e o KRONOS não gravou por cima. O cache está com a
+        versão de quem mexeu; o que a execução ia gravar está no .conflito_, ao lado dele. Siga os
+        passos do aviso, que diz qual é o caso: eles mudam porque nem sempre basta rodar de novo.
+        Antes de tudo, se foi você que mexeu, termine, salve e feche o editor. Um editor que fica
+        aberto com a versão antiga desfaz o que o KRONOS gravar depois, se você salvar nele mais tarde.
+        A) O aviso manda rodar de novo com o cache de agora.
+           Rode aquele arquivo sem pedir para refazer o cache: a execução parte do cache como está.
+           Para aproveitar uma fala do .conflito_, copie só a fala para o cache. NÃO ponha o .conflito_
+           no lugar do cache: isso apaga o que mudou nele.
+        B) O aviso manda usar o arquivo de conflito.
+           Você tinha pedido para refazer a tradução, ou o cache de agora é de outra lore ou de outro
+           modelo, ou não abre. Só rodar de novo publicaria a tradução antiga ou deixaria a correção
+           de fora. Nesta ordem:
+           1. Copie a fala corrigida no cache para a mesma fala do .conflito_ e salve. Se a fala não
+              estiver nele, copie a entrada inteira, das chaves { às chaves }.
+           2. Mova o cache para outra pasta, sem apagar.
+           3. Renomeie o .conflito_ para o nome do cache.
+           4. Rode de novo, sem pedir para refazer o cache.
+        C) O aviso diz que o cache foi APAGADO ou movido.
+           Se foi sem querer e não há outro no lugar, renomeie o .conflito_ para o nome do cache e
+           rode de novo, sem pedir para refazer o cache.
+        Só apague o .conflito_, ou o cache que você moveu, depois de conferir que a legenda está com a
+        tradução que você quer.
+
         Como restaurar uma versão à mão
         Use o PowerShell e SEMPRE -LiteralPath: colchetes no caminho (comuns em nome de episódio)
         fazem Get-FileHash e Copy-Item falharem sem avisar. Caminho com mais de 260 caracteres
@@ -229,7 +270,9 @@ final class GravacaoSeguraCache {
         correspondente no manifesto (a da falha ou da divergência). Se for outro, o cache mudou
         depois daquela gravação, e copiar por cima perde essa mudança. Se a linha diz
         nao_verificado (o cache não pôde ser lido naquela hora), não há como confirmar: não
-        restaure sem comparar o conteúdo à mão.
+        restaure sem comparar o conteúdo à mão. Um .conflito_ NÃO segue esta regra: ele nunca vai por
+        cima de um cache que existe, porque o cache é a versão de quem corrigiu. Quando o aviso manda
+        usá-lo, o cache sai do lugar antes, movido para outra pasta.
         """;
 
     /**
@@ -313,7 +356,7 @@ final class GravacaoSeguraCache {
      * apagado.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica — é o próprio sinal; nunca sai da porta
-     * (a gravação a trata como alteração externa).
+     * (a gravação o trata como conflito; sem conferência, como alteração a preservar).
      */
     private static final class CacheMudouAntesDaTroca extends IOException {
         private static final long serialVersionUID = 1L;
@@ -340,6 +383,113 @@ final class GravacaoSeguraCache {
          */
         byte[] encontrado() {
             return encontrado;
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: avisa que o cache não é mais o que a execução leu, e que por isso nada
+     * foi gravado por cima. Leva o que a tela precisa dizer: o que houve com o arquivo, o que há nele
+     * agora e onde ficou o que a execução ia gravar.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: quando sobe, o arquivo ativo não foi tocado; {@code guardado} nulo
+     * só quando nem ao lado do cache o resultado pôde ser guardado, e então
+     * {@code motivoDeNaoGuardar} diz por quê. Não sai da fatia: cada serviço o converte na mensagem
+     * da sua tela.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica — é o próprio sinal; as tentativas de guardar
+     * que falharam seguem suprimidas nele.
+     */
+    static final class CacheEmConflito extends IOException {
+        private static final long serialVersionUID = 1L;
+        private final transient Path arquivo;
+        private final transient Path guardado;
+        private final String oQueHouve;
+        private final String motivoDeNaoGuardar;
+        private final transient byte[] noDisco;
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: monta o sinal com a frase que descreve a mudança.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: três casos, pelo que a execução leu e pelo que o disco tem:
+         * arquivo que mudou, que foi apagado e que não existia. O caminho fica no fim da mensagem.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+         */
+        private CacheEmConflito(Path arquivo, boolean existiaNaLeitura, byte[] noDisco, Path guardado,
+                String motivoDeNaoGuardar) {
+            super(nomeOu(arquivo) + " " + descrever(existiaNaLeitura, noDisco != null) + ". O KRONOS não gravou por "
+                + "cima; o resultado desta gravação " + (guardado == null
+                    ? "NÃO pôde ser guardado: " + motivoDeNaoGuardar
+                    : "foi guardado em: " + paraTela(guardado)));
+            this.arquivo = arquivo;
+            this.guardado = guardado;
+            this.oQueHouve = descrever(existiaNaLeitura, noDisco != null);
+            this.motivoDeNaoGuardar = motivoDeNaoGuardar;
+            this.noDisco = noDisco;
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: o que aconteceu com o arquivo, para continuar o nome dele na frase.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: não afirma quem mexeu, porque isso não é medido.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+         */
+        private static String descrever(boolean existiaNaLeitura, boolean existeAgora) {
+            if (!existeAgora) {
+                return "foi apagado ou movido depois que esta execução o leu";
+            }
+            return existiaNaLeitura
+                ? "mudou depois que esta execução o leu: foi corrigido à mão, ou outra execução gravou nele"
+                : "não existia quando esta execução começou e agora existe: outra execução o gravou, ou alguém "
+                    + "o pôs ali";
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: o cache que não foi trocado.
+         * <p>INVARIANTES DO DOMÍNIO: caminho absoluto.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+         */
+        Path arquivo() {
+            return arquivo;
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: onde ficou o que a execução ia gravar.
+         * <p>INVARIANTES DO DOMÍNIO: nulo quando não pôde ser guardado.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+         */
+        Path guardado() {
+            return guardado;
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: o que houve com o arquivo, em palavras de quem usa.
+         * <p>INVARIANTES DO DOMÍNIO: continua a frase começada pelo nome do arquivo, sem ponto final.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+         */
+        String oQueHouve() {
+            return oQueHouve;
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: por que o resultado não pôde ser guardado.
+         * <p>INVARIANTES DO DOMÍNIO: nulo quando foi guardado.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+         */
+        String motivoDeNaoGuardar() {
+            return motivoDeNaoGuardar;
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: o conteúdo que provocou o conflito, para a tela dizer se rodar de novo
+         * o aproveitaria.
+         * <p>INVARIANTES DO DOMÍNIO: os bytes da conferência, sem reler o disco; nulo quando o arquivo
+         * foi apagado ou movido, caso em que o resultado guardado pode tomar o lugar sem apagar nada.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+         */
+        byte[] noDisco() {
+            return noDisco;
         }
     }
 
@@ -387,20 +537,24 @@ final class GravacaoSeguraCache {
      * PROPÓSITO DE NEGÓCIO: grava o cache de um episódio deixando a versão anterior restaurável —
      * o caminho do fim e da parada no meio da Tradução Local e do karaokê.
      *
-     * <p>INVARIANTES DO DOMÍNIO: conteúdo idêntico não grava; conteúdo diferente copia o anterior
-     * antes da troca, salvo quando {@code copiaJaFeita} é uma cópia válida com exatamente os bytes
-     * atuais; a troca é atômica, conferida por releitura e registrada no manifesto.
+     * <p>INVARIANTES DO DOMÍNIO: conteúdo idêntico não grava; disco que não é mais a versão lida
+     * não é trocado; conteúdo diferente copia o anterior antes da troca, salvo quando
+     * {@code copiaJaFeita} é uma cópia válida com exatamente os bytes atuais; a troca é atômica,
+     * conferida por releitura e registrada no manifesto, e {@code versaoLida} passa a ser a que esta
+     * gravação deixou no disco.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException}; ver a classe para o estado
-     * que fica em cada etapa.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache que mudou lança {@link CacheEmConflito}; o resto lança
+     * {@link IOException}; ver a classe para o estado que fica em cada etapa.
      *
      * @param destino caminho ativo do cache
      * @param novos bytes a gravar
      * @param motivo operação que grava (vai no nome do backup e no manifesto)
      * @param copiaJaFeita cópia do estado atual feita por quem chama, ou {@code null}
+     * @param versaoLida a versão do cache que alimentou a execução
      */
-    Resultado gravar(Path destino, byte[] novos, String motivo, Path copiaJaFeita) throws IOException {
-        return gravarInterno(destino, novos, motivo, copiaJaFeita, false);
+    Resultado gravar(Path destino, byte[] novos, String motivo, Path copiaJaFeita,
+            CacheTraducaoService.VersaoLida versaoLida) throws IOException {
+        return gravarInterno(destino, novos, motivo, copiaJaFeita, false, versaoLida);
     }
 
     /**
@@ -412,47 +566,29 @@ final class GravacaoSeguraCache {
      * que muda o conteúdo, a fotografia é escrita em {@code backupDaSessao} a partir dos MESMOS
      * bytes lidos para a comparação (criação exclusiva, conferida); se ela já existe, não é
      * tocada. Checkpoint seguinte que encontra no disco o que a própria sessão gravou não cria
-     * outra cópia; encontrando outra coisa (alteração por fora), guarda essa versão num backup
-     * próprio antes de substituí-la e avisa no console. A manutenção corrige arquivo existente —
-     * arquivo ausente não é recriado.
+     * outra cópia e não é conflito, porque {@code versaoLida} avança a cada gravação; encontrando
+     * outra coisa, é conflito e nada é trocado. A manutenção corrige arquivo existente — arquivo
+     * ausente não é recriado.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} — cache ausente, fotografia
-     * igual ao próprio cache, fotografia ou backup que não puderam ser escritos (o arquivo ativo
-     * fica intacto) ou falha na troca e na conferência.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache que mudou ou sumiu depois de lido lança
+     * {@link CacheEmConflito}; o resto lança {@link IOException} — fotografia igual ao próprio cache,
+     * fotografia ou backup que não puderam ser escritos (o arquivo ativo fica intacto) ou falha na
+     * troca e na conferência.
      */
-    Resultado gravarComBackupDaSessao(Path destino, byte[] novos, String motivo, Path backupDaSessao)
-            throws IOException {
+    Resultado gravarComBackupDaSessao(Path destino, byte[] novos, String motivo, Path backupDaSessao,
+            CacheTraducaoService.VersaoLida versaoLida) throws IOException {
         Objects.requireNonNull(backupDaSessao, "backupDaSessao");
-        return gravarInterno(destino, novos, motivo, backupDaSessao, true);
+        return gravarInterno(destino, novos, motivo, backupDaSessao, true, versaoLida);
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: guarda uma cópia do cache SEM gravar nada nele — o início de uma
-     * retradução liberada, que ignora a geração anterior em memória e precisa dela restaurável
-     * caso a nova saia pior.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: o arquivo ativo nunca é removido nem alterado; a cópia segue o
-     * mesmo layout, criação exclusiva e conferência dos backups, e vira linha {@code copia} no
-     * manifesto.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} sem tocar no arquivo ativo;
-     * cache inexistente devolve {@code null} (não há o que preservar).
-     *
-     * @return a cópia criada, ou {@code null} quando o cache não existe
-     */
-    Path preservarCopia(Path destino, String motivoBruto) throws IOException {
-        Objects.requireNonNull(destino, "destino");
-        byte[] atuais = lerSeExistir(destino.toAbsolutePath().normalize());
-        return atuais == null ? null : preservarCopia(destino, atuais, motivoBruto);
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: guarda a geração anterior de um cache cuja lore ou cujo modelo mudou, a
-     * partir dos bytes que a carga acabou de analisar.
+     * PROPÓSITO DE NEGÓCIO: guarda uma cópia do cache SEM gravar nada nele — a geração anterior de
+     * um cache cuja lore ou cujo modelo mudou, e a que uma retradução liberada vai ignorar —, a
+     * partir dos bytes que quem chama acabou de ler.
      *
      * <p>INVARIANTES DO DOMÍNIO: a cópia tem exatamente {@code conteudo}, sem reler o arquivo: o que
-     * se guarda é o que foi julgado; o arquivo ativo nunca é tocado; mesmo lugar, nome em UTC,
-     * conferência e linha {@code copia} no manifesto da variante que lê o disco.
+     * se guarda é o que foi lido; o arquivo ativo nunca é removido nem alterado; mesmo lugar, nome em
+     * UTC, criação exclusiva e conferência dos backups, e linha {@code copia} no manifesto.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} sem tocar no arquivo ativo.
      *
@@ -500,7 +636,7 @@ final class GravacaoSeguraCache {
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem motivo conhecido, devolve o nome do erro.
      */
-    private static String motivoDoSistema(IOException e) {
+    private static String motivoDoSistema(Throwable e) {
         String motivo = e instanceof FileSystemException f ? f.getReason() : e.getMessage();
         if (motivo != null && !motivo.isBlank()) {
             return motivo.strip();
@@ -574,15 +710,19 @@ final class GravacaoSeguraCache {
      *
      * <p>INVARIANTES DO DOMÍNIO: a leitura que abre a gravação usa a política de tentativas de
      * {@link ArquivoAtomicoUtil} (trava passageira não derruba a gravação); os bytes anteriores
-     * servem para a comparação, para o backup e para a restauração; imediatamente antes de cada
-     * tentativa de troca o disco é relido e comparado com o conteúdo protegido pelo backup da
-     * rodada; se mudou, a mudança entra no manifesto ({@code copia_cache_mudou_antes_da_troca}) e
-     * a rodada se repete com a versão nova (no máximo {@value #MAX_RODADAS_ANTES_DA_TROCA}
-     * rodadas); um único instante carimba backup e manifesto. Etapas, na ordem:
-     * {@code na_leitura}, {@code na_preparacao}, {@code no_backup}, {@code na_troca} (conferência e
-     * move) e {@code cache_mudando_durante_a_gravacao}.
+     * servem para a comparação, para o backup e para a restauração. Ordem da decisão, na abertura e
+     * a cada tentativa de troca: disco já com o conteúdo pretendido não grava; disco que não é mais a
+     * {@code versaoLida} é conflito ({@link #emConflito}), sem troca; o resto segue. Imediatamente
+     * antes de cada tentativa de troca o disco é relido e comparado com o conteúdo protegido pelo
+     * backup da rodada; se mudou, a cópia já feita entra no manifesto
+     * ({@code copia_cache_mudou_antes_da_troca}) e, só na gravação sem conferência, a rodada se
+     * repete com a versão nova (no máximo {@value #MAX_RODADAS_ANTES_DA_TROCA} rodadas). Um único
+     * instante carimba backup e manifesto. {@code versaoLida} só avança depois de o disco ter sido
+     * conferido. Etapas, na ordem: {@code na_leitura}, {@code na_preparacao}, {@code no_backup},
+     * {@code na_troca} (conferência e move) e {@code cache_mudando_durante_a_gravacao}.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: falha até a troca, inclusive na leitura inicial esgotada,
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o conflito sobe como {@link CacheEmConflito} e não passa
+     * pelo tratamento de falha abaixo; falha até a troca, inclusive na leitura inicial esgotada,
      * registra {@code falha_<etapa>} no manifesto — com o lado "antes" {@value #NAO_VERIFICADO}
      * quando a leitura inicial não se completou e o lado "depois" medido por uma releitura —,
      * guarda os bytes novos em {@code .nao-gravado_<UTC>.json} e lança {@link IOException} citando
@@ -590,9 +730,10 @@ final class GravacaoSeguraCache {
      * {@link #conferir}.
      */
     private Resultado gravarInterno(Path destino, byte[] novos, String motivoBruto, Path copia,
-            boolean modoSessao) throws IOException {
+            boolean modoSessao, CacheTraducaoService.VersaoLida versaoLida) throws IOException {
         Objects.requireNonNull(destino, "destino");
         Objects.requireNonNull(novos, "novos");
+        Objects.requireNonNull(versaoLida, "versaoLida");
         Path arquivo = destino.toAbsolutePath().normalize();
         String motivo = motivoSeguro(motivoBruto);
         Instant agora = relogio.instant();
@@ -611,8 +752,12 @@ final class GravacaoSeguraCache {
             if (antigos != null && Arrays.equals(antigos, novos)) {
                 log.info("Cache {} sem mudança de conteúdo ({}): nada gravado, nenhuma cópia criada.",
                     arquivo, motivo);
+                versaoLida.avancarPara(antigos);
                 String sha = sha256(antigos);
                 return new Resultado(false, null, sha, sha);
+            }
+            if (!versaoLida.continuaNoDisco(antigos)) {
+                throw emConflito(arquivo, novos, antigos, versaoLida, temporario, agora, motivo);
             }
             if (antigos == null && modoSessao) {
                 throw new IOException("O cache " + arquivo + " não existe mais: a manutenção corrige um "
@@ -655,6 +800,15 @@ final class GravacaoSeguraCache {
                     registrar(agora, motivo, "copia_cache_mudou_antes_da_troca", arquivo, backup,
                         lado(antigos), lado(atual));
                 }
+                if (atual != null && Arrays.equals(atual, novos)) {
+                    log.info("O cache {} passou a ter exatamente o conteúdo pretendido: nada gravado.", arquivo);
+                    versaoLida.avancarPara(atual);
+                    String sha = sha256(atual);
+                    return new Resultado(false, null, sha, sha);
+                }
+                if (!versaoLida.continuaNoDisco(atual)) {
+                    throw emConflito(arquivo, novos, atual, versaoLida, temporario, agora, motivo);
+                }
                 if (rodada >= MAX_RODADAS_ANTES_DA_TROCA) {
                     etapa = "cache_mudando_durante_a_gravacao";
                     throw new IOException("o cache mudou " + rodada + " vezes enquanto era gravado");
@@ -663,16 +817,15 @@ final class GravacaoSeguraCache {
                     + "nova também será preservada antes de ser substituída.", arquivo);
                 antigos = atual;
                 dataAnterior = antigos == null ? null : dataDe(arquivo);
-                if (antigos != null && Arrays.equals(antigos, novos)) {
-                    log.info("O cache {} passou a ter exatamente o conteúdo pretendido: nada gravado.", arquivo);
-                    String sha = sha256(antigos);
-                    return new Resultado(false, null, sha, sha);
-                }
                 if (antigos == null && modoSessao) {
                     throw new IOException("O cache " + arquivo + " foi apagado durante a correção: a "
                         + "manutenção não o recria.");
                 }
             }
+        } catch (CacheEmConflito conflito) {
+            // já guardado, registrado e avisado: não é falha de gravação e não pode virar uma
+            falha = conflito;
+            throw conflito;
         } catch (IOException | RuntimeException e) {
             Medicao medida = medirDisco(arquivo);
             Path naoGravado = guardarNaoGravado(arquivo, novos, temporario, agora, e);
@@ -692,11 +845,45 @@ final class GravacaoSeguraCache {
             apagarTemporario(temporario, falha);
         }
         conferir(arquivo, novos, antigos, motivo, backup, agora, dataAnterior);
+        versaoLida.avancarPara(novos);
         if (modoSessao) {
             ultimoGravadoNaSessao.put(fotografia, sha256(novos));
         }
         registrar(agora, motivo, resultadoGravado, arquivo, backup, lado(antigos), lado(novos));
         return new Resultado(true, backup, antigos == null ? AUSENTE : sha256(antigos), sha256(novos));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: trata o cache que mudou depois de lido sem perder nenhum dos dois lados:
+     * a correção de quem mexeu fica onde está, e as horas de modelo desta execução vão para um
+     * arquivo ao lado.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: não toca no arquivo ativo e não faz backup dele, porque ele não vai
+     * ser substituído; a linha do manifesto sai com a coluna de backup vazia e os dois lados iguais
+     * ao que está no disco. O aviso vai ao console aqui porque há caminho (a queda do servidor no
+     * karaokê) em que a exceção segue só suprimida em outra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança — devolve o sinal para quem chama lançar; com o
+     * resultado impossível de guardar, o sinal leva o motivo e as tentativas suprimidas.
+     *
+     * @param encontrado o que está no disco agora; nulo quando o arquivo não existe
+     * @param temporario o resultado já escrito em disco, ou {@code null} quando ainda não foi
+     */
+    private CacheEmConflito emConflito(Path arquivo, byte[] novos, byte[] encontrado,
+            CacheTraducaoService.VersaoLida versaoLida, Path temporario, Instant agora, String motivo) {
+        IOException recusas = new IOException("o resultado não pôde ser guardado ao lado do cache");
+        Path guardado = guardarAoLado(arquivo, novos, temporario, agora, recusas, MARCA_CONFLITO);
+        Throwable[] causas = recusas.getSuppressed();
+        CacheEmConflito conflito = new CacheEmConflito(arquivo, versaoLida.existia(), encontrado, guardado,
+            guardado == null ? motivoDoSistema(causas[causas.length - 1]) : null);
+        for (Throwable causa : causas) {
+            conflito.addSuppressed(causa);
+        }
+        registrar(agora, motivo, "conflito_mudou_desde_a_carga conflito=" + (guardado == null ? "nenhum" : guardado),
+            arquivo, null, lado(encontrado), lado(encontrado));
+        log.warn("Cache em conflito ({}), nada foi trocado: {}", arquivo, conflito.getMessage());
+        System.out.println("[CACHE EM CONFLITO] " + conflito.getMessage());
+        return conflito;
     }
 
     /**
@@ -1010,16 +1197,19 @@ final class GravacaoSeguraCache {
      * PROPÓSITO DE NEGÓCIO: troca o conteúdo do caminho ativo de uma vez — usada para devolver a
      * versão anterior depois de uma divergência.
      *
-     * <p>INVARIANTES DO DOMÍNIO: temporário síncrono na mesma pasta e {@link ArquivoAtomicoUtil}.
+     * <p>INVARIANTES DO DOMÍNIO: temporário síncrono na mesma pasta e {@link ArquivoAtomicoUtil}; só
+     * troca enquanto o disco tiver {@code encontrados}, o conteúdo estragado que a divergência
+     * mediu: alguém pode ter consertado o arquivo nesse meio tempo.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException}; o arquivo fica antigo ou novo,
-     * e o temporário é removido.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: disco que mudou lança {@link CacheMudouAntesDaTroca} sem
+     * trocar; o resto lança {@link IOException}; o arquivo fica antigo ou novo, e o temporário é
+     * removido.
      */
-    private static void substituirConteudo(Path arquivo, byte[] bytes) throws IOException {
+    private void substituirConteudo(Path arquivo, byte[] bytes, byte[] encontrados) throws IOException {
         Path temporario = gravarTemporario(arquivo.getParent(), nomeOu(arquivo), bytes);
         IOException falha = null;
         try {
-            ArquivoAtomicoUtil.substituirAtomico(temporario, arquivo);
+            ArquivoAtomicoUtil.substituirAtomico(temporario, arquivo, () -> exigirDiscoIgual(arquivo, encontrados));
         } catch (IOException e) {
             falha = e;
             throw e;
@@ -1032,7 +1222,21 @@ final class GravacaoSeguraCache {
      * PROPÓSITO DE NEGÓCIO: quando a gravação falha antes da troca, guarda os bytes novos ao lado
      * do cache para o trabalho feito (horas de GPU) não se perder.
      *
-     * <p>INVARIANTES DO DOMÍNIO: nome {@code <arquivo>.nao-gravado_<UTC>.json}, que nenhum varredor
+     * <p>INVARIANTES DO DOMÍNIO: nome {@code <arquivo>.nao-gravado_<UTC>.json}; o resto é o de
+     * {@link #guardarAoLado}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; ver {@link #guardarAoLado}.
+     */
+    static Path guardarNaoGravado(Path arquivo, byte[] novos, Path temporario, Instant agora,
+            Exception causa) {
+        return guardarAoLado(arquivo, novos, temporario, agora, causa, MARCA_NAO_GRAVADO);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda ao lado do cache o que a execução ia gravar e não foi gravado nele:
+     * porque a gravação falhou, ou porque o cache mudou no meio.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: nome {@code <arquivo><marca><UTC>.json}, que nenhum varredor
      * de {@code *.cache.json} confunde com cache, com o nome do cache abreviado quando o total
      * passaria de {@value #MAX_NOME_ARQUIVO} caracteres; criação exclusiva. Primeiro tenta publicar
      * o temporário já escrito (não exige espaço novo); se isso falhar (temporário preso por outro
@@ -1041,11 +1245,13 @@ final class GravacaoSeguraCache {
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança — cada tentativa que falha vira exceção
      * suprimida da causa principal; só devolve {@code null}, com log ERROR, quando a última
      * tentativa também falha. O temporário recebido nunca é apagado aqui (é de quem chamou).
+     *
+     * @param marca {@value #MARCA_NAO_GRAVADO} ou {@value #MARCA_CONFLITO}
      */
-    static Path guardarNaoGravado(Path arquivo, byte[] novos, Path temporario, Instant agora,
-            Exception causa) {
+    private static Path guardarAoLado(Path arquivo, byte[] novos, Path temporario, Instant agora,
+            Exception causa, String marca) {
         Path pasta = arquivo.getParent();
-        String base = abreviar(nomeOu(arquivo), MAX_NOME_NO_NAO_GRAVADO) + MARCA_NAO_GRAVADO + CARIMBO.format(agora);
+        String base = abreviar(nomeOu(arquivo), MAX_NOME_NO_NAO_GRAVADO) + marca + CARIMBO.format(agora);
         if (temporario != null && Files.isRegularFile(temporario)) {
             try {
                 return publicarExclusivo(temporario, pasta, base, ".json", pasta);
@@ -1232,7 +1438,8 @@ final class GravacaoSeguraCache {
      * novo). Diferente: o encontrado e o pretendido vão para {@code divergencias/}; se o disco
      * ainda tem o anterior, a troca não teve efeito; se tem JSON válido de outra origem, outro
      * programa gravou e nada é desfeito; se tem conteúdo inválido, o anterior volta ao caminho
-     * ativo com a data de modificação anterior. Sem anterior, nada é apagado.
+     * ativo com a data de modificação anterior, salvo se o disco mudar de novo antes disso. Sem
+     * anterior, nada é apagado.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} com o desfecho e os caminhos
      * preservados, depois de registrar no manifesto e avisar no console.
@@ -1288,11 +1495,14 @@ final class GravacaoSeguraCache {
         } else if (antigos == null) {
             desfecho = "divergente_sem_anterior";
         } else {
-            desfecho = restaurar(arquivo, antigos, dataAnterior);
+            desfecho = restaurar(arquivo, antigos, dataAnterior, encontrados);
             if ("divergente_restaurado".equals(desfecho)) {
                 depois = lado(antigos);
             } else if ("divergente_restauracao_nao_conferida".equals(desfecho)) {
                 depois = Lado.NAO_LIDO;
+            } else if ("divergente_restauracao_desistiu".equals(desfecho)) {
+                Medicao noDisco = medirDisco(arquivo);
+                depois = noDisco.lida() ? lado(noDisco.bytes()) : Lado.NAO_LIDO;
             }
         }
         String mensagem = "A releitura do cache " + arquivo + " não bate com o que foi gravado ("
@@ -1310,15 +1520,19 @@ final class GravacaoSeguraCache {
      * conteúdo estragado, com a data de modificação que ela tinha — a ponte que compara datas de
      * cache e legenda volta a ver o estado de antes.
      *
-     * <p>INVARIANTES DO DOMÍNIO: troca atômica; o resultado é relido e comparado.
+     * <p>INVARIANTES DO DOMÍNIO: troca atômica, e só por cima do conteúdo estragado que foi medido
+     * ({@code encontrados}); o resultado é relido e comparado.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; devolve {@code divergente_restauracao_falhou}
-     * (a troca falhou) ou {@code divergente_restauracao_nao_conferida} (a releitura falhou ou não
-     * bate).
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; devolve {@code divergente_restauracao_desistiu}
+     * (o disco mudou de novo e ficou como está), {@code divergente_restauracao_falhou} (a troca
+     * falhou) ou {@code divergente_restauracao_nao_conferida} (a releitura falhou ou não bate).
      */
-    private String restaurar(Path arquivo, byte[] antigos, FileTime dataAnterior) {
+    private String restaurar(Path arquivo, byte[] antigos, FileTime dataAnterior, byte[] encontrados) {
         try {
-            substituirConteudo(arquivo, antigos);
+            substituirConteudo(arquivo, antigos, encontrados);
+        } catch (CacheMudouAntesDaTroca mudou) {
+            log.warn("O cache {} mudou de novo antes de a versão anterior ser devolvida; ficou como está.", arquivo);
+            return "divergente_restauracao_desistiu";
         } catch (IOException | RuntimeException e) {
             log.error("A versão anterior do cache {} não pôde ser devolvida: {}", arquivo, e.getMessage());
             return "divergente_restauracao_falhou";

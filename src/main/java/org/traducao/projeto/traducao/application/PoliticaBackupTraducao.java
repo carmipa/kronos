@@ -34,6 +34,8 @@ import java.util.List;
  *   <li>O cache passa sempre pela porta de gravação do serviço de cache: toda gravação que
  *       muda o conteúdo deixa antes a versão anterior em backup, com ou sem retradução, e a
  *       cópia do início da retradução é feita pela mesma porta.</li>
+ *   <li>Cache que mudou depois que o episódio o leu não é substituído: quem grava diz de que
+ *       versão partiu.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
@@ -76,8 +78,9 @@ public class PoliticaBackupTraducao {
      * memória, para o episódio sobreviver a uma interrupção no meio da retradução. Caches de
      * outras obras nunca são tocados.
      *
-     * <p>Devolve o caminho da cópia para a gravação do fim do episódio aproveitá-la como backup —
-     * com os mesmos bytes, não se faz uma segunda cópia da mesma geração.
+     * <p>Devolve a carga desta execução: nenhuma entrada a reaproveitar, a cópia, para a gravação
+     * do fim aproveitá-la como backup sem copiar a mesma geração de novo, e a versão copiada, para
+     * uma correção feita durante a retradução não ser substituída.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: falha ao copiar vira {@link ArquivoLegendaException}
      * e aborta o processamento, sem fingir que a geração anterior foi preservada.
@@ -86,16 +89,20 @@ public class PoliticaBackupTraducao {
      * caminho ativo vazio durante toda a tradução seguinte. Uma interrupção nessa janela perdia
      * o episódio inteiro — foi o caso do S00E02 do 08th MS Team.
      *
-     * @return a cópia criada, ou {@code null} quando o cache não existe
+     * @param reusoEntreModelos se a execução sem retradução aproveitaria o cache de outro modelo
+     * @return a carga sem entradas; {@code copiaDaGeracao} é {@code null} quando o cache não existe
      */
-    public Path arquivarCacheAntesDaRetraducao(Path arquivoCache) {
-        Path backupCache = cacheService.preservarAntesDaRetraducao(arquivoCache);
+    public CacheTraducaoService.ResultadoCarga arquivarCacheAntesDaRetraducao(Path arquivoCache,
+            boolean reusoEntreModelos) {
+        CacheTraducaoService.ResultadoCarga carga =
+            cacheService.preservarAntesDaRetraducao(arquivoCache, reusoEntreModelos);
+        Path backupCache = carga.copiaDaGeracao();
         if (backupCache != null) {
             log.warn("Retradução liberada: cache anterior preservado em {} e ignorado nesta execução "
                 + "(o arquivo ativo permanece até a nova geração ser gravada).", backupCache);
             uiLogger.log("[ CACHE REINICIADO ] Geração anterior preservada em: " + backupCache);
         }
-        return backupCache;
+        return carga;
     }
 
     /**
@@ -128,26 +135,30 @@ public class PoliticaBackupTraducao {
      *
      * <p>INVARIANTES DO DOMÍNIO: toda gravação que muda o conteúdo deixa a versão anterior
      * restaurável — com ou sem retradução —, porque o serviço de cache faz o backup antes da
-     * troca; conteúdo idêntico não regrava. A cópia feita no início do episódio (retradução
+     * troca; conteúdo idêntico não regrava; cache que não é mais {@code versaoLida} não é
+     * substituído. A cópia feita no início do episódio (retradução
      * liberada, ou geração anterior à troca de lore ou modelo) é entregue ao serviço e, com os
      * mesmos bytes, dispensa outra cópia da mesma geração. Caches de outros episódios ou obras não
      * são acessados.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: falha no backup ou na gravação lança
-     * {@link ArquivoLegendaException}; o destino anterior permanece recuperável, os bytes novos
-     * ficam guardados ao lado do cache (o caminho vai na mensagem) e a legenda final não prossegue
-     * como se o cache tivesse sido atualizado.
+     * {@link ArquivoLegendaException}, e cache que mudou no meio do episódio lança
+     * {@link CacheTraducaoService.CacheEmConflitoException}; o destino anterior permanece
+     * recuperável, os bytes novos ficam guardados ao lado do cache (o caminho vai na mensagem) e a
+     * legenda final não prossegue como se o cache tivesse sido atualizado.
      *
      * @param motivo operação que grava, registrada no nome do backup e no manifesto
      * @param copiaJaFeita cópia do cache ativo feita no início do episódio, ou {@code null}
+     * @param versaoLida a versão do cache que a carga deste episódio leu
      */
     public void salvarCacheDaExecucao(
             Path arquivoCache,
             ProvenienciaCache proveniencia,
             List<EntradaCache> entradas,
             String motivo,
-            Path copiaJaFeita) {
-        cacheService.salvar(arquivoCache, proveniencia, entradas, motivo, copiaJaFeita);
+            Path copiaJaFeita,
+            CacheTraducaoService.VersaoLida versaoLida) {
+        cacheService.salvar(arquivoCache, proveniencia, entradas, motivo, copiaJaFeita, versaoLida);
     }
 
     /**

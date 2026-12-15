@@ -23,6 +23,7 @@ import org.traducao.projeto.llm.domain.LlmPort;
 import org.traducao.projeto.lore.domain.ProvedorContexto;
 import org.traducao.projeto.lore.domain.SnapshotContexto;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
+import org.traducao.projeto.cachetraducao.infrastructure.InstrucaoDoConflito;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.traducao.infrastructure.config.LlmProperties;
@@ -191,6 +192,15 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * puramente locais e reprodutíveis.
      */
     private static final class FakeLlmPort implements LlmPort {
+        /**
+         * PROPÓSITO DE NEGÓCIO: o que alguém faz com um arquivo enquanto o modelo trabalha.
+         * <p>INVARIANTES DO DOMÍNIO: não recebe nem devolve nada; age só no disco do teste.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: propaga a {@link IOException}.
+         */
+        interface AcaoNoDisco {
+            void executar() throws IOException;
+        }
+
         private static final Pattern TOKEN = Pattern.compile("\\[\\[[^\\]]*\\]\\]");
         final AtomicInteger chamadas = new AtomicInteger();
         /** Quantas falas cada chamada levou — é o que mostra se uma corrente foi formada. */
@@ -315,6 +325,27 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
             return f;
         }
 
+        /** O que acontece no disco enquanto o modelo trabalha, na primeira chamada. */
+        private AcaoNoDisco duranteAPrimeiraChamada;
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: dublê de uma execução longa em que o operador mexe num arquivo
+         * enquanto o modelo trabalha. A tradução de um episódio leva dezenas de minutos, e é nesse
+         * intervalo que se corrige uma fala no cache.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: a ação roda uma vez, dentro da primeira chamada ao modelo,
+         * portanto depois da leitura do cache e antes da gravação; as respostas são as do dublê
+         * comum.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: erro de disco da ação vira
+         * {@link java.io.UncheckedIOException} e reprova o teste.
+         */
+        static FakeLlmPort comAcaoNaPrimeiraChamada(AcaoNoDisco acao) {
+            FakeLlmPort f = new FakeLlmPort();
+            f.duranteAPrimeiraChamada = acao;
+            return f;
+        }
+
         @Override
         public TraducaoLote traduzir(Lote lote) {
             return traduzir(lote, null, null);
@@ -324,6 +355,13 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         public TraducaoLote traduzir(Lote lote, Double temperaturaOverride, String promptSistemaCongelado) {
             int chamada = chamadas.incrementAndGet();
             tamanhosDeLote.add(lote.linhasOriginais().size());
+            if (chamada == 1 && duranteAPrimeiraChamada != null) {
+                try {
+                    duranteAPrimeiraChamada.executar();
+                } catch (IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            }
             if (chamada >= caiNaChamada) {
                 return new TraducaoLote(lote.idLote(), null, false, "Connection refused (dublê: LM Studio caiu)");
             }
@@ -1179,6 +1217,242 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         }
         assertTrue(trocadas > 0, "nenhuma entrada do cache com original \"" + original + "\"");
         json.writeValue(cache.toFile(), raizJson);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tradução que o cache ativo do episódio tem agora para um original, lida
+     * do disco como o operador a veria ao abrir o arquivo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: relê o arquivo a cada chamada; devolve a primeira ocorrência.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: original ausente devolve {@code null}; arquivo ausente ou
+     * ilegível propaga a {@link IOException}.
+     */
+    private String traducaoNoCache(Path arquivo, String original) throws IOException {
+        for (JsonNode entrada : new ObjectMapper().readTree(arquivo.toFile()).path("entradas")) {
+            if (original.equals(entrada.path("original").asText())) {
+                return entrada.path("traduzido").asText();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o operador corrige uma fala no cache enquanto o episódio ainda está
+     * sendo traduzido. A gravação do fim levava a correção para um {@code .bak} e a substituía: ela
+     * sumia do cache e da legenda sem aviso nenhum.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a correção continua no cache ativo e o que a execução traduziu fica no
+     * arquivo de conflito, ao lado. A legenda publicada antes não muda. A parada é só daquele episódio:
+     * outro, no mesmo caso de uso, traduz. Seguindo a mensagem (rodar de novo), a legenda sai com a
+     * correção e só a fala que faltava vai ao modelo. O mesmo fluxo sem ninguém mexer no arquivo é
+     * {@link #correcaoFeitaNoCacheChegaAoArquivo}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: correção substituída, trabalho da execução perdido, legenda
+     * trocada, segundo episódio parado ou reexecução sem a correção reprova.
+     */
+    @Test
+    @DisplayName("correcao feita no cache durante a traducao nao e substituida pela gravacao do fim")
+    void correcaoNoCacheDuranteATraducaoNaoESubstituida() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Hello there", "How are you");
+        montar(new FakeLlmPort()).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        Path cache = raiz.resolve("cache").resolve("AnimeTeste").resolve("ep.cache.json");
+        byte[] legendaAnterior = Files.readAllBytes(finalPtBr());
+        escreverAss("ep.ass", "Hello there", "How are you", "See you later");
+        Path outraEntrada = escreverAss("ep2.ass", "Good morning");
+
+        FakeLlmPort llm = FakeLlmPort.comAcaoNaPrimeiraChamada(
+            () -> corrigirNoCache("Hello there", "Olá, revisado"));
+        ProcessarArquivoUseCase uc = montar(llm);
+        ArquivoLegendaException parada = null;
+        try {
+            uc.processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        } catch (ArquivoLegendaException e) {
+            parada = e;
+        }
+
+        assertEquals(1, llm.chamadas.get(), "a correcao tem de ter acontecido com o modelo trabalhando");
+        assertEquals("Olá, revisado", traducaoNoCache(cache, "Hello there"), "o cache ainda tem a correcao");
+        assertNotNull(parada, "o episodio nao pode terminar como se tivesse gravado");
+        assertTrue(parada.getMessage().startsWith("[CACHE EM CONFLITO] ep.cache.json mudou"), parada.getMessage());
+        Path conflito = arquivoDeConflitoDe(cache);
+        assertTrue(parada.getMessage().contains(conflito.getFileName().toString()), parada.getMessage());
+        assertEquals("fala traduzida", traducaoNoCache(conflito, "See you later"), "o trabalho da execucao ficou");
+        assertTrue(java.util.Arrays.equals(legendaAnterior, Files.readAllBytes(finalPtBr())),
+            "a legenda publicada antes nao muda nesta execucao");
+
+        uc.processar(outraEntrada, false, gerenciadorMontado.snapshotAtivo());
+        assertTrue(Files.exists(raiz.resolve("saida").resolve("ep2_PT-BR.ass")),
+            "a parada e por arquivo: o outro episodio traduz");
+
+        boolean refazer = InstrucaoDoConflito.seguir(parada.getMessage(), "Hello there", "Olá, revisado");
+        FakeLlmPort denovo = new FakeLlmPort();
+        montar(denovo).processar(entrada, refazer, gerenciadorMontado.snapshotAtivo());
+        assertEquals(List.of(1), denovo.tamanhosDeLote, "so a fala que faltava volta ao modelo");
+        assertTrue(Files.readString(finalPtBr(), StandardCharsets.UTF_8).contains("Olá, revisado"),
+            "rodar de novo publica a correcao");
+        assertEquals("Olá, revisado", traducaoNoCache(cache, "Hello there"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o único arquivo de conflito ao lado do cache de um episódio.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: exatamente um; o nome começa pelo do cache e não termina como cache.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nenhum, ou mais de um, reprova; pasta ausente propaga a
+     * {@link IOException}.
+     */
+    private static Path arquivoDeConflitoDe(Path cache) throws IOException {
+        try (Stream<Path> s = Files.list(cache.getParent())) {
+            List<Path> conflitos = s
+                .filter(p -> p.getFileName().toString().startsWith(cache.getFileName() + ".conflito_")).toList();
+            assertEquals(1, conflitos.size(), "um arquivo de conflito ao lado do cache: " + conflitos);
+            assertFalse(conflitos.getFirst().getFileName().toString().endsWith(".cache.json"), conflitos.toString());
+            return conflitos.getFirst();
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o operador corrige uma fala no cache e aperta "Parar". O progresso da
+     * execução não pode passar por cima da correção, e a parada tem de continuar sendo uma parada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: sobe a {@link TraducaoParcialException} marcada como parada do operador
+     * e como progresso não guardado, com o motivo do conflito; a correção fica no cache e as falas
+     * obtidas, no arquivo de conflito. A mesma parada sem ninguém mexer no cache é
+     * {@link #interrupcaoNoMeioRetomaSemRefazerOQueJaFoiTraduzido}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sinal de parada perdido, correção substituída, "salvas no
+     * cache" quando não foram ou falas perdidas reprova.
+     */
+    @Test
+    @DisplayName("parada com o cache corrigido no meio: a correcao fica e a parada diz que nao guardou")
+    void paradaComCacheCorrigidoNoMeioNaoSubstituiACorrecao() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Hello there");
+        montar(new FakeLlmPort()).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        Path cache = raiz.resolve("cache").resolve("AnimeTeste").resolve("ep.cache.json");
+        String[] falas = new String[22];
+        falas[0] = "Hello there";
+        for (int i = 1; i < falas.length; i++) {
+            falas[i] = "Line " + (char) ('A' + i / 26) + (char) ('A' + i % 26);
+        }
+        escreverAss("ep.ass", falas);
+        FakeLlmPort llm = new FakeLlmPort(true);
+        llm.duranteAPrimeiraChamada = () -> corrigirNoCache("Hello there", "Olá, revisado");
+        try {
+            TraducaoParcialException ex = assertThrows(TraducaoParcialException.class,
+                () -> montar(llm).processar(entrada, false, gerenciadorMontado.snapshotAtivo()));
+
+            assertEquals("Olá, revisado", traducaoNoCache(cache, "Hello there"), "o cache ainda tem a correcao");
+            assertTrue(ex.interrompidaPeloUsuario(), "o sinal de parada continua");
+            assertTrue(ex.falhaAoGuardarNoCache(), "o progresso nao foi para o cache");
+            assertTrue(ex.motivoFalhaAoGuardarNoCache().contains("[CACHE EM CONFLITO] ep.cache.json"),
+                ex.motivoFalhaAoGuardarNoCache());
+            Path conflito = arquivoDeConflitoDe(cache);
+            assertEquals("fala traduzida", traducaoNoCache(conflito, "Line AB"), "o progresso ficou ao lado");
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: refazer o cache de propósito vale para o que ele tinha no início; uma fala
+     * corrigida enquanto o modelo retraduz não estava nessa decisão.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a correção continua no cache ativo, a cópia do início continua guardada e
+     * a retradução fica no arquivo de conflito. A retradução sem ninguém mexer no arquivo, que substitui o
+     * cache, é {@link #retraducaoLiberadaIgnoraOCacheSemApagarOArquivoAtivo}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: correção substituída ou retradução perdida reprova.
+     */
+    @Test
+    @DisplayName("retraducao liberada tambem nao substitui a correcao feita enquanto o modelo trabalhava")
+    void retraducaoLiberadaNaoSubstituiCorrecaoFeitaNoMeio() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Hello there", "How are you");
+        montar(new FakeLlmPort()).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        Path cache = raiz.resolve("cache").resolve("AnimeTeste").resolve("ep.cache.json");
+        Path pastaVersoes = DiretorioBaseKronos.resolver("backups", "traducao-cache", "AnimeTeste", "ep.versoes");
+        long retraducoesAntes = contarBackups(pastaVersoes, "_antes-de-retraducao.bak");
+
+        FakeLlmPort llm = FakeLlmPort.comAcaoNaPrimeiraChamada(
+            () -> corrigirNoCache("Hello there", "Olá, revisado"));
+        ArquivoLegendaException parada = assertThrows(ArquivoLegendaException.class,
+            () -> montar(llm).processar(entrada, true, gerenciadorMontado.snapshotAtivo()));
+
+        assertEquals("Olá, revisado", traducaoNoCache(cache, "Hello there"), "o cache ainda tem a correcao");
+        assertTrue(parada.getMessage().startsWith("[CACHE EM CONFLITO] ep.cache.json mudou"), parada.getMessage());
+        assertEquals("fala traduzida", traducaoNoCache(arquivoDeConflitoDe(cache), "Hello there"));
+        assertEquals(retraducoesAntes + 1, contarBackups(pastaVersoes, "_antes-de-retraducao.bak"),
+            "a copia do inicio continua guardada");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o operador pediu para refazer o episódio porque a tradução antiga é ruim e
+     * corrigiu uma fala no meio. A mensagem mandava só rodar de novo com a caixa desmarcada, e isso publica
+     * a tradução ANTIGA: a nova, que custou o episódio inteiro de modelo, ficava esquecida ao lado do cache.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: seguindo a mensagem ao pé da letra, a legenda sai com a tradução nova e com a
+     * correção, e nenhuma fala volta ao modelo; o cache ativo passa a ter as duas.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: legenda com a tradução antiga, sem a correção, ou modelo chamado de
+     * novo reprova.
+     */
+    @Test
+    @DisplayName("retraducao liberada com correcao no meio: seguindo a mensagem saem a traducao nova e a correcao")
+    void retraducaoComCorrecaoNoMeioSeguindoAMensagem() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Hello there", "How are you");
+        montar(new FakeLlmPort()).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        Path cache = raiz.resolve("cache").resolve("AnimeTeste").resolve("ep.cache.json");
+        FakeLlmPort llm = FakeLlmPort.comResposta("How are you", "Como você está");
+        llm.duranteAPrimeiraChamada = () -> corrigirNoCache("Hello there", "Olá, revisado");
+        String mensagem = assertThrows(CacheTraducaoService.CacheEmConflitoException.class,
+            () -> montar(llm).processar(entrada, true, gerenciadorMontado.snapshotAtivo())).getMessage();
+
+        boolean refazer = InstrucaoDoConflito.seguir(mensagem, "Hello there", "Olá, revisado");
+        FakeLlmPort denovo = new FakeLlmPort();
+        montar(denovo).processar(entrada, refazer, gerenciadorMontado.snapshotAtivo());
+
+        String legenda = Files.readString(finalPtBr(), StandardCharsets.UTF_8);
+        assertTrue(legenda.contains("Como você está"),
+            "a legenda tem de sair com a traducao NOVA, a que o operador pediu:\n" + legenda + "\n" + mensagem);
+        assertTrue(legenda.contains("Olá, revisado"), "e com a correcao:\n" + legenda);
+        assertEquals(0, denovo.chamadas.get(), "o que ja estava traduzido nao volta ao modelo");
+        assertEquals("Olá, revisado", traducaoNoCache(cache, "Hello there"));
+        assertEquals("Como você está", traducaoNoCache(cache, "How are you"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a lore da obra mudou, o episódio está sendo retraduzido por causa dela e alguém
+     * corrige uma fala no cache, que ainda é o da lore anterior. Rodar de novo, como a mensagem mandava,
+     * recusa aquele cache, refaz tudo no modelo e deixa a correção só na pasta de backups.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: seguindo a mensagem ao pé da letra, a legenda sai com a tradução feita com a
+     * lore nova e com a correção, e nenhuma fala volta ao modelo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: correção fora da legenda ou modelo chamado de novo reprova.
+     */
+    @Test
+    @DisplayName("lore trocada com correcao no meio: seguindo a mensagem saem a traducao nova e a correcao")
+    void loreTrocadaComCorrecaoNoMeioSeguindoAMensagem() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Hello there", "How are you");
+        montar(new FakeLlmPort()).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        SnapshotContexto antes = gerenciadorMontado.snapshotAtivo();
+        SnapshotContexto loreNova = new SnapshotContexto(antes.id(), antes.nomeExibicao(),
+            antes.promptSistema() + " Lore revisada.", antes.lore(), antes.termosProtegidos(),
+            antes.correcoesTerminologia(), antes.paresInconfundiveis(), antes.traducoesObrigatorias());
+        FakeLlmPort llm = FakeLlmPort.comResposta("How are you", "Como você está");
+        llm.duranteAPrimeiraChamada = () -> corrigirNoCache("Hello there", "Olá, revisado");
+        String mensagem = assertThrows(CacheTraducaoService.CacheEmConflitoException.class,
+            () -> montar(llm).processar(entrada, false, loreNova)).getMessage();
+
+        boolean refazer = InstrucaoDoConflito.seguir(mensagem, "Hello there", "Olá, revisado");
+        FakeLlmPort denovo = new FakeLlmPort();
+        montar(denovo).processar(entrada, refazer, loreNova);
+
+        String legenda = Files.readString(finalPtBr(), StandardCharsets.UTF_8);
+        assertTrue(legenda.contains("Olá, revisado"),
+            "a correcao tem de chegar a legenda:\n" + legenda + "\n" + mensagem);
+        assertTrue(legenda.contains("Como você está"), "com a traducao da lore nova:\n" + legenda);
+        assertEquals(0, denovo.chamadas.get(), "o que ja estava traduzido nao volta ao modelo");
     }
 
     private void apagarRegistroDaPublicacao() throws IOException {

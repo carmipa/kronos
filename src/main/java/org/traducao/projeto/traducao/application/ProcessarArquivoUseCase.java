@@ -34,7 +34,6 @@ import org.traducao.projeto.traducao.presentation.ui.ConsoleUILogger;
 import org.traducao.projeto.traducao.presentation.ui.PastasExecucao;
 import org.traducao.projeto.traducao.domain.ports.TelemetriaTraducaoPort;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -648,7 +647,9 @@ public class ProcessarArquivoUseCase {
      * da lore na telemetria. Nenhuma consulta ao contexto global acontece daqui para baixo.
      * As duas gravações do cache (fim do episódio e parada no meio) deixam a versão anterior em
      * backup antes da troca; a cópia do início de uma retradução, ou a da geração anterior quando a
-     * lore ou o modelo mudaram, serve de backup a ambas. Com o cache já existente, a pasta de
+     * lore ou o modelo mudaram, serve de backup a ambas. Nenhuma das duas substitui um cache que
+     * mudou depois de lido aqui, por uma correção à mão ou por outra execução: quem grava devolve a
+     * versão que a carga leu. Com o cache já existente, a pasta de
      * backups é conferida antes de qualquer chamada ao modelo. Cache que existe e não abre nunca é
      * tratado como ausente; só a retradução liberada o ignora, e ela o guarda inteiro antes.
      *
@@ -661,7 +662,9 @@ public class ProcessarArquivoUseCase {
      * para nenhuma tela dizer que as linhas ficaram salvas; falha de I/O vira
      * {@link ArquivoLegendaException} — inclusive a pasta de backups que não aceita arquivos com o
      * cache já existente e o cache que não abre ({@link CacheTraducaoService.CacheIlegivelException}),
-     * que param o episódio antes de o modelo trabalhar, com o cache intacto no lugar.
+     * que param o episódio antes de o modelo trabalhar, com o cache intacto no lugar. Cache que mudou
+     * durante a tradução lança {@link CacheTraducaoService.CacheEmConflitoException} antes de a legenda
+     * ser publicada: ele fica como está e o trabalho deste episódio vai para um arquivo ao lado.
      */
     private ResultadoTraducaoArquivo traduzirArquivo(
         Path arquivoEntrada, boolean permitirRetraducao, long inicioMs, SnapshotContexto contexto
@@ -676,11 +679,6 @@ public class ProcessarArquivoUseCase {
         // cada reexecução refaria o episódio para falhar de novo. A conferência é agora.
         cacheService.conferirPastaDeBackups(arquivoCache);
         ProvenienciaCache proveniencia = resolvedorCache.provenienciaDe(contexto);
-        // A cópia do início da retradução segue até a gravação do cache: com os mesmos bytes, ela
-        // é o backup daquela gravação e a geração não vai duas vezes para backups/traducao-cache.
-        final Path copiaDaRetraducao = permitirRetraducao && Files.exists(arquivoCache)
-            ? politicaBackup.arquivarCacheAntesDaRetraducao(arquivoCache)
-            : null;
         // Prompt do snapshot congelado no início do arquivo: se o contexto global mudar
         // (troca de lore) enquanto este episódio traduz, o prompt já capturado continua
         // valendo até o fim — a mesma origem carimbada na proveniência acima.
@@ -689,12 +687,13 @@ public class ProcessarArquivoUseCase {
         // produzia o mapa vazio era o arquivo ter sido apagado do disco no passo acima —
         // e era isso que deixava o episódio sem cache nenhum se a execução caísse no meio.
         CacheTraducaoService.ResultadoCarga carga = permitirRetraducao
-            ? CacheTraducaoService.ResultadoCarga.vazio()
+            ? politicaBackup.arquivarCacheAntesDaRetraducao(arquivoCache, propriedades.reusoEntreModelos())
             : cacheService.carregar(arquivoCache, proveniencia, propriedades.reusoEntreModelos());
         Map<String, String> cacheExistente = carga.mapa();
-        // Troca de lore ou modelo: a carga já guardou a geração anterior, e essa cópia vale como a da
-        // retradução. As duas nunca existem juntas, porque a retradução liberada não carrega o cache.
-        final Path copiaJaFeita = copiaDaRetraducao != null ? copiaDaRetraducao : carga.copiaDaGeracao();
+        // A cópia da geração anterior (retradução, ou troca de lore ou modelo) segue até a gravação do
+        // cache: com os mesmos bytes, ela é o backup daquela gravação e a geração não vai duas vezes
+        // para backups/traducao-cache.
+        final Path copiaJaFeita = carga.copiaDaGeracao();
 
         // Herdou de outro modelo? Então o carimbo tem de dizer isso. Gravar a proveniência SEM a
         // herança faria o arquivo afirmar que o modelo atual produziu falas que ele apenas
@@ -985,7 +984,8 @@ public class ProcessarArquivoUseCase {
                     // para nenhuma tela contar como salvas as linhas que ficaram só na memória.
                     try {
                         politicaBackup.salvarCacheDaExecucao(
-                            arquivoCache, proveniencia, entradasCacheParcial, "traducao-parcial", copiaJaFeita);
+                            arquivoCache, proveniencia, entradasCacheParcial, "traducao-parcial", copiaJaFeita,
+                            carga.versaoLida());
                     } catch (RuntimeException falhaAoGuardar) {
                         e.addSuppressed(falhaAoGuardar);
                         e.marcarFalhaAoGuardarNoCache(falhaAoGuardar.getMessage());
@@ -1566,8 +1566,10 @@ public class ProcessarArquivoUseCase {
         // Substituição atômica da geração: só AQUI o cache ativo deixa de ser o anterior, e só
         // depois de a versão anterior estar em backup. A cópia feita no início (retradução ou troca
         // de lore/modelo), com os mesmos bytes, é esse backup — a geração não é copiada duas vezes.
+        // Se alguém mexeu no cache enquanto o modelo trabalhava, a troca não acontece e o episódio para
+        // aqui, antes de publicar uma legenda sem a correção.
         politicaBackup.salvarCacheDaExecucao(arquivoCache, proveniencia, entradasParaCache,
-            "traducao-fim", copiaJaFeita);
+            "traducao-fim", copiaJaFeita, carga.versaoLida());
 
         // Registro do que o cache gerou nesta publicação: é a BASE da mesclagem de três vias da
         // próxima reexecução. Mora ao lado do cache da obra, fora da pasta de saída — nada ali pode

@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.traducao.projeto.telemetria.OperacaoTelemetria;
 import org.traducao.projeto.telemetria.TelemetriaService;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
@@ -13,6 +15,7 @@ import org.traducao.projeto.llm.domain.StatusLlm;
 import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.llm.domain.LlmPort;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
+import org.traducao.projeto.cachetraducao.infrastructure.InstrucaoDoConflito;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.lore.domain.ProvedorContexto;
 import org.traducao.projeto.lore.domain.SnapshotContexto;
@@ -678,6 +681,253 @@ class TraduzirKaraokeUseCaseTest {
         assertFalse(Files.exists(saida.resolve(NOME_ARQUIVO)), "o episódio parado não ganha legenda");
         assertTrue(Files.exists(saida.resolve(outro)), "o outro episódio segue");
         assertEquals(1, llmFake.chamadasTraduzir, "só a letra do outro episódio foi ao modelo");
+    }
+
+    private static final String PRIMEIRA =
+        "Dialogue: 0,0:01:00.00,0:01:05.00,OP - English,,0,0,0,,First line of the song";
+    private static final String SEGUNDA =
+        "Dialogue: 0,0:01:05.00,0:01:10.00,OP - English,,0,0,0,,Second line of the song";
+    private static final String TERCEIRA =
+        "Dialogue: 0,0:01:10.00,0:01:15.00,OP - English,,0,0,0,,Third line of the song";
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: deixa pronto um episódio já traduzido, com a primeira linha no cache, e a
+     * legenda de entrada com as linhas pedidas, para a execução seguinte ter o que mandar ao modelo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o cache nasce da própria tela, não de um JSON montado pelo teste.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: propaga a {@link IOException}; cache sem a primeira linha
+     * reprova.
+     */
+    private void traduzirAPrimeiraLinhaEDepoisPedir(String... linhas) throws IOException {
+        escreverLegendaCom(PRIMEIRA);
+        usarLlm(new LlmPortFake() {
+            @Override
+            public TraducaoLote traduzir(Lote lote) {
+                return new TraducaoLote(lote.idLote(), List.of("Primeira linha da música"), true, null);
+            }
+        });
+        useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+        assertTrue(Files.readString(arquivoCacheDoTeste()).contains("Primeira linha da música"), "pré-condição");
+        escreverLegendaCom(linhas);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a correção que o operador faz na letra, no arquivo do cache, enquanto a música
+     * é traduzida.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: troca só a primeira linha; o resto do arquivo fica igual.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro de disco vira {@link java.io.UncheckedIOException}.
+     */
+    private void corrigirAPrimeiraLinhaNoCache() {
+        try {
+            Path cache = arquivoCacheDoTeste();
+            Files.writeString(cache, Files.readString(cache, StandardCharsets.UTF_8)
+                .replace("Primeira linha da música", "Primeira linha revisada"), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o texto do único arquivo de conflito ao lado do cache.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: exatamente um, com o nome do cache no começo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nenhum ou mais de um reprova.
+     */
+    private String textoDoArquivoDeConflito() throws IOException {
+        Path cache = arquivoCacheDoTeste();
+        try (var s = Files.list(cache.getParent())) {
+            List<Path> conflitos = s
+                .filter(p -> p.getFileName().toString().startsWith(cache.getFileName() + ".conflito_")).toList();
+            assertEquals(1, conflitos.size(), () -> "um arquivo de conflito ao lado do cache: " + conflitos);
+            return Files.readString(conflitos.getFirst(), StandardCharsets.UTF_8);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o operador corrige uma letra no cache enquanto a 4.1 traduz o resto. A gravação
+     * do fim trocava o arquivo e a correção sumia do cache e da legenda.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a correção fica no cache, a letra nova fica no arquivo de conflito, a
+     * legenda daquele episódio não é regravada e ele entra no resumo com o motivo; o episódio seguinte
+     * traduz. Rodar de novo, como a mensagem manda, publica a correção e só manda ao modelo a linha que
+     * faltava. O mesmo fluxo sem ninguém mexer no cache é {@link #reexecucaoReaproveitaCacheSemChamarLlmDeNovo}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: correção substituída, letra perdida, legenda trocada, segundo
+     * episódio parado ou reexecução sem a correção reprova.
+     */
+    @Test
+    void letraCorrigidaNoCacheDuranteATraducaoNaoESubstituida() throws IOException {
+        traduzirAPrimeiraLinhaEDepoisPedir(PRIMEIRA, SEGUNDA);
+        Path saida = TraduzirKaraokeUseCase.resolverPastaSaida(pastaEntrada);
+        byte[] legendaAnterior = Files.readAllBytes(saida.resolve(NOME_ARQUIVO));
+        String outro = "Anime Teste - S01E02.ass";
+        escreverLegenda(pastaEntrada.resolve(outro));
+        usarLlm(new LlmPortFake() {
+            @Override
+            public TraducaoLote traduzir(Lote lote) {
+                if (++chamadasTraduzir == 1) {
+                    corrigirAPrimeiraLinhaNoCache();
+                }
+                return new TraducaoLote(lote.idLote(), List.of("Segunda linha da música"), true, null);
+            }
+        });
+
+        useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+
+        String noCache = Files.readString(arquivoCacheDoTeste(), StandardCharsets.UTF_8);
+        assertTrue(noCache.contains("Primeira linha revisada"), "o cache ainda tem a correção");
+        assertFalse(noCache.contains("Segunda linha da música"), "o cache ficou como o operador o deixou");
+        assertTrue(textoDoArquivoDeConflito().contains("Segunda linha da música"), "a letra nova ficou ao lado");
+        var falhas = persistenciaMock.desfechoCapturado.get().falhas();
+        assertEquals(1, falhas.size(), () -> "só o episódio corrigido no meio falha: " + falhas);
+        assertTrue(falhas.getFirst().motivo().contains(
+            "[CACHE EM CONFLITO] " + arquivoCacheDoTeste().getFileName() + " mudou"), falhas.getFirst().motivo());
+        assertArrayEquals(legendaAnterior, Files.readAllBytes(saida.resolve(NOME_ARQUIVO)), "a legenda não muda");
+        assertTrue(Files.exists(saida.resolve(outro)), "o outro episódio segue");
+
+        Files.delete(pastaEntrada.resolve(outro));
+        InstrucaoDoConflito.seguir(falhas.getFirst().motivo(), "First line of the song", "Primeira linha revisada");
+        LlmPortFake denovo = new LlmPortFake() {
+            @Override
+            public TraducaoLote traduzir(Lote lote) {
+                chamadasTraduzir++;
+                return new TraducaoLote(lote.idLote(), List.of("Segunda linha da música"), true, null);
+            }
+        };
+        usarLlm(denovo);
+        useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+        assertEquals(1, denovo.chamadasTraduzir, "só a linha que faltava volta ao modelo");
+        String legenda = Files.readString(saida.resolve(NOME_ARQUIVO), StandardCharsets.UTF_8);
+        assertTrue(legenda.contains("Primeira linha revisada") && legenda.contains("Segunda linha da música"), legenda);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o cache de letras é o de outra lore, ou é antigo e não registra lore nenhuma, e a
+     * 4.1 está traduzindo de novo por causa disso quando o operador corrige uma letra nele. Rodar de novo, como
+     * a mensagem mandava, recusa aquele cache outra vez: refaz a música e a correção fica só na pasta de
+     * backups.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: nos dois casos, seguindo a mensagem ao pé da letra, a legenda sai com a
+     * correção e com a tradução desta execução, e nenhuma linha volta ao modelo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: correção fora da legenda ou modelo chamado de novo reprova, dizendo
+     * em qual dos dois casos.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"outra lore", "cache antigo, sem lore"})
+    void letraCorrigidaNumCacheQueNaoServeSeguindoAMensagem(String caso) throws IOException {
+        traduzirAPrimeiraLinhaEDepoisPedir(PRIMEIRA, SEGUNDA);
+        String contexto = "gundam_zz";
+        if (caso.startsWith("cache antigo")) {
+            contexto = CONTEXTO_08TH;
+            Files.writeString(arquivoCacheDoTeste(), """
+                [ { "indice" : 0, "estilo" : "OP - English", "original" : "First line of the song",
+                    "traduzido" : "Primeira linha da música", "idiomaOriginal" : "en",
+                    "idiomaTraduzido" : "pt-br" } ]
+                """, StandardCharsets.UTF_8);
+        }
+        usarLlm(new LlmPortFake() {
+            @Override
+            public TraducaoLote traduzir(Lote lote) {
+                if (++chamadasTraduzir == 1) {
+                    corrigirAPrimeiraLinhaNoCache();
+                }
+                return new TraducaoLote(lote.idLote(), List.of(
+                    lote.linhasOriginais().getFirst().startsWith("First") ? "Primeira, de novo" : "Segunda, de novo"),
+                    true, null);
+            }
+        });
+        useCase.aplicar(pastaEntrada, contexto);
+        String mensagem = persistenciaMock.desfechoCapturado.get().falhas().getFirst().motivo();
+        assertTrue(textoDoArquivoDeConflito().contains("Segunda, de novo"), "pré-condição: houve conflito");
+
+        InstrucaoDoConflito.seguir(mensagem, "First line of the song", "Primeira linha revisada");
+        LlmPortFake denovo = new LlmPortFake();
+        usarLlm(denovo);
+        useCase.aplicar(pastaEntrada, contexto);
+
+        String legenda = Files.readString(
+            TraduzirKaraokeUseCase.resolverPastaSaida(pastaEntrada).resolve(NOME_ARQUIVO), StandardCharsets.UTF_8);
+        assertTrue(legenda.contains("Primeira linha revisada"),
+            caso + ": a correção tem de chegar à legenda:\n" + legenda + "\n" + mensagem);
+        assertTrue(legenda.contains("Segunda, de novo"), caso + ": com a tradução desta execução:\n" + legenda);
+        assertEquals(0, denovo.chamadasTraduzir, caso + ": o que já estava traduzido não volta ao modelo");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: "Parar" com a letra corrigida no meio. A execução continua sendo uma parada, e o
+     * resumo não pode dizer que as traduções ficaram no cache.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: fecha INTERROMPIDA, com o conflito no motivo; a correção fica no cache e a
+     * letra obtida, ao lado. A mesma parada sem ninguém mexer é {@link #pararDentroDoArquivoNaoFechaComoCompleta}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: parada perdida, correção substituída ou motivo que afirma ter
+     * guardado reprova.
+     */
+    @Test
+    void pararComLetraCorrigidaNoMeioNaoSubstituiACorrecao() throws IOException {
+        traduzirAPrimeiraLinhaEDepoisPedir(PRIMEIRA, SEGUNDA, TERCEIRA);
+        usarLlm(new LlmPortFake() {
+            @Override
+            public TraducaoLote traduzir(Lote lote) {
+                corrigirAPrimeiraLinhaNoCache();
+                Thread.currentThread().interrupt();
+                return new TraducaoLote(lote.idLote(), List.of("Segunda linha da música"), true, null);
+            }
+        });
+
+        useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+        Thread.interrupted();
+
+        assertTrue(Files.readString(arquivoCacheDoTeste()).contains("Primeira linha revisada"), "a correção fica");
+        DesfechoKaraoke desfecho = persistenciaMock.desfechoCapturado.get();
+        assertEquals(StatusExecucaoKaraoke.INTERROMPIDA, desfecho.status(), desfecho::motivo);
+        assertTrue(desfecho.motivo().contains("tradução(ões) já obtidas NÃO puderam ser gravadas no cache.\n"
+            + "[CACHE EM CONFLITO] "), desfecho::motivo);
+        assertFalse(desfecho.motivo().contains("ficaram no cache"), desfecho::motivo);
+        assertTrue(textoDoArquivoDeConflito().contains("Segunda linha da música"), "a letra obtida ficou ao lado");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o servidor cai com a letra corrigida no meio. A execução para pelo servidor, que
+     * é o que impede os próximos episódios, e o conflito viaja junto.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: sobe o servidor fora do ar, com o conflito anexado; fecha ABORTADA; a
+     * correção fica no cache e a letra obtida, ao lado. A mesma queda sem ninguém mexer é
+     * {@link #servidorCaindoNoMeioParaAExecucao}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: outra exceção, conflito não anexado ou correção substituída
+     * reprova.
+     */
+    @Test
+    void servidorCaindoComLetraCorrigidaNoMeioNaoSubstituiACorrecao() throws IOException {
+        traduzirAPrimeiraLinhaEDepoisPedir(PRIMEIRA, SEGUNDA, TERCEIRA);
+        usarLlm(new LlmPortFake() {
+            @Override
+            public TraducaoLote traduzir(Lote lote) {
+                if (++chamadasTraduzir == 1) {
+                    corrigirAPrimeiraLinhaNoCache();
+                    return new TraducaoLote(lote.idLote(), List.of("Segunda linha da música"), true, null);
+                }
+                return new TraducaoLote(lote.idLote(), null, false, "connection refused");
+            }
+        });
+
+        TraducaoKaraokeException erro = assertThrows(TraducaoKaraokeException.class,
+            () -> useCase.aplicar(pastaEntrada, CONTEXTO_08TH));
+
+        assertTrue(Files.readString(arquivoCacheDoTeste()).contains("Primeira linha revisada"), "a correção fica");
+        assertTrue(erro instanceof org.traducao.projeto.traducaoKaraoke.domain.ServidorLlmIndisponivelException,
+            "quem sobe é o servidor fora do ar: " + erro);
+        assertTrue(java.util.Arrays.stream(erro.getSuppressed())
+                .anyMatch(s -> s instanceof CacheTraducaoService.CacheEmConflitoException),
+            "o conflito tem de seguir anexado: " + java.util.Arrays.toString(erro.getSuppressed()));
+        assertEquals(StatusExecucaoKaraoke.ABORTADA, persistenciaMock.desfechoCapturado.get().status());
+        assertTrue(textoDoArquivoDeConflito().contains("Segunda linha da música"), "a letra obtida ficou ao lado");
     }
 
     @Test

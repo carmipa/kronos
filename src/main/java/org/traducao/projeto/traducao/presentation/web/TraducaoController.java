@@ -327,7 +327,8 @@ public class TraducaoController {
                             parado = true;
                             System.out.println("[PARADO] " + arquivo.getFileName() + " interrompido pelo usuário ("
                                 + linhas + "); "
-                                + (arquivos.size() - i - 1) + " arquivo(s) seguinte(s) não processado(s).");
+                                + (arquivos.size() - i - 1) + " arquivo(s) seguinte(s) não processado(s)."
+                                + MensagemTraducaoParcial.motivoDepoisDaLinha(ex));
                             break;
                         }
                         // Abortou antes de escrever a legenda de saída: é FALHA deste run
@@ -335,7 +336,8 @@ public class TraducaoController {
                         // cache para retomar depois. Não pode contar como "ok" no lote.
                         resultados.add(org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo.falha(arquivo.getFileName().toString(), loreNome));
                         registrarTelemetriaFalhaTraducao(arquivo, loreNome, org.traducao.projeto.traducao.domain.StatusArquivoTraducao.FALHOU, ex.getMessage());
-                        System.out.println("[FALHA] " + arquivo.getFileName() + " abortado sem gerar saída (" + linhas + ").");
+                        System.out.println("[FALHA] " + arquivo.getFileName() + " abortado sem gerar saída ("
+                            + linhas + ")." + MensagemTraducaoParcial.motivoDepoisDaLinha(ex));
                     } catch (InterruptedException ie) {
                         // Cancelamento cooperativo (botão Parar / shutdown): não conta como falha
                         // do arquivo e encerra o lote — os restantes não são reprocessados.

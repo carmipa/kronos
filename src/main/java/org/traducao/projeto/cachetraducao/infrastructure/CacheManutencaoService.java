@@ -16,6 +16,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 /**
@@ -26,11 +27,13 @@ import java.util.stream.Stream;
  * <p>INVARIANTES DO DOMÍNIO: campos desconhecidos e o formato original são
  * preservados; um cache só é substituído depois de backup e validação estrutural,
  * pela mesma porta de gravação segura dos demais fluxos (troca atômica, releitura
- * e manifesto); a proveniência nunca é removida.
+ * e manifesto), e só enquanto continua sendo o que a correção leu; a proveniência
+ * nunca é removida.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} sem substituir o
  * arquivo original. O temporário é removido e o backup permanece disponível em
- * {@code backups/correcao-cache/}.
+ * {@code backups/correcao-cache/}. Cache que mudou depois de lido fica como está, e
+ * o resultado da correção vai para um arquivo ao lado dele.
  */
 @Service
 public class CacheManutencaoService {
@@ -61,18 +64,33 @@ public class CacheManutencaoService {
      *
      * <p>INVARIANTES DO DOMÍNIO: {@code raiz} é array legado ou objeto
      * versionado; {@code entradas} é exatamente o array mutável contido nessa
-     * raiz; {@code proveniencia} pode ser nula somente no formato legado.
+     * raiz; {@code proveniencia} pode ser nula somente no formato legado;
+     * {@code versaoLida} é obrigatória, sai da mesma leitura que deu a raiz e avança
+     * a cada gravação deste documento.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: a construção inválida é impedida pelo
-     * método {@link #carregar(Path)}, que lança {@link IOException}.
+     * método {@link #carregar(Path)}, que lança {@link IOException};
+     * {@code versaoLida} nula lança {@link NullPointerException}.
      */
     public record DocumentoEditavel(
         Path arquivo,
         JsonNode raiz,
         ArrayNode entradas,
         ProvenienciaCache proveniencia,
-        boolean versionado
-    ) {}
+        boolean versionado,
+        CacheTraducaoService.VersaoLida versaoLida
+    ) {
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: impede um documento que não diz que versão do arquivo leu.
+         * <p>INVARIANTES DO DOMÍNIO: só confere a presença.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: {@code versaoLida} nula lança
+         * {@link NullPointerException}.
+         */
+        public DocumentoEditavel {
+            Objects.requireNonNull(versaoLida, "versaoLida");
+        }
+    }
 
     /**
      * PROPÓSITO DE NEGÓCIO: agrupa os backups de uma execução numa pasta única,
@@ -94,7 +112,8 @@ public class CacheManutencaoService {
      * {@code entradas} como array; escalares, objetos incompletos, campo repetido e
      * texto depois do fim do documento são rejeitados, porque a correção regrava a
      * árvore e o que o leitor ignorasse sumiria do arquivo; campo desconhecido é
-     * aceito, porque fica na árvore; nenhuma leitura modifica o disco.
+     * aceito, porque fica na árvore; a leitura é uma só, e dela saem a árvore e a
+     * {@code versaoLida}; nenhuma leitura modifica o disco.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} com a mensagem
      * pronta para a tela, numa linha: {@code [CACHE ILEGÍVEL]} com linha, coluna,
@@ -113,6 +132,7 @@ public class CacheManutencaoService {
         if (bytes == null) {
             throw new NoSuchFileException(arquivo.toString());
         }
+        CacheTraducaoService.VersaoLida versaoLida = CacheTraducaoService.VersaoLida.de(bytes);
         JsonNode raiz;
         try {
             raiz = leitor.abrir(bytes);
@@ -121,7 +141,7 @@ public class CacheManutencaoService {
                 + (e.conserto() == null ? "" : " Para seguir, " + e.conserto() + "."), e);
         }
         if (raiz.isArray()) {
-            return new DocumentoEditavel(arquivo, raiz, (ArrayNode) raiz, null, false);
+            return new DocumentoEditavel(arquivo, raiz, (ArrayNode) raiz, null, false, versaoLida);
         }
 
         ProvenienciaCache proveniencia = null;
@@ -140,7 +160,7 @@ public class CacheManutencaoService {
             );
         }
         return new DocumentoEditavel(
-            arquivo, raiz, (ArrayNode) raiz.path("entradas"), proveniencia, true);
+            arquivo, raiz, (ArrayNode) raiz.path("entradas"), proveniencia, true, versaoLida);
     }
 
     /**
@@ -301,21 +321,24 @@ public class CacheManutencaoService {
      *
      * <p>INVARIANTES DO DOMÍNIO: o arquivo pertence à raiz da sessão; a serialização
      * precisa ser JSON válido com o mesmo formato estrutural antes de qualquer escrita;
-     * a fotografia da sessão é tirada antes da primeira troca e nunca sobrescrita por
-     * checkpoints seguintes; conteúdo idêntico ao do disco não regrava; a troca é
-     * atômica, conferida por releitura e registrada no manifesto de backups do cache
-     * com o motivo {@code correcao-<operação>}.
+     * arquivo que não é mais o que este documento leu não é trocado; a fotografia da
+     * sessão é tirada antes da primeira troca e nunca sobrescrita por checkpoints
+     * seguintes; conteúdo idêntico ao do disco não regrava; a troca é atômica, conferida
+     * por releitura e registrada no manifesto de backups do cache com o motivo
+     * {@code correcao-<operação>}; o documento passa a partir do que acabou de gravar, e
+     * o checkpoint seguinte não encontra conflito consigo mesmo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} e mantém intocado
-     * o cache original — caminho fora da raiz, estrutura inválida, cache que deixou de
-     * existir ou fotografia que não pôde ser escrita abortam antes da troca; divergência
-     * na releitura devolve o conteúdo anterior antes de lançar.
+     * o cache original — caminho fora da raiz, estrutura inválida ou fotografia que não
+     * pôde ser escrita abortam antes da troca; cache que mudou ou sumiu depois de lido
+     * sai com {@code [CACHE EM CONFLITO]}, o que fazer e onde ficou o resultado da
+     * correção; divergência na releitura devolve o conteúdo anterior antes de lançar.
      *
      * @return a cópia que protege o que esta gravação substituiu, como a porta de gravação a
-     *         informou — a fotografia da sessão ou, quando ela não protege o conteúdo encontrado
-     *         (alteração por fora, nome da fotografia ocupado), o backup próprio; {@code null}
-     *         somente quando nada foi gravado (conteúdo igual ao do disco). Nunca é deduzido da
-     *         existência de um arquivo no caminho da fotografia.
+     *         informou — a fotografia da sessão ou, quando ela não protege o conteúdo substituído
+     *         (arquivo reaberto depois de mudar por fora, nome da fotografia ocupado), o backup
+     *         próprio; {@code null} somente quando nada foi gravado (conteúdo igual ao do disco).
+     *         Nunca é deduzido da existência de um arquivo no caminho da fotografia.
      */
     public Path salvarAtomico(DocumentoEditavel documento, Sessao sessao) throws IOException {
         Path arquivo = documento.arquivo().toAbsolutePath().normalize();
@@ -331,9 +354,45 @@ public class CacheManutencaoService {
 
         byte[] bytes = mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(documento.raiz());
         validarEstrutura(bytes, documento.versionado(), arquivo);
-        GravacaoSeguraCache.Resultado resultado =
-            gravacao.gravarComBackupDaSessao(arquivo, bytes, "correcao-" + sessao.operacao(), backup);
-        return resultado.gravou() ? resultado.backup() : null;
+        try {
+            GravacaoSeguraCache.Resultado resultado = gravacao.gravarComBackupDaSessao(arquivo, bytes,
+                "correcao-" + sessao.operacao(), backup, documento.versaoLida());
+            return resultado.gravou() ? resultado.backup() : null;
+        } catch (GravacaoSeguraCache.CacheEmConflito e) {
+            throw new IOException(mensagemDeConflito(e), e);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o que a tela da correção diz quando o cache mudou no meio dela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: uma linha só, como as outras falhas por arquivo destas telas;
+     * diz que o cache ficou como está, que os outros arquivos seguem e o que fazer; o caminho do
+     * arquivo de conflito fica no fim.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; resultado que não pôde ser guardado vira a
+     * frase que diz isso e por quê.
+     */
+    private static String mensagemDeConflito(GravacaoSeguraCache.CacheEmConflito conflito) {
+        String nome = conflito.arquivo().getFileName().toString();
+        boolean guardado = conflito.guardado() != null;
+        String oQueFazer;
+        if (conflito.noDisco() == null) {
+            oQueFazer = "O KRONOS não criou outro no lugar dele; os outros arquivos seguem. Para seguir, devolva o "
+                + "cache ao lugar"
+                + (guardado ? " (ou, se não houver outro ali, renomeie o arquivo de conflito para " + nome + ")" : "")
+                + " e rode esta correção de novo.";
+        } else {
+            oQueFazer = "O KRONOS não gravou por cima: o cache ficou como está agora; os outros arquivos seguem. "
+                + "Para seguir, salve e feche o editor, se foi você que mexeu, e rode esta correção de novo: ela "
+                + "parte do cache de agora."
+                + (guardado ? " Não ponha o arquivo de conflito no lugar do cache: isso apaga o que mudou nele." : "");
+        }
+        return "[CACHE EM CONFLITO] " + nome + " " + conflito.oQueHouve() + ". " + oQueFazer
+            + (guardado ? " O resultado desta correção está no arquivo de conflito: "
+                + GravacaoSeguraCache.paraTela(conflito.guardado())
+                : " O resultado desta correção NÃO pôde ser guardado, e rodar de novo o refaz. Motivo: "
+                    + conflito.motivoDeNaoGuardar());
     }
 
     /**

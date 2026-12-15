@@ -12,7 +12,8 @@ import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
  * <p>INVARIANTES DO DOMÍNIO: o número é o de linhas obtidas antes da parada (o dicionário
  * parcial; ausente conta zero); com a exceção marcada por
  * {@link TraducaoParcialException#falhaAoGuardarNoCache()}, todo texto diz que as linhas NÃO
- * foram gravadas, com o motivo quando ele cabe; sem a marca, os textos são os de sempre.
+ * foram gravadas, com o motivo quando ele cabe; motivo de várias linhas sai depois da linha, com
+ * {@link #motivoDepoisDaLinha}; sem a marca, os textos são os de sempre.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: não lança para exceção válida; exceção nula lança
  * {@link NullPointerException} (erro de programação de quem chama).
@@ -27,7 +28,7 @@ public final class MensagemTraducaoParcial {
      * {@code [FALHA]}.
      *
      * <p>INVARIANTES DO DOMÍNIO: sem a marca, "N linha(s) salvas no cache para retomar"; com a
-     * marca, "as N linha(s) obtidas NÃO foram gravadas no cache (motivo)".
+     * marca, "as N linha(s) obtidas NÃO foram gravadas no cache (motivo)". Cabe sempre numa linha.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: exceção nula lança {@link NullPointerException}.
      */
@@ -78,14 +79,43 @@ public final class MensagemTraducaoParcial {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: o que vem logo depois da linha {@code [PARADO]}, {@code [FALHA]} ou
+     * {@code [ PARCIAL ]} quando o motivo tem passos, como o do cache que mudou no meio da tradução:
+     * dentro dos parênteses, a lista partia a frase ao meio.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: começa por quebra de linha e traz o motivo inteiro; motivo de uma
+     * linha já saiu nos parênteses e aqui é vazio, como a exceção sem a marca.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: exceção nula lança {@link NullPointerException}.
+     */
+    public static String motivoDepoisDaLinha(TraducaoParcialException parada) {
+        return parada.falhaAoGuardarNoCache() && temPassos(parada)
+            ? "\n" + parada.motivoFalhaAoGuardarNoCache()
+            : "";
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se o motivo não cabe entre parênteses.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só a quebra de linha decide.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança para exceção marcada.
+     */
+    private static boolean temPassos(TraducaoParcialException parada) {
+        return parada.motivoFalhaAoGuardarNoCache().indexOf('\n') >= 0;
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: o texto único da gravação que falhou.
      *
-     * <p>INVARIANTES DO DOMÍNIO: cita o número de linhas obtidas e o motivo registrado na marca.
+     * <p>INVARIANTES DO DOMÍNIO: uma linha só, com o número de linhas obtidas e o motivo registrado na
+     * marca; motivo com passos é anunciado aqui e mostrado por {@link #motivoDepoisDaLinha}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança para exceção marcada.
      */
     private static String naoGravadas(TraducaoParcialException parada) {
-        return "as " + linhasObtidas(parada) + " linha(s) obtidas NÃO foram gravadas no cache ("
-            + parada.motivoFalhaAoGuardarNoCache() + ")";
+        return "as " + linhasObtidas(parada) + " linha(s) obtidas NÃO foram gravadas no cache"
+            + (temPassos(parada) ? "; o motivo e o que fazer estão logo abaixo"
+                : " (" + parada.motivoFalhaAoGuardarNoCache() + ")");
     }
 }

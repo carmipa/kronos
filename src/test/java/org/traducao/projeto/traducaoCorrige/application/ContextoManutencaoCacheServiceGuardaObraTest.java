@@ -6,6 +6,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
+import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
 import org.traducao.projeto.lore.application.ValidadorCompatibilidadeObraContexto;
 import org.traducao.projeto.lore.domain.ProvedorContexto;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
@@ -203,7 +204,7 @@ class ContextoManutencaoCacheServiceGuardaObraTest {
     void cacheSemPastaDeObraSegue() {
         var solto = new CacheManutencaoService.DocumentoEditavel(
             Path.of("ep01.cache.json"), null, entradasVazias(),
-            carimbo("guilty_crown"), true);
+            carimbo("guilty_crown"), true, CacheTraducaoService.VersaoLida.ausente());
 
         assertEquals("guilty_crown", servico.ativar(solto, null));
     }
@@ -214,7 +215,8 @@ class ContextoManutencaoCacheServiceGuardaObraTest {
             null,
             entradasVazias(),
             contextoId == null ? null : carimbo(contextoId),
-            contextoId != null);
+            contextoId != null,
+            CacheTraducaoService.VersaoLida.ausente());
     }
 
     private static ProvenienciaCache carimbo(String contextoId) {

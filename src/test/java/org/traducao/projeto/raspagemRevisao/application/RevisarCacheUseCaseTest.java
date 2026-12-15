@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.traducao.projeto.qualidadeTraducao.application.LoreAtivaFake;
 
@@ -73,11 +74,12 @@ class RevisarCacheUseCaseTest {
         ClassificadorEntradaCacheService classificador = new ClassificadorEntradaCacheService(
             new DetectorTraducaoIdenticaService(new LoreAtivaContextoAdapter(contexto, new ContextoCongeladoDaExecucao())), new ValidadorTraducaoService(LoreAtivaFake.vazia()),
             new PoliticaEstiloMusical(List.of("Song JP")), new DetectorEfeitoKaraokeService(), new ProtecaoLegendaAssService());
+        AuditoriaStub auditoria = new AuditoriaStub();
         RevisarCacheUseCase useCase = new RevisarCacheUseCase(
             new CacheServiceTeste(mapper, temp.resolve("backups")), classificador,
             new ContextoManutencaoCacheService(contexto, new ValidadorCompatibilidadeObraContexto()), new DetectorConcordanciaService(), llm,
             new ValidadorTraducaoService(LoreAtivaFake.vazia()), new MascaradorTags(), new ProtecaoLegendaAssService(),
-            new AuditoriaStub(), new TelemetriaStub());
+            auditoria, new TelemetriaStub());
 
         Path cache = temp.resolve("cache");
         Files.createDirectories(cache);
@@ -100,14 +102,95 @@ class RevisarCacheUseCaseTest {
         assertEquals("ela está cansada.", mapper.readTree(danmachi.toFile()).path("entradas").get(0).path("traduzido").asText());
         assertEquals("ele está cansado.", mapper.readTree(gundam.toFile()).path("entradas").get(0).path("traduzido").asText());
         assertEquals(2, resultado.itensCorrigidos());
+        assertEquals(2, resultado.arquivosAlterados());
+        assertEquals(List.of("CORRIGIDA", "CORRIGIDA"),
+            auditoria.entradas.stream().map(EntradaAuditoriaCorrecaoCache::resultado).toList());
+        assertEquals("ela está cansada.", auditoria.entradas.getFirst().traducaoDepois());
         assertEquals("CONCLUIDO", resultado.status());
         String mensagens = console.toString(StandardCharsets.UTF_8);
         assertTrue(mensagens.contains("[REVISANDO 1/1] Evento 1"), mensagens);
         assertTrue(mensagens.contains("Original: She is tired."), mensagens);
         assertTrue(mensagens.contains("Tradução atual: ele está cansado."), mensagens);
-        assertTrue(mensagens.contains("[CORRIGIDA 1/1] Evento 1"), mensagens);
+        assertTrue(mensagens.contains("[PROPOSTA ACEITA 1/1] Evento 1 | O cache é gravado no fim do arquivo."),
+            mensagens);
+        assertTrue(mensagens.contains("[OK] 01-danmachi.cache.json: 1 revisão(ões) aplicadas"), mensagens);
+        assertFalse(mensagens.contains("NÃO foram gravadas"), mensagens);
         assertTrue(mensagens.contains("Depois: ela está cansada."), mensagens);
         assertTrue(mensagens.contains("pendentes=0"), mensagens);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: alguém corrige a fala no cache enquanto o modelo propõe a revisão dela. A revisão
+     * não grava por cima, mas a tela, o resumo e o histórico diziam que a fala tinha sido corrigida.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a tela mostra a proposta durante o trabalho do modelo sem dizer que gravou; o
+     * que não chegou ao disco não conta como corrigido, nem o arquivo como alterado, e não entra na auditoria
+     * como {@code CORRIGIDA}; a falha entra com o motivo; o cache relido é o de quem corrigiu. O mesmo fluxo
+     * sem ninguém mexer é {@link #usaContextoDaProvenienciaParaCadaArquivo}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: contador, auditoria ou tela que afirme a correção reprova.
+     */
+    @Test
+    void revisaoQueNaoChegouAoDiscoNaoContaNemEntraNaAuditoria() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        GerenciadorContexto contexto = new GerenciadorContexto(List.of(
+            new ContextoTeste("danmachi", "DanMachi", "Bell Cranel")));
+        Path cache = temp.resolve("cache");
+        Files.createDirectories(cache);
+        Path arquivo = cache.resolve("01-danmachi.cache.json");
+        escrever(mapper, arquivo, "danmachi", "She is tired.", "ele está cansado.");
+        LlmStub llm = new LlmStub(contexto);
+        llm.duranteARevisao = () -> escreverSemFalhar(mapper, arquivo, "Ela está exausta.");
+        AuditoriaStub auditoria = new AuditoriaStub();
+        RevisarCacheUseCase useCase = new RevisarCacheUseCase(
+            new CacheServiceTeste(mapper, temp.resolve("backups")),
+            new ClassificadorEntradaCacheService(new DetectorTraducaoIdenticaService(
+                new LoreAtivaContextoAdapter(contexto, new ContextoCongeladoDaExecucao())),
+                new ValidadorTraducaoService(LoreAtivaFake.vazia()), new PoliticaEstiloMusical(List.of("Song JP")),
+                new DetectorEfeitoKaraokeService(), new ProtecaoLegendaAssService()),
+            new ContextoManutencaoCacheService(contexto, new ValidadorCompatibilidadeObraContexto()),
+            new DetectorConcordanciaService(), llm, new ValidadorTraducaoService(LoreAtivaFake.vazia()),
+            new MascaradorTags(), new ProtecaoLegendaAssService(), auditoria, new TelemetriaStub());
+
+        ByteArrayOutputStream console = new ByteArrayOutputStream();
+        PrintStream saidaAnterior = System.out;
+        ResultadoManutencaoCache resultado;
+        try {
+            System.setOut(new PrintStream(console, true, StandardCharsets.UTF_8));
+            resultado = useCase.executar(cache, null);
+        } finally {
+            System.setOut(saidaAnterior);
+        }
+
+        String mensagens = console.toString(StandardCharsets.UTF_8);
+        assertEquals(1, llm.contextosUsados.size(), "pré-condição: o modelo propôs a revisão");
+        assertEquals("Ela está exausta.",
+            mapper.readTree(arquivo.toFile()).path("entradas").get(0).path("traduzido").asText());
+        assertEquals(0, resultado.itensCorrigidos(), "nenhuma fala foi corrigida no disco:\n" + mensagens);
+        assertEquals(0, resultado.arquivosAlterados());
+        assertEquals(1, resultado.falhas());
+        assertEquals("CONCLUIDO_COM_FALHAS", resultado.status());
+        assertEquals(List.of("FALHA_ARQUIVO"),
+            auditoria.entradas.stream().map(EntradaAuditoriaCorrecaoCache::resultado).toList(),
+            "a auditoria não pode afirmar uma correção que não chegou ao disco");
+        assertFalse(mensagens.contains("[CORRIGIDA"), "a tela não pode dizer que corrigiu:\n" + mensagens);
+        assertTrue(mensagens.contains("Depois: ela está cansada."), "o andamento continua na tela:\n" + mensagens);
+        assertTrue(mensagens.contains("[FALHA] 01-danmachi.cache.json | [CACHE EM CONFLITO]"), mensagens);
+        assertTrue(mensagens.contains("1 proposta(s) aceita(s) neste arquivo NÃO foram gravadas no cache."), mensagens);
+        assertTrue(mensagens.contains("corrigidas=0"), mensagens);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a correção que alguém salva no cache enquanto o modelo trabalha.
+     * <p>INVARIANTES DO DOMÍNIO: mesma lore e mesma fala; só a tradução muda.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro de disco vira {@link IllegalStateException}.
+     */
+    private static void escreverSemFalhar(ObjectMapper mapper, Path arquivo, String traduzido) {
+        try {
+            escrever(mapper, arquivo, "danmachi", "She is tired.", traduzido);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static void escrever(ObjectMapper mapper, Path arquivo, String contexto, String original, String traduzido)
@@ -122,11 +205,13 @@ class RevisarCacheUseCaseTest {
     private static final class LlmStub implements LlmPort {
         private final GerenciadorContexto contexto;
         private final List<String> contextosUsados = new ArrayList<>();
+        private Runnable duranteARevisao = () -> { };
         LlmStub(GerenciadorContexto contexto) { this.contexto = contexto; }
         @Override public TraducaoLote traduzir(Lote lote) { return null; }
         @Override public StatusLlm verificarDisponibilidade() { return new StatusLlm(true, true, "fake carregado"); }
         @Override public Optional<String> revisarConcordancia(String original, String traducao, List<String> problemas) {
             contextosUsados.add(contexto.obterIdContextoAtivo());
+            duranteARevisao.run();
             return Optional.of("danmachi".equals(contexto.obterIdContextoAtivo())
                 ? "ela está cansada." : "ele está cansado.");
         }
@@ -157,8 +242,10 @@ class RevisarCacheUseCaseTest {
         }
     }
 
+    /** Auditoria em memória, para conferir o que o histórico afirma. */
     private static final class AuditoriaStub implements AuditoriaCorrecaoCachePort {
-        @Override public void registrar(EntradaAuditoriaCorrecaoCache entrada) { }
+        private final List<EntradaAuditoriaCorrecaoCache> entradas = new ArrayList<>();
+        @Override public void registrar(EntradaAuditoriaCorrecaoCache entrada) { entradas.add(entrada); }
     }
 
     /**

@@ -24,6 +24,9 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -33,7 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>INVARIANTES DO DOMÍNIO: gravar letras diferentes deixa UMA cópia com os bytes exatos do
  * anterior em {@code backups/traducao-cache/<pasta>/<arquivo>.versoes/}, com o motivo {@code karaoke} no
- * nome; a parada no meio grava com o motivo {@code karaoke-parcial}.
+ * nome; a parada no meio grava com o motivo {@code karaoke-parcial}; letra corrigida depois da carga não
+ * é substituída por nenhuma das duas.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: cópia ausente, duplicada, com outros bytes ou sem o motivo
  * reprova.
@@ -75,10 +79,11 @@ class CacheDoArquivoBackupTest {
         String pastaObra = "karaoke-" + UUID.randomUUID();
         Path arquivo = dir.resolve(pastaObra).resolve("Ep01_PT-BR.cache.json");
         CacheDoArquivo cache = cacheDoArquivo();
+        CacheTraducaoService.VersaoLida versaoLida = CacheTraducaoService.VersaoLida.ausente();
 
-        cache.salvar(arquivo, documento(), Map.of("Fly away", "Voe longe"), prov(), null);
+        cache.salvar(arquivo, documento(), Map.of("Fly away", "Voe longe"), prov(), null, versaoLida);
         byte[] anterior = Files.readAllBytes(arquivo);
-        cache.salvar(arquivo, documento(), Map.of("Fly away", "Voa para longe"), prov(), null);
+        cache.salvar(arquivo, documento(), Map.of("Fly away", "Voa para longe"), prov(), null, versaoLida);
 
         List<Path> copias = copias(DiretorioBaseKronos.resolver(
             "backups", "traducao-cache", pastaObra, "Ep01_PT-BR.versoes"));
@@ -93,9 +98,11 @@ class CacheDoArquivoBackupTest {
         String pastaObra = "karaoke-" + UUID.randomUUID();
         Path arquivo = dir.resolve(pastaObra).resolve("Ep02_PT-BR.cache.json");
         CacheDoArquivo cache = cacheDoArquivo();
+        CacheTraducaoService.VersaoLida versaoLida = CacheTraducaoService.VersaoLida.ausente();
 
-        cache.salvar(arquivo, documento(), Map.of("Fly away", "Voe longe"), prov(), null);
-        cache.salvarParcial(arquivo, documento(), Map.of("Fly away", "Voa para longe"), Map.of(), prov(), null);
+        cache.salvar(arquivo, documento(), Map.of("Fly away", "Voe longe"), prov(), null, versaoLida);
+        cache.salvarParcial(arquivo, documento(), Map.of("Fly away", "Voa para longe"), Map.of(), prov(), null,
+            versaoLida);
 
         List<Path> copias = copias(DiretorioBaseKronos.resolver(
             "backups", "traducao-cache", pastaObra, "Ep02_PT-BR.versoes"));
@@ -129,17 +136,22 @@ class CacheDoArquivoBackupTest {
                     tela.add(mensagem);
                 }
             };
-            cache.salvar(arquivo, documento(), Map.of("Fly away", "Voe longe"), prov(), null);
+            cache.salvar(arquivo, documento(), Map.of("Fly away", "Voe longe"), prov(), null,
+                CacheTraducaoService.VersaoLida.ausente());
             byte[] anterior = Files.readAllBytes(arquivo);
 
             AtomicBoolean ignorado = new AtomicBoolean();
             AtomicReference<Path> copia = new AtomicReference<>();
-            assertTrue(cache.carregar(arquivo, true, outraLore, ignorado, new HashMap<>(), copia).isEmpty());
+            AtomicReference<CacheTraducaoService.VersaoLida> versaoLida = new AtomicReference<>();
+            assertTrue(cache.carregar(arquivo, true, outraLore, ignorado, new HashMap<>(), copia, versaoLida)
+                .isEmpty());
             assertTrue(ignorado.get(), "a lore trocada recusa o cache");
             if (parcial) {
-                cache.salvarParcial(arquivo, documento(), Map.of("Fly away", "Voa"), Map.of(), outraLore, copia.get());
+                cache.salvarParcial(arquivo, documento(), Map.of("Fly away", "Voa"), Map.of(), outraLore,
+                    copia.get(), versaoLida.get());
             } else {
-                cache.salvar(arquivo, documento(), Map.of("Fly away", "Voa"), outraLore, copia.get());
+                cache.salvar(arquivo, documento(), Map.of("Fly away", "Voa"), outraLore, copia.get(),
+                    versaoLida.get());
             }
 
             List<Path> copias = copias(DiretorioBaseKronos.resolver(
@@ -150,5 +162,101 @@ class CacheDoArquivoBackupTest {
             assertTrue(tela.stream().anyMatch(l -> l.contains("[CACHE IGNORADO]") && l.contains(caminho)),
                 "o aviso diz onde está a versão anterior: " + tela);
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a letra corrigida à mão enquanto a música era traduzida fica valendo, e o que
+     * a execução traduziu fica ao lado, em vez de um substituir o outro.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: vale para a gravação do fim e para a da parada no meio; o cache fica com
+     * os bytes da correção, um único arquivo de conflito guarda a letra da execução e nada é copiado para a
+     * pasta de versões. O par legítimo é a mesma execução sem ninguém mexer no arquivo: grava a parada e
+     * depois o fim, com a mesma versão lida, sem conflito com ela mesma.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: correção substituída, letra da execução perdida ou conflito da
+     * execução consigo mesma reprova.
+     */
+    @Test
+    void letraCorrigidaDepoisDaCargaNaoESubstituidaNemAExecucaoBrigaConsigoMesma() throws Exception {
+        for (boolean parcial : List.of(false, true)) {
+            for (boolean corrigida : List.of(true, false)) {
+                String caso = "parcial=" + parcial + ", corrigida=" + corrigida;
+                String pastaObra = "karaoke-" + UUID.randomUUID();
+                Path arquivo = dir.resolve(pastaObra).resolve("Ep04_PT-BR.cache.json");
+                CacheDoArquivo cache = cacheDoArquivo();
+                cache.salvar(arquivo, documento(), Map.of("Fly away", "Voe longe"), prov(), null,
+                    CacheTraducaoService.VersaoLida.ausente());
+                AtomicReference<CacheTraducaoService.VersaoLida> versaoLida = new AtomicReference<>();
+                Map<String, String> noCache = cache.carregar(arquivo, true, prov(), new AtomicBoolean(),
+                    new HashMap<>(), new AtomicReference<>(), versaoLida);
+                assertEquals(Map.of("Fly away", "Voe longe"), noCache, caso);
+                if (corrigida) {
+                    Files.writeString(arquivo, Files.readString(arquivo).replace("Voe longe", "Voe pra longe"));
+                }
+                byte[] antesDeGravar = Files.readAllBytes(arquivo);
+
+                CacheTraducaoService.CacheEmConflitoException conflito = null;
+                try {
+                    if (parcial) {
+                        cache.salvarParcial(arquivo, documento(), Map.of("Fly away", "Voa"), noCache, prov(), null,
+                            versaoLida.get());
+                    }
+                    cache.salvar(arquivo, documento(), Map.of("Fly away", "Voa embora"), prov(), null,
+                        versaoLida.get());
+                } catch (CacheTraducaoService.CacheEmConflitoException e) {
+                    conflito = e;
+                }
+
+                List<Path> aoLado;
+                try (Stream<Path> s = Files.list(arquivo.getParent())) {
+                    aoLado = s.filter(p -> !p.equals(arquivo)).toList();
+                }
+                if (corrigida) {
+                    assertArrayEquals(antesDeGravar, Files.readAllBytes(arquivo), "a correção ficou valendo: " + caso);
+                    assertNotNull(conflito, caso);
+                    assertTrue(conflito.getMessage().startsWith("[CACHE EM CONFLITO] Ep04_PT-BR.cache.json mudou"),
+                        conflito.getMessage());
+                    assertEquals(1, aoLado.size(), caso + ": " + aoLado);
+                    assertTrue(aoLado.getFirst().getFileName().toString()
+                        .startsWith("Ep04_PT-BR.cache.json.conflito_"), aoLado.toString());
+                    assertTrue(Files.readString(aoLado.getFirst()).contains(parcial ? "\"Voa\"" : "\"Voa embora\""),
+                        "a letra desta execução ficou ao lado: " + caso);
+                    Path versoes = DiretorioBaseKronos.resolver(
+                        "backups", "traducao-cache", pastaObra, "Ep04_PT-BR.versoes");
+                    assertEquals(List.of(), copias(versoes), "nada foi substituído: " + caso);
+                } else {
+                    assertNull(conflito, caso + ": " + conflito);
+                    assertTrue(Files.readString(arquivo).contains("\"Voa embora\""), caso);
+                    assertEquals(List.of(), aoLado, caso);
+                }
+            }
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a simulação não lê o cache e também não grava; a versão lida fica sem valor, em
+     * vez de dizer que o arquivo não existia.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: com um cache no lugar, a simulação devolve mapa vazio e não preenche a
+     * versão; a carga de verdade, do mesmo arquivo, preenche.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: versão inventada pela simulação reprova.
+     */
+    @Test
+    void simulacaoNaoDizQueVersaoLeu() throws Exception {
+        Path arquivo = dir.resolve("karaoke-" + UUID.randomUUID()).resolve("Ep05_PT-BR.cache.json");
+        CacheDoArquivo cache = cacheDoArquivo();
+        cache.salvar(arquivo, documento(), Map.of("Fly away", "Voe longe"), prov(), null,
+            CacheTraducaoService.VersaoLida.ausente());
+
+        AtomicReference<CacheTraducaoService.VersaoLida> naSimulacao = new AtomicReference<>();
+        AtomicReference<CacheTraducaoService.VersaoLida> deVerdade = new AtomicReference<>();
+        assertTrue(cache.carregar(arquivo, false, prov(), new AtomicBoolean(), new HashMap<>(),
+            new AtomicReference<>(), naSimulacao).isEmpty());
+        assertFalse(cache.carregar(arquivo, true, prov(), new AtomicBoolean(), new HashMap<>(),
+            new AtomicReference<>(), deVerdade).isEmpty());
+
+        assertNull(naSimulacao.get());
+        assertNotNull(deVerdade.get());
     }
 }

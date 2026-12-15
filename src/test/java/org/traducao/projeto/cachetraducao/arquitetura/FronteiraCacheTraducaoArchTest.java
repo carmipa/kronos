@@ -3,17 +3,22 @@ package org.traducao.projeto.cachetraducao.arquitetura;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -36,6 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       porta única de gravação (backup antes da troca, releitura e manifesto) que os dois serviços
  *       usam. Ela é colaboradora INTERNA — package-private, nunca API do peer: outra fatia que
  *       precise gravar cache passa pelos serviços. Se ela virar pública, o teste reprova.</li>
+ *   <li>Nenhum fluxo de produção grava cache sem dizer que versão leu: as gravações sem essa informação
+ *       existem só para compatibilidade e substituiriam uma correção feita no meio da execução.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
@@ -149,6 +156,77 @@ class FronteiraCacheTraducaoArchTest {
         assertTrue(portaPublica.isEmpty(),
             () -> "GravacaoSeguraCache é colaboradora interna dos serviços de cache e não pode ser pública: "
                 + "outra fatia que grave cache sem passar pelos serviços escapa das regras deles.");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: uma tela nova que gravasse o cache pela chamada antiga voltaria a apagar, sem
+     * aviso, a fala que o operador corrigiu durante a execução.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: em produção, toda chamada a {@code CacheTraducaoService.salvar} leva a
+     * versão lida. A medida se prova nos dois lados: acusa a classe de teste que usa a chamada antiga e
+     * encontra as chamadas legítimas da produção.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lista quem gravou sem dizer que versão leu; produção sem nenhuma
+     * chamada encontrada também reprova, porque a medida não mediu nada.
+     */
+    @Test
+    @DisplayName("nenhum fluxo de produção grava cache sem dizer que versão leu")
+    void producaoNaoGravaCacheSemDizerQueVersaoLeu() {
+        List<JavaMethodCall> doControle = gravacoesDeCache(new ClassFileImporter().importClasses(GravaSemVersao.class));
+        assertEquals(1, doControle.size(), "controle: a medida encontra a chamada antiga");
+        assertFalse(dizQueVersaoLeu(doControle.getFirst()), "controle: a chamada antiga é acusada");
+
+        List<JavaMethodCall> daProducao = gravacoesDeCache(classesProducao);
+        assertTrue(daProducao.stream().anyMatch(FronteiraCacheTraducaoArchTest::dizQueVersaoLeu),
+            "a medida tem de encontrar as gravações da tradução e do karaokê: " + daProducao);
+        List<String> semVersao = daProducao.stream()
+            .filter(c -> !dizQueVersaoLeu(c)).map(JavaMethodCall::getDescription).sorted().toList();
+        assertEquals(List.of(), semVersao, "grave com a versão devolvida pela carga do cache");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o caso doente da medida acima, uma classe que grava pela chamada antiga.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: nunca é executada; só o bytecode dela é lido.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica, porque ninguém a chama.
+     */
+    private static final class GravaSemVersao {
+        static void gravar(CacheTraducaoService servico) {
+            servico.salvar(Path.of("ep.cache.json"), null, List.of());
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: todas as chamadas que gravam o cache de tradução, vindas das classes dadas.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: casa pelo dono e pelo nome do método, com qualquer lista de parâmetros.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nenhuma chamada devolve lista vazia.
+     */
+    private static List<JavaMethodCall> gravacoesDeCache(JavaClasses classes) {
+        List<JavaMethodCall> chamadas = new ArrayList<>();
+        for (JavaClass classe : classes) {
+            for (JavaMethodCall chamada : classe.getMethodCallsFromSelf()) {
+                if (chamada.getTargetOwner().isEquivalentTo(CacheTraducaoService.class)
+                    && chamada.getTarget().getName().equals("salvar")) {
+                    chamadas.add(chamada);
+                }
+            }
+        }
+        return chamadas;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: se a gravação diz que versão do cache a execução leu.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: decide pelo tipo do parâmetro, não pela posição nem pela quantidade.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: chamada sem o parâmetro devolve {@code false}.
+     */
+    private static boolean dizQueVersaoLeu(JavaMethodCall chamada) {
+        return chamada.getTarget().getRawParameterTypes().stream()
+            .anyMatch(tipo -> tipo.isEquivalentTo(CacheTraducaoService.VersaoLida.class));
     }
 
     private static boolean ehDoCache(JavaClass classe) {
