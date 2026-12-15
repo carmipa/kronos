@@ -110,6 +110,9 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     private String pastaSaidaTeste = "saida";
     private boolean agruparFraseTeste = false;
     private FallbackTraducaoMaquinaPort fallbackPort = portaFallback(original -> Optional.empty());
+    // Lore que o validador do harness enxerga (pares inconfundíveis do conserto de entidade). Vazia
+    // por padrão, como sempre foi; só o cenário do conserto do cache declara um par.
+    private LoreAtivaFake loreDoValidadorTeste = LoreAtivaFake.vazia();
 
     /**
      * PROPÓSITO DE NEGÓCIO: adapta a intenção simples destas caracterizações ("traduziu isto" /
@@ -1436,6 +1439,18 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         return montar(llm, new ConsoleUILogger());
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: monta o caso de uso da tradução com as peças reais (leitura e escrita
+     * de ASS e SRT, cache, avaliador do cache, validador, lotes) e o modelo falso do cenário, para
+     * o teste percorrer o arquivo inteiro sem servidor de modelo.
+     * <p>INVARIANTES DO DOMÍNIO: o validador enxerga só a lore do campo
+     * {@code loreDoValidadorTeste}, vazia por padrão (só o cenário do conserto do cache declara um
+     * par); o mesmo adaptador de lore ativa serve ao detector e à guarda do recurso de último caso;
+     * todas as peças escrevem no {@code uiLogger} recebido; o gerenciador montado fica em
+     * {@code gerenciadorMontado}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não trata erro: exceção na construção de uma peça propaga
+     * e reprova o teste que montou.
+     */
     private ProcessarArquivoUseCase montar(FakeLlmPort llm, ConsoleUILogger uiLogger) {
         LeitorLegendaAss leitorAss = new LeitorLegendaAss();
         EscritorLegendaAss escritorAss = new EscritorLegendaAss();
@@ -1443,7 +1458,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         EscritorLegendaSrt escritorSrt = new EscritorLegendaSrt();
         MascaradorTags mascarador = new MascaradorTags();
         CacheTraducaoService cache = new CacheTraducaoService(new ObjectMapper());
-        ValidadorTraducaoService validador = new ValidadorTraducaoService(LoreAtivaFake.vazia());
+        ValidadorTraducaoService validador = new ValidadorTraducaoService(loreDoValidadorTeste);
         GerenciadorContexto gerenciador =
             new GerenciadorContexto(List.of(new ContextoTeste(), new ContextoObraAlheia()));
         this.gerenciadorMontado = gerenciador;
@@ -2250,9 +2265,9 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * </ul>
      *
      * <h2>Comportamento em caso de falha</h2>
-     * Voltar a gravar o inglês no cache é o pior desfecho: {@code isCacheReaproveitavel} o
-     * reaproveita na execução seguinte e a fala congela em inglês, agora sem nem o PARCIAL
-     * para chamar atenção.
+     * Voltar a gravar o inglês no cache é o pior desfecho: a avaliação do cache
+     * ({@code AvaliadorTraducaoCache#avaliarEntradaDoCache}) pode reaproveitá-lo na execução
+     * seguinte e a fala congela em inglês, agora sem nem o PARCIAL para chamar atenção.
      */
     @Test
     void falaComMarcadorDescartadoEhPublicadaEmInglesSemVirarPendencia() throws Exception {
@@ -2972,6 +2987,817 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         assertFalse(gravado.contains("Why did you dodge?"), "a fala voltou ao ingles");
     }
 
+    // ---- Recusa do cache com causa (auditoria de 14/12/2026) ----
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: junta o console capturado em um texto só, para a mensagem de falha
+     * mostrar tudo o que a execução disse.
+     * <p>INVARIANTES DO DOMÍNIO: uma mensagem por linha, na ordem em que foram emitidas; não filtra
+     * nem altera nada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: console vazio devolve texto vazio; não lança.
+     */
+    private static String todoOConsole(LoggerCapturador console) {
+        return String.join("\n", console.mensagens);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: localiza a primeira linha de recusa de entrada do cache emitida para o
+     * arquivo {@code ep.ass}, que é o registro que os testes de recusa conferem campo a campo.
+     * <p>INVARIANTES DO DOMÍNIO: só conta a linha que começa por {@code "[ CACHE ] ep.ass, evento "};
+     * o resumo por motivo, que começa por {@code "[ CACHE ] ep.ass: "}, não é o registro.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem essa linha, lança {@link AssertionError} com o console
+     * inteiro.
+     */
+    private static String registroDeRecusa(LoggerCapturador console) {
+        return console.mensagens.stream().filter(l -> l.startsWith("[ CACHE ] ep.ass, evento "))
+            .findFirst().orElseThrow(() -> new AssertionError(
+                "a recusa da entrada do cache nao deixou registro. Console:\n" + todoOConsole(console)));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a entrada do cache igual ao original, que o portão recusa e manda ao
+     * modelo, deixa no console um registro com arquivo, evento, instante, etapa, motivo, ação,
+     * valor do cache e original. Antes não deixava rastro: a revisão feita à mão que mantinha o
+     * inglês de propósito sumia sem explicação.
+     * <p>INVARIANTES DO DOMÍNIO: o registro diz o destino da fala; o resumo conta por motivo; a
+     * recusa não vira erro nem pendência do episódio.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem a linha, ou com ela sem algum campo, reprova e mostra
+     * o console inteiro.
+     */
+    @Test
+    void recusaDaEntradaIgualAoOriginalDeixaRegistroComCausa() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Hello there.");
+        semearCacheDeUmaFala("Hello there.", "Hello there.");
+        LoggerCapturador console = new LoggerCapturador();
+        FakeLlmPort llm = new FakeLlmPort();
+
+        montar(llm, console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertEquals(1, llm.chamadas.get(), "a entrada recusada vai ao modelo");
+        String registro = registroDeRecusa(console);
+        for (String campo : List.of("ep.ass, evento 0 (0:00:01.00,0:00:02.00; 1 ocorrência(s))",
+                "(motivo IGUAL_AO_ORIGINAL); etapa que decidiu o destino: portão do cache; ação: vai ao modelo; detalhe: ",
+                "Valor do cache: \"Hello there.\"", "Original: \"Hello there.\"")) {
+            assertTrue(registro.contains(campo), () -> "falta [" + campo + "] em: " + registro);
+        }
+        String registroMinusculo = registro.toLowerCase(java.util.Locale.ROOT);
+        assertFalse(registroMinusculo.contains("modelo devolveu") || registroMinusculo.contains("llm"),
+            () -> "o motivo atribui a entrada ao modelo: " + registro);
+        assertTrue(console.mensagens.stream().anyMatch(l -> l.startsWith("[ CACHE ] ep.ass: 1 entrada(s)")
+                && l.contains("IGUAL_AO_ORIGINAL=1") && l.contains("1 ao modelo ou ao glossário")),
+            () -> "sem resumo por motivo. Console:\n" + todoOConsole(console));
+        assertNotNull(telemetriaCaptor.ultima, "a telemetria do episodio foi registrada");
+        assertTrue(telemetriaCaptor.ultima.errosOcorridos().stream().noneMatch(e -> e.contains("recusada")),
+            () -> "a recusa do cache virou erro do episodio: " + telemetriaCaptor.ultima.errosOcorridos());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o lado de lá da fronteira: o nome próprio igual ao original é entrada
+     * legítima do cache, reaproveitada sem registro de recusa e sem chamar o modelo. O resumo do
+     * cache sai mesmo com zero recusas: sem ele, "nenhuma recusa" e "o registro não rodou" eram
+     * iguais no console.
+     * <p>INVARIANTES DO DOMÍNIO: o registro só aparece para entrada recusada; a entrada legítima
+     * conta como fala do cache e como entrada avaliada no resumo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: registro de recusa para a entrada legítima, ou resumo
+     * ausente, reprova.
+     */
+    @Test
+    void entradaLegitimaIgualAoOriginalNaoGeraRegistroDeRecusa() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Naruto");
+        semearCacheDeUmaFala("Naruto", "Naruto");
+        LoggerCapturador console = new LoggerCapturador();
+        FakeLlmPort llm = new FakeLlmPort();
+
+        montar(llm, console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertEquals(0, llm.chamadas.get(), "o nome proprio vem do cache");
+        assertEquals(1, console.falasDoCache, "a entrada legitima foi avaliada e reaproveitada do cache");
+        assertTrue(console.mensagens.stream().noneMatch(l -> l.startsWith("[ CACHE ] ep.ass, evento ")),
+            () -> "registro de recusa para entrada legitima. Console:\n" + todoOConsole(console));
+        assertTrue(console.mensagens.contains("[ CACHE ] ep.ass: 0 entrada(s) do cache recusada(s), de 1 avaliada(s)."),
+            () -> "sem o resumo com zero recusas. Console:\n" + todoOConsole(console));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o outro lado do resumo com zero: arquivo sem nenhuma entrada no cache
+     * não avaliou nada, e o console não fala do cache.
+     * <p>INVARIANTES DO DOMÍNIO: o resumo existe só quando houve entrada do cache avaliada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha do cache para arquivo sem cache reprova.
+     */
+    @Test
+    void arquivoSemEntradaNoCacheNaoTemLinhaDoCache() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Hello there.");
+        LoggerCapturador console = new LoggerCapturador();
+
+        montar(new FakeLlmPort(), console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertTrue(console.mensagens.stream().noneMatch(l -> l.startsWith("[ CACHE ]")),
+            () -> "linha do cache sem entrada avaliada. Console:\n" + todoOConsole(console));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o dataset diz de onde veio a fala publicada igual ao original. Antes
+     * dizia sempre "o LLM devolveu texto identico", inclusive quando a fala veio do cache ou a
+     * fonte já estava em português e o modelo nem foi chamado. O console da lore deixa de dizer
+     * que o modelo acertou quando nada foi reforçado.
+     * <p>INVARIANTES DO DOMÍNIO: entrada do cache e fonte no idioma-alvo têm texto próprio.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o texto antigo para fala que não passou pelo modelo reprova.
+     */
+    @Test
+    void datasetDizDeOndeVeioAFalaIgualAoOriginal() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Naruto", "Você não vai sair daqui agora.");
+        semearCacheDeUmaFala("Naruto", "Naruto");
+        LoggerCapturador console = new LoggerCapturador();
+        FakeLlmPort llm = new FakeLlmPort();
+
+        montar(llm, console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertEquals(0, llm.chamadas.get(), "nenhuma das duas falas vai ao modelo");
+        java.util.Map<Integer, String> detalhePorIndice = telemetriaCaptor.naoTraduzidas.stream()
+            .filter(f -> f.motivo() == org.traducao.projeto.traducao.domain.FalaNaoTraduzida.Motivo.TRADUCAO_IGUAL_AO_ORIGINAL)
+            .collect(java.util.stream.Collectors.toMap(
+                org.traducao.projeto.traducao.domain.FalaNaoTraduzida::indice,
+                org.traducao.projeto.traducao.domain.FalaNaoTraduzida::detalhe));
+        assertTrue(String.valueOf(detalhePorIndice.get(0)).startsWith("entrada do cache igual ao original"),
+            () -> "dataset: " + detalhePorIndice);
+        assertTrue(String.valueOf(detalhePorIndice.get(1)).startsWith("fonte ja no idioma-alvo"),
+            () -> "dataset: " + detalhePorIndice);
+        assertTrue(console.mensagens.stream().noneMatch(l -> l.contains("o modelo não errou")),
+            () -> "o console atribui ao modelo um acerto que nao foi dele. Console:\n" + todoOConsole(console));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: entrada recusada de fala cuja FONTE já está em português era descartada
+     * sem contar como suspeita e sem registro. Agora o descarte é registrado e contado, e a fonte
+     * segue mantida, sem chamar o modelo.
+     * <p>INVARIANTES DO DOMÍNIO: o valor recusado não chega ao arquivo; a fonte chega.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: descarte sem registro, ou valor recusado no arquivo, reprova.
+     */
+    @Test
+    void descarteDaEntradaDeFonteJaNoIdiomaAlvoEhRegistradoEContado() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Você não vai sair daqui agora.");
+        semearCacheDeUmaFala("Você não vai sair daqui agora.", "{\\an8}Você não vai sair daqui agora.");
+        LoggerCapturador console = new LoggerCapturador();
+        FakeLlmPort llm = new FakeLlmPort();
+
+        montar(llm, console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertEquals(0, llm.chamadas.get(), "fonte ja em portugues nao vai ao modelo");
+        String registro = registroDeRecusa(console);
+        for (String campo : List.of("(motivo TAGS_DIVERGENTES); etapa que decidiu o destino: fonte já no idioma-alvo;",
+                "ação: valor do cache descartado e fonte mantida;")) {
+            assertTrue(registro.contains(campo), () -> "falta [" + campo + "] em: " + registro);
+        }
+        assertTrue(console.mensagens.stream().anyMatch(l -> l.startsWith("[ CACHE ] ep.ass: 1 entrada(s)")
+                && l.contains("1 descartada(s) porque a fonte já está no idioma-alvo")),
+            () -> "sem contagem do descarte. Console:\n" + todoOConsole(console));
+        String gravado = Files.readString(raiz.resolve("saida").resolve("ep_PT-BR.ass"), StandardCharsets.UTF_8);
+        assertTrue(gravado.contains(",,Você não vai sair daqui agora."), gravado);
+        assertFalse(gravado.contains("{\\an8}"), "o valor recusado do cache chegou ao arquivo");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a entrada consertada sem chamar o modelo também deixou de ser usada como
+     * estava, e o registro leva o motivo, o valor do cache e o conserto.
+     * <p>INVARIANTES DO DOMÍNIO: etapa "reparo do cache"; o conserto aparece em campo próprio, entre o
+     * valor do cache e o original.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conserto sem registro com causa reprova.
+     */
+    @Test
+    void entradaConsertadaDoCacheDeixaRegistroComMotivoEConserto() throws Exception {
+        Path entrada = escreverAss("ep.ass", "No... it's too late.");
+        semearCacheDeUmaFala("No... it's too late.", "Sim... é tarde demais.");
+        LoggerCapturador console = new LoggerCapturador();
+        FakeLlmPort llm = new FakeLlmPort();
+
+        montar(llm, console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertEquals(0, llm.chamadas.get(), "o conserto nao chama o modelo");
+        String registro = registroDeRecusa(console);
+        for (String campo : List.of("(motivo VALIDACAO); etapa que decidiu o destino: reparo do cache;",
+                "regra de validação (escrita para a saída do modelo) recusou o valor do cache: Polaridade invertida",
+                "ação: reparada sem chamar o modelo;",
+                "Valor do cache: \"Sim... é tarde demais.\". Valor reparado: \"Não... é tarde demais.\". Original: ")) {
+            assertTrue(registro.contains(campo), () -> "falta [" + campo + "] em: " + registro);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o reforço da lore age também sobre falas que o modelo não escreveu nesta
+     * execução: a entrada do cache (como estava, ou de volta pelo recuo quando a refação por locutor
+     * não fecha) e a fonte já em português. O console dizia "restaurado(s)" para tudo e depois
+     * creditava a "fala(s) desta execução" o valor antigo do recuo e a fonte. Agora conta em três
+     * origens: entrada do cache, saída do modelo nesta execução e outra origem.
+     * <p>INVARIANTES DO DOMÍNIO: a soma por origem é o total; o recuo conta como cache; a fonte já em
+     * português conta como outra origem; nenhuma linha da lore fala em restauração. Linha de outra
+     * etapa (o itálico restaurado em fala-nome) não é desta conta.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha sem a contagem nas três origens, com o texto antigo
+     * "desta execução", ou linha da lore que chama o ajuste de restauração, reprova.
+     */
+    @Test
+    void reforcoDaLoreContaPorOrigemSemAtribuirAoModelo() throws Exception {
+        String doRecuo = "- Why did the Legion dodge?\\N- Yes.";
+        String fonteEmPortugues = "Você não vai ver a fala traduzida da Legion agora.";
+        Path entrada = escreverAss("ep.ass", "The Legion attacks at dawn", "The Legion holds the line",
+            doRecuo, fonteEmPortugues);
+        semearCacheDeFalas("The Legion holds the line", "A fala traduzida segura a linha.",
+            doRecuo, "Por que a fala traduzida\\Ndesviou? - Sim.");
+        LoggerCapturador console = new LoggerCapturador();
+        FakeLlmPort llm = FakeLlmPort.queParteAFala("Yes");
+
+        montar(llm, console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertTrue(console.mensagens.stream().anyMatch(l -> l.startsWith("[RECUO] ")),
+            () -> "o recuo para o cache nao aconteceu. Console:\n" + todoOConsole(console));
+        String lore = console.mensagens.stream()
+            .filter(l -> l.startsWith("[ LORE ]") && l.contains("pelo reforço do glossário"))
+            .findFirst().orElseThrow(() -> new AssertionError(
+                "sem linha do reforço por origem. Console:\n" + todoOConsole(console)));
+        assertTrue(lore.contains("(2 em entrada(s) do cache, 1 em saída(s) do modelo nesta execução, "
+            + "1 em fala(s) de outra origem"), lore);
+        assertFalse(lore.contains("desta execução"), lore);
+        assertTrue(console.mensagens.stream().filter(l -> l.startsWith("[ LORE ]"))
+                .noneMatch(l -> l.contains("restaurado")),
+            () -> "a linha da lore chama de restauracao o ajuste. Console:\n" + todoOConsole(console));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: lê no dataset o detalhe de cada fala publicada igual ao original, pelo
+     * índice do evento, que é como os testes de origem conferem o rótulo.
+     * <p>INVARIANTES DO DOMÍNIO: só o motivo TRADUCAO_IGUAL_AO_ORIGINAL; um detalhe por índice.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: índice repetido lança IllegalStateException do coletor;
+     * índice ausente fica fora do mapa.
+     */
+    private java.util.Map<Integer, String> detalhesDasFalasIguaisAoOriginal() {
+        return telemetriaCaptor.naoTraduzidas.stream()
+            .filter(f -> f.motivo() == org.traducao.projeto.traducao.domain.FalaNaoTraduzida.Motivo.TRADUCAO_IGUAL_AO_ORIGINAL)
+            .collect(java.util.stream.Collectors.toMap(
+                org.traducao.projeto.traducao.domain.FalaNaoTraduzida::indice,
+                org.traducao.projeto.traducao.domain.FalaNaoTraduzida::detalhe));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a entrada do cache com o nome trocado ("Chuck!" para "Keith!") é
+     * consertada sem chamar o modelo, e o conserto devolve o próprio original. O dataset dizia
+     * "entrada do cache igual ao original", como se o cache já trouxesse o original; agora diz que
+     * foi o conserto.
+     * <p>INVARIANTES DO DOMÍNIO: o rótulo segue a última etapa que escreveu o valor; o registro da
+     * recusa mostra que o caminho foi o do conserto.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o rótulo antigo, ou outro que não o do conserto, reprova.
+     */
+    @Test
+    void datasetDizQueOConsertoDoCacheDevolveuOOriginal() throws Exception {
+        loreDoValidadorTeste = LoreAtivaFake.comPares(List.of("Keith", "Chuck"));
+        Path entrada = escreverAss("ep.ass", "Keith!");
+        semearCacheDeUmaFala("Keith!", "Chuck!");
+        LoggerCapturador console = new LoggerCapturador();
+        FakeLlmPort llm = new FakeLlmPort();
+
+        montar(llm, console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertEquals(0, llm.chamadas.get(), "o conserto nao chama o modelo");
+        String registro = registroDeRecusa(console);
+        assertTrue(registro.contains("etapa que decidiu o destino: reparo do cache;")
+            && registro.contains("Valor reparado: \"Keith!\""), registro);
+        String detalhe = String.valueOf(detalhesDasFalasIguaisAoOriginal().get(0));
+        assertTrue(detalhe.startsWith("o conserto do cache devolveu o original"), detalhe);
+        assertFalse(detalhe.startsWith("entrada do cache igual ao original"), detalhe);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o reforço da lore troca a forma ruim pelo termo da obra e, na fala que é
+     * só o termo, devolve o próprio original. O dataset creditava isso ao modelo ("o LLM devolveu
+     * texto identico") ou ao cache ("entrada do cache igual ao original"), que tinham escrito outra
+     * coisa; agora diz que foi o reforço.
+     * <p>INVARIANTES DO DOMÍNIO: vale para a saída do modelo e para a entrada do cache.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: rótulo do modelo ou do cache para fala que o reforço
+     * devolveu ao original reprova.
+     */
+    @Test
+    void datasetDizQueOReforcoDaLoreDevolveuOOriginal() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Legion", "Legion!");
+        semearCacheDeUmaFala("Legion!", "fala traduzida!");
+        LoggerCapturador console = new LoggerCapturador();
+
+        montar(new FakeLlmPort(), console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        java.util.Map<Integer, String> detalhes = detalhesDasFalasIguaisAoOriginal();
+        for (int indice : List.of(0, 1)) {
+            assertTrue(String.valueOf(detalhes.get(indice)).startsWith("o reforco da lore devolveu o original"),
+                () -> "dataset: " + detalhes + ". Console:\n" + todoOConsole(console));
+        }
+        assertTrue(detalhes.values().stream()
+                .noneMatch(d -> d.contains("LLM devolveu") || d.startsWith("entrada do cache igual")),
+            () -> "dataset: " + detalhes);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tabela de origem que decide o rótulo do dataset e a conta do reforço
+     * da lore, inclusive nos casos que o harness não alcança de ponta a ponta (o recuo e o tradutor
+     * de máquina que devolvem o original).
+     * <p>INVARIANTES DO DOMÍNIO: vence a última etapa que escreveu o valor: o recuo e o tradutor de
+     * máquina vencem o glossário que reprovou; o conserto vence a entrada do cache, que também o
+     * guarda. Só a origem do modelo diz que o LLM devolveu o texto; o reforço que mudou o texto
+     * vence a origem, salvo na fonte já no idioma-alvo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: origem trocada, ou rótulo que credita ao modelo o que outra
+     * etapa fez, reprova.
+     */
+    @Test
+    void origemDaFalaSegueAUltimaEtapaEORotuloNaoCreditaOModelo() {
+        ProcessarArquivoUseCase.OrigensDasFalas origens = new ProcessarArquivoUseCase.OrigensDasFalas(
+            java.util.Map.of("fonte", "fonte"), java.util.Set.of("recuo", "maquina"),
+            java.util.Map.of("recuo", "antiga"), java.util.Set.of("conserto"),
+            java.util.Map.of("conserto", "consertado", "cache", "do cache"),
+            java.util.Map.of("glossario", "do glossario", "recuo", "do glossario"));
+
+        assertEquals(ProcessarArquivoUseCase.OrigemDaFala.FONTE_NO_IDIOMA_ALVO, origens.de("fonte"));
+        assertEquals(ProcessarArquivoUseCase.OrigemDaFala.RECUO_PARA_O_CACHE, origens.de("recuo"));
+        assertEquals(ProcessarArquivoUseCase.OrigemDaFala.TRADUTOR_DE_MAQUINA, origens.de("maquina"));
+        assertEquals(ProcessarArquivoUseCase.OrigemDaFala.CONSERTO_DO_CACHE, origens.de("conserto"));
+        assertEquals(ProcessarArquivoUseCase.OrigemDaFala.ENTRADA_DO_CACHE, origens.de("cache"));
+        assertEquals(ProcessarArquivoUseCase.OrigemDaFala.GLOSSARIO, origens.de("glossario"));
+        assertEquals(ProcessarArquivoUseCase.OrigemDaFala.MODELO, origens.de("outra"));
+
+        for (ProcessarArquivoUseCase.OrigemDaFala origem : ProcessarArquivoUseCase.OrigemDaFala.values()) {
+            String rotulo = ProcessarArquivoUseCase.rotuloDaFalaIgualAoOriginal(origem, false);
+            assertEquals(origem == ProcessarArquivoUseCase.OrigemDaFala.MODELO, rotulo.contains("LLM devolveu"),
+                () -> origem + ": " + rotulo);
+            String comReforco = ProcessarArquivoUseCase.rotuloDaFalaIgualAoOriginal(origem, true);
+            assertEquals(origem != ProcessarArquivoUseCase.OrigemDaFala.FONTE_NO_IDIOMA_ALVO,
+                comReforco.startsWith("o reforco da lore devolveu o original"), () -> origem + ": " + comReforco);
+        }
+        assertTrue(ProcessarArquivoUseCase.rotuloDaFalaIgualAoOriginal(
+            ProcessarArquivoUseCase.OrigemDaFala.CONSERTO_DO_CACHE, false).startsWith("o conserto do cache devolveu o original"));
+        assertTrue(ProcessarArquivoUseCase.rotuloDaFalaIgualAoOriginal(
+            ProcessarArquivoUseCase.OrigemDaFala.RECUO_PARA_O_CACHE, false).startsWith("a refacao por locutor nao fechou"));
+        assertTrue(ProcessarArquivoUseCase.rotuloDaFalaIgualAoOriginal(
+            ProcessarArquivoUseCase.OrigemDaFala.TRADUTOR_DE_MAQUINA, false).startsWith("o tradutor de maquina"));
+        assertTrue(ProcessarArquivoUseCase.rotuloDaFalaIgualAoOriginal(null, false).contains("LLM devolveu"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o registro da recusa chega ao log da execução com o mesmo texto do
+     * console. Escrito com parâmetro de formatação, ele passava por uma segunda formatação no
+     * caminho do log do processo de teste, que come o apóstrofo ("it's" virava "its") e, com chave
+     * de tag antes dele, desiste e devolve o texto cru: teste e produção viam textos diferentes.
+     * <p>INVARIANTES DO DOMÍNIO: um aviso por entrada recusada, com o texto idêntico ao do console,
+     * marca {@code [ CACHE ]} inclusive (é por ela que se procura no arquivo de log), também depois
+     * da formatação que a ponte do log aplica.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aviso ausente, ou com o texto alterado, reprova.
+     */
+    @Test
+    void registroDaRecusaChegaAoLogDaExecucaoSemSegundaFormatacao() throws Exception {
+        Path entrada = escreverAss("ep.ass", "No... it's too late.");
+        semearCacheDeUmaFala("No... it's too late.", "Sim... é tarde demais.");
+        LoggerCapturador console = new LoggerCapturador();
+        CapturaDoLogDaExecucao captura = CapturaDoLogDaExecucao.prender();
+        try {
+            montar(new FakeLlmPort(), console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        } finally {
+            captura.soltar();
+        }
+
+        List<java.util.logging.LogRecord> avisos = captura.avisosDeRecusa();
+        assertEquals(1, avisos.size(), () -> "a recusa nao chegou ao log da execucao como um aviso: " + avisos);
+        String noPainel = registroDeRecusa(console);
+        String noLog = textoComoAPonteFormata(avisos.get(0));
+        assertEquals(noPainel, noLog, "o log da execucao reformatou o registro");
+        assertTrue(noLog.contains("Original: \"No... it's too late.\""), noLog);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: valor do cache com quebra de linha real, retorno de carro, tabulação ou
+     * separador de linha partia o registro: a segunda metade chegava ao painel e ao log como linha
+     * própria, sem o prefixo, e podia se passar por outra mensagem. Agora todo caractere de controle
+     * do texto citado sai escrito como escape visível e a linha fica inteira.
+     * <p>INVARIANTES DO DOMÍNIO: nenhum controle C0/C1 nem separador U+2028/U+2029 no registro, nas
+     * linhas do cache e no log; o escape é a barra invertida, a letra u e o código hexadecimal de
+     * quatro dígitos (u000A para a quebra de linha), nunca a barra seguida de {@code n}; o que não é
+     * controle (espaço inseparável, U+2027) passa intacto.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: controle cru na linha, escape ausente, ou caractere comum
+     * escapado reprova.
+     */
+    @Test
+    void registroDaRecusaComControleNoValorDoCacheSaiNumaLinhaSo() throws Exception {
+        String comum = " [ERRO] Falha" + (char) 0xA0 + (char) 0x2027 + ".";
+        String valor = "Linha um" + (char) 0x0A + "linha dois" + (char) 0x0D + (char) 0x09 + "fim" + (char) 0x1F
+            + (char) 0x7F + (char) 0x85 + (char) 0x9F + (char) 0x2028 + (char) 0x2029 + comum;
+        Path entrada = escreverAss("ep.ass", "Hello there.");
+        semearCacheDeUmaFala("Hello there.", valor);
+        LoggerCapturador console = new LoggerCapturador();
+        CapturaDoLogDaExecucao captura = CapturaDoLogDaExecucao.prender();
+        try {
+            montar(new FakeLlmPort(), console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        } finally {
+            captura.soltar();
+        }
+
+        java.util.function.IntPredicate controle = c -> Character.isISOControl(c) || c == 0x2028 || c == 0x2029;
+        String registro = registroDeRecusa(console);
+        assertTrue(registro.chars().noneMatch(controle), () -> "controle cru no registro: " + registro);
+        for (String escape : List.of("\\u000A", "\\u000D", "\\u0009", "\\u001F", "\\u007F", "\\u0085",
+                "\\u009F", "\\u2028", "\\u2029")) {
+            assertTrue(registro.contains(escape), () -> "falta o escape " + escape + " em: " + registro);
+        }
+        assertTrue(registro.contains(comum), () -> "caractere comum foi escapado: " + registro);
+        assertFalse(registro.contains("\\n"), 
+            () -> "a quebra real saiu com a cara da quebra da legenda (barra e n): " + registro);
+        assertTrue(console.mensagens.stream().filter(l -> l.startsWith("[ CACHE ]"))
+                .allMatch(l -> l.chars().noneMatch(controle)),
+            () -> "linha do cache com controle cru:\n" + todoOConsole(console));
+        List<java.util.logging.LogRecord> avisos = captura.avisosDeRecusa();
+        assertEquals(1, avisos.size(), () -> "a recusa nao chegou ao log da execucao: " + avisos);
+        assertTrue(avisos.get(0).getMessage().chars().noneMatch(controle),
+            () -> "controle cru no log: " + avisos.get(0).getMessage());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fonte já em português fica no cache como ela mesma desde a primeira
+     * execução, e a regra da identidade a recusa em toda execução seguinte: registrar o descarte
+     * era ruído recorrente, porque o texto publicado (a fonte) é o mesmo. Fica em silêncio só esse
+     * caso. O valor do cache que difere da fonte, nem que só pela pontuação final ou pelas aspas,
+     * pode ser revisão feita à mão e continua registrado.
+     * <p>INVARIANTES DO DOMÍNIO: (i) fonte em português com cache igual: sem registro e sem conta;
+     * (ii) fonte em português com cache que só muda a pontuação final ou ganha aspas: registro com
+     * IGUAL_AO_ORIGINAL; (iii) fonte em português com cache em inglês: registro; (iv) fonte em
+     * inglês com cache igual: registro, como sempre. Todas as fontes em português chegam ao arquivo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: registro do caso (i), silêncio em (ii), (iii) ou (iv), ou
+     * contagem diferente no resumo, reprova.
+     */
+    @Test
+    void fonteJaEmPortuguesSoRegistraQuandoOValorDoCacheDifereDaFonte() throws Exception {
+        String igual = "Você não vai sair daqui agora.";
+        String pontuacao = "Ninguém vai sair daqui sem você.";
+        String aspas = "Você não sabe o que está dizendo.";
+        String emIngles = "Você vai ficar aqui comigo.";
+        String fonteInglesa = "Hello there.";
+        Path entrada = escreverAss("ep.ass", igual, pontuacao, aspas, emIngles, fonteInglesa);
+        semearCacheDeFalas(igual, igual, pontuacao, "Ninguém vai sair daqui sem você!", aspas, "\"" + aspas + "\"",
+            emIngles, "You will stay here with me.", fonteInglesa, fonteInglesa);
+        LoggerCapturador console = new LoggerCapturador();
+
+        montar(new FakeLlmPort(), console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertTrue(console.mensagens.stream().noneMatch(l -> l.contains("Original: \"" + igual + "\"")),
+            () -> "o descarte sem efeito da fonte em portugues deixou registro. Console:\n" + todoOConsole(console));
+        for (String fonte : List.of(pontuacao, aspas)) {
+            String registro = registroDaFala(console, fonte);
+            assertTrue(registro.contains(
+                "(motivo IGUAL_AO_ORIGINAL); etapa que decidiu o destino: fonte já no idioma-alvo;"), registro);
+        }
+        assertTrue(registroDaFala(console, emIngles).contains("etapa que decidiu o destino: fonte já no idioma-alvo;"),
+            todoOConsole(console));
+        String daFonteInglesa = registroDaFala(console, fonteInglesa);
+        assertTrue(daFonteInglesa.contains("motivo IGUAL_AO_ORIGINAL") && daFonteInglesa.contains("ação: vai ao modelo;"),
+            daFonteInglesa);
+        assertTrue(console.mensagens.stream().anyMatch(l ->
+                l.startsWith("[ CACHE ] ep.ass: 4 entrada(s) do cache recusada(s), de 5 avaliada(s)")
+                    && l.contains("3 descartada(s) porque a fonte já está no idioma-alvo")
+                    && l.contains("1 ao modelo ou ao glossário")),
+            () -> "resumo errado. Console:\n" + todoOConsole(console));
+        String gravado = Files.readString(raiz.resolve("saida").resolve("ep_PT-BR.ass"), StandardCharsets.UTF_8);
+        for (String fonte : List.of(igual, pontuacao, aspas, emIngles)) {
+            assertTrue(gravado.contains(",," + fonte), () -> "a fonte em portugues nao chegou ao arquivo: " + gravado);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: recusa em massa (uma regra nova lendo um cache antigo) virava uma linha
+     * por fala no painel, que guarda as últimas 1000 e empurrava para fora os avisos de outros
+     * episódios. O painel mostra até 20 registros por arquivo e uma linha com o excedente; o log da
+     * execução recebe todos.
+     * <p>INVARIANTES DO DOMÍNIO: 25 recusas: 20 registros no painel, uma linha "mais 5" antes do
+     * resumo, resumo com as 25, e 25 avisos no log. O excedente e o resumo chegam ao log com o mesmo
+     * texto e a mesma marca do painel.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mais de 20 registros no painel, excedente ausente ou fora de
+     * ordem, ou aviso faltando no log, reprova.
+     */
+    @Test
+    void painelMostraVinteRecusasPorArquivoEOLogRecebeTodas() throws Exception {
+        List<String> falas = falasInglesasDistintas(25);
+        Path entrada = escreverAss("ep.ass", falas.toArray(String[]::new));
+        semearCacheDeFalas(falas.stream().flatMap(f -> java.util.stream.Stream.of(f, f)).toArray(String[]::new));
+        LoggerCapturador console = new LoggerCapturador();
+        CapturaDoLogDaExecucao captura = CapturaDoLogDaExecucao.prender();
+        try {
+            montar(new FakeLlmPort(), console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        } finally {
+            captura.soltar();
+        }
+
+        assertEquals(20, console.mensagens.stream().filter(l -> l.startsWith("[ CACHE ] ep.ass, evento ")).count(),
+            () -> "registros no painel. Console:\n" + todoOConsole(console));
+        String excedente = "[ CACHE ] ep.ass: mais 5 entrada(s) recusada(s) fora do painel, enviada(s) ao log desta"
+            + " execução, em logs/execucoes/ (apagado no boot depois de kronos.log.retencao-dias).";
+        assertEquals(1, console.mensagens.stream().filter(l -> l.startsWith("[ CACHE ] ep.ass: mais ")).count(),
+            () -> "linha de excedente. Console:\n" + todoOConsole(console));
+        int posicaoDoExcedente = console.mensagens.indexOf(excedente);
+        int posicaoDoResumo = java.util.stream.IntStream.range(0, console.mensagens.size())
+            .filter(i -> console.mensagens.get(i).startsWith("[ CACHE ] ep.ass: 25 entrada(s) do cache recusada(s), de 25"))
+            .findFirst().orElse(-1);
+        assertTrue(posicaoDoExcedente >= 0 && posicaoDoResumo > posicaoDoExcedente,
+            () -> "excedente ausente ou depois do resumo. Console:\n" + todoOConsole(console));
+        assertEquals(25, captura.avisosDeRecusa().size(), "o log da execucao recebe todas as recusas");
+        for (String fechamento : List.of(excedente, console.mensagens.get(posicaoDoResumo))) {
+            assertTrue(captura.textos().contains(fechamento), () -> "fora do log da execucao: " + fechamento);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fronteira do teto do painel: exatamente 20 recusas cabem inteiras, sem
+     * linha de excedente.
+     * <p>INVARIANTES DO DOMÍNIO: 20 registros no painel, nenhuma linha "mais", 20 avisos no log.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: registro cortado ou linha de excedente com zero reprova.
+     */
+    @Test
+    void comVinteRecusasOPainelNaoTemLinhaDeExcedente() throws Exception {
+        List<String> falas = falasInglesasDistintas(20);
+        Path entrada = escreverAss("ep.ass", falas.toArray(String[]::new));
+        semearCacheDeFalas(falas.stream().flatMap(f -> java.util.stream.Stream.of(f, f)).toArray(String[]::new));
+        LoggerCapturador console = new LoggerCapturador();
+        CapturaDoLogDaExecucao captura = CapturaDoLogDaExecucao.prender();
+        try {
+            montar(new FakeLlmPort(), console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        } finally {
+            captura.soltar();
+        }
+
+        assertEquals(20, console.mensagens.stream().filter(l -> l.startsWith("[ CACHE ] ep.ass, evento ")).count(),
+            () -> "registros no painel. Console:\n" + todoOConsole(console));
+        assertTrue(console.mensagens.stream().noneMatch(l -> l.startsWith("[ CACHE ] ep.ass: mais ")),
+            () -> "linha de excedente sem excedente. Console:\n" + todoOConsole(console));
+        assertEquals(20, captura.avisosDeRecusa().size(), "o log da execucao recebe todas as recusas");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: caractere invisível dentro do texto citado (marca de direção, espaço de
+     * largura zero, hífen opcional) fazia o console exibir o resto da linha ao contrário, ou dois
+     * textos diferentes parecerem iguais. Sai escrito como escape.
+     * <p>INVARIANTES DO DOMÍNIO: todo caractere da categoria Cf é escapado, inclusive fora do plano
+     * básico (um escape por metade do par); acento, espaço inseparável, U+2027, emoji e a quebra da
+     * legenda passam intactos.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: invisível que passa, ou caractere visível escapado, reprova.
+     */
+    @Test
+    void semControlesEscapaOInvisivelDeFormatacaoEPreservaOVisivel() {
+        String barraU = "\\" + "u";
+        assertEquals("a" + barraU + "202Eb", ProcessarArquivoUseCase.semControles("a" + (char) 0x202E + "b"));
+        assertEquals(barraU + "200B" + barraU + "00AD",
+            ProcessarArquivoUseCase.semControles("" + (char) 0x200B + (char) 0xAD));
+        assertEquals(barraU + "DB40" + barraU + "DC01",
+            ProcessarArquivoUseCase.semControles(Character.toString(0xE0001)));
+        String visivel = "Olá, coração" + (char) 0xA0 + (char) 0x2027 + Character.toString(0x1F600) + "\\Nsim\\nnão";
+        assertEquals(visivel, ProcessarArquivoUseCase.semControles(visivel));
+        assertEquals("null", ProcessarArquivoUseCase.semControles(null));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o valor do cache que imita os campos do registro ("; ação: reparada...")
+     * aparecia antes do campo verdadeiro, e quem lia, ou procurava por "ação:", tomava o texto da
+     * legenda pelo destino da fala. Motivo, etapa e ação do sistema vêm antes de todo texto citado.
+     * <p>INVARIANTES DO DOMÍNIO: a primeira ocorrência de cada campo é a do sistema; o texto forjado
+     * continua citado inteiro, depois dela.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: campo forjado antes do verdadeiro, ou texto citado que some,
+     * reprova.
+     */
+    @Test
+    void campoForjadoNoTextoCitadoFicaDepoisDoCampoDoSistema() throws Exception {
+        String forjado = "\"; etapa que decidiu o destino: reparo do cache; ação: reparada sem chamar o modelo; detalhe: \"";
+        Path entrada = escreverAss("ep.ass", "Hello there.");
+        semearCacheDeUmaFala("Hello there.", "Linha um" + (char) 0x0A + "linha dois" + forjado + "fim");
+        LoggerCapturador console = new LoggerCapturador();
+        FakeLlmPort llm = new FakeLlmPort();
+
+        montar(llm, console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertEquals(1, llm.chamadas.get(), "a entrada recusada vai ao modelo");
+        String registro = registroDeRecusa(console);
+        String camposDoSistema = "; etapa que decidiu o destino: portão do cache; ação: vai ao modelo; detalhe: ";
+        assertEquals(registro.indexOf("; etapa que decidiu o destino: "), registro.indexOf(camposDoSistema), registro);
+        assertTrue(registro.contains(camposDoSistema), registro);
+        assertTrue(registro.indexOf(forjado) > registro.indexOf(camposDoSistema), registro);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fronteira do corte do texto citado na cópia do painel: até 300
+     * caracteres sai inteiro; do 301º em diante, o painel diz quantos ficaram de fora.
+     * <p>INVARIANTES DO DOMÍNIO: conta por caractere, não por metade de par: um emoji na posição 300
+     * não é partido nem conta em dobro.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: corte fora da fronteira, emoji partido ou conta errada
+     * reprova.
+     */
+    @Test
+    void textoCitadoNoPainelCortaSoAcimaDeTrezentosCaracteres() {
+        String aviso = "… (+1 caracteres; texto inteiro no log da execução)";
+        String emoji = Character.toString(0x1F600);
+        for (String inteiro : List.of("", "a".repeat(299), "a".repeat(300), "a".repeat(299) + emoji)) {
+            assertEquals(inteiro, ProcessarArquivoUseCase.abreviarParaOPainel(inteiro));
+        }
+        assertEquals("a".repeat(300) + aviso, ProcessarArquivoUseCase.abreviarParaOPainel("a".repeat(301)));
+        assertEquals("a".repeat(299) + emoji + aviso,
+            ProcessarArquivoUseCase.abreviarParaOPainel("a".repeat(299) + emoji + "b"));
+        assertEquals("null", ProcessarArquivoUseCase.abreviarParaOPainel(null));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o valor longo do cache tomava o painel inteiro numa linha só. O painel
+     * mostra o começo e diz que há mais; o log da execução guarda o texto inteiro, que é a única cópia
+     * depois da regravação do cache.
+     * <p>INVARIANTES DO DOMÍNIO: o registro do painel ainda termina no original; o do log não tem corte.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: painel com o valor inteiro, ou log com o valor cortado,
+     * reprova.
+     */
+    @Test
+    void valorLongoDoCacheSaiCortadoNoPainelEInteiroNoLog() throws Exception {
+        String cauda = "palavra ".repeat(60) + "final da linha.";
+        Path entrada = escreverAss("ep.ass", "Hello there.");
+        semearCacheDeUmaFala("Hello there.", "Linha um" + (char) 0x0A + cauda);
+        LoggerCapturador console = new LoggerCapturador();
+        CapturaDoLogDaExecucao captura = CapturaDoLogDaExecucao.prender();
+        try {
+            montar(new FakeLlmPort(), console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        } finally {
+            captura.soltar();
+        }
+
+        String noPainel = registroDaFala(console, "Hello there.");
+        assertTrue(noPainel.contains(" caracteres; texto inteiro no log da execução)\". Original: "), noPainel);
+        assertFalse(noPainel.contains("final da linha."), noPainel);
+        List<java.util.logging.LogRecord> avisos = captura.avisosDeRecusa();
+        assertEquals(1, avisos.size(), () -> "a recusa nao chegou ao log da execucao: " + avisos);
+        String noLog = avisos.get(0).getMessage();
+        assertTrue(noLog.contains(cauda + "\". Original: \"Hello there.\""), noLog);
+        assertFalse(noLog.contains("texto inteiro no log"), noLog);
+    }
+
+    /** Palavras distintas para montar falas inglesas comuns, sem número nem nome. */
+    private static final List<String> PALAVRAS_DAS_FALAS_DE_TESTE = List.of("alpha", "bravo", "charlie", "delta",
+        "echo", "foxtrot", "golf", "hotel", "india", "juliet", "kilo", "lima", "mike", "november", "oscar", "papa",
+        "quebec", "romeo", "sierra", "tango", "uniform", "victor", "whiskey", "xray", "yankee");
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: monta {@code n} falas inglesas distintas, frases comuns sem número nem
+     * nome, que a regra da identidade recusa quando o cache as traz iguais ao original.
+     * <p>INVARIANTES DO DOMÍNIO: uma fala por palavra da lista, na ordem; no máximo 25.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: {@code n} acima de 25 lança IndexOutOfBoundsException.
+     */
+    private static List<String> falasInglesasDistintas(int n) {
+        return PALAVRAS_DAS_FALAS_DE_TESTE.subList(0, n).stream()
+            .map(p -> "We hold the " + p + " line until dawn.").toList();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: localiza no console o registro de recusa da fala cujo original é
+     * {@code original}, quando o arquivo tem várias falas recusadas.
+     * <p>INVARIANTES DO DOMÍNIO: só a linha de registro ({@code "[ CACHE ] ep.ass, evento "}) que
+     * termina citando aquele original entre aspas.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem essa linha, lança AssertionError com o console inteiro.
+     */
+    private static String registroDaFala(LoggerCapturador console, String original) {
+        return console.mensagens.stream()
+            .filter(l -> l.startsWith("[ CACHE ] ep.ass, evento ") && l.endsWith("Original: \"" + original + "\""))
+            .findFirst().orElseThrow(() -> new AssertionError("sem registro de recusa para [" + original
+                + "]. Console:\n" + todoOConsole(console)));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: monta o texto de um registro do log como a ponte do JUL para o SLF4J o
+     * formata no processo de teste do Gradle: MessageFormat sempre que o registro traz parâmetros, e
+     * o texto cru quando o formato é inválido. É assim que o apóstrofo some do registro escrito com
+     * parâmetro.
+     * <p>INVARIANTES DO DOMÍNIO: registro sem parâmetros sai como está.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: formato inválido devolve a mensagem crua; não lança.
+     */
+    private static String textoComoAPonteFormata(java.util.logging.LogRecord registro) {
+        String mensagem = registro.getMessage();
+        Object[] parametros = registro.getParameters();
+        if (mensagem == null || parametros == null || parametros.length == 0) {
+            return mensagem;
+        }
+        try {
+            return java.text.MessageFormat.format(mensagem, parametros);
+        } catch (IllegalArgumentException e) {
+            return mensagem;
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: captura o que a tradução escreve no log da execução (o logger do caso de
+     * uso), para conferir o registro da recusa como ele chega lá, e não só no console.
+     * <p>INVARIANTES DO DOMÍNIO: guarda cada registro recebido, na ordem; não filtra nem altera.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; registro nulo é ignorado.
+     */
+    private static final class CapturaDoLogDaExecucao extends java.util.logging.Handler {
+        private final java.util.logging.Logger logger =
+            java.util.logging.Logger.getLogger(ProcessarArquivoUseCase.class.getName());
+        private final List<java.util.logging.LogRecord> registros =
+            java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: começa a captura, prendendo-a ao logger do caso de uso.
+         * <p>INVARIANTES DO DOMÍNIO: recebe todos os níveis; quem prende solta com {@link #soltar()}.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+         */
+        static CapturaDoLogDaExecucao prender() {
+            CapturaDoLogDaExecucao captura = new CapturaDoLogDaExecucao();
+            captura.setLevel(java.util.logging.Level.ALL);
+            captura.logger.addHandler(captura);
+            return captura;
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: encerra a captura, soltando-a do logger.
+         * <p>INVARIANTES DO DOMÍNIO: depois disto nenhum registro novo entra.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+         */
+        void soltar() {
+            logger.removeHandler(this);
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: os avisos de entrada do cache recusada que chegaram ao log.
+         * <p>INVARIANTES DO DOMÍNIO: só o nível de aviso (o {@code warn} do SLF4J) com o texto do
+         * registro da recusa.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: sem nenhum, devolve lista vazia.
+         */
+        List<java.util.logging.LogRecord> avisosDeRecusa() {
+            synchronized (registros) {
+                return registros.stream()
+                    .filter(r -> r.getLevel().intValue() == java.util.logging.Level.WARNING.intValue())
+                    .filter(r -> r.getMessage() != null && r.getMessage().contains("entrada do cache recusada"))
+                    .toList();
+            }
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: o texto de tudo o que chegou ao log, para conferir as linhas que não
+         * são aviso de recusa (resumo e excedente).
+         * <p>INVARIANTES DO DOMÍNIO: na ordem de chegada, sem filtro de nível.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: registro sem mensagem entra como o texto "null".
+         */
+        List<String> textos() {
+            synchronized (registros) {
+                return registros.stream().map(r -> String.valueOf(r.getMessage())).toList();
+            }
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: guarda o registro recebido.
+         * <p>INVARIANTES DO DOMÍNIO: na ordem de chegada, sem filtro.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: registro nulo é ignorado.
+         */
+        @Override
+        public void publish(java.util.logging.LogRecord registro) {
+            if (registro != null) {
+                registros.add(registro);
+            }
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: exigido pelo contrato do handler; não há nada a descarregar.
+         * <p>INVARIANTES DO DOMÍNIO: a captura vive em memória.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não faz nada; não lança.
+         */
+        @Override
+        public void flush() {
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: exigido pelo contrato do handler; não há nada a fechar.
+         * <p>INVARIANTES DO DOMÍNIO: a captura vive em memória.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não faz nada; não lança.
+         */
+        @Override
+        public void close() {
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: grava o cache do episódio de teste com várias entradas de uma vez, para
+     * os cenários que misturam fala reaproveitada, recusada e descartada no mesmo arquivo.
+     * <p>INVARIANTES DO DOMÍNIO: pares (original, tradução) na ordem dada; a mesma proveniência de
+     * {@code semearCacheDeUmaFala}, então a execução lê este cache como seu.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: número ímpar de textos lança IllegalArgumentException; falha
+     * de disco propaga IOException.
+     */
+    private void semearCacheDeFalas(String... originalETraducao) throws IOException {
+        if (originalETraducao.length % 2 != 0) {
+            throw new IllegalArgumentException("pares (original, traducao) incompletos");
+        }
+        Path cachePath = raiz.resolve("cache").resolve("AnimeTeste").resolve("ep.cache.json");
+        Files.createDirectories(cachePath.getParent());
+        ProvenienciaCache prov = new ProvenienciaCache(
+            ProvenienciaCache.SCHEMA_ATUAL, "caracterizacao",
+            ProvenienciaCache.hashDe("Traduza fielmente para PT-BR."),
+            "modelo-teste", "en", "pt-BR");
+        List<EntradaCache> entradas = new java.util.ArrayList<>();
+        for (int i = 0; i < originalETraducao.length; i += 2) {
+            entradas.add(new EntradaCache(i / 2, "Default", originalETraducao[i], originalETraducao[i + 1],
+                "en", "pt-BR"));
+        }
+        new CacheTraducaoService(new ObjectMapper()).salvar(cachePath, prov, entradas);
+    }
+
     private void semearCacheDeUmaFala(String original, String traduzido) throws IOException {
         Path cachePath = raiz.resolve("cache").resolve("AnimeTeste").resolve("ep.cache.json");
         Files.createDirectories(cachePath.getParent());
@@ -3212,6 +4038,24 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         @Override
         public synchronized void log(String mensagem) {
             mensagens.add(mensagem);
+        }
+
+        /** Última contagem de falas reaproveitadas do cache que o caso de uso informou ao console. */
+        volatile int falasDoCache = -1;
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: guarda quantas falas o caso de uso disse ter reaproveitado do cache,
+         * para o teste conferir que a entrada legítima foi avaliada e usada, e não só que não houve
+         * registro de recusa.
+         * <p>INVARIANTES DO DOMÍNIO: repassa a contagem ao console real antes de guardá-la; guarda
+         * a última contagem informada.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: falha do console real se propaga antes de a contagem ser
+         * guardada; sem chamada, a contagem fica em -1.
+         */
+        @Override
+        public synchronized void registrarFalasCache(int quantidade) {
+            super.registrarFalasCache(quantidade);
+            falasDoCache = quantidade;
         }
     }
 }

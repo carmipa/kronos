@@ -207,6 +207,21 @@ public class ProcessarArquivoUseCase {
         java.util.regex.Pattern.compile("^((?:\\{[^}]*\\})+)([^{]+)$");
 
     /**
+     * Quantos registros de entrada do cache recusada vão ao painel por arquivo. O log da execução
+     * recebe todos; passado o teto, uma linha diz quantos ficaram só nele. O painel guarda as
+     * últimas 1000 linhas, e uma recusa em massa empurrava para fora os avisos de outros episódios.
+     */
+    static final int MAX_RECUSAS_DO_CACHE_NO_PAINEL = 20;
+
+    /**
+     * Quantos caracteres de cada texto citado (detalhe da regra, valor do cache, valor reparado e
+     * original) vão ao painel num registro de recusa. O log da execução recebe o texto inteiro. Uma
+     * fala de legenda cabe com folga; o teto existe para o valor anômalo, de milhares de
+     * caracteres, não virar uma linha que esconde todas as outras.
+     */
+    static final int MAX_CARACTERES_DO_TEXTO_CITADO_NO_PAINEL = 300;
+
+    /**
      * PROPÓSITO DE NEGÓCIO: extrai {@code inicio,fim} do prefixo do evento, que é a chave
      * ESTÁVEL para casar uma fala do dataset com a linha da legenda publicada.
      *
@@ -230,6 +245,226 @@ public class ProcessarArquivoUseCase {
         }
         String[] campos = evento.prefixo().split(",");
         return campos.length >= 3 ? campos[1] + "," + campos[2] : "";
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: de onde veio o texto publicado de uma fala nesta execução. Decide o
+     * rótulo do dataset para a fala publicada igual ao original e a conta por origem do reforço da
+     * lore, para o sistema não creditar ao modelo, nem a esta execução, o que outra etapa produziu.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: uma origem por fala, a da última etapa que escreveu o valor antes
+     * do reforço da lore; o reforço é contado à parte, porque age sobre fala de qualquer origem.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica: tipo fechado, sem estado.
+     */
+    enum OrigemDaFala {
+        /** A fonte já estava no idioma-alvo e foi mantida, sem chamar o modelo. */
+        FONTE_NO_IDIOMA_ALVO,
+        /** Entrada do cache reaproveitada como estava. */
+        ENTRADA_DO_CACHE,
+        /** Entrada do cache consertada sem chamar o modelo. */
+        CONSERTO_DO_CACHE,
+        /** A refação por locutor não fechou e voltou a tradução anterior do cache. */
+        RECUO_PARA_O_CACHE,
+        /** O glossário de fala completa deu a resposta, sem chamar o modelo. */
+        GLOSSARIO,
+        /** O tradutor de máquina do último recurso deu a resposta. */
+        TRADUTOR_DE_MAQUINA,
+        /** A saída do modelo nesta execução. */
+        MODELO
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: reúne os registros da execução que dizem quem escreveu cada fala
+     * publicada, para o dataset e o console da lore lerem a mesma resposta.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: guarda as referências da própria execução, sem copiar, e é lido
+     * depois do fallback, quando nenhuma delas muda mais.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; texto fora de todos os registros é a saída do
+     * modelo.
+     */
+    record OrigensDasFalas(Map<String, String> jaNoIdiomaAlvo, Set<String> publicadasSemOModelo,
+                           Map<String, String> recuoDoCache, Set<String> reparadasDoCache,
+                           Map<String, String> doCache, Map<String, String> doGlossario) {
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: diz de onde veio o texto publicado da fala {@code texto}.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: a fonte no idioma-alvo primeiro (nunca passa pela validação
+         * nem pelo fallback); depois quem SUBSTITUIU o valor que havia (recuo para o cache,
+         * tradutor de máquina); depois o conserto do cache, que também está no mapa do cache e por
+         * isso vem antes dele; depois o cache como estava e o glossário. O resto é o modelo.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: texto desconhecido devolve {@link OrigemDaFala#MODELO};
+         * nunca lança.
+         */
+        OrigemDaFala de(String texto) {
+            if (jaNoIdiomaAlvo.containsKey(texto)) {
+                return OrigemDaFala.FONTE_NO_IDIOMA_ALVO;
+            }
+            if (publicadasSemOModelo.contains(texto)) {
+                return recuoDoCache.containsKey(texto)
+                    ? OrigemDaFala.RECUO_PARA_O_CACHE : OrigemDaFala.TRADUTOR_DE_MAQUINA;
+            }
+            if (reparadasDoCache.contains(texto)) {
+                return OrigemDaFala.CONSERTO_DO_CACHE;
+            }
+            if (doCache.containsKey(texto)) {
+                return OrigemDaFala.ENTRADA_DO_CACHE;
+            }
+            if (doGlossario.containsKey(texto)) {
+                return OrigemDaFala.GLOSSARIO;
+            }
+            return OrigemDaFala.MODELO;
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz no dataset DE ONDE veio a fala publicada igual ao original. Antes,
+     * toda ela era registrada como "o LLM devolveu texto identico", inclusive a fala cuja fonte já
+     * estava em português e a entrada aceita do cache, quando o modelo nem foi chamado; e o
+     * conserto do cache, o reforço da lore e o tradutor de máquina que devolviam o original saíam
+     * atribuídos ao cache como estava ou ao modelo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só a origem {@link OrigemDaFala#MODELO} diz que o LLM devolveu o
+     * texto. O reforço da lore que mudou o texto foi a última etapa a tocá-lo e vence a origem do
+     * valor, salvo na fonte já no idioma-alvo, em que texto mudado nunca é igual ao original.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança; origem nula recebe o texto da saída do modelo,
+     * como antes.
+     */
+    static String rotuloDaFalaIgualAoOriginal(OrigemDaFala origem, boolean ajustadaPeloReforco) {
+        if (ajustadaPeloReforco && origem != OrigemDaFala.FONTE_NO_IDIOMA_ALVO) {
+            return "o reforco da lore devolveu o original — o texto antes do reforco era outro";
+        }
+        return switch (origem == null ? OrigemDaFala.MODELO : origem) {
+            case FONTE_NO_IDIOMA_ALVO -> "fonte ja no idioma-alvo — mantida sem chamar o modelo";
+            case ENTRADA_DO_CACHE -> "entrada do cache igual ao original, aceita por ser nome, sigla, numero ou termo"
+                + " mantido pela lore — o modelo nao foi chamado nesta execucao";
+            case CONSERTO_DO_CACHE -> "o conserto do cache devolveu o original — o modelo nao foi chamado nesta execucao";
+            case RECUO_PARA_O_CACHE -> "a refacao por locutor nao fechou e voltou a traducao anterior do cache,"
+                + " igual ao original";
+            case GLOSSARIO -> "o glossario de fala completa manda manter o original — o modelo nao foi chamado";
+            case TRADUTOR_DE_MAQUINA -> "o tradutor de maquina do ultimo recurso devolveu texto identico"
+                + " — o modelo nao resolveu a fala";
+            case MODELO -> "o LLM devolveu texto identico nesta execucao"
+                + " — legitimo em nome proprio e fala de uma palavra";
+        };
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: troca por um escape textual visível (barra invertida, a letra u e o
+     * código hexadecimal de quatro dígitos: u000A para a quebra de linha) todo caractere que
+     * partiria a linha do registro ou mexeria no terminal. O registro da recusa cita texto de
+     * legenda (valor do cache, original, detalhe da regra), e uma quebra de linha real dentro dele
+     * fazia a segunda metade chegar ao painel e ao log como linha própria, sem o prefixo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: escapa os controles C0 e C1 (inclusive LF, CR, TAB, DEL e U+0085),
+     * os separadores U+2028 e U+2029 e os caracteres invisíveis de formatação (categoria Cf:
+     * espaço de largura zero, hífen opcional e as marcas de direção, que fariam o console exibir o
+     * resto da linha ao contrário). O resto passa intacto, acentos e espaço inseparável inclusive.
+     * A barra seguida de {@code n} ou {@code N} que já estava no texto também passa: é a quebra da
+     * legenda, e o painel a mostra como está nas linhas do registro. O caractere fora do plano
+     * básico sai com um escape por metade. O texto devolvido é só para exibição: nada dele volta ao
+     * cache nem à legenda.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: {@code null} vira o texto {@code "null"}; nunca lança.
+     */
+    static String semControles(String texto) {
+        if (texto == null) {
+            return "null";
+        }
+        StringBuilder limpo = new StringBuilder(texto.length());
+        texto.codePoints().forEach(codigo -> {
+            if (Character.isISOControl(codigo) || codigo == 0x2028 || codigo == 0x2029
+                    || Character.getType(codigo) == Character.FORMAT) {
+                for (char c : Character.toChars(codigo)) {
+                    limpo.append(String.format("\\u%04X", (int) c));
+                }
+            } else {
+                limpo.appendCodePoint(codigo);
+            }
+        });
+        return limpo.toString();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: corta o texto citado num registro de recusa para a cópia do painel, e
+     * diz quantos caracteres ficaram de fora e onde está o texto inteiro.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: até {@link #MAX_CARACTERES_DO_TEXTO_CITADO_NO_PAINEL} caracteres o
+     * texto sai inteiro; acima, sai exatamente esse tanto mais o aviso. Conta e corta por ponto de
+     * código, sem partir o caractere fora do plano básico. Roda antes de {@link #semControles}, para
+     * o corte nunca partir um escape.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: {@code null} vira o texto {@code "null"}; nunca lança.
+     */
+    static String abreviarParaOPainel(String texto) {
+        String inteiro = String.valueOf(texto);
+        int total = inteiro.codePointCount(0, inteiro.length());
+        if (total <= MAX_CARACTERES_DO_TEXTO_CITADO_NO_PAINEL) {
+            return inteiro;
+        }
+        return inteiro.substring(0, inteiro.offsetByCodePoints(0, MAX_CARACTERES_DO_TEXTO_CITADO_NO_PAINEL))
+            + "… (+" + (total - MAX_CARACTERES_DO_TEXTO_CITADO_NO_PAINEL)
+            + " caracteres; texto inteiro no log da execução)";
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: registra no console e no log a recusa de uma entrada do cache com a
+     * causa e o destino da fala: qual fala, de qual arquivo e em que instante deixou de usar o
+     * cache, por qual regra, e o que a 2.1 fez com ela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: chamado ANTES da ação; uma linha por texto distinto recusado, com
+     * o primeiro evento que o carrega e quantas vezes ele aparece no arquivo. Nunca entra em
+     * 'avisos': recusa do cache não é pendência e não muda o status do episódio. O registro sai
+     * numa linha só ({@link #semControles}), e o console a pinta com uma cor fixa pelo prefixo
+     * {@code [ CACHE ]}, sem olhar as palavras do texto citado. O log da execução recebe todos os
+     * registros com o mesmo prefixo e o texto inteiro, sem parâmetros de formatação (apóstrofo e
+     * chave chegam intactos); o painel recebe os que {@code mostrarNoPainel} permite, com cada texto
+     * citado abreviado ({@link #abreviarParaOPainel}). {@code valorReparado} é {@code null} quando a
+     * ação não é um conserto.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: evento ausente vira "evento ?" com instante vazio; nunca
+     * lança.
+     */
+    private void registrarRecusaDoCache(Path arquivoEntrada, EventoLegenda evento, int ocorrencias,
+                                        String original, String cacheado,
+                                        AvaliadorTraducaoCache.Veredicto veredicto,
+                                        String etapa, String acao, String valorReparado,
+                                        boolean mostrarNoPainel) {
+        java.util.function.Function<java.util.function.UnaryOperator<String>, String> linha = citar ->
+            ConsoleUILogger.PREFIXO_REGISTRO_DO_CACHE + " " + semControles(arquivoEntrada.getFileName() + ", evento "
+                + (evento == null ? "?" : String.valueOf(evento.indice()))
+                + " (" + instanteDe(evento) + "; " + ocorrencias + " ocorrência(s)): entrada do cache recusada pelo"
+                + " portão de reaproveitamento (motivo " + veredicto.motivo() + "); etapa que decidiu o destino: "
+                + etapa + "; ação: " + acao
+                // Texto de terceiros só daqui em diante: citando "; ação:", ele não passa pelo campo do sistema.
+                + "; detalhe: " + citar.apply(veredicto.detalhe())
+                + ". Valor do cache: \"" + citar.apply(cacheado) + "\". "
+                + (valorReparado == null ? "" : "Valor reparado: \"" + citar.apply(valorReparado) + "\". ")
+                + "Original: \"" + citar.apply(original) + "\"");
+        log.warn(linha.apply(java.util.function.UnaryOperator.identity()));
+        if (mostrarNoPainel) {
+            uiLogger.log(linha.apply(ProcessarArquivoUseCase::abreviarParaOPainel));
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: publica no painel e no log da execução a mesma linha de fechamento do
+     * registro do cache (resumo do arquivo e excedente do painel), para quem só tem o log achar as
+     * duas pela mesma marca.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: mesma marca {@code [ CACHE ]} e mesmo texto nos dois canais; nunca
+     * entra em 'avisos'.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private void registrarFechamentoDoCache(String texto) {
+        String linha = ConsoleUILogger.PREFIXO_REGISTRO_DO_CACHE + " " + texto;
+        log.info(linha);
+        uiLogger.log(linha);
     }
 
     public ProcessarArquivoUseCase(
@@ -521,38 +756,88 @@ public class ProcessarArquivoUseCase {
         // trecho "G..." alucinado ("Bellri Zenam: Vamos la, G-Self!") ia virar ingles na tela.
         Map<String, String> recuoDoCache = new HashMap<>();
         Map<String, String> resolvidasSemModelo = new HashMap<>();
+        // Falas cujo valor do cache foi CONSERTADO sem chamar o modelo; o valor consertado também
+        // entra em cacheReaproveitavel, e só este conjunto separa as duas origens no dataset.
+        Set<String> reparadasDoCache = new HashSet<>();
         int cacheSuspeito = 0;
         int cacheReparado = 0;
+        // RECUSA COM CAUSA (auditoria de 14/12/2026): toda entrada do cache que a 2.1 deixa de
+        // reaproveitar como está (recusada pelo portão, consertada, ou descartada porque a fonte já
+        // está no idioma-alvo) sai no console e no log com arquivo, evento, etapa e motivo ANTES da
+        // ação. Antes, a recusa da entrada igual ao original não deixava rastro, e uma revisão feita
+        // à mão sumia sem explicação. Nada disto entra em 'avisos': recusa do cache não é pendência.
+        Map<String, EventoLegenda> primeiroEventoPorTexto = new HashMap<>();
+        Map<String, Integer> ocorrenciasPorTexto = new HashMap<>();
+        for (EventoLegenda evento : eventosTraduziveis) {
+            primeiroEventoPorTexto.putIfAbsent(evento.texto(), evento);
+            ocorrenciasPorTexto.merge(evento.texto(), 1, Integer::sum);
+        }
+        Map<AvaliadorTraducaoCache.MotivoRecusa, Integer> recusasPorMotivo =
+            new java.util.EnumMap<>(AvaliadorTraducaoCache.MotivoRecusa.class);
+        int cacheDescartadoFonteNoAlvo = 0;
+        int entradasDoCacheAvaliadas = 0;
+        int recusasRegistradas = 0;
         for (String textoOriginal : textosTraduziveisDistintos) {
             String cacheado = cacheExistente.get(textoOriginal);
+            AvaliadorTraducaoCache.Veredicto veredicto = cacheado == null
+                ? null : avaliadorCache.avaliarEntradaDoCache(textoOriginal, cacheado);
+            if (veredicto != null) {
+                entradasDoCacheAvaliadas++;
+            }
+            EventoLegenda primeiroEvento = primeiroEventoPorTexto.get(textoOriginal);
+            int ocorrencias = ocorrenciasPorTexto.getOrDefault(textoOriginal, 0);
             String reparadoDoCache;
-            if (cacheado != null && avaliadorCache.isCacheReaproveitavel(textoOriginal, cacheado)) {
+            if (veredicto != null && veredicto.aceita()) {
                 cacheReaproveitavel.put(textoOriginal, cacheado);
-            } else if (cacheado != null
+            } else if (veredicto != null
                     && (reparadoDoCache = avaliadorCache.repararCacheSePossivel(textoOriginal, cacheado)) != null) {
                 // Defeito de par com conserto conhecido: conserta a entrada em vez de retraduzir a fala
-                // inteira (o modelo insistia no defeito e piorava o resto). A7: candidato, reparo e
-                // original ficam no log e no console.
+                // inteira (o modelo insistia no defeito e piorava o resto). O registro leva o valor do
+                // cache, o conserto e o original.
+                recusasPorMotivo.merge(veredicto.motivo(), 1, Integer::sum);
+                registrarRecusaDoCache(arquivoEntrada, primeiroEvento, ocorrencias, textoOriginal, cacheado,
+                    veredicto, "reparo do cache", "reparada sem chamar o modelo", reparadoDoCache,
+                    recusasRegistradas++ < MAX_RECUSAS_DO_CACHE_NO_PAINEL);
                 cacheReaproveitavel.put(textoOriginal, reparadoDoCache);
+                reparadasDoCache.add(textoOriginal);
                 cacheReparado++;
-                String aviso = "entrada de cache reparada sem chamar o modelo: \"" + cacheado + "\" -> \""
-                    + reparadoDoCache + "\". Original: " + textoOriginal;
-                log.info(aviso);
-                uiLogger.log("[REPARADA] " + aviso);
             } else if (detectorIdiomaFonte.jaNoIdiomaAlvo(textoOriginal, propriedades.idiomaTraduzido())) {
+                // A fonte já em português fica gravada no cache como ela mesma desde a primeira
+                // execução, e a regra da identidade a recusa em toda execução seguinte. Descartar esse
+                // valor não muda o texto publicado (a fonte), então não há o que registrar nem contar.
+                // O valor que DIFERE da fonte, nem que só por aspas, pontuação final ou tag (pode ser
+                // revisão feita à mão), deixa registro e conta.
+                boolean descarteSemEfeito = veredicto != null
+                    && veredicto.motivo() == AvaliadorTraducaoCache.MotivoRecusa.IGUAL_AO_ORIGINAL
+                    && avaliadorCache.igualAoOriginalSemContarEspacos(textoOriginal, cacheado);
+                if (veredicto != null && !descarteSemEfeito) {
+                    recusasPorMotivo.merge(veredicto.motivo(), 1, Integer::sum);
+                    registrarRecusaDoCache(arquivoEntrada, primeiroEvento, ocorrencias, textoOriginal, cacheado,
+                        veredicto, "fonte já no idioma-alvo", "valor do cache descartado e fonte mantida", null,
+                        recusasRegistradas++ < MAX_RECUSAS_DO_CACHE_NO_PAINEL);
+                    cacheDescartadoFonteNoAlvo++;
+                }
                 jaNoIdiomaAlvo.put(textoOriginal, textoOriginal);
             } else {
-                if (cacheado != null) {
-                    cacheSuspeito++;
-                    if (FalaDeLocutores.locutoresPerdidos(textoOriginal, cacheado) != null
-                            && avaliadorCache.motivoFalhaFinal(textoOriginal, cacheado) == null) {
-                        recuoDoCache.put(textoOriginal, cacheado);
-                    }
-                }
                 // A fala que É um termo do glossário tem resposta sabida: não vai ao modelo. Antes,
                 // "No." ia, o modelo era recusado nas três temperaturas e a fala saía em INGLÊS —
                 // 49 de 165 no acervo de 28/10/2026, com a tradução certa escrita no glossário.
                 java.util.Optional<String> doGlossario = enforcadorGlossarioFala.traduzirSemModelo(textoOriginal);
+                if (veredicto != null) {
+                    cacheSuspeito++;
+                    recusasPorMotivo.merge(veredicto.motivo(), 1, Integer::sum);
+                    boolean recuo = FalaDeLocutores.locutoresPerdidos(textoOriginal, cacheado) != null
+                        && avaliadorCache.motivoFalhaFinal(textoOriginal, cacheado) == null;
+                    if (recuo) {
+                        recuoDoCache.put(textoOriginal, cacheado);
+                    }
+                    registrarRecusaDoCache(arquivoEntrada, primeiroEvento, ocorrencias, textoOriginal, cacheado,
+                        veredicto, "portão do cache", doGlossario.isPresent()
+                            ? "resolvida pelo glossário, sem chamar o modelo"
+                            : recuo ? "vai ao modelo por locutor, e volta o valor do cache se a refação ficar pendente"
+                                : "vai ao modelo", null,
+                        recusasRegistradas++ < MAX_RECUSAS_DO_CACHE_NO_PAINEL);
+                }
                 if (doGlossario.isPresent()) {
                     resolvidasSemModelo.put(textoOriginal, doGlossario.get());
                     continue;
@@ -560,12 +845,40 @@ public class ProcessarArquivoUseCase {
                 textosPendentes.add(textoOriginal);
             }
         }
+        if (entradasDoCacheAvaliadas > 0) {
+            // O resumo sai também com zero recusas: sem ele, "nenhuma recusa" e "o registro não rodou"
+            // eram iguais no console. Recusa em massa não empurra o painel: passado o teto, uma linha
+            // diz quantas ficaram só no log da execução, que recebe todas.
+            String nomeDoArquivo = semControles(String.valueOf(arquivoEntrada.getFileName()));
+            if (recusasRegistradas > MAX_RECUSAS_DO_CACHE_NO_PAINEL) {
+                registrarFechamentoDoCache(nomeDoArquivo + ": mais "
+                    + (recusasRegistradas - MAX_RECUSAS_DO_CACHE_NO_PAINEL)
+                    + " entrada(s) recusada(s) fora do painel, enviada(s) ao log desta execução, em logs/execucoes/"
+                    + " (apagado no boot depois de kronos.log.retencao-dias).");
+            }
+            int recusadas = recusasPorMotivo.values().stream().mapToInt(Integer::intValue).sum();
+            String resumo = nomeDoArquivo + ": " + recusadas + " entrada(s) do cache recusada(s), de "
+                + entradasDoCacheAvaliadas + " avaliada(s)";
+            if (recusadas == 0) {
+                registrarFechamentoDoCache(resumo + ".");
+            } else {
+                String porMotivo = recusasPorMotivo.entrySet().stream()
+                    .map(e -> e.getKey() + "=" + e.getValue())
+                    .collect(java.util.stream.Collectors.joining(", "));
+                registrarFechamentoDoCache(resumo + " — " + porMotivo + ". Destino: " + cacheReparado
+                    + " reparada(s), " + cacheDescartadoFonteNoAlvo
+                    + " descartada(s) porque a fonte já está no idioma-alvo, " + cacheSuspeito
+                    + " ao modelo ou ao glossário.");
+            }
+        }
         if (!resolvidasSemModelo.isEmpty()) {
             uiLogger.log("[ GLOSSARIO ] " + resolvidasSemModelo.size()
                 + " fala(s) traduzida(s) pelo glossário de fala completa, sem chamar o modelo.");
         }
-        log.info("{} fala(s) distinta(s) reaproveitada(s) do cache ({} reparada(s)), {} suspeita(s), {} pendente(s) de tradução",
-            cacheReaproveitavel.size(), cacheReparado, cacheSuspeito, textosPendentes.size());
+        log.info("{} fala(s) distinta(s) reaproveitada(s) do cache ({} reparada(s)), {} ao modelo ou ao glossário, "
+                + "{} descartada(s) por fonte já no idioma-alvo, {} pendente(s) de tradução",
+            cacheReaproveitavel.size(), cacheReparado, cacheSuspeito, cacheDescartadoFonteNoAlvo,
+            textosPendentes.size());
         uiLogger.registrarFalasCache(cacheReaproveitavel.size());
         if (!jaNoIdiomaAlvo.isEmpty()) {
             // Mensagem INFORMATIVA (não entra em 'avisos', que sinaliza pendência e marcaria o
@@ -883,12 +1196,24 @@ public class ProcessarArquivoUseCase {
                 + obrigatorias.size() + " termo(s) declarado(s).");
         }
 
+        // Quem escreveu cada fala publicada, lido pelo console da lore e pelo dataset. Depois do
+        // fallback nenhum destes registros muda mais.
+        OrigensDasFalas origens = new OrigensDasFalas(jaNoIdiomaAlvo, publicadasSemOModelo, recuoDoCache,
+            reparadasDoCache, cacheReaproveitavel, resolvidasSemModelo);
+        Set<String> ajustadasPeloReforco = new HashSet<>();
         Map<String, String> correcoesLore = contexto.correcoesTerminologia();
         if (correcoesLore.isEmpty()) {
             uiLogger.log("[ LORE ] " + contexto.nomeExibicao()
                 + ": nenhum termo de terminologia declarado — nada a reforçar nesta obra.");
         } else {
+            // O reforço passa por TODAS as falas validadas, inclusive as que o modelo não escreveu
+            // nesta execução: entrada do cache (como estava, consertada ou de volta pelo recuo), fonte
+            // já no idioma-alvo, glossário e tradutor de máquina. O console conta por origem e não
+            // chama o ajuste de "restauração" nem diz que o modelo acertou (auditoria de 14/12/2026).
             Map<String, Integer> restauradosPorTermo = new java.util.TreeMap<>();
+            int ajustesEmEntradaDoCache = 0;
+            int ajustesNaSaidaDoModelo = 0;
+            int ajustesDeOutraOrigem = 0;
             for (Map.Entry<String, String> traducao : traducoesValidadas.entrySet()) {
                 String traduzido = traducao.getValue();
                 if (traduzido != null && !traduzido.isBlank()) {
@@ -897,12 +1222,23 @@ public class ProcessarArquivoUseCase {
                     traducao.setValue(reforco.texto());
                     reforco.restauracoesPorTermo()
                         .forEach((termo, n) -> restauradosPorTermo.merge(termo, n, Integer::sum));
+                    int ajustesNestaFala = reforco.restauracoesPorTermo().values().stream()
+                        .mapToInt(Integer::intValue).sum();
+                    if (ajustesNestaFala > 0) {
+                        ajustadasPeloReforco.add(traducao.getKey());
+                    }
+                    switch (origens.de(traducao.getKey())) {
+                        case ENTRADA_DO_CACHE, CONSERTO_DO_CACHE, RECUO_PARA_O_CACHE ->
+                            ajustesEmEntradaDoCache += ajustesNestaFala;
+                        case MODELO -> ajustesNaSaidaDoModelo += ajustesNestaFala;
+                        default -> ajustesDeOutraOrigem += ajustesNestaFala;
+                    }
                 }
             }
             int total = restauradosPorTermo.values().stream().mapToInt(Integer::intValue).sum();
             if (total == 0) {
                 uiLogger.log("[ LORE ] " + contexto.nomeExibicao() + ": " + correcoesLore.size()
-                    + " termo(s) no glossário, 0 restauração — o modelo não errou nenhum aqui.");
+                    + " termo(s) no glossário; nenhuma fala precisou do reforço.");
             } else {
                 String detalhe = restauradosPorTermo.entrySet().stream()
                     .sorted(java.util.Map.Entry.<String, Integer>comparingByValue().reversed())
@@ -910,8 +1246,11 @@ public class ProcessarArquivoUseCase {
                     .map(e -> e.getKey() + "×" + e.getValue())
                     .collect(java.util.stream.Collectors.joining(", "));
                 uiLogger.log("[ LORE ] " + contexto.nomeExibicao() + ": " + total
-                    + " termo(s) restaurado(s) de " + correcoesLore.size()
-                    + " no glossário — " + detalhe
+                    + " termo(s) ajustado(s) pelo reforço do glossário (" + ajustesEmEntradaDoCache
+                    + " em entrada(s) do cache, " + ajustesNaSaidaDoModelo
+                    + " em saída(s) do modelo nesta execução, " + ajustesDeOutraOrigem
+                    + " em fala(s) de outra origem: fonte já no idioma-alvo, glossário de fala completa ou"
+                    + " tradutor de máquina), de " + correcoesLore.size() + " no glossário — " + detalhe
                     + (restauradosPorTermo.size() > 8 ? ", …" : ""));
             }
         }
@@ -1123,7 +1462,8 @@ public class ProcessarArquivoUseCase {
             } else if (textoFinal != null && textoFinal.equals(evento.texto())) {
                 naoTraduzidas.add(new FalaNaoTraduzida(evento.indice(), instante, evento.estilo(),
                     FalaNaoTraduzida.Motivo.TRADUCAO_IGUAL_AO_ORIGINAL,
-                    "o LLM devolveu texto identico — legitimo em nome proprio e fala de uma palavra"));
+                    rotuloDaFalaIgualAoOriginal(origens.de(evento.texto()),
+                        ajustadasPeloReforco.contains(evento.texto()))));
             }
             // ITALICO ELIMINADO NA SAIDA — o segundo ponto da regra de 22/08/2026, e o que a
             // torna completa. O RemovedorItalico do TradutorLotesService age no que VAI ao LLM;

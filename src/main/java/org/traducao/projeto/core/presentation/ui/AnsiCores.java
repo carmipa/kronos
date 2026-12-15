@@ -19,6 +19,13 @@ public final class AnsiCores {
     public static final String CYAN = "\u001B[36m";
     public static final String WHITE = "\u001B[37m";
 
+    /**
+     * Azul claro. O {@link #BLUE} comum fica quase preto sobre o fundo padrão do terminal do
+     * Windows; este é legível. O painel web só pinta os códigos do mapa de cores de
+     * {@code ansiParaHtml} (app.js): cor nova aqui precisa entrar lá.
+     */
+    public static final String BRIGHT_BLUE = (char) 0x1B + "[94m";
+
     private AnsiCores() {}
 
     public static String colorir(String texto, String cor) {

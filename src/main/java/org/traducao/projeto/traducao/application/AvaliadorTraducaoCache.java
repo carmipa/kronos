@@ -27,8 +27,9 @@ import org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico;
  *
  * <h2>Comportamento em caso de falha</h2>
  * A {@link AlucinacaoDetectadaException} lançada pela VALIDAÇÃO é o canal esperado e é convertida
- * em resultado de domínio: {@link #isCacheReaproveitavel} vira {@code false} e
- * {@link #motivoFalhaFinal} vira o motivo legível (uma tradução válida devolve {@code null}).
+ * em resultado de domínio: {@link #avaliarEntradaDoCache}, a avaliação que o reaproveitamento do
+ * cache usa, vira recusa com motivo, e {@link #motivoFalhaFinal} vira o motivo legível (uma
+ * tradução válida devolve {@code null}).
  * Qualquer OUTRA falha inesperada das dependências (ex.: {@link NullPointerException}) NÃO é
  * ocultada — propaga para o chamador em vez de mascarar um problema real.
  */
@@ -57,6 +58,7 @@ public class AvaliadorTraducaoCache {
      * @param mascarador preserva/compara a estrutura de tags entre original e tradução
      * @param detectorIdentica decide quando uma fala idêntica ao original é legítima
      * @param validador acusa resíduo gringo/preâmbulo lançando {@link AlucinacaoDetectadaException}
+     * @param verificadorNumerico recusa a tradução que muda número ou identificador do original
      * @param removedorItalico aplica a regra do itálico nos DOIS lados da comparação
      * @param restauradorIdentica recupera a fala-nome que perdeu só o itálico
      */
@@ -95,26 +97,160 @@ public class AvaliadorTraducaoCache {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: decide se uma tradução já em cache pode ser reusada sem
-     * reenviar a fala ao LLM, economizando chamadas ao modelo.
+     * PROPÓSITO DE NEGÓCIO: o motivo pelo qual uma entrada do cache deixou de ser reaproveitada,
+     * em código estável, para o console e o log dizerem POR QUE a fala voltou ao modelo, foi
+     * consertada ou foi descartada, e não só que isso aconteceu.
      *
-     * <p>INVARIANTES DO DOMÍNIO: rejeita vazio e tags divergentes; tradução idêntica ao
-     * original só é reusada quando a lore manda mantê-la; caso contrário exige passar na
-     * validação de resíduo.
+     * <p>INVARIANTES DO DOMÍNIO: um código por regra do portão de reaproveitamento, na ordem em que
+     * {@link #avaliarEntradaDoCache} as aplica. O código não diz quem escreveu a entrada: ela pode
+     * ter vindo do modelo ou de uma revisão feita à mão. Quando a validação recusa um valor que, na
+     * régua do detector de fala idêntica, é o próprio original, o código é {@link #IGUAL_AO_ORIGINAL}
+     * e não {@link #VALIDACAO}: a recusa é a mesma, o código diz o que o valor é.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: fala que a validação reprova
-     * ({@link AlucinacaoDetectadaException}) devolve {@code false}, e o log leva o MOTIVO da
-     * reprovação. Até 08/10/2026 ele dizia sempre "parece conter fala ainda não traduzida", e a
-     * prova no jar da reprovação de exemplo do prompt copiado ("Como quiser, mas vou confiar o
-     * Psyco Gundam a você." para "All right, do as you wish.") saiu atribuída a outra causa.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conjunto fechado, sem valor "desconhecido"; regra nova no
+     * portão exige código novo aqui.
+     */
+    public enum MotivoRecusa {
+        /** Entrada nula ou só com espaços. */
+        VAZIA,
+        /** Tags ASS/SSA ou quebras de linha diferentes das do original (itálico fora da conta). */
+        TAGS_DIVERGENTES,
+        /** Fala de vários locutores que perdeu a separação entre eles. */
+        LOCUTORES_PERDIDOS,
+        /**
+         * PROPÓSITO DE NEGÓCIO: o valor do cache é o próprio original, e o detector de fala idêntica
+         * não o classifica como nome, sigla, número ou termo que a lore manda manter: a fala não foi
+         * traduzida.
+         * <p>INVARIANTES DO DOMÍNIO: vale para a cópia exata (só espaços diferentes) e, quando a
+         * validação recusa o valor, para a cópia na régua do detector (tags, quebras de linha, aspas de
+         * envelope e pontuação final fora da conta). Não diz quem escreveu o valor.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: constante sem comportamento próprio; nunca lança.
+         */
+        IGUAL_AO_ORIGINAL,
+        /** Número ou identificador diferente do original. */
+        NUMERO_DIVERGENTE,
+        /**
+         * PROPÓSITO DE NEGÓCIO: o valor do cache foi recusado pela validação de fala ou de par
+         * (resíduo, desproporção, conteúdo sem âncora, meta-resposta, polaridade), regras escritas para
+         * a saída do modelo e aplicadas aqui ao valor do cache.
+         * <p>INVARIANTES DO DOMÍNIO: avaliada antes de {@link #ALTERNATIVA_INVENTADA}; o detalhe traz a
+         * mensagem da regra emoldurada como regra que recusou o valor do cache, e não como autoria do
+         * modelo. A cópia do original recusada aqui sai como {@link #IGUAL_AO_ORIGINAL}.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: constante sem comportamento próprio; nunca lança.
+         */
+        VALIDACAO,
+        /**
+         * PROPÓSITO DE NEGÓCIO: alternativa que o original não tem: "cansado(a)", "cansada/o", glosa
+         * entre parênteses.
+         * <p>INVARIANTES DO DOMÍNIO: última regra; só é avaliada depois de a validação aceitar o valor,
+         * então o valor que as duas recusariam sai como {@link #VALIDACAO}.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: constante sem comportamento próprio; nunca lança.
+         */
+        ALTERNATIVA_INVENTADA
+    }
+
+    /** Detalhe da recusa por igualdade: diz o que o detector concluiu, não o que a fala é. */
+    private static final String DETALHE_IGUAL_AO_ORIGINAL = "igual ao original (sem contar tags, quebras de"
+        + " linha, aspas de envelope e pontuação final), e o detector de fala idêntica não a classifica como"
+        + " nome, sigla, número ou termo que a lore manda manter";
+
+    /** A regra de validação foi escrita para a saída do modelo; aqui ela julga um valor do cache. */
+    private static final String MOLDURA_DA_VALIDACAO =
+        "regra de validação (escrita para a saída do modelo) recusou o valor do cache: ";
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o veredicto do portão de reaproveitamento para uma entrada do cache:
+     * aceita, ou recusada com motivo e detalhe, para quem chama registrar a causa antes de agir.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: aceita não tem motivo nem detalhe; recusada sempre tem motivo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: combinação contraditória lança
+     * {@link IllegalArgumentException} na construção.
+     *
+     * @param aceita  {@code true} quando a entrada pode ser reaproveitada como está
+     * @param motivo  o motivo da recusa; {@code null} quando aceita
+     * @param detalhe o que a regra encontrou, legível; {@code null} quando aceita
+     */
+    public record Veredicto(boolean aceita, MotivoRecusa motivo, String detalhe) {
+
+        /** A entrada aceita, sem motivo nem detalhe. */
+        public static final Veredicto ACEITA = new Veredicto(true, null, null);
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: impede veredicto contraditório.
+         * <p>INVARIANTES DO DOMÍNIO: aceita se e só se não há motivo; detalhe só acompanha recusa.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IllegalArgumentException}.
+         */
+        public Veredicto {
+            if (aceita == (motivo != null) || (aceita && detalhe != null)) {
+                throw new IllegalArgumentException(
+                    "veredicto contraditorio: aceita=" + aceita + ", motivo=" + motivo);
+            }
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: monta a recusa com o motivo e o que a regra encontrou.
+         * <p>INVARIANTES DO DOMÍNIO: motivo obrigatório.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: motivo nulo lança {@link IllegalArgumentException}.
+         */
+        public static Veredicto recusa(MotivoRecusa motivo, String detalhe) {
+            return new Veredicto(false, motivo, detalhe);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: invólucro de compatibilidade que responde só sim ou não à pergunta "a
+     * entrada do cache pode ser reusada sem reenviar a fala ao modelo?". Mantido para os testes que
+     * conferem a decisão em forma de booleano; a produção não o chama: o caso de uso usa
+     * {@link #avaliarEntradaDoCache} e registra a recusa com arquivo, evento e motivo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: é o {@link Veredicto#aceita()} de {@link #avaliarEntradaDoCache};
+     * as regras moram lá, e as duas respostas nunca divergem.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada recusada devolve {@code false}. O {@code log.warn}
+     * com o MOTIVO e o detalhe (entrada vazia não é registrada) só roda quando este método é chamado,
+     * isto é, nos testes; em produção ele não roda, e o registro da recusa é o do caso de uso. Até
+     * 08/10/2026 esse log dizia sempre "parece conter fala ainda não traduzida", e a prova no jar da
+     * reprovação de exemplo do prompt copiado ("Como quiser, mas vou confiar o Psyco Gundam a você."
+     * para "All right, do as you wish.") saiu atribuída a outra causa.
      */
     public boolean isCacheReaproveitavel(String original, String traduzido) {
+        Veredicto veredicto = avaliarEntradaDoCache(original, traduzido);
+        if (!veredicto.aceita() && veredicto.motivo() != MotivoRecusa.VAZIA) {
+            log.warn("Cache ignorado ({}: {}): {}", veredicto.motivo(), veredicto.detalhe(), traduzido);
+        }
+        return veredicto.aceita();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: julga uma entrada do cache e devolve o veredicto COM o motivo, para a
+     * 2.1 registrar arquivo, evento, etapa e motivo antes de agir. Antes, o portão só dizia sim ou
+     * não, e a recusa da entrada igual ao original não deixava rastro nenhum: uma revisão feita à
+     * mão sumia sem explicação.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: fonte única da decisão de reaproveitamento, nas regras e na ordem
+     * de sempre: vazio, estrutura de tags, locutores, identidade com o original, número, validação
+     * de fala e de par, alternativa inventada. Não escreve log: quem chama sabe o arquivo e o
+     * evento e decide o registro. O detalhe não atribui autoria ao modelo, em motivo nenhum: nas
+     * regras desta classe ele descreve o valor; na {@link MotivoRecusa#VALIDACAO} a mensagem da
+     * regra, escrita para a saída do modelo, vai emoldurada como regra que recusou o valor do cache.
+     * Quando a validação recusa um valor que, na régua do detector de fala idêntica
+     * ({@link DetectorTraducaoIdenticaService#pareceNaoTraduzida}), é o próprio original, o motivo é
+     * {@link MotivoRecusa#IGUAL_AO_ORIGINAL}: muda só o nome da recusa, nunca a decisão.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada nula ou em branco é {@link MotivoRecusa#VAZIA}; a
+     * {@link AlucinacaoDetectadaException} da validação vira {@link MotivoRecusa#VALIDACAO} com a
+     * mensagem emoldurada como detalhe, ou {@link MotivoRecusa#IGUAL_AO_ORIGINAL} quando o valor é
+     * cópia do original na régua do detector. Outra exceção das dependências propaga, como no resto
+     * da classe.
+     */
+    public Veredicto avaliarEntradaDoCache(String original, String traduzido) {
         if (traduzido == null || traduzido.isBlank()) {
-            return false;
+            return Veredicto.recusa(MotivoRecusa.VAZIA, "entrada vazia");
         }
         if (!preservaEstruturaIgnorandoItalico(original, traduzido)) {
-            log.warn("Cache ignorado porque as tags divergem do original: {}", traduzido);
-            return false;
+            return Veredicto.recusa(MotivoRecusa.TAGS_DIVERGENTES,
+                "tags ou quebras de linha diferentes das do original");
         }
         // LOCUTORES (09/10/2026): a entrada traduzida como linha inteira antes de FalaDeLocutores
         // existir perdeu o travessao do 1o locutor e partiu a fala no meio ("Por que voce\Ndesviou?
@@ -122,19 +258,19 @@ public class AvaliadorTraducaoCache {
         // fala volta ao modelo POR LOCUTOR e sai remontada com os travessoes originais.
         String locutores = FalaDeLocutores.locutoresPerdidos(original, traduzido);
         if (locutores != null) {
-            log.warn("Cache ignorado ({}): {}", locutores, traduzido);
-            return false;
+            return Veredicto.recusa(MotivoRecusa.LOCUTORES_PERDIDOS, locutores);
         }
-        if (normalizarParaComparacao(original).equals(normalizarParaComparacao(traduzido))) {
-            return detectorIdentica.deveManterIdentico(original);
+        if (igualAoOriginalSemContarEspacos(original, traduzido)) {
+            return detectorIdentica.deveManterIdentico(original)
+                ? Veredicto.ACEITA
+                : Veredicto.recusa(MotivoRecusa.IGUAL_AO_ORIGINAL, DETALHE_IGUAL_AO_ORIGINAL);
         }
         // Invariância numérica: rodava SÓ em motivoFalhaFinal, então um identificador
         // adulterado era rejeitado vindo do LLM e ACEITO vindo do cache — buraco real de
         // reaproveitamento, não risco teórico. Os dois portões passam a exigir o mesmo.
         String numeroAlterado = verificadorNumerico.divergencia(original, traduzido);
         if (numeroAlterado != null) {
-            log.warn("Cache ignorado por divergencia numerica: {}", numeroAlterado);
-            return false;
+            return Veredicto.recusa(MotivoRecusa.NUMERO_DIVERGENTE, numeroAlterado);
         }
         try {
             validador.validarFala(traduzido, original);
@@ -148,14 +284,36 @@ public class AvaliadorTraducaoCache {
             // vira inglês) — e a entrada volta ao modelo de novo na execução seguinte.
             String alternativa = validador.alternativaInventada(original, traduzido);
             if (alternativa != null) {
-                log.warn("Cache ignorado pela validacao ({}): {}", alternativa, traduzido);
-                return false;
+                return Veredicto.recusa(MotivoRecusa.ALTERNATIVA_INVENTADA, alternativa);
             }
-            return true;
+            return Veredicto.ACEITA;
         } catch (AlucinacaoDetectadaException e) {
-            log.warn("Cache ignorado pela validacao ({}): {}", e.getMessage(), traduzido);
-            return false;
+            // A comparação crua acima só conta espaços; a régua do detector de fala idêntica também
+            // deixa de fora tags, aspas de envelope e pontuação final. Quando o valor que a validação
+            // recusou é o original nessa régua, o motivo diz o que ele é. Este ramo só dá nome a uma
+            // recusa que já aconteceu: a decisão é a mesma.
+            if (detectorIdentica.pareceNaoTraduzida(original, traduzido)) {
+                return Veredicto.recusa(MotivoRecusa.IGUAL_AO_ORIGINAL, DETALHE_IGUAL_AO_ORIGINAL);
+            }
+            return Veredicto.recusa(MotivoRecusa.VALIDACAO, MOLDURA_DA_VALIDACAO + e.getMessage());
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se um valor é o próprio original na régua ESTRITA da identidade,
+     * em que só espaços em branco podem diferir. É a régua da primeira recusa por
+     * {@link MotivoRecusa#IGUAL_AO_ORIGINAL} em {@link #avaliarEntradaDoCache}, exposta para o caso
+     * de uso saber quando descartar a entrada do cache não muda o texto publicado: a fonte já em
+     * português gravada no cache como ela mesma.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: uma régua só: {@link #avaliarEntradaDoCache} decide por este
+     * método. Aspas de envelope, pontuação final e tags contam como diferença aqui; ignorá-las é a
+     * régua larga do detector de fala idêntica, que só dá nome à recusa da validação.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: {@code null} conta como texto vazio; nunca lança.
+     */
+    public boolean igualAoOriginalSemContarEspacos(String original, String valor) {
+        return normalizarParaComparacao(original).equals(normalizarParaComparacao(valor));
     }
 
     /**
@@ -172,17 +330,6 @@ public class AvaliadorTraducaoCache {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: decide se o resultado final pode entrar no banco bilíngue como
-     * uma tradução reaproveitável ou deve permanecer pendente.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: fallback idêntico só é aceito para nome, sigla, número ou
-     * termo protegido pela lore; vazio e resíduo gringo nunca são contabilizados como
-     * tradução concluída.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve uma justificativa legível; uma tradução
-     * válida devolve {@code null}.
-     */
-    /**
      * PROPÓSITO DE NEGÓCIO: conserta a ENTRADA DE CACHE que o reaproveitamento recusou por um defeito
      * de par com conserto conhecido — entidade trocada ("Desista, Chuck." para "Give it up, Keith.")
      * ou polaridade ("Sim... é tarde demais" para "No... it's too late") — em vez de mandá-la de
@@ -193,7 +340,8 @@ public class AvaliadorTraducaoCache {
      * <h2>Invariantes do domínio</h2>
      * <ul>
      *   <li>O conserto é o MESMO da tentativa ({@code ValidadorTraducaoService#repararPar}), e o
-     *       resultado passa pelo MESMO portão de reaproveitamento ({@link #isCacheReaproveitavel}).
+     *       resultado passa pelo MESMO portão de reaproveitamento ({@link #avaliarEntradaDoCache}),
+     *       sem registrar no log a recusa de um texto que não estava no cache.
      *       Entrada com outro defeito além do consertado ("Chuck(a)") é recusada e vai ao modelo como
      *       antes — o reparo nunca é porta dos fundos.</li>
      *   <li>Só conserta o que o portão sabe consertar; alternativa inventada, eco e exemplo do prompt
@@ -211,7 +359,7 @@ public class AvaliadorTraducaoCache {
         if (reparado == null || reparado.equals(cacheado)) {
             return null;
         }
-        return isCacheReaproveitavel(original, reparado) ? reparado : null;
+        return avaliarEntradaDoCache(original, reparado).aceita() ? reparado : null;
     }
 
     /**
@@ -239,6 +387,17 @@ public class AvaliadorTraducaoCache {
         return motivoFalhaFinal(original, reparado) == null ? reparado : null;
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: decide se o resultado final pode entrar no banco bilíngue como
+     * uma tradução reaproveitável ou deve permanecer pendente.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: fallback idêntico só é aceito para nome, sigla, número ou
+     * termo protegido pela lore; vazio e resíduo gringo nunca são contabilizados como
+     * tradução concluída.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve uma justificativa legível; uma tradução
+     * válida devolve {@code null}.
+     */
     public String motivoFalhaFinal(String original, String traduzido) {
         if (traduzido == null || traduzido.isBlank()) {
             return "resposta vazia";

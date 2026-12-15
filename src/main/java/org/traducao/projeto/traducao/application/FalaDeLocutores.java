@@ -159,7 +159,7 @@ final class FalaDeLocutores {
 
     /**
      * PROPÓSITO DE NEGÓCIO: o motivo legível quando a tradução perdeu a separação dos locutores. Quem
-     * o usa é o reaproveitamento do cache ({@code AvaliadorTraducaoCache#isCacheReaproveitavel}): a
+     * o usa é o reaproveitamento do cache ({@code AvaliadorTraducaoCache#avaliarEntradaDoCache}): a
      * entrada torta volta ao modelo por locutor. O portão FINAL não recusa por isto — recusar ali
      * devolveria a fala ao inglês.
      *

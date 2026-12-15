@@ -14,8 +14,12 @@ import org.springframework.stereotype.Component;
  * durante a tradução de um episódio.
  * <p>
  * No modo web, {@code System.out} já é espelhado pelo ConsoleRedirector para
- * SSE e {@code logs/console-web.log}. As mensagens visuais não são repetidas no
- * SLF4J, evitando que a mesma linha apareça duas vezes no terminal e no painel.
+ * SSE e {@code logs/console-web.log}. Esta classe não repete as mensagens visuais
+ * no SLF4J, evitando que a mesma linha apareça duas vezes no terminal e no painel.
+ * A exceção é de quem chama: a tradução manda as linhas sobre entradas do cache
+ * ({@link #PREFIXO_REGISTRO_DO_CACHE}) aos dois canais, porque o log da execução
+ * guarda todas e o painel só as primeiras. No terminal elas aparecem duas vezes;
+ * no painel, uma.
  */
 @Component
 public class ConsoleUILogger {
@@ -28,6 +32,14 @@ public class ConsoleUILogger {
     private static final String ANSI_GREEN = AnsiCores.GREEN;
     private static final String ANSI_YELLOW = AnsiCores.YELLOW;
     private static final String ANSI_CYAN = AnsiCores.CYAN;
+    private static final String ANSI_BRIGHT_BLUE = AnsiCores.BRIGHT_BLUE;
+
+    /**
+     * Prefixo das linhas da tradução sobre entradas do cache (registro de recusa, resumo e
+     * excedente). Só a 2.1 o emite com os espaços; o {@code [CACHE]} sem espaços de outras
+     * etapas segue as regras comuns de cor.
+     */
+    public static final String PREFIXO_REGISTRO_DO_CACHE = "[ CACHE ]";
 
     // O apagar-linha ANSI (ESC[K) só faz sentido num terminal interativo real; em modo web
     // (System.out redirecionado, sem console anexado) ele vazaria como lixo no painel SSE e
@@ -83,6 +95,9 @@ public class ConsoleUILogger {
      *
      * <p>INVARIANTES DO DOMÍNIO: cada mensagem é emitida exatamente uma vez;
      * avisos incrementam o contador visual; falha cosmética da barra não afeta o job.
+     * A linha que começa por {@link #PREFIXO_REGISTRO_DO_CACHE} cita texto de legenda
+     * (valor do cache, original): sai sempre na mesma cor e não entra em total nenhum,
+     * porque "Falha", "Sucesso" ou "[ WARN ]" dentro dela são dado, não estado da execução.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: desativa a barra incompatível e escreve
      * diretamente no console, sem propagar exceção para o pipeline.
@@ -93,7 +108,9 @@ public class ConsoleUILogger {
         // cabeçalhos, evitando fadiga visual em telas com muita linha de info.
         String cor = null;
 
-        if (mensagem.contains("[ FAIL ]") || mensagem.contains("Erro") || mensagem.contains("Falha")) {
+        if (mensagem.startsWith(PREFIXO_REGISTRO_DO_CACHE)) {
+            cor = ANSI_BRIGHT_BLUE;
+        } else if (mensagem.contains("[ FAIL ]") || mensagem.contains("Erro") || mensagem.contains("Falha")) {
             cor = ANSI_RED;
         } else if (mensagem.contains("[ OK ]") || mensagem.contains("Sucesso") || mensagem.contains("Concluido") || mensagem.contains("concluido")) {
             cor = ANSI_GREEN;

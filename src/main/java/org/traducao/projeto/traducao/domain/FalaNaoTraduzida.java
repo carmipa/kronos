@@ -76,8 +76,15 @@ public record FalaNaoTraduzida(
         PENDENTE,
 
         /**
-         * O LLM devolveu tradução que, depois de validada, era idêntica ao original. Acontece
-         * legitimamente em nome próprio ({@code "Rygart!"}) e em fala de uma palavra.
+         * PROPÓSITO DE NEGÓCIO: a fala foi publicada com o texto igual ao original, seja qual for o
+         * caminho que o produziu: saída do modelo ou do fallback de máquina nesta execução, entrada
+         * aceita do cache, fonte que já estava no idioma-alvo, glossário de fala completa que manda
+         * manter o original, ou o valor anterior do cache que voltou quando a refação ficou pendente.
+         * Acontece legitimamente em nome próprio ({@code "Rygart!"}), sigla, número e fala de uma
+         * palavra.
+         * <p>INVARIANTES DO DOMÍNIO: o motivo não diz quem produziu o texto; a origem, quando quem
+         * monta o registro a conhece, vai no {@code detalhe}.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: constante sem comportamento próprio; nunca lança.
          */
         TRADUCAO_IGUAL_AO_ORIGINAL
     }

@@ -51,6 +51,7 @@ Para isolar a Tradução Local do módulo `telemetria` (o fence ArchUnit proíbe
 
 - **Dedup por episódio (nunca append-only):** o registro mais recente de um episódio **substitui** o anterior (chave = nome normalizado). Escrita atômica (`.tmp` + move seguro); um arquivo ilegível é **preservado** como `.corrompido_<timestamp>` em vez de destruído.
 - **Schema 1.1 — `pendenciasPorCausa`:** além dos 4 contadores da fatia (alucinações prevenidas, respostas rejeitadas, falhas recuperadas, fallbacks mantidos), cada episódio carrega um **KPI estruturado** que classifica as falas pendentes por `(categoria × causa-raiz)` — ex.: `DIALOGO × MARCADORES_CORROMPIDOS`, `DIALOGO × ECO` — para o painel mostrar *por que* algo não traduziu, não só *quanto*.
+- **Falas publicadas iguais ao original (`logs/falas-nao-traduzidas/<obra>/<episódio>.jsonl`):** uma linha por fala, com `motivo` e `detalhe`, sobrescrita a cada tradução do episódio. No motivo `TRADUCAO_IGUAL_AO_ORIGINAL`, o `detalhe` diz quem produziu o texto: o modelo nesta execução, o cache, o conserto do cache, o glossário, o tradutor de máquina, o reforço da lore ou a fonte que já estava em português. **Arquivos gravados por versões anteriores** trazem em todos esses casos a frase "o LLM devolveu texto identico — legitimo em nome proprio e fala de uma palavra", sem "nesta execucao": ali ela não prova que o modelo foi chamado. O episódio só ganha o detalhe novo quando é traduzido de novo.
 
 ---
 

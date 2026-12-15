@@ -151,7 +151,8 @@ class DetectorTraducaoIdenticaServiceTest {
      * Em 2026-07-22 varri as 55.322 entradas distintas dos 216 caches versionados: 1.569 falas
      * saíram idênticas ao original e 128 dessas ocorrências eram inglês corrente, entregue no
      * {@code _PT-BR.ass} final e gravado no cache como tradução VÁLIDA — congelando em inglês,
-     * porque {@code isCacheReaproveitavel} consulta esta mesma régua na execução seguinte.
+     * porque a avaliação do cache ({@code AvaliadorTraducaoCache#avaliarEntradaDoCache}) consulta
+     * esta mesma régua na execução seguinte.
      *
      * <p>Todas passavam pela última linha de {@code deveManterPalavraUnicaIdentica}: "3+ letras
      * e inicial maiúscula ⇒ deve ser nome próprio". Nenhuma lore, por melhor que fosse curada,
