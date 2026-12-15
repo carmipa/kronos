@@ -60,11 +60,19 @@ public final class IndexacaoVitrine {
 
     private static final List<String> BUSCADORES = List.of("Googlebot", "Bingbot", "DuckDuckBot");
 
-    private static final List<String> COLETORES = List.of(
-        "GPTBot", "ChatGPT-User", "CCBot", "ClaudeBot", "anthropic-ai", "Google-Extended",
-        "Applebot-Extended", "PerplexityBot", "Bytespider", "Amazonbot", "Omgilibot", "FacebookBot",
-        "Diffbot", "ImagesiftBot", "AhrefsBot", "SemrushBot", "MJ12bot", "DotBot", "PetalBot",
-        "DataForSeoBot");
+    /**
+     * Assistentes e modelos de IA: liberados como os buscadores, com a mesma lista fechada. Inclui os
+     * coletores de treino das empresas que respeitam o robots.txt (decisão de Paulo, 14/12/2026): a
+     * vitrine existe para ser encontrada, e o modelo que nunca a leu não sabe que o KRONOS existe.
+     */
+    static final List<String> INTELIGENCIA_ARTIFICIAL = List.of(
+        "ChatGPT-User", "OAI-SearchBot", "GPTBot", "Claude-User", "Claude-SearchBot", "ClaudeBot",
+        "PerplexityBot", "Perplexity-User", "Google-Extended", "Applebot-Extended", "CCBot",
+        "DuckAssistBot", "MistralAI-User");
+    /** Raspagem agressiva e ferramentas de SEO de terceiros: fechados por inteiro. */
+    static final List<String> RASPADORES = List.of(
+        "Bytespider", "Amazonbot", "Omgilibot", "FacebookBot", "Diffbot", "ImagesiftBot", "AhrefsBot",
+        "SemrushBot", "MJ12bot", "DotBot", "PetalBot", "DataForSeoBot");
 
     private static final String ROBOTS = montarRobots();
     private static final String SITEMAP = montarSitemap();
@@ -126,8 +134,13 @@ public final class IndexacaoVitrine {
         for (String robo : BUSCADORES) {
             sb.append("\nUser-agent: ").append(robo).append("\nAllow: /\n").append(bloqueios).append('\n');
         }
-        sb.append("\n# Coletores de conteúdo em massa e treinamento de modelos: não autorizados.\n");
-        for (String robo : COLETORES) {
+        sb.append("\n# Assistentes e modelos de IA, inclusive os de treino: liberados como os buscadores.\n");
+        for (String robo : INTELIGENCIA_ARTIFICIAL) {
+            sb.append("User-agent: ").append(robo).append('\n');
+        }
+        sb.append("Allow: /\n").append(bloqueios).append('\n');
+        sb.append("\n# Raspagem agressiva e ferramentas de SEO de terceiros: não autorizadas.\n");
+        for (String robo : RASPADORES) {
             sb.append("User-agent: ").append(robo).append('\n');
         }
         sb.append("Disallow: /\n");
