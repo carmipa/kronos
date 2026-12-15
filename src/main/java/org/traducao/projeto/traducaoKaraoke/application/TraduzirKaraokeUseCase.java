@@ -554,12 +554,12 @@ public class TraduzirKaraokeUseCase {
                 case ORIGINAL_JAPONES -> {
                     originais++;
                     eventosFinais.add(evento);
-                    logStream.publicarLog(CANAL_LOG, "   [MÚSICA-JP] mantida: " + RegistroDaExecucao.visivelResumido(evento.texto()));
+                    logStream.publicarLog(CANAL_LOG, "   [MÚSICA-JP] mantida: " + RegistroDaExecucao.resumidoParaTela(evento.texto()));
                 }
                 case JA_PORTUGUES -> {
                     jaPt++;
                     eventosFinais.add(evento);
-                    logStream.publicarLog(CANAL_LOG, "   [MÚSICA-PT] já traduzida: " + RegistroDaExecucao.visivelResumido(evento.texto()));
+                    logStream.publicarLog(CANAL_LOG, "   [MÚSICA-PT] já traduzida: " + RegistroDaExecucao.resumidoParaTela(evento.texto()));
                 }
                 case TRADUZIVEL_INGLES -> {
                     paraTraduzir++;
@@ -578,7 +578,7 @@ public class TraduzirKaraokeUseCase {
                                 traduzido = molde.get().recompor(jaTraduzido);
                                 logStream.publicarLog(CANAL_LOG,
                                     "   [CAMADA] mesma letra ja traduzida nesta execucao: "
-                                        + RegistroDaExecucao.visivelResumido(traduzido));
+                                        + RegistroDaExecucao.resumidoParaTela(traduzido));
                             }
                         }
                     }
@@ -628,7 +628,7 @@ public class TraduzirKaraokeUseCase {
                         if (gravar) {
                             semTraducao++;
                         } else {
-                            logStream.publicarLog(CANAL_LOG, "   [MÚSICA-EN → LLM] será traduzida: " + RegistroDaExecucao.visivelResumido(original));
+                            logStream.publicarLog(CANAL_LOG, "   [MÚSICA-EN → LLM] será traduzida: " + RegistroDaExecucao.resumidoParaTela(original));
                         }
                         continue;
                     }
@@ -672,17 +672,17 @@ public class TraduzirKaraokeUseCase {
                     if (kfxSoPortugues) {
                         frasesKfxSoPortugues.add(posicao);
                         logStream.publicarLog(CANAL_LOG, "   [KFX → SÓ PT] "
-                            + RegistroDaExecucao.visivelResumido(original) + "  =>  "
-                            + RegistroDaExecucao.visivelResumido(comAcento) + " ("
+                            + RegistroDaExecucao.resumidoParaTela(original) + "  =>  "
+                            + RegistroDaExecucao.resumidoParaTela(comAcento) + " ("
                             + plano.silabasDaFrase(posicao).size() + " palavra(s) do efeito saem da tela)");
                     }
                     if (veioDoCache) {
                         doCache++;
-                        logStream.publicarLog(CANAL_LOG, "   [CACHE] reaproveitada: " + RegistroDaExecucao.visivelResumido(traduzido));
+                        logStream.publicarLog(CANAL_LOG, "   [CACHE] reaproveitada: " + RegistroDaExecucao.resumidoParaTela(traduzido));
                     } else {
                         traduzidas++;
-                        logStream.publicarLog(CANAL_LOG, "   [LLM] " + RegistroDaExecucao.visivelResumido(original)
-                            + "  =>  " + RegistroDaExecucao.visivelResumido(traduzido));
+                        logStream.publicarLog(CANAL_LOG, "   [LLM] " + RegistroDaExecucao.resumidoParaTela(original)
+                            + "  =>  " + RegistroDaExecucao.resumidoParaTela(traduzido));
                     }
                 }
             }
@@ -738,7 +738,7 @@ public class TraduzirKaraokeUseCase {
                 + RegistroDaExecucao.visivelResumido(achado.getKey()) + " => "
                 + RegistroDaExecucao.visivelResumido(traduzida));
             logStream.publicarLog(CANAL_LOG, "   [FORA DO DICIONÁRIO] " + achado.getValue() + " em: "
-                + RegistroDaExecucao.visivelResumido(traduzida));
+                + RegistroDaExecucao.resumidoParaTela(traduzida));
         }
 
         String nomeDestino = null;

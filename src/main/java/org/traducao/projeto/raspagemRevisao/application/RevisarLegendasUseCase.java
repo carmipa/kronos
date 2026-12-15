@@ -16,6 +16,7 @@ import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -583,11 +584,12 @@ public class RevisarLegendasUseCase {
             if (preparo.karaokeCorrigido()) {
                 sessao.contarCorrecaoJaAplicada();
                 out("  -> Karaoke corrigido na linha " + evento.indice() + ":");
-                out("     De : " + textoNormalizado);
-                out("     Para: " + evento.texto());
+                out("     De : " + TextoEmUmaLinha.semControles(textoNormalizado));
+                out("     Para: " + TextoEmUmaLinha.semControles(evento.texto()));
             } else if (preparo.karaokeRecusadoPorEsvaziamento()) {
                 out("  [GUARDA] Linha " + evento.indice()
-                    + " preservada: o saneamento de tags esvaziaria a fala \"" + textoNormalizado + "\".");
+                    + " preservada: o saneamento de tags esvaziaria a fala \""
+                    + TextoEmUmaLinha.semControles(textoNormalizado) + "\".");
             }
             if (preparo.italicoRemovido()) {
                 // VERDE: e alteracao concluida na legenda. Padrao de cores do Paulo (17/08):

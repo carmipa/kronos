@@ -6,6 +6,7 @@ import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.traducao.projeto.core.presentation.ui.AnsiCores;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.raspagemRevisao.domain.ContextoRevisao;
 import org.traducao.projeto.raspagemRevisao.domain.DecisaoFala;
@@ -20,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR_NA_LINHA;
 
 /**
  * PROPÓSITO DE NEGÓCIO: prova as duas coisas que a cadeia de correção promete e que nenhum outro
@@ -298,5 +301,40 @@ class CadeiaCorrecaoFalaTest {
                 .anyMatch(e -> "CORRIGIDA_GOOGLE".equals(e.resultado())),
             "quem corrigiu foi o Google; o rótulo tem de dizer isso");
         assertEquals(0, llm.chamadas(), "a passada Só o Google não chama o LLM antes");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala corrigida aparece no console pelas três fontes (regra local, rede e
+     * memória do arquivo); com quebra de linha de verdade ela partia a linha.
+     * <p>INVARIANTES DO DOMÍNIO: a linha sai inteira; a decisão, que vai para a legenda, e a evidência, que
+     * vai para o relatório, guardam o texto real.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha partida, ou escape na decisão ou na evidência, reprova.
+     */
+    @Test
+    void falaCorrigidaCitadaNoConsoleFicaNumaLinhaSo() {
+        CadeiaCorrecaoFala.Tentativa regra = decidir(new SessaoRevisaoArquivo(),
+            "My dad needs to know!", "Minha mãe precisa" + SEPARADOR + "saber disso!");
+        SessaoRevisaoArquivo sessao = new SessaoRevisaoArquivo();
+        String ingles = "Get out of there!";
+        String resposta = "Saia já" + SEPARADOR + "daí!";
+        llm.ensinar(ingles, resposta);
+        List<CadeiaCorrecaoFala.Tentativa> doModelo = new java.util.ArrayList<>();
+        for (int vez = 0; vez < 2; vez++) {
+            doModelo.add(cadeia.decidir(sessao, suspeita(ingles, ingles), "ep01.ass",
+                ModoRevisaoLegendas.LLM_CONCORDANCIA, SEM_LORE));
+        }
+
+        assertEquals("     PT corrigido por regra segura: " + AnsiCores.GREEN + "Meu pai precisa"
+            + SEPARADOR_NA_LINHA + "saber disso!" + AnsiCores.RESET, regra.decisao().avisosAoOperador().getLast());
+        assertEquals("Meu pai precisa" + SEPARADOR + "saber disso!",
+            assertInstanceOf(DecisaoFala.Corrigir.class, regra.decisao()).texto());
+        assertEquals("Meu pai precisa" + SEPARADOR + "saber disso!", regra.evidencias().getFirst().depois());
+        for (CadeiaCorrecaoFala.Tentativa tentativa : doModelo) {
+            assertEquals("     PT corrigido: " + AnsiCores.GREEN + "Saia já" + SEPARADOR_NA_LINHA + "daí!"
+                + AnsiCores.RESET, tentativa.decisao().avisosAoOperador().getLast());
+            assertEquals(resposta, assertInstanceOf(DecisaoFala.Corrigir.class, tentativa.decisao()).texto());
+        }
+        assertEquals(resposta, doModelo.getFirst().evidencias().getLast().depois());
+        assertEquals(1, llm.chamadas(), "a segunda vez tem de vir da memória, senão o caminho dela não foi exercitado");
     }
 }

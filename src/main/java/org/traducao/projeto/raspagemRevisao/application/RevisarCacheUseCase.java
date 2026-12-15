@@ -15,6 +15,7 @@ import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.traducaoCorrige.application.ClassificadorEntradaCacheService;
 import org.traducao.projeto.traducaoCorrige.application.ContextoManutencaoCacheService;
 import org.traducao.projeto.traducaoCorrige.domain.EntradaAuditoriaCorrecaoCache;
@@ -199,7 +200,7 @@ public class RevisarCacheUseCase {
                 String motivos = String.join("; ", deteccao.motivos());
 
                 out(AnsiCores.CYAN + "[REVISANDO " + progresso + "] Evento " + indice
-                    + " | Motivo: " + motivos + AnsiCores.RESET);
+                    + " | Motivo: " + TextoEmUmaLinha.semControles(motivos) + AnsiCores.RESET);
                 out("  Original: " + resumirFala(original));
                 out("  Tradução atual: " + resumirFala(traduzido));
 
@@ -208,7 +209,7 @@ public class RevisarCacheUseCase {
                     c.itensIgnorados++;
                     c.itensPendentes++;
                     out(AnsiCores.YELLOW + "[PENDENTE " + progresso + "] Evento " + indice
-                        + " | " + tentativa.detalhe() + AnsiCores.RESET);
+                        + " | " + TextoEmUmaLinha.semControles(tentativa.detalhe()) + AnsiCores.RESET);
                     auditar(arquivo, entrada, prov, contextoId, "DESCARTADA", motivos,
                         traduzido, traduzido, tentativa.detalhe());
                     continue;
@@ -229,7 +230,7 @@ public class RevisarCacheUseCase {
                     c.itensPendentes++;
                     out(AnsiCores.YELLOW + "[PENDENTE " + progresso + "] Evento " + indice
                         + " | A proposta não reduziu os indícios: "
-                        + String.join("; ", pos.motivos()) + AnsiCores.RESET);
+                        + TextoEmUmaLinha.semControles(String.join("; ", pos.motivos())) + AnsiCores.RESET);
                     out("  Proposta descartada: " + resumirFala(revisado));
                     auditar(arquivo, entrada, prov, contextoId, "DESCARTADA_VALIDACAO",
                         motivos, traduzido, traduzido,
@@ -300,7 +301,7 @@ public class RevisarCacheUseCase {
             }
             return TentativaRevisao.sucesso(desmascarado);
         } catch (AlucinacaoDetectadaException e) {
-            log.warn("Revisão de cache descartada por validação: {}", e.getMessage());
+            log.warn("Revisão de cache descartada por validação: {}", TextoEmUmaLinha.semControles(e.getMessage()));
             return TentativaRevisao.pendente("Validação rejeitou a proposta: " + mensagemFalha(e));
         }
     }
@@ -310,7 +311,8 @@ public class RevisarCacheUseCase {
      * console operacional acompanhar a revisão sem perder o conteúdo essencial.
      *
      * <p>INVARIANTES DO DOMÍNIO: não altera o valor persistido; quebras ASS são
-     * exibidas como separadores e textos longos são limitados a 220 caracteres.
+     * exibidas como separadores e textos longos são limitados a 220 caracteres. O que ainda
+     * partiria a linha sai escapado, depois do corte, para o escape não sair pela metade.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: texto ausente é exibido explicitamente
      * como {@code <vazio>}.
@@ -319,7 +321,7 @@ public class RevisarCacheUseCase {
         if (texto == null || texto.isBlank()) return "<vazio>";
         String limpo = texto.replace("\\N", " / ").replace("\\n", " / ")
             .replaceAll("\\s+", " ").strip();
-        return limpo.length() <= 220 ? limpo : limpo.substring(0, 217) + "...";
+        return TextoEmUmaLinha.semControles(limpo.length() <= 220 ? limpo : limpo.substring(0, 217) + "...");
     }
 
     /**

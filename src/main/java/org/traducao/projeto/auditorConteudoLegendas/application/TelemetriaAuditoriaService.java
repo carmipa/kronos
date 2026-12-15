@@ -8,6 +8,7 @@ import org.traducao.projeto.auditorConteudoLegendas.domain.AnomaliaConteudo;
 import org.traducao.projeto.auditorConteudoLegendas.domain.AuditoriaConteudoRelatorioJson;
 import org.traducao.projeto.auditorConteudoLegendas.domain.RelatorioAuditoriaConteudo;
 import org.traducao.projeto.auditorConteudoLegendas.infrastructure.AuditoriaConteudoPersistencia;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.telemetria.OperacaoTelemetria;
 import org.traducao.projeto.telemetria.TelemetriaService;
 
@@ -135,7 +136,7 @@ public class TelemetriaAuditoriaService {
                 + arquivoAuditado);
             for (AnomaliaConteudo anomalia : relatorio.getAnomalias()) {
                 System.out.println("  [" + anomalia.severidade() + "] " + anomalia.regra()
-                    + " — " + anomalia.descricao());
+                    + " — " + TextoEmUmaLinha.semControles(anomalia.descricao()));
             }
         }
 

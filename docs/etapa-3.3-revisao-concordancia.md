@@ -248,14 +248,14 @@ paralelo com tradução ou revisão.
 ## A fatia por dentro
 
 ```
-revisaoConcordancia/                                         9 classes · 2.877 linhas
+revisaoConcordancia/                                         9 classes · 2.878 linhas
 ├── application/
 │   ├── CorretorCaractereForaDoPortuguesService.java  233 l  elo 1: caractere fora do português
 │   ├── CorretorConcordanciaGeneroService.java        659 l  elo 2: gênero (determinístico)
 │   ├── CorretorAcentoQueColideComVerboService.java   346 l  elo 3: acento por POS tagger
 │   ├── CorretorAcentoPorPadraoService.java           343 l  elo 4: acento por padrão
 │   ├── CorretorAcentoDeDicionarioNaFalaService.java  309 l  elo 5: acento por dicionário
-│   └── RevisarConcordanciaUseCase.java               629 l  varredura, veto, cadeia, backup, relatório
+│   └── RevisarConcordanciaUseCase.java               630 l  varredura, veto, cadeia, backup, relatório
 ├── domain/
 │   ├── ContagemCorretor.java                          88 l  placar de cada elo
 │   └── ResultadoConcordancia.java                     79 l  value object do desfecho

@@ -3,6 +3,7 @@ package org.traducao.projeto.revisaoConcordancia.application;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.core.texto.SaidaCapturada;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
 import org.traducao.projeto.core.texto.gramatica.RevisorGramaticalMudo;
 import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
@@ -24,6 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.traducao.projeto.core.texto.SaidaCapturada.PEDACO;
+import static org.traducao.projeto.core.texto.SaidaCapturada.PEDACO_NA_LINHA;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR_NA_LINHA;
 
 /**
  * PROPÓSITO DE NEGÓCIO: provar que a cadeia de corretores <b>presta contas</b> — quem agiu, quem
@@ -209,5 +214,43 @@ class TelemetriaDaCadeiaDeCorretoresTest {
             .filter(c -> c.nome().equals(nome)).findFirst()
             .orElseThrow(() -> new AssertionError("corretor ausente do placar: " + nome
                 + " — placar: " + r.porCorretor()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o log cita a fala que fez um corretor falhar e a que não parou de mudar; com
+     * separador ou quebra de verdade, o registro partia.
+     * <p>INVARIANTES DO DOMÍNIO: os dois registros saem inteiros, com a fala e a causa escapadas.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: registro ausente ou partido reprova.
+     */
+    @Test
+    @DisplayName("fala e causa citadas no log não partem o registro")
+    void textoCitadoNoLogFicaNumaLinhaSo(@TempDir Path raiz) throws IOException {
+        Path pasta = pastaComUmaFala(raiz, "Isso" + SEPARADOR + "e tudo.");
+        CorretorAcentoPorPadraoService explode = new CorretorAcentoPorPadraoService() {
+            @Override
+            public Optional<String> corrigir(String texto) {
+                throw new IllegalStateException("regra quebrada" + PEDACO);
+            }
+        };
+        CorretorAcentoPorPadraoService naoPara = new CorretorAcentoPorPadraoService() {
+            @Override
+            public Optional<String> corrigir(String texto) {
+                return Optional.of(texto + "!");
+            }
+        };
+        String fala = "Isso" + SEPARADOR_NA_LINHA + "e tudo.";
+        try (SaidaCapturada saida = new SaidaCapturada(RevisarConcordanciaUseCase.class)) {
+            useCase(explode, new TelemetriaEspia()).revisarPasta(pasta, false);
+
+            String falhou = saida.registro("falhou numa fala de");
+            assertTrue(falhou.contains(fala), falhou);
+            assertTrue(falhou.contains("regra quebrada" + PEDACO_NA_LINHA), falhou);
+        }
+        try (SaidaCapturada saida = new SaidaCapturada(RevisarConcordanciaUseCase.class)) {
+            useCase(naoPara, new TelemetriaEspia()).revisarPasta(pasta, false);
+
+            String ciclo = saida.registro("Fala nao estabilizou");
+            assertTrue(ciclo.contains(fala), ciclo);
+        }
     }
 }

@@ -253,21 +253,19 @@ class ConsoleUILoggerTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: no painel, a barra seguida de "n" vira quebra de linha. Na linha do cache
-     * ela é a quebra da legenda, citada como está: quebrar deixaria a segunda metade com cara de outra
-     * mensagem do sistema.
-     * <p>INVARIANTES DO DOMÍNIO: a troca por quebra existe num lugar só do app.js e fica dentro da
-     * condição que exclui a linha do cache. Confere o texto do arquivo, não a execução dele.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: troca incondicional, ou repetida em outro lugar, reprova.
+     * PROPÓSITO DE NEGÓCIO: a barra seguida de "n" só chega ao painel dentro de texto citado: a quebra
+     * suave da legenda e o caminho do Windows com pasta que começa por "n". Trocada por quebra de linha,
+     * a fala e o caminho saíam partidos, e a segunda metade parecia outra mensagem do sistema.
+     * <p>INVARIANTES DO DOMÍNIO: nenhuma expressão do app.js procura a barra seguida de "n", e nenhuma
+     * troca produz a marca de quebra do HTML. Confere o texto do arquivo, não a execução dele.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: reprova com as linhas do app.js que fazem a troca.
      */
     @Test
-    void painelNaoQuebraALinhaDoCacheNaBarraN() throws Exception {
-        String painel = fonteDoPainel();
-        String troca = "html.replace(/\\\\n/g, '<br>')";
+    void painelMostraABarraNComoEstaNoTexto() throws Exception {
+        List<String> trocas = fonteDoPainel().lines()
+            .filter(l -> l.contains("/\\\\n/") || l.contains("<br>")).map(String::strip).toList();
 
-        assertEquals(1, painel.split(Pattern.quote(troca), -1).length - 1, "trocas de barra-n por quebra no app.js");
-        assertTrue(Pattern.compile("if \\(!ehLinhaDoRegistroDoCache\\(\\w+\\)\\) \\{\\s*html = " + Pattern.quote(troca))
-            .matcher(painel).find(), "a troca por quebra alcanca a linha do cache");
+        assertEquals(List.of(), trocas, "o painel parte a linha na barra seguida de n");
     }
 
     /**

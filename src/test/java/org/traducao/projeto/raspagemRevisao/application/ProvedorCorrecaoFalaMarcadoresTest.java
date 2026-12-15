@@ -1,6 +1,7 @@
 package org.traducao.projeto.raspagemRevisao.application;
 
 import org.junit.jupiter.api.Test;
+import org.traducao.projeto.core.texto.SaidaCapturada;
 import org.traducao.projeto.llm.domain.LlmPort;
 import org.traducao.projeto.llm.domain.Lote;
 import org.traducao.projeto.llm.domain.StatusLlm;
@@ -27,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.traducao.projeto.core.texto.SaidaCapturada.PEDACO;
+import static org.traducao.projeto.core.texto.SaidaCapturada.PEDACO_NA_LINHA;
 
 /** Regressões do contrato assimétrico: o inglês referencia; somente o PT define a estrutura. */
 class ProvedorCorrecaoFalaMarcadoresTest {
@@ -251,5 +254,35 @@ class ProvedorCorrecaoFalaMarcadoresTest {
         public StatusLlm verificarDisponibilidade() {
             throw new UnsupportedOperationException("fora do escopo deste teste");
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quando a rota por metade desiste, ou a proposta do modelo é recusada, a tela
+     * diz o motivo e cita a resposta; com quebra de linha de verdade, a citação partia a linha.
+     * <p>INVARIANTES DO DOMÍNIO: as duas mensagens saem inteiras; o detalhe da recusa, que vai para o
+     * relatório, guarda a resposta como ela é.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha partida ou detalhe com escape reprova.
+     */
+    @Test
+    void respostaRecusadaCitadaNoConsoleFicaNumaLinhaSo() {
+        String recusa = "Não recebi nenhuma linha para traduzir.";
+        try (SaidaCapturada saida = new SaidaCapturada(ProvedorCorrecaoFala.class)) {
+            String ingles = "Get out of there!\\NWe have to leave now!";
+            novoProvedor(new LlmCapturador(recusa + PEDACO)).obter(ModoRevisaoLegendas.LLM_CONCORDANCIA,
+                ingles, ingles, List.of(PoliticaRetraducao.NAO_TRADUZIDA), SEM_LORE);
+
+            String linha = saida.linha("[SEGMENTO] rota por metade desistiu");
+            assertTrue(linha.contains("a fala montada foi barrada: "), linha);
+            assertTrue(linha.endsWith(" | trecho: " + recusa + PEDACO_NA_LINHA + "\\N" + recusa + PEDACO_NA_LINHA), linha);
+        }
+
+        ProvedorCorrecaoFala.Resultado.Recusada recusada = assertInstanceOf(
+            ProvedorCorrecaoFala.Resultado.Recusada.class, novoProvedor(new LlmCapturador(recusa + PEDACO)).obter(
+                ModoRevisaoLegendas.LLM_CONCORDANCIA, "She said no.", "Ela disse que não.",
+                List.of(PoliticaRetraducao.NAO_TRADUZIDA), SEM_LORE));
+        String detalhe = "Recusa/meta-resposta do LLM detectada: " + recusa;
+        assertEquals("     Revisão não aplicada: " + detalhe + PEDACO_NA_LINHA,
+            SaidaCapturada.umaLinhaSo(recusada.mensagem()));
+        assertEquals(detalhe + PEDACO, recusada.detalhe());
     }
 }

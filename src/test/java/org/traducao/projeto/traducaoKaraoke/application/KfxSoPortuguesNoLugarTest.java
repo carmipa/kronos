@@ -356,4 +356,41 @@ class KfxSoPortuguesNoLugarTest {
         assertSame(comentada, MontadorEventoFinal.comoComentario(comentada), "Comment: volta intacto");
         assertNull(MontadorEventoFinal.comoComentario(null));
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a linha do painel que avisa que a frase com efeito saiu só em português
+     * cita a letra e a tradução, e um separador de linha no meio delas partia o aviso.
+     * <p>INVARIANTES DO DOMÍNIO: uma linha só, com o escape visível nos dois textos; a legenda gravada
+     * não recebe escape nenhum.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o painel recebido.
+     */
+    @Test
+    @DisplayName("o aviso da frase só em português fica numa linha só")
+    void avisoDaFraseSoEmPortuguesFicaNumaLinhaSo() throws IOException {
+        String invisivel = String.valueOf((char) 0x200B);
+        String separador = String.valueOf((char) 0x2028);
+        List<String> painel = new ArrayList<>();
+        List<String> eventos = new ArrayList<>(FRASE_INGLESA_COM_EFEITO);
+        eventos.set(0, eventos.getFirst().replace("Do you", "Do" + invisivel + " you"));
+        escrever(eventos);
+        useCase.logStream = new org.traducao.projeto.core.presentation.web.LogStreamService() {
+            @Override
+            public void publicarLog(String canal, String mensagem) {
+                painel.add(mensagem);
+            }
+        };
+        useCase.tradutorDeLetra.llmPort = new TraduzirKaraokeUseCaseTest.LlmPortFake() {
+            @Override
+            public TraducaoLote traduzir(Lote lote) {
+                return new TraducaoLote(lote.idLote(), List.of("Você se sente" + separador + "sozinho"), true, null);
+            }
+        };
+
+        useCase.aplicar(pastaEntrada, CONTEXTO);
+        String saida = gravado();
+
+        assertTrue(painel.contains("   [KFX → SÓ PT] Do\\" + "u200B you feel alone  =>  Você se sente\\"
+            + "u2028sozinho (5 palavra(s) do efeito saem da tela)"), () -> "o aviso saiu partido: " + painel);
+        assertTrue(saida.contains("Você se sente" + separador + "sozinho"), () -> "a legenda guarda o texto real:\n" + saida);
+    }
 }

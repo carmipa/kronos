@@ -3,6 +3,7 @@ package org.traducao.projeto.traducaoKaraoke.application;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.traducao.projeto.core.presentation.web.LogStreamService;
 import org.traducao.projeto.llm.domain.LlmPort;
 import org.traducao.projeto.llm.domain.Lote;
 import org.traducao.projeto.llm.domain.StatusLlm;
@@ -18,7 +19,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -202,5 +205,137 @@ class TradutorDeLetraDesfechoHonestoTest {
 
         assertEquals(MOLDURA + "Faça uma pausa curta, estamos correndo pelas luzes da cidade", saida);
         assertEquals(1, llm.recebidas.size(), () -> "nenhuma chamada extra: " + llm.recebidas);
+    }
+
+    private static final String QUEBRA = String.valueOf((char) 0x0A);
+    private static final String SEPARADOR = String.valueOf((char) 0x2028);
+    private static final String PEDACO = QUEBRA + "[ERRO] Pasta de entrada inválida";
+    private static final String PEDACO_NA_LINHA = "\\" + "u000A[ERRO] Pasta de entrada inválida";
+    private static final String SEPARADOR_NA_LINHA = "\\" + "u2028";
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o que uma tradução de letra deixou: o texto devolvido, as linhas do painel e
+     * os avisos do manifesto.
+     * <p>INVARIANTES DO DOMÍNIO: cada lista guarda o texto exato, na ordem em que saiu.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só transporta valores; não valida nem lança.
+     */
+    private record Rodada(String saida, List<String> painel, List<String> avisos) {
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: traduz uma letra pelo caminho real e devolve tudo o que o operador e o
+     * manifesto receberam dela.
+     * <p>INVARIANTES DO DOMÍNIO: o painel guarda a mensagem exatamente como foi publicada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: propaga a exceção do tradutor.
+     */
+    private static Rodada rodada(String original, Function<String, TraducaoLote> resposta) {
+        List<String> painel = new ArrayList<>();
+        TradutorDeLetraKaraoke t = tradutor(new LlmScriptado(resposta));
+        t.logStream = new LogStreamService() {
+            @Override
+            public void publicarLog(String canal, String mensagem) {
+                painel.add(mensagem);
+            }
+        };
+        List<String> avisos = new ArrayList<>();
+        String saida = t.traduzirViaLlm(original, avisos, new AtomicInteger(), "p");
+        return new Rodada(saida, painel, avisos);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a letra do arquivo, a resposta do modelo e a causa da recusa podem trazer
+     * quebra de linha de verdade. Citadas no painel da 4.1, elas partiam a mensagem, e a segunda
+     * metade parecia uma mensagem do sistema ("[ERRO] Pasta de entrada inválida").
+     * <p>INVARIANTES DO DOMÍNIO: cada linha do tradutor sai inteira, com o caractere trocado pelo
+     * escape visível; a quebra da legenda (barra e N) e os acentos passam como estão; a tradução
+     * devolvida e os avisos do manifesto continuam com o texto real.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lista, por caminho, a linha esperada e o painel recebido.
+     */
+    @Test
+    @DisplayName("letra, resposta e causa citadas no painel não partem a linha")
+    void textoCitadoNoPainelFicaNumaLinhaSo() {
+        String recusa = "Não recebi nenhuma linha para traduzir.";
+        Rodada puro = rodada(MOLDURA + "Go" + SEPARADOR + "now!", e -> ok(recusa));
+        Rodada causa = rodada(MOLDURA + "Fly away",
+            e -> TraducaoLote.recusadaPeloServidor(1, "resposta truncada: \"Voe" + PEDACO + "\""));
+        Rodada linhasAMais = rodada(MOLDURA + "Fly away", e -> ok("Voe", "longe" + SEPARADOR + "daqui", "já"));
+        Rodada versos = rodada(MOLDURA + "I seek out the ones who\\Ntry to stomp on them", e -> ok(Map.of(
+            "I seek out the ones who\\Ntry to stomp on them", "Busco aqueles que tentam pisar neles.",
+            "I seek out the ones who", "Eu procuro" + SEPARADOR + "aqueles que",
+            "try to stomp on them", "não tentam pisar neles").getOrDefault(e, "(sem resposta)")));
+        StringBuilder pintada = new StringBuilder();
+        for (String letra : List.of("N", "o", "t", "i", "c", "e" + SEPARADOR, "m", "e", "!", "!")) {
+            pintada.append("{\\3c&HF4BDC").append(letra.charAt(0) % 10).append("&}").append(letra);
+        }
+        Rodada gradiente = rodada(pintada.toString(), e -> ok(recusa));
+
+        assertAll(
+            () -> assertEquals(List.of("   [AVISO] Alucinação interceptada na letra — mantida sem tradução: Go"
+                + SEPARADOR_NA_LINHA + "now!"), puro.painel(), "letra sem tag recusada"),
+            () -> assertEquals(List.of("   [AVISO] LLM não traduziu (resposta truncada: \"Voe" + PEDACO_NA_LINHA
+                + "\") — letra mantida: Fly away"), causa.painel(), "causa da recusa"),
+            () -> assertEquals(List.of("   [AVISO] resposta do LLM com 3 linha(s) para 1 verso(s) — letra mantida "
+                + "no original: Fly away | recusada: Voe | longe" + SEPARADOR_NA_LINHA + "daqui | já"),
+                linhasAMais.painel(), "linhas a mais"),
+            () -> assertEquals(List.of("   [VERSO A VERSO] a resposta juntou os versos e encurtou; refeita: Eu procuro"
+                + SEPARADOR_NA_LINHA + "aqueles que\\Nnão tentam pisar neles"), versos.painel(), "verso a verso"),
+            () -> assertEquals(List.of("   [AVISO] Alucinação interceptada na letra — mantida sem tradução: Notice"
+                + SEPARADOR_NA_LINHA + "me!!"), gradiente.painel(), "letra pintada caractere a caractere"),
+            () -> assertEquals(MOLDURA + "Eu procuro" + SEPARADOR + "aqueles que\\Nnão tentam pisar neles",
+                versos.saida(), "a tradução devolvida guarda o texto real"),
+            () -> assertTrue(causa.avisos().stream().anyMatch(a -> a.contains(PEDACO)),
+                () -> "o manifesto guarda a causa real: " + causa.avisos()),
+            () -> assertTrue(puro.avisos().stream().anyMatch(a -> a.contains("Go" + SEPARADOR + "now!")),
+                () -> "o manifesto guarda a letra real: " + puro.avisos()),
+            () -> assertEquals(List.of(), avisosComEscape(puro, causa, linhasAMais, versos, gradiente),
+                "nenhum aviso do manifesto leva o escape da tela"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o mesmo defeito nos caminhos da letra com tag no meio: marcador perdido,
+     * segundo tiro com a frase limpa e recusa da resposta.
+     * <p>INVARIANTES DO DOMÍNIO: a linha sai inteira; a tradução salva no segundo tiro chega à legenda
+     * com o texto real; o manifesto também.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lista, por caminho, a linha esperada e o painel recebido.
+     */
+    @Test
+    @DisplayName("letra com tag no meio: marcador perdido e segundo tiro não partem a linha do painel")
+    void textoCitadoNoSegundoTiroFicaNumaLinhaSo() {
+        String original = MOLDURA + "that your eyes were given" + SEPARADOR + "to {\\c&HEAEEEB&}acknowledge others,";
+        String frase = "that your eyes were given" + SEPARADOR_NA_LINHA + "to acknowledge others,";
+        String boa = "que os seus olhos foram dados" + SEPARADOR + "para reconhecer os outros,";
+        String recusa = "Não recebi nenhuma linha para traduzir." + PEDACO;
+        Rodada salva = rodada(original, e -> ok(e.contains("[[TAG") ? "que os seus olhos" + PEDACO : boa));
+        Rodada reprovada = rodada(original, e -> ok(e.contains("[[TAG") ? "que os seus olhos" : recusa));
+        Rodada recusada = rodada(original, e -> ok("[[TAG0]]Não recebi nenhuma linha[[TAG1]] para traduzir."));
+        String perdido = "   [MARCADOR PERDIDO] traducao DESCARTADA por falta de tag: \"que os seus olhos";
+        String refazendo = "   [SEM MARCADOR] refazendo com a frase limpa; as tags voltam recolocadas: " + frase;
+
+        assertAll(
+            () -> assertEquals(List.of(perdido + PEDACO_NA_LINHA + "\"", refazendo,
+                "   [SEM MARCADOR] traduzida: " + frase + "  =>  que os seus olhos foram dados" + SEPARADOR_NA_LINHA
+                    + "para reconhecer os outros,"), salva.painel(), "segundo tiro que salva a letra"),
+            () -> assertEquals(List.of(perdido + "\"", refazendo,
+                "   [AVISO] segundo tiro reprovado — letra mantida sem tradução: Recusa/meta-resposta do LLM "
+                    + "detectada: Não recebi nenhuma linha para traduzir." + PEDACO_NA_LINHA),
+                reprovada.painel(), "segundo tiro reprovado"),
+            () -> assertEquals(List.of("   [AVISO] Alucinação interceptada — linha mantida sem tradução: " + frase),
+                recusada.painel(), "resposta recusada com os marcadores no lugar"),
+            () -> assertEquals(boa, salva.saida() == null ? null : salva.saida().replaceAll("\\{[^}]*}", ""),
+                "a legenda recebe o texto real"),
+            () -> assertTrue(reprovada.avisos().stream().anyMatch(a -> a.contains(PEDACO)),
+                () -> "o manifesto guarda a resposta real: " + reprovada.avisos()),
+            () -> assertEquals(List.of(), avisosComEscape(salva, reprovada, recusada),
+                "nenhum aviso do manifesto leva o escape da tela"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: acha os avisos do manifesto que receberam o texto preparado para a tela.
+     * <p>INVARIANTES DO DOMÍNIO: nenhuma letra dos cenários tem barra seguida de "u"; se aparece, é o
+     * escape.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve os avisos achados, para a falha mostrar quais são.
+     */
+    private static List<String> avisosComEscape(Rodada... rodadas) {
+        return Stream.of(rodadas).flatMap(r -> r.avisos().stream()).filter(a -> a.contains("\\" + "u")).toList();
     }
 }

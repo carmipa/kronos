@@ -259,4 +259,39 @@ class CacheDoArquivoBackupTest {
         assertNull(naSimulacao.get());
         assertNotNull(deVerdade.get());
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o painel da 4.1 cita a letra do cache que voltou ao modelo por verso
+     * perdido. O JSON aceita edição à mão, e um valor com quebra de verdade partia a linha: o resto
+     * aparecia como se fosse mensagem do sistema.
+     * <p>INVARIANTES DO DOMÍNIO: uma linha só, com o escape visível no valor e no original; a quebra da
+     * legenda (barra e N) aparece como está; a suspeita guardada para a retradução continua com o texto
+     * real; a letra com os dois versos continua no mapa e não gera linha.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o painel recebido.
+     */
+    @Test
+    void letraDoCacheCitadaNoPainelNaoParteALinha() {
+        List<String> painel = new ArrayList<>();
+        CacheDoArquivo cache = cacheDoArquivo();
+        cache.logStream = new LogStreamService() {
+            @Override
+            public void publicarLog(String canal, String mensagem) {
+                painel.add(mensagem);
+            }
+        };
+        String quebra = String.valueOf((char) 0x0A);
+        String separador = String.valueOf((char) 0x2028);
+        String original = "Have a little" + separador + "break\\NWe're running through the lights of the city";
+        String valor = "Faça uma" + quebra + "[ERRO] Sem pasta";
+        String inteira = "Faça uma pausa\\Ncorremos pelas luzes";
+        Map<String, String> suspeitas = new HashMap<>();
+
+        Map<String, String> filtrado = cache.semVersoPerdido(
+            Map.of(original, valor, "Have a break\\NWe're running", inteira), suspeitas);
+
+        assertEquals(List.of("   [CACHE] retraduzindo letra com verso perdido: \"Faça uma\\" + "u000A[ERRO] Sem pasta\" "
+            + "(original: \"Have a little\\" + "u2028break\\NWe're running through the lights of the city\")"), painel);
+        assertEquals(Map.of(original, valor), suspeitas, "a suspeita guarda o texto real");
+        assertEquals(Map.of("Have a break\\NWe're running", inteira), filtrado, "a letra inteira continua valendo");
+    }
 }

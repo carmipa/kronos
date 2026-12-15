@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.lore.domain.SnapshotContexto;
 import org.traducao.projeto.telemetria.SanitizadorTelemetria;
 import org.traducao.projeto.telemetria.TelemetriaService;
@@ -248,5 +249,18 @@ public class RegistroDaExecucao {
     static String visivelResumido(String texto) {
         String visivel = ClassificadorLetraKaraokeService.extrairTextoVisivel(texto);
         return visivel.length() > 90 ? visivel.substring(0, 87) + "..." : visivel;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a letra encurtada para a linha do console, sem deixar que uma quebra
+     * real dentro dela parta a mensagem em duas.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só para exibição. Os avisos que vão ao manifesto continuam com
+     * {@link #visivelResumido}, sem escape. O escape vem depois do corte, para não sair pela metade.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o mesmo de {@link #visivelResumido}; nada novo é lançado.
+     */
+    static String resumidoParaTela(String texto) {
+        return TextoEmUmaLinha.semControles(visivelResumido(texto));
     }
 }

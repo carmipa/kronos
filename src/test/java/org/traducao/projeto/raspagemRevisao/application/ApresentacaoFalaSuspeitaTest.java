@@ -3,12 +3,18 @@ package org.traducao.projeto.raspagemRevisao.application;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
+import org.traducao.projeto.raspagemRevisao.domain.PoliticaRetraducao;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.traducao.projeto.core.texto.SaidaCapturada.PEDACO;
+import static org.traducao.projeto.core.texto.SaidaCapturada.PEDACO_NA_LINHA;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR_NA_LINHA;
 
 /**
  * PROPÓSITO DE NEGÓCIO: prova que o operador consegue distinguir, <b>pelo olho</b>, uma fala que
@@ -133,5 +139,27 @@ class ApresentacaoFalaSuspeitaTest {
 
         assertFalse(saida.contains("NÃO TRADUZIDA"));
         assertFalse(apresentacao.aindaEmIngles(null));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o inglês, a fala da legenda e o motivo do auditor (que repete a fala) podem
+     * trazer quebra de linha de verdade; a segunda metade virava uma linha com cara de erro do sistema.
+     * <p>INVARIANTES DO DOMÍNIO: cada item da lista é uma linha só, com a cor por fora da citação; a quebra
+     * da legenda (barra e N) e os acentos passam como estão.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a lista esperada e a recebida.
+     */
+    @Test
+    @DisplayName("fala e motivo citados no achado não partem a linha")
+    void textoCitadoNoAchadoFicaNumaLinhaSo() {
+        String motivo = PoliticaRetraducao.NAO_TRADUZIDA + ": Get out";
+
+        List<String> linhas = apresentacao.linhas(7, "Default", "Get" + SEPARADOR + "out",
+            "Saia já\\Ndaí" + PEDACO, List.of(motivo + PEDACO));
+
+        assertEquals(List.of(
+            "  -> Linha 7 [Default]:" + AnsiCores.YELLOW + "  [NÃO TRADUZIDA]" + AnsiCores.RESET,
+            "     " + AnsiCores.DIM + "referência EN: Get" + SEPARADOR_NA_LINHA + "out" + AnsiCores.RESET,
+            "     na legenda  : " + AnsiCores.YELLOW + "Saia já\\Ndaí" + PEDACO_NA_LINHA + AnsiCores.RESET,
+            "     " + AnsiCores.DIM + "• " + motivo + PEDACO_NA_LINHA + AnsiCores.RESET), linhas);
     }
 }

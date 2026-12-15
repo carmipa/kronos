@@ -945,4 +945,47 @@ class ConversorKaraokeUseCaseTest {
             // Testes unitarios nao precisam de SSE nem arquivo de log.
         }
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o painel do achatador cita o verso que juntou, e um separador de linha
+     * escondido na letra partia a mensagem em duas.
+     * <p>INVARIANTES DO DOMÍNIO: a linha sai inteira, com o escape visível; o corte em 70 caracteres
+     * vem antes do escape, então o escape nunca sai pela metade; a quebra da legenda aparece como está;
+     * o arquivo gravado guarda o caractere real.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o painel recebido.
+     */
+    @Test
+    void versoCitadoNoPainelFicaNumaLinhaSo() throws Exception {
+        String separador = String.valueOf((char) 0x2028);
+        String naLinha = "\\" + "u2028";
+        String longo = "Não importa o quanto eu deseje com toda a força do meu coração hoje";
+        Path origem = tempDir.resolve("separador.ass");
+        Path destino = Files.createDirectory(tempDir.resolve("saida"));
+        Files.writeString(origem, cabecalho()
+            + "Dialogue: 0,0:00:01.00,0:00:04.00,Opening,,0,0,0,,{\\pos(100,40)}Soshite watashi wa hitoribocchi de\n"
+            + "Dialogue: 0,0:00:01.00,0:00:04.00,Opening,,0,0,0,,{\\pos(100,80)}Não estou" + separador + "só\n"
+            + "Dialogue: 0,0:00:10.00,0:00:14.00,Opening,,0,0,0,,{\\pos(100,80)}" + longo.substring(0, 66) + separador
+            + "nada muda\n", StandardCharsets.UTF_8);
+        List<String> painel = new java.util.ArrayList<>();
+        ConversorKaraokeUseCase conversor = novoConversor();
+        conversor.logStream = new LogStreamService() {
+            @Override
+            public void publicarLog(String canal, String mensagem) {
+                painel.add(mensagem);
+            }
+        };
+
+        conversor.converterArquivo(origem, destino, true);
+
+        String saida = Files.readString(destino.resolve(origem.getFileName()), StandardCharsets.UTF_8);
+        org.junit.jupiter.api.Assertions.assertAll(
+            () -> assertTrue(painel.stream().anyMatch(l -> l.startsWith("   [TROCA]")
+                && l.endsWith("\"Não estou" + naLinha + "só\"")), () -> "troca: " + painel),
+            () -> assertTrue(painel.stream().anyMatch(l -> l.startsWith("   [CAMADAS]")
+                && l.endsWith("\"Soshite watashi wa hitoribocchi de\\NNão estou" + naLinha + "só\"")),
+                () -> "camadas: " + painel),
+            () -> assertTrue(painel.stream().anyMatch(l -> l.startsWith("   [TROCA]")
+                && l.endsWith("\"" + longo.substring(0, 66) + naLinha + "...\"")), () -> "texto longo: " + painel),
+            () -> assertTrue(saida.contains("Não estou" + separador + "só"), () -> "o arquivo guarda o texto real: " + saida));
+    }
 }

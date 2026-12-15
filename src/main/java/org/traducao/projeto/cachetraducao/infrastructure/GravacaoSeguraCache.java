@@ -694,9 +694,8 @@ final class GravacaoSeguraCache {
     /**
      * PROPÓSITO DE NEGÓCIO: escreve um caminho do jeito que o operador pode copiar da tela.
      *
-     * <p>INVARIANTES DO DOMÍNIO: absoluto e com barras normais: o painel troca a barra invertida
-     * seguida de {@code n} por quebra de linha, e uma pasta começada por "n" sairia partida. O
-     * Windows aceita as duas barras.
+     * <p>INVARIANTES DO DOMÍNIO: absoluto e com barras normais, um formato só em toda mensagem que
+     * cita cópia do cache. O Windows aceita as duas barras.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança para caminho já resolvido.
      */

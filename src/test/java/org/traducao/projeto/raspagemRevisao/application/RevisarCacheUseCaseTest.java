@@ -17,6 +17,7 @@ import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.llm.domain.LlmPort;
 import org.traducao.projeto.lore.domain.ProvedorContexto;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
+import org.traducao.projeto.core.texto.SaidaCapturada;
 import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
 import org.traducao.projeto.lore.application.ValidadorCompatibilidadeObraContexto;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
@@ -39,6 +40,10 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.traducao.projeto.core.texto.SaidaCapturada.PEDACO;
+import static org.traducao.projeto.core.texto.SaidaCapturada.PEDACO_NA_LINHA;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR_NA_LINHA;
 import org.traducao.projeto.qualidadeTraducao.application.LoreAtivaFake;
 
 /**
@@ -206,12 +211,23 @@ class RevisarCacheUseCaseTest {
         private final GerenciadorContexto contexto;
         private final List<String> contextosUsados = new ArrayList<>();
         private Runnable duranteARevisao = () -> { };
+        /** A proposta do cenário; nula, vale a troca de gênero de cada obra. */
+        private String proposta;
         LlmStub(GerenciadorContexto contexto) { this.contexto = contexto; }
         @Override public TraducaoLote traduzir(Lote lote) { return null; }
         @Override public StatusLlm verificarDisponibilidade() { return new StatusLlm(true, true, "fake carregado"); }
+        /**
+         * PROPÓSITO DE NEGÓCIO: responde como o modelo na revisão da fala.
+         * <p>INVARIANTES DO DOMÍNIO: com proposta do cenário devolve ela; sem, troca o gênero conforme a obra
+         * ativa, que fica registrada.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: erro da ação do cenário propaga.
+         */
         @Override public Optional<String> revisarConcordancia(String original, String traducao, List<String> problemas) {
             contextosUsados.add(contexto.obterIdContextoAtivo());
             duranteARevisao.run();
+            if (proposta != null) {
+                return Optional.of(proposta);
+            }
             return Optional.of("danmachi".equals(contexto.obterIdContextoAtivo())
                 ? "ela está cansada." : "ele está cansado.");
         }
@@ -261,5 +277,69 @@ class RevisarCacheUseCaseTest {
             int arquivosProcessados, int itensDetectados, int itensCorrigidos) { }
 
         @Override public Path pastaDeRelatorios(Path pastaEntrada) { return pastaEntrada; }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a revisão do cache cita na tela a fala, o motivo do detector e a resposta
+     * recusada; com quebra ou separador de linha de verdade, a citação partia a linha.
+     * <p>INVARIANTES DO DOMÍNIO: cada linha sai inteira, no console e no log; o histórico da correção guarda
+     * o motivo e o detalhe como eles são; o cache não muda quando a proposta é recusada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha partida, escape no histórico ou cache alterado reprova.
+     */
+    @Test
+    void falaMotivoERespostaCitadosFicamNumaLinhaSo() throws Exception {
+        String atual = "Ela" + SEPARADOR + "está cansado.";
+        String recusa = "Não recebi nenhuma linha para traduzir.";
+        AuditoriaStub semMelhora = new AuditoriaStub();
+        AuditoriaStub recusada = new AuditoriaStub();
+        try (SaidaCapturada saida = new SaidaCapturada(RevisarCacheUseCase.class)) {
+            revisarUmaFala("sem-melhora", atual, "Ela" + SEPARADOR + "está cansado demais.", semMelhora);
+
+            String motivo = "Sujeito 'ela' com predicado/adjetivo no masculino: \"Ela";
+            assertTrue(saida.linha("[REVISANDO 1/1]").contains(motivo + SEPARADOR_NA_LINHA + "está cansado\""));
+            assertTrue(saida.linha("Tradução atual: ").endsWith("Ela" + SEPARADOR_NA_LINHA + "está cansado."));
+            assertTrue(saida.linha("A proposta não reduziu os indícios: ").contains(motivo + SEPARADOR_NA_LINHA));
+            assertTrue(semMelhora.entradas.getFirst().motivo().contains(motivo + SEPARADOR),
+                semMelhora.entradas.toString());
+        }
+        try (SaidaCapturada saida = new SaidaCapturada(RevisarCacheUseCase.class)) {
+            revisarUmaFala("recusada", atual, recusa + PEDACO, recusada);
+
+            assertTrue(saida.linha("Validação rejeitou a proposta: ").endsWith(recusa + PEDACO_NA_LINHA));
+            assertTrue(saida.registro("Revisão de cache descartada por validação").contains(recusa + PEDACO_NA_LINHA));
+            assertTrue(recusada.entradas.getFirst().toString().contains(recusa + PEDACO),
+                recusada.entradas.toString());
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: roda a revisão num cache de uma fala, com a resposta do modelo dada.
+     * <p>INVARIANTES DO DOMÍNIO: a proposta é para ser recusada, e o cache relido tem de ser o de antes.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache alterado reprova; erro de disco propaga.
+     */
+    private void revisarUmaFala(String pasta, String atual, String resposta, AuditoriaStub auditoria) throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        GerenciadorContexto contexto = new GerenciadorContexto(List.of(
+            new ContextoTeste("danmachi", "DanMachi", "Bell Cranel")));
+        LlmStub llm = new LlmStub(contexto);
+        llm.proposta = resposta;
+        Path cache = Files.createDirectories(temp.resolve(pasta));
+        Path arquivo = cache.resolve("01-danmachi.cache.json");
+        escrever(mapper, arquivo, "danmachi", "She is tired.", atual);
+        String antes = Files.readString(arquivo);
+
+        new RevisarCacheUseCase(
+            new CacheServiceTeste(mapper, temp.resolve("backups")),
+            new ClassificadorEntradaCacheService(new DetectorTraducaoIdenticaService(
+                new LoreAtivaContextoAdapter(contexto, new ContextoCongeladoDaExecucao())),
+                new ValidadorTraducaoService(LoreAtivaFake.vazia()), new PoliticaEstiloMusical(List.of("Song JP")),
+                new DetectorEfeitoKaraokeService(), new ProtecaoLegendaAssService()),
+            new ContextoManutencaoCacheService(contexto, new ValidadorCompatibilidadeObraContexto()),
+            new DetectorConcordanciaService(), llm, new ValidadorTraducaoService(LoreAtivaFake.vazia()),
+            new MascaradorTags(), new ProtecaoLegendaAssService(), auditoria, new TelemetriaStub())
+            .executar(cache, null);
+
+        assertEquals(antes, Files.readString(arquivo));
+        assertEquals(1, auditoria.entradas.size(), auditoria.entradas.toString());
     }
 }

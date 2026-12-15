@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
@@ -283,7 +284,7 @@ public class RevisarConcordanciaUseCase {
                         naoEstabilizaram++;
                         log.warn("Fala nao estabilizou em {} voltas da cadeia em {}: '{}'. "
                             + "Pode ser ciclo entre corretores.", MAX_VOLTAS_DA_CADEIA,
-                            arquivo.getFileName(), antes);
+                            arquivo.getFileName(), TextoEmUmaLinha.semControles(antes));
                     }
                     if (!depois.equals(antes)) {
                         corrigidasArq++;
@@ -430,7 +431,8 @@ public class RevisarConcordanciaUseCase {
      * precisa enxergar o texto REAL do arquivo, não uma versão limpa.
      *
      * <p>INVARIANTES DO DOMÍNIO: só encurta acima do teto; a quebra {@code \N} do ASS é mantida
-     * literal, para o operador reconhecer a fala no arquivo.
+     * literal, para o operador reconhecer a fala no arquivo. Quebra real, separador e caractere
+     * invisível saem escapados, depois do corte, para a mudança ocupar uma linha só.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: texto nulo devolve string vazia; nunca lança.
      */
@@ -440,10 +442,8 @@ public class RevisarConcordanciaUseCase {
         }
         String t = fala.strip();
         int teto = 80;
-        if (t.length() <= teto) {
-            return t;
-        }
-        return t.substring(0, 40) + " … " + t.substring(t.length() - 37);
+        return TextoEmUmaLinha.semControles(t.length() <= teto ? t
+            : t.substring(0, 40) + " … " + t.substring(t.length() - 37));
     }
 
     /**
@@ -536,7 +536,8 @@ public class RevisarConcordanciaUseCase {
         } catch (RuntimeException e) {
             placar[2]++;
             log.warn("Corretor '{}' falhou numa fala de {} — a fala fica como esta e a passada "
-                + "continua. Fala: '{}'. Causa: {}", nome, arquivo.getFileName(), texto, e.toString());
+                + "continua. Fala: '{}'. Causa: {}", nome, arquivo.getFileName(),
+                TextoEmUmaLinha.semControles(texto), TextoEmUmaLinha.semControles(e.toString()));
             return texto;
         } finally {
             // O relógio soma em TODAS as saídas, inclusive na que lança: elo que falha devagar

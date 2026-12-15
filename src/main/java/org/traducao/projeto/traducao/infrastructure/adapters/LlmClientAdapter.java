@@ -1,5 +1,6 @@
 package org.traducao.projeto.traducao.infrastructure.adapters;
 
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.core.texto.TokenDeControleLlm;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -360,7 +361,7 @@ public class LlmClientAdapter implements LlmPort {
                 // desta correção, já que antes ele voltava com sucesso e a fala pela metade.
                 ultimaFalha = e;
                 log.warn("Resposta TRUNCADA do LLM no lote {} (tentativa {}/{}): {}",
-                    lote.idLote(), tentativa, MAX_TENTATIVAS, e.getMessage());
+                    lote.idLote(), tentativa, MAX_TENTATIVAS, TextoEmUmaLinha.semControles(e.getMessage()));
             } catch (RespostaLlmVaziaException e) {
                 // Resposta vazia costuma ser falha transitória do LLM local
                 // (modelo ainda aquecendo, timeout interno) — participa das
@@ -371,7 +372,8 @@ public class LlmClientAdapter implements LlmPort {
             } catch (HttpClientException e) {
                 ultimaFalha = e;
                 log.warn("LLM respondeu com erro HTTP {} para o lote {} (tentativa {}/{}): {}",
-                    e.statusCode(), lote.idLote(), tentativa, MAX_TENTATIVAS, e.getMessage());
+                    e.statusCode(), lote.idLote(), tentativa, MAX_TENTATIVAS,
+                    TextoEmUmaLinha.semControles(e.getMessage()));
                 if (isErroPermanente(e.statusCode())) {
                     log.warn("Erro HTTP {} é permanente (não é timeout/rate-limit) — abortando retries do lote {}.",
                         e.statusCode(), lote.idLote());
@@ -399,7 +401,7 @@ public class LlmClientAdapter implements LlmPort {
                         lote.idLote(), tentativa, MAX_TENTATIVAS);
                 } else {
                     log.warn("Erro ao traduzir o lote {} (tentativa {}/{}): {}",
-                        lote.idLote(), tentativa, MAX_TENTATIVAS, e.getMessage());
+                        lote.idLote(), tentativa, MAX_TENTATIVAS, TextoEmUmaLinha.semControles(e.getMessage()));
                 }
             }
 
@@ -418,7 +420,7 @@ public class LlmClientAdapter implements LlmPort {
         if (ultimaFalha != null) {
             mensagemFinal += ": " + ultimaFalha.getMessage();
         }
-        log.error(mensagemFinal);
+        log.error(TextoEmUmaLinha.semControles(mensagemFinal));
         // RESPOSTA TRUNCADA OU VAZIA TAMBÉM É PROBLEMA DESTA FALA: o servidor respondeu, só que com
         // algo inutilizável para ela. Sem esta marca o lote voltava como "servidor fora do ar" e o
         // episódio INTEIRO abortava por uma fala patológica — a mesma perda das 373 falas de
@@ -530,7 +532,8 @@ public class LlmClientAdapter implements LlmPort {
                     resumirRespostaLog(texto));
             } catch (HttpClientException e) {
                 log.warn("Falha na chamada LLM (tentativa {}/{}): HTTP {} - {}",
-                    tentativa, MAX_TENTATIVAS_REVISAO, e.statusCode(), e.getMessage());
+                    tentativa, MAX_TENTATIVAS_REVISAO, e.statusCode(),
+                    TextoEmUmaLinha.semControles(e.getMessage()));
                 if (isErroPermanente(e.statusCode())) {
                     break;
                 }
@@ -552,7 +555,7 @@ public class LlmClientAdapter implements LlmPort {
                 break;
             } catch (Exception e) {
                 log.warn("Falha na chamada LLM (tentativa {}/{}): {}",
-                    tentativa, MAX_TENTATIVAS_REVISAO, e.getMessage());
+                    tentativa, MAX_TENTATIVAS_REVISAO, TextoEmUmaLinha.semControles(e.getMessage()));
                 if (tentativa < MAX_TENTATIVAS_REVISAO) {
                     try {
                         Thread.sleep(PAUSA_ENTRE_TENTATIVAS_MS);
@@ -723,14 +726,15 @@ public class LlmClientAdapter implements LlmPort {
      * distinguir formato inesperado de indisponibilidade do servidor local.
      *
      * <p>INVARIANTES DO DOMÍNIO: não modifica a resposta usada pelo pipeline e
-     * limita o log a 500 caracteres, preservando marcadores úteis ao diagnóstico.
+     * limita o log a 500 caracteres, preservando marcadores úteis ao diagnóstico. Sai numa
+     * linha só: a quebra vira seta, e o que ainda partiria a linha sai escapado, depois do corte.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: conteúdo ausente é exibido como vazio.
      */
     private String resumirRespostaLog(String texto) {
         if (texto == null || texto.isBlank()) return "<vazio>";
         String limpo = texto.replace("\r", "").replace("\n", " ↵ ").strip();
-        return limpo.length() <= 500 ? limpo : limpo.substring(0, 497) + "...";
+        return TextoEmUmaLinha.semControles(limpo.length() <= 500 ? limpo : limpo.substring(0, 497) + "...");
     }
 
     private String montarPrompt(Lote lote) {

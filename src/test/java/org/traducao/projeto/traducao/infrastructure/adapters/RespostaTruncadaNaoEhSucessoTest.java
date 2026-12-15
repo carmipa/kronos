@@ -6,6 +6,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.traducao.projeto.core.texto.SaidaCapturada;
 import org.traducao.projeto.llm.domain.Lote;
 import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
@@ -20,6 +21,10 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.traducao.projeto.core.texto.SaidaCapturada.PEDACO;
+import static org.traducao.projeto.core.texto.SaidaCapturada.PEDACO_NA_LINHA;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR_NA_LINHA;
 
 /**
  * PROPÓSITO DE NEGÓCIO: prova que o adaptador deixou de chamar de SUCESSO uma resposta que o
@@ -46,12 +51,26 @@ class RespostaTruncadaNaoEhSucessoTest {
     private HttpServer servidor;
     private String baseUrl;
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: sobe o servidor do modelo que responde com sucesso o corpo do cenário.
+     * <p>INVARIANTES DO DOMÍNIO: status 200 em toda chamada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro ao abrir a porta propaga.
+     */
     private void subirServidorQueResponde(String corpoJson) throws Exception {
+        subirServidorQueResponde(200, corpoJson);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: sobe o servidor do modelo com o status e o corpo do cenário.
+     * <p>INVARIANTES DO DOMÍNIO: porta efêmera local; a mesma resposta para toda chamada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro ao abrir a porta propaga.
+     */
+    private void subirServidorQueResponde(int status, String corpoJson) throws Exception {
         servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         servidor.createContext("/v1/chat/completions", troca -> {
             byte[] corpo = corpoJson.getBytes(StandardCharsets.UTF_8);
             troca.getResponseHeaders().add("Content-Type", "application/json");
-            troca.sendResponseHeaders(200, corpo.length);
+            troca.sendResponseHeaders(status, corpo.length);
             try (OutputStream saida = troca.getResponseBody()) {
                 saida.write(corpo);
             }
@@ -72,12 +91,24 @@ class RespostaTruncadaNaoEhSucessoTest {
         servidor = null;
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: traduz pelo adaptador real um lote de uma fala.
+     * <p>INVARIANTES DO DOMÍNIO: a fala é sempre a mesma; o que varia é a resposta do servidor.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a falha do adaptador volta no lote, como na produção.
+     */
     private TraducaoLote traduzirUmaFala() {
+        return adaptador().traduzir(new Lote(1, List.of("I promise to protect everyone here.")));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: monta o adaptador real apontado para o servidor do cenário.
+     * <p>INVARIANTES DO DOMÍNIO: nenhuma obra cadastrada; só a rede local é usada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro de montagem propaga.
+     */
+    private LlmClientAdapter adaptador() {
         LlmProperties propriedades = new LlmProperties(
             baseUrl, "modelo-de-teste", 0.3, 2000, Duration.ofSeconds(5), Duration.ofSeconds(10));
-        LlmClientAdapter adaptador = new LlmClientAdapter(
-            propriedades, new GerenciadorContexto(List.of()), new ObjectMapper());
-        return adaptador.traduzir(new Lote(1, List.of("I promise to protect everyone here.")));
+        return new LlmClientAdapter(propriedades, new GerenciadorContexto(List.of()), new ObjectMapper());
     }
 
     @Test
@@ -147,5 +178,90 @@ class RespostaTruncadaNaoEhSucessoTest {
 
         assertTrue(resultado.sucesso(),
             "campo ausente é 'não sei' e não pode virar reprovação — quebraria servidores que não o enviam");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a resposta cortada, o corpo do erro do servidor e a resposta que não é JSON
+     * são citados no log; com quebra de linha de verdade, partiam o registro.
+     * <p>INVARIANTES DO DOMÍNIO: cada registro sai inteiro; a mensagem devolvida ao caso de uso guarda o
+     * texto real, porque é ela que vai para o relatório do episódio.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: registro partido ou mensagem devolvida com escape reprova.
+     */
+    @Test
+    @DisplayName("resposta e causa citadas no log da tradução não partem o registro")
+    void textoCitadoNoLogDaTraducaoFicaNumaLinhaSo() throws Exception {
+        subirServidorQueResponde("{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":"
+            + new ObjectMapper().writeValueAsString("Eu prometo" + PEDACO) + "},\"finish_reason\":\"length\"}]}");
+        try (SaidaCapturada saida = new SaidaCapturada(LlmClientAdapter.class)) {
+            String mensagem = traduzirUmaFala().mensagemErro();
+
+            assertTrue(mensagem.contains("Eu prometo" + PEDACO), mensagem);
+            String cortada = saida.registro("Resposta TRUNCADA do LLM");
+            assertTrue(cortada.contains("Eu prometo" + PEDACO_NA_LINHA), cortada);
+            String desistencia = saida.registro("tentativa(s): Resposta truncada");
+            assertTrue(desistencia.contains("Eu prometo" + PEDACO_NA_LINHA), desistencia);
+        }
+        derrubarServidor();
+        subirServidorQueResponde(400, "contexto excedido" + PEDACO);
+        try (SaidaCapturada saida = new SaidaCapturada(LlmClientAdapter.class)) {
+            assertTrue(traduzirUmaFala().mensagemErro().contains("contexto excedido" + PEDACO));
+
+            String recusa = saida.registro("LLM respondeu com erro HTTP");
+            assertTrue(recusa.contains("contexto excedido" + PEDACO_NA_LINHA), recusa);
+        }
+        derrubarServidor();
+        subirServidorQueResponde("nao sou JSON");
+        try (SaidaCapturada saida = new SaidaCapturada(LlmClientAdapter.class)) {
+            String mensagem = traduzirUmaFala().mensagemErro();
+
+            assertTrue(mensagem.contains("\n at [Source"), "pré-condição: a causa do leitor de JSON tem duas linhas: "
+                + mensagem);
+            saida.registro("Erro ao traduzir o lote");
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o mesmo no pedido de uma fala só, usado pelas telas de revisão.
+     * <p>INVARIANTES DO DOMÍNIO: resposta sem linha aproveitável, erro HTTP e resposta que não é JSON saem,
+     * cada um, num registro inteiro.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: registro partido reprova.
+     */
+    @Test
+    @DisplayName("resposta e causa citadas no log da revisão não partem o registro")
+    void textoCitadoNoLogDaRevisaoFicaNumaLinhaSo() throws Exception {
+        subirServidorQueResponde("{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":"
+            + new ObjectMapper().writeValueAsString("Uma" + SEPARADOR + "linha sem marcador") + "}}]}");
+        try (SaidaCapturada saida = new SaidaCapturada(LlmClientAdapter.class)) {
+            revisarUmaFala();
+
+            String semLinha = saida.registro("sem linha final utilizável");
+            assertTrue(semLinha.contains("Uma" + SEPARADOR_NA_LINHA + "linha sem marcador"), semLinha);
+        }
+        derrubarServidor();
+        subirServidorQueResponde(400, "contexto excedido" + PEDACO);
+        try (SaidaCapturada saida = new SaidaCapturada(LlmClientAdapter.class)) {
+            revisarUmaFala();
+
+            String recusa = saida.registro("Falha na chamada LLM");
+            assertTrue(recusa.contains("contexto excedido" + PEDACO_NA_LINHA), recusa);
+        }
+        derrubarServidor();
+        subirServidorQueResponde("nao sou JSON");
+        try (SaidaCapturada saida = new SaidaCapturada(LlmClientAdapter.class)) {
+            revisarUmaFala();
+
+            String falha = saida.registro("Falha na chamada LLM");
+            assertTrue(falha.contains("at [Source"), "pré-condição: a causa do leitor de JSON foi citada: " + falha);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: pede a revisão de uma fala com marcador, que a resposta do cenário não atende.
+     * <p>INVARIANTES DO DOMÍNIO: nenhum dos cenários produz fala aproveitável.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala devolvida reprova.
+     */
+    private void revisarUmaFala() {
+        assertTrue(adaptador().revisarConcordancia("[[TAG0]]I promise [[TAG1]]to protect.",
+            "[[TAG0]]Eu prometo [[TAG1]]proteger.", List.of("concordância")).isEmpty());
     }
 }

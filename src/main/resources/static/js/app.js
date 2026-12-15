@@ -702,9 +702,9 @@ function escapeHtml(texto) {
  * o painel mostra.
  *
  * INVARIANTES DO DOMÍNIO: o texto é escapado antes de qualquer troca, então nada dele vira marca
- * HTML. A barra seguida de "n" vira quebra de linha, menos na linha sobre entradas do cache: ali ela
- * é a quebra da legenda, citada como está, e quebrar partiria o registro em linhas que parecem
- * outras mensagens. Código de cor fora do mapa fica visível no texto: cor nova precisa entrar nele.
+ * HTML. A barra seguida de "n" fica como está: ela só aparece em fala citada (a quebra da legenda) e
+ * em caminho do Windows, e quebrar ali partiria a mensagem em linhas que parecem outras. Código de cor
+ * fora do mapa fica visível no texto: cor nova precisa entrar nele.
  *
  * COMPORTAMENTO EM CASO DE FALHA: texto sem código de cor volta só escapado.
  */
@@ -715,12 +715,6 @@ function ansiParaHtml(texto) {
     html = html.replace(/\r?\033\[K/g, '');
     html = html.replace(/\r/g, '');
     
-    // Substitui quebras de linha literais se houver
-    const semCores = texto.replace(/\x1B\[[0-9;]*m/g, '').trim();
-    if (!ehLinhaDoRegistroDoCache(semCores)) {
-        html = html.replace(/\\n/g, '<br>');
-    }
-
     // Negritos e Resets
     html = html.replace(/\033\[1m/g, '<span style="font-weight: 700;">');
     html = html.replace(/\u001b\[1m/g, '<span style="font-weight: 700;">');
@@ -1135,27 +1129,6 @@ function fecharToast(toast) {
             toast.parentNode.removeChild(toast);
         }
     });
-}
-
-/**
- * Marca das linhas da tradução sobre entradas do cache, no começo da linha. Antes dela pode vir o
- * carimbo de data e hora e o canal em minúsculas do log do console
- * ("2026-12-14 21:15:03.123 [console] [ CACHE ] ...") ou um horário entre colchetes.
- */
-const LINHA_DO_REGISTRO_DO_CACHE = /^(?:\[?\d[\d\-/.:, T]*\d\]?\s+)?(?:\[[a-z][a-z0-9_-]*\]\s+)?\[ CACHE \]/;
-
-/**
- * PROPÓSITO DE NEGÓCIO: reconhece a linha da tradução sobre entradas do cache, que cita texto de
- * legenda (valor do cache e original), para o painel mostrar a barra seguida de "n" como está
- * ali, em vez de quebrar a linha.
- *
- * INVARIANTES DO DOMÍNIO: só conta a marca no COMEÇO da linha (depois do carimbo opcional); a
- * marca no meio de outra linha não muda nada.
- *
- * COMPORTAMENTO EM CASO DE FALHA: valor que não é texto devolve false; nunca lança.
- */
-function ehLinhaDoRegistroDoCache(msgLimpa) {
-    return typeof msgLimpa === 'string' && LINHA_DO_REGISTRO_DO_CACHE.test(msgLimpa);
 }
 
 /**

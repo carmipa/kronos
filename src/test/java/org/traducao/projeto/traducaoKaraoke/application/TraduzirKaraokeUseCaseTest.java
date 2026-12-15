@@ -1457,4 +1457,102 @@ class TraduzirKaraokeUseCaseTest {
         assertTrue(outra.contains("Even if the world ends tomorrow\\N"),
             "contra-caso: obra fora da lista continua empilhando o ingles:\n" + outra);
     }
+
+    private static final String SEPARADOR = String.valueOf((char) 0x2028);
+    private static final String SEPARADOR_NA_LINHA = "\\" + "u2028";
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda tudo o que a 4.1 escreve no painel, para conferir a linha inteira.
+     * <p>INVARIANTES DO DOMÍNIO: a mensagem entra na lista exatamente como foi publicada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private List<String> painelDoCasoDeUso() {
+        List<String> painel = new ArrayList<>();
+        useCase.logStream = new LogStreamService() {
+            @Override
+            public void publicarLog(String canal, String mensagem) {
+                painel.add(mensagem);
+            }
+        };
+        return painel;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a 4.1 mostra no painel cada letra que manteve, mandou ao modelo, recebeu ou
+     * reaproveitou. Um separador de linha vindo da legenda, ou uma quebra de verdade vinda do modelo e
+     * guardada no cache, partia a mensagem em duas.
+     * <p>INVARIANTES DO DOMÍNIO: cada linha sai inteira, com o escape visível; a legenda gravada, o
+     * cache e os avisos do manifesto continuam com o texto real, sem escape; a quebra da legenda segue
+     * aparecendo como espaço.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diz qual linha faltou e mostra o painel inteiro.
+     */
+    @Test
+    void letraCitadaNoPainelFicaNumaLinhaSo() throws IOException {
+        String quebra = String.valueOf((char) 0x0A);
+        String ingles = "Even if the world" + SEPARADOR + "ends\\Ntomorrow";
+        String inglesNoPainel = "Even if the world" + SEPARADOR_NA_LINHA + "ends tomorrow";
+        String traducao = "Mesmo que o mundo" + quebra + "acabe amanhã ao anoitecer, sigo";
+        String traducaoNoPainel = "Mesmo que o mundo\\" + "u000Aacabe amanhã ao anoitecer, sigo";
+        escreverLegendaCom(
+            "Dialogue: 0,0:01:00.00,0:01:05.00,OP - Romaji,,0,0,0,,kimi no heart" + SEPARADOR + "ni fly away",
+            "Dialogue: 0,0:01:10.00,0:01:15.00,OP - English,,0,0,0,,Você não está" + SEPARADOR + "sozinho no coração",
+            "Dialogue: 0,0:01:20.00,0:01:25.00,OP - English,,0,0,0,,{\\an8}" + ingles,
+            "Dialogue: 0,0:01:20.00,0:01:25.00,OP - English,,0,0,0,,{\\an2}" + ingles);
+        usarLlm(new LlmPortFake() {
+            @Override
+            public TraducaoLote traduzir(Lote lote) {
+                return new TraducaoLote(lote.idLote(), List.of(traducao), true, null);
+            }
+        });
+
+        List<String> simulado = painelDoCasoDeUso();
+        useCase.simular(pastaEntrada, CONTEXTO_08TH);
+        List<String> aplicado = painelDoCasoDeUso();
+        useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+        String cache = Files.readString(arquivoCacheDoTeste(), StandardCharsets.UTF_8);
+        String saida = Files.readString(TraduzirKaraokeUseCase.resolverPastaSaida(pastaEntrada)
+            .resolve(NOME_ARQUIVO), StandardCharsets.UTF_8);
+        List<String> repetido = painelDoCasoDeUso();
+        useCase.corretorOrtografico = new org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda() {
+            @Override
+            public Map<String, org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra> classificarPalavras(
+                    java.util.Collection<String> palavras) {
+                Map<String, org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra> veredicto =
+                    new java.util.HashMap<>();
+                palavras.forEach(p -> veredicto.put(p, p.equals("anoitecer")
+                    ? org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra.DESCONHECIDA
+                    : org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra.PORTUGUES_OK));
+                return veredicto;
+            }
+
+            @Override
+            public boolean disponivel() {
+                return true;
+            }
+        };
+        List<String> avisos = useCase.aplicar(pastaEntrada, CONTEXTO_08TH).getFirst().avisos();
+
+        org.junit.jupiter.api.Assertions.assertAll(
+            () -> temLinha(simulado, "   [MÚSICA-JP] mantida: kimi no heart" + SEPARADOR_NA_LINHA + "ni fly away"),
+            () -> temLinha(simulado, "   [MÚSICA-PT] já traduzida: Você não está" + SEPARADOR_NA_LINHA
+                + "sozinho no coração"),
+            () -> temLinha(simulado, "   [MÚSICA-EN → LLM] será traduzida: " + inglesNoPainel),
+            () -> temLinha(aplicado, "   [LLM] " + inglesNoPainel + "  =>  " + traducaoNoPainel),
+            () -> temLinha(aplicado, "   [CAMADA] mesma letra ja traduzida nesta execucao: " + traducaoNoPainel),
+            () -> temLinha(repetido, "   [CACHE] reaproveitada: " + traducaoNoPainel),
+            () -> temLinha(repetido, "   [FORA DO DICIONÁRIO] [anoitecer] em: " + traducaoNoPainel),
+            () -> assertTrue(avisos.stream().anyMatch(a -> a.startsWith("Palavra fora do dicionario")
+                && a.contains("Mesmo que o mundo" + quebra + "acabe")), () -> "o manifesto guarda o texto real: " + avisos),
+            () -> assertFalse(cache.contains("\\\\" + "u000A"), () -> "o escape da tela foi para o cache:\n" + cache),
+            () -> assertFalse(saida.contains("\\" + "u000A"), () -> "o escape da tela foi para a legenda:\n" + saida));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: cobra uma linha inteira do painel.
+     * <p>INVARIANTES DO DOMÍNIO: compara a mensagem publicada por igualdade, não por trecho.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a linha esperada e o painel recebido.
+     */
+    private static void temLinha(List<String> painel, String linha) {
+        assertTrue(painel.contains(linha), () -> "faltou no painel a linha inteira <" + linha + ">: " + painel);
+    }
 }

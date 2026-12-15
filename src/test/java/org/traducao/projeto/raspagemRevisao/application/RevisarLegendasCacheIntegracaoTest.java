@@ -10,6 +10,7 @@ import org.traducao.projeto.raspagemRevisao.domain.ModoRevisaoLegendas;
 import org.traducao.projeto.cachetraducao.domain.CacheDocumento;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
+import org.traducao.projeto.core.texto.SaidaCapturada;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -23,6 +24,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR_NA_LINHA;
 
 /**
  * PROPÓSITO DE NEGÓCIO: cobre o fluxo completo da Opção 6 no modo Cache
@@ -277,5 +280,34 @@ class RevisarLegendasCacheIntegracaoTest {
             "a fala sem-referência-segura conta como pendente UMA vez, não duas");
         assertEquals(antes, Files.readString(ass, StandardCharsets.UTF_8),
             "sem correção segura, o ASS não pode ser alterado");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quando a revisão desfaz chaves inventadas pelo modelo, a tela mostra a fala
+     * de antes e a de depois; com separador de linha de verdade na fala, as duas linhas partiam.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: as duas saem inteiras, com a quebra da legenda (barra e N) como está; a
+     * legenda gravada guarda o separador, não o escape.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha partida ou legenda com escape reprova.
+     */
+    @Test
+    void falaComChaveDesfeitaCitadaNaTelaFicaNumaLinhaSo(@TempDir Path tempDir) throws IOException {
+        Path pastaPt = Files.createDirectory(tempDir.resolve("pt"));
+        Path pastaEn = Files.createDirectory(tempDir.resolve("en"));
+        Path pastaCache = Files.createDirectory(tempDir.resolve("cache"));
+        Path legenda = pastaPt.resolve("show_PT-BR.ass");
+        escreverAss(pastaEn.resolve("show_ENG.ass"), "Good morning, my friend.");
+        escreverAss(legenda, "Bom dia," + SEPARADOR + "{meu amigo}.");
+
+        try (SaidaCapturada saida = new SaidaCapturada(RevisarLegendasUseCase.class)) {
+            useCase.executar(pastaPt, pastaEn, pastaCache, null, ModoRevisaoLegendas.GOOGLE, "danmachi",
+                ModoReferenciaRevisao.AMBOS);
+
+            assertEquals("     De : Bom dia," + SEPARADOR_NA_LINHA + "{meu amigo}.", saida.linha("     De : "));
+            assertEquals("     Para: Bom dia," + SEPARADOR_NA_LINHA + "\\Nmeu amigo.", saida.linha("     Para: "));
+        }
+        String gravada = Files.readString(legenda, StandardCharsets.UTF_8);
+        assertTrue(gravada.contains("Bom dia," + SEPARADOR + "\\Nmeu amigo."), gravada);
     }
 }

@@ -27,6 +27,7 @@ import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -779,9 +780,10 @@ public class RevisarLoreUseCase {
                     try {
                         validador.validarFala(revisada);
                     } catch (Exception e) {
-                        log.warn("Correcao deterministica de lore descartada (validacao): {}", e.getMessage());
+                        String causa = TextoEmUmaLinha.semControles(e.getMessage());
+                        log.warn("Correcao deterministica de lore descartada (validacao): {}", causa);
                         sessao.out(AnsiCores.YELLOW + marcadorFala + " correcao deterministica descartada pela validacao: "
-                            + e.getMessage() + AnsiCores.RESET);
+                            + causa + AnsiCores.RESET);
                         falasDescartadas[0]++;
                     pendentesNoArquivo++;
                         novosEventos.add(evtTraduzido);
@@ -896,11 +898,12 @@ public class RevisarLoreUseCase {
                         continue;
                     }
                 } catch (Exception e) {
-                    log.warn("Revisao de lore descartada (falha de tags/alucinacao): {}", e.getMessage());
+                    String causa = TextoEmUmaLinha.semControles(e.getMessage());
+                    log.warn("Revisao de lore descartada (falha de tags/alucinacao): {}", causa);
                     falasDescartadas[0]++;
                     pendentesNoArquivo++;
                     sessao.out(AnsiCores.YELLOW + marcadorFala + " revisao descartada por falha de tags: "
-                        + e.getMessage() + AnsiCores.RESET);
+                        + causa + AnsiCores.RESET);
                     registrarAuditoria(
                         contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                         dialogoAtual, totalDialogos, "DESCARTADA_TAGS", deteccao.motivos(),
@@ -913,11 +916,12 @@ public class RevisarLoreUseCase {
                 try {
                     validador.validarFala(revisada);
                 } catch (Exception e) {
-                    log.warn("Revisao de lore descartada (validacao): {}", e.getMessage());
+                    String causa = TextoEmUmaLinha.semControles(e.getMessage());
+                    log.warn("Revisao de lore descartada (validacao): {}", causa);
                     falasDescartadas[0]++;
                     pendentesNoArquivo++;
                     sessao.out(AnsiCores.YELLOW + marcadorFala + " revisao descartada pela validacao: "
-                        + e.getMessage() + AnsiCores.RESET);
+                        + causa + AnsiCores.RESET);
                     registrarAuditoria(
                         contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                         dialogoAtual, totalDialogos, "DESCARTADA_VALIDACAO", deteccao.motivos(),
@@ -934,7 +938,7 @@ public class RevisarLoreUseCase {
                     pendentesNoArquivo++;
                     sessao.out(AnsiCores.YELLOW + marcadorFala
                         + " pendente: proposta fora do escopo seguro de lore — "
-                        + violacaoEscopo.get() + AnsiCores.RESET);
+                        + TextoEmUmaLinha.semControles(violacaoEscopo.get()) + AnsiCores.RESET);
                     registrarAuditoria(
                         contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                         dialogoAtual, totalDialogos, "PENDENTE_ESCOPO_LORE", deteccao.motivos(),
@@ -1557,6 +1561,15 @@ public class RevisarLoreUseCase {
         return String.join(" | ", motivos.stream().map(this::trecho).toList());
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: encurta a fala ou o motivo para caber numa linha da tela da revisão.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só para exibição, e sempre uma linha só: a quebra da legenda vira
+     * espaço, e o separador ou caractere invisível que sobrar sai escapado. O escape vem depois do
+     * corte, para não sair pela metade.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto ausente vira {@code (vazio)}; nunca lança.
+     */
     private String trecho(String texto) {
         if (texto == null || texto.isBlank()) {
             return "(vazio)";
@@ -1566,10 +1579,9 @@ public class RevisarLoreUseCase {
             .replace("\\n", " ")
             .replaceAll("\\s+", " ")
             .strip();
-        if (normalizado.length() <= TAMANHO_TRECHO_LOG) {
-            return normalizado;
-        }
-        return normalizado.substring(0, TAMANHO_TRECHO_LOG - 3).stripTrailing() + "...";
+        String curto = normalizado.length() <= TAMANHO_TRECHO_LOG ? normalizado
+            : normalizado.substring(0, TAMANHO_TRECHO_LOG - 3).stripTrailing() + "...";
+        return TextoEmUmaLinha.semControles(curto);
     }
 
     private static String inferirNivel(String mensagem) {

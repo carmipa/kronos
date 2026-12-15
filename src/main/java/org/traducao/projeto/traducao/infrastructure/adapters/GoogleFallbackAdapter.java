@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.traducao.domain.fallback.ProvedorFallback;
 import org.traducao.projeto.traducao.domain.fallback.ResultadoFallback;
 import org.traducao.projeto.traducao.domain.fallback.StatusFallback;
@@ -135,6 +136,15 @@ public class GoogleFallbackAdapter implements FallbackTraducaoMaquinaPort {
         return ProvedorFallback.GOOGLE;
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: traduz pelo Google a fala que o modelo local não resolveu, sem perder as
+     * tags e as quebras da legenda.
+     * <p>INVARIANTES DO DOMÍNIO: tags e quebras viram marcadores na ida e só vale a volta com a contagem
+     * exata de cada uma; texto igual ao original não é tradução; no log, o que veio do provedor ou da
+     * fala sai numa linha só.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; devolve recusa com a causa (rede, tempo esgotado,
+     * HTTP, formato, marcador, eco), e a interrupção do operador continua marcada na thread.
+     */
     @Override
     public ResultadoFallback traduzir(String original) {
         if (original == null || original.isBlank()) {
@@ -183,7 +193,8 @@ public class GoogleFallbackAdapter implements FallbackTraducaoMaquinaPort {
                 // indisponível" e o laço seguia para a próxima fala (achado da auditoria da 2.1).
                 Thread.currentThread().interrupt();
             }
-            log.warn("Fallback Google: falha de comunicação ({}) — fala mantida pendente.", e.getMessage());
+            log.warn("Fallback Google: falha de comunicação ({}) — fala mantida pendente.",
+                TextoEmUmaLinha.semControles(e.getMessage()));
             // TIMEOUT tem causa própria no enum e nenhum produtor até 28/10/2026: o diagnóstico por
             // causa — a razão de existir do relatório — misturava rede lenta com servidor fora.
             StatusFallback causa = e instanceof java.net.http.HttpTimeoutException
@@ -206,7 +217,8 @@ public class GoogleFallbackAdapter implements FallbackTraducaoMaquinaPort {
             }
             traduzido = acc.toString();
         } catch (Exception e) {
-            log.warn("Fallback Google: resposta em formato inesperado ({}) — fala mantida pendente.", e.getMessage());
+            log.warn("Fallback Google: resposta em formato inesperado ({}) — fala mantida pendente.",
+                TextoEmUmaLinha.semControles(e.getMessage()));
             return ResultadoFallback.recusada(ProvedorFallback.GOOGLE, StatusFallback.RESPOSTA_VAZIA, "resposta em formato inesperado: " + e.getMessage());
         }
 
@@ -228,7 +240,8 @@ public class GoogleFallbackAdapter implements FallbackTraducaoMaquinaPort {
         traduzido = traduzido.replace("\\ N", "\\N").replace("\\ n", "\\n").replace("\\ h", "\\h");
 
         if (PADRAO_MARCADOR_RESIDUAL.matcher(traduzido).find()) {
-            log.warn("Fallback Google: marcadores de tag/quebra mutilados — fala mantida pendente: {}", traduzido);
+            log.warn("Fallback Google: marcadores de tag/quebra mutilados — fala mantida pendente: {}",
+                TextoEmUmaLinha.semControles(traduzido));
             return ResultadoFallback.recusada(ProvedorFallback.GOOGLE, StatusFallback.MARCADOR_CORROMPIDO, "marcadores de tag/quebra mutilados");
         }
         // Contagem EXATA de cada tag e quebra: pega tanto perda quanto DUPLICAÇÃO de marcador
@@ -236,7 +249,8 @@ public class GoogleFallbackAdapter implements FallbackTraducaoMaquinaPort {
         for (TagAncorada tag : tags) {
             String codigo = tag.codigo();
             if (contarOcorrencias(traduzido, codigo) != contarOcorrencias(original, codigo)) {
-                log.warn("Fallback Google: contagem da tag ASS {} divergente — fala mantida pendente.", codigo);
+                log.warn("Fallback Google: contagem da tag ASS {} divergente — fala mantida pendente.",
+                    TextoEmUmaLinha.semControles(codigo));
                 return ResultadoFallback.recusada(ProvedorFallback.GOOGLE, StatusFallback.MARCADOR_CORROMPIDO, "contagem da tag ASS " + codigo + " divergente");
             }
         }

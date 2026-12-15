@@ -1,5 +1,6 @@
 package org.traducao.projeto.revisaoLore.infrastructure.adapters;
 
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.core.texto.TokenDeControleLlm;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -249,7 +250,7 @@ public class RevisorLoreLlmAdapter implements RevisorLoreLlmPort {
                     Optional<String> reparada = reparadorMarcadores.reparar(traducaoMascarada, ultima);
                     if (reparada.isPresent()) {
                         log.info("Marcador [[TAGn]] reparado na revisao de lore: \"{}\" -> \"{}\"",
-                            ultima, reparada.get());
+                            TextoEmUmaLinha.semControles(ultima), TextoEmUmaLinha.semControles(reparada.get()));
                         return reparada;
                     }
                 }
@@ -259,7 +260,8 @@ public class RevisorLoreLlmAdapter implements RevisorLoreLlmPort {
                     resumirRespostaLog(texto));
             } catch (HttpClientException e) {
                 log.warn("Falha na chamada LLM (tentativa {}/{}): HTTP {} - {}",
-                    tentativa, MAX_TENTATIVAS_REVISAO, e.statusCode(), e.getMessage());
+                    tentativa, MAX_TENTATIVAS_REVISAO, e.statusCode(),
+                    TextoEmUmaLinha.semControles(e.getMessage()));
                 if (isErroPermanente(e.statusCode())) {
                     break;
                 }
@@ -285,7 +287,7 @@ public class RevisorLoreLlmAdapter implements RevisorLoreLlmPort {
                 break;
             } catch (Exception e) {
                 log.warn("Falha na chamada LLM (tentativa {}/{}): {}",
-                    tentativa, MAX_TENTATIVAS_REVISAO, e.getMessage());
+                    tentativa, MAX_TENTATIVAS_REVISAO, TextoEmUmaLinha.semControles(e.getMessage()));
                 if (tentativa < MAX_TENTATIVAS_REVISAO) {
                     try {
                         Thread.sleep(pausaEntreTentativasMs);
@@ -332,6 +334,6 @@ public class RevisorLoreLlmAdapter implements RevisorLoreLlmPort {
     private String resumirRespostaLog(String texto) {
         if (texto == null || texto.isBlank()) return "<vazio>";
         String limpo = texto.replace("\r", "").replace("\n", " ↵ ").strip();
-        return limpo.length() <= 500 ? limpo : limpo.substring(0, 497) + "...";
+        return TextoEmUmaLinha.semControles(limpo.length() <= 500 ? limpo : limpo.substring(0, 497) + "...");
     }
 }

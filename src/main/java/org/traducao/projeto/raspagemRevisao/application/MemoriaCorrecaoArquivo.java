@@ -8,6 +8,7 @@ import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 
 import java.util.List;
 import java.util.Optional;
@@ -129,7 +130,8 @@ public class MemoriaCorrecaoArquivo {
             evento.indice(), evento.estilo(), originalEn, traducaoAtual, auditoria.motivos()));
         evidencias.add("     " + AnsiCores.DIM + "(reutilizando correção do cache local)"
             + AnsiCores.RESET);
-        evidencias.add("     PT corrigido: " + AnsiCores.GREEN + novaTraducaoCache + AnsiCores.RESET);
+        evidencias.add("     PT corrigido: " + AnsiCores.GREEN
+            + TextoEmUmaLinha.semControles(novaTraducaoCache) + AnsiCores.RESET);
         return Optional.of(new DecisaoFala.Corrigir(novaTraducaoCache, List.copyOf(evidencias)));
     }
 }

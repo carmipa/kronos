@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.traducao.projeto.core.execucao.FilaExecucaoPipeline;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.traducaoKaraoke.application.TraduzirKaraokeUseCase;
 import org.traducao.projeto.traducaoKaraoke.domain.TraducaoKaraokeException;
 
@@ -46,6 +47,13 @@ public class TraducaoKaraokeController {
     @Inject
     org.traducao.projeto.core.io.GuardaCaminhoEntrada guardaCaminho;
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: mostra no painel o que a tradução de karaokê faria com a pasta, sem gravar.
+     * <p>INVARIANTES DO DOMÍNIO: a pasta é conferida antes de responder que a simulação começou; a linha
+     * de erro do painel é uma só, mesmo com quebra na causa.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pedido inválido volta 400 com o motivo; falha durante a execução
+     * sai no painel como {@code [ERRO]} ou {@code [ERRO FATAL]}, porque a resposta já foi dada.
+     */
     @POST
     @Path("/simular")
     public Response simular(TraducaoKaraokeRequest request) {
@@ -62,17 +70,24 @@ public class TraducaoKaraokeController {
             try {
                 useCase.simular(pasta, request.contextoId());
             } catch (TraducaoKaraokeException e) {
-                logStream.publicarLog(TraduzirKaraokeUseCase.CANAL_LOG, "[ERRO] " + e.getMessage());
+                logStream.publicarLog(TraduzirKaraokeUseCase.CANAL_LOG, "[ERRO] " + TextoEmUmaLinha.semControles(e.getMessage()));
             } catch (Exception e) {
                 log.error("Erro na simulação da tradução de karaokê", e);
                 logStream.publicarLog(TraduzirKaraokeUseCase.CANAL_LOG,
-                    "[ERRO FATAL] Falha durante a simulação: " + e.getMessage());
+                    "[ERRO FATAL] Falha durante a simulação: " + TextoEmUmaLinha.semControles(e.getMessage()));
             }
         });
         return Response.ok(Map.of("mensagem",
             "Simulação da tradução de karaokê iniciada. Acompanhe a classificação linha a linha no console abaixo.")).build();
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: põe na fila a tradução de karaokê da pasta, que grava as legendas.
+     * <p>INVARIANTES DO DOMÍNIO: exige obra válida e pasta conferida antes de responder que entrou na
+     * fila; a linha de erro do painel é uma só, mesmo com quebra na causa.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pedido inválido volta 400 com o motivo; falha durante a execução
+     * sai no painel como {@code [ERRO]} ou {@code [ERRO FATAL]}, porque a resposta já foi dada.
+     */
     @POST
     @Path("/aplicar")
     public Response aplicar(TraducaoKaraokeRequest request) {
@@ -87,11 +102,11 @@ public class TraducaoKaraokeController {
             try {
                 useCase.aplicar(pasta, request.contextoId());
             } catch (TraducaoKaraokeException e) {
-                logStream.publicarLog(TraduzirKaraokeUseCase.CANAL_LOG, "[ERRO] " + e.getMessage());
+                logStream.publicarLog(TraduzirKaraokeUseCase.CANAL_LOG, "[ERRO] " + TextoEmUmaLinha.semControles(e.getMessage()));
             } catch (Exception e) {
                 log.error("Erro na tradução de karaokê", e);
                 logStream.publicarLog(TraduzirKaraokeUseCase.CANAL_LOG,
-                    "[ERRO FATAL] Falha durante a tradução: " + e.getMessage());
+                    "[ERRO FATAL] Falha durante a tradução: " + TextoEmUmaLinha.semControles(e.getMessage()));
             }
         });
         return Response.ok(Map.of("mensagem",

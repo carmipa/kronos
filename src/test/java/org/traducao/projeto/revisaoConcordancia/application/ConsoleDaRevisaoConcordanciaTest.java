@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
+import org.traducao.projeto.core.texto.SaidaCapturada;
 import org.traducao.projeto.core.texto.gramatica.RevisorGramaticalMudo;
 import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
@@ -23,6 +24,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR_NA_LINHA;
 
 /**
  * PROPÓSITO DE NEGÓCIO: fixa a REGRA DE CORES do console desta tela — a mesma da 3.1 e da 3.2,
@@ -246,5 +249,32 @@ class ConsoleDaRevisaoConcordanciaTest {
             "a tela tinha de mostrar a fala que mudou, antes -> depois. Console:\n" + console);
         assertFalse(console.contains("• O menino chegou cedo"),
             "fala inalterada nao pode virar ruido na tela — so as que mudaram aparecem. Console:\n" + console);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tela mostra a fala de antes e a de depois; separador de linha de verdade
+     * vindo do arquivo partia a linha.
+     * <p>INVARIANTES DO DOMÍNIO: a linha sai inteira, inclusive quando o corte cai logo depois do separador:
+     * o escape nunca sai pela metade; a legenda gravada guarda o separador.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha partida, escape cortado ou legenda com escape reprova.
+     */
+    @Test
+    @DisplayName("fala citada na tela não parte a linha, nem perde o escape no corte")
+    void falaCitadaNaTelaFicaNumaLinhaSo(@TempDir Path dir) throws IOException {
+        String comeco = "Vi o menina no parque, perto do portão,";
+        String fim = "depois da chuva, e fiquei ali esperando por ela.";
+        Path arquivo = dir.resolve("ep01_PT-BR.ass");
+        escreverAss(arquivo, comeco + SEPARADOR + fim);
+        assertEquals(39, comeco.length(), "o separador tem de ser o 40º caractere, o último antes do corte");
+
+        try (SaidaCapturada saida = new SaidaCapturada(RevisarConcordanciaUseCase.class)) {
+            useCase.revisarPasta(dir, true);
+
+            String resumo = SEPARADOR_NA_LINHA + " … " + fim.substring(fim.length() - 37);
+            assertEquals("      • " + comeco + resumo + "  ->  " + comeco.replace("o menina", "a menina") + resumo,
+                saida.linha("      • "));
+        }
+        String gravada = Files.readString(arquivo, StandardCharsets.UTF_8);
+        assertTrue(gravada.contains(comeco.replace("o menina", "a menina") + SEPARADOR + fim), gravada);
     }
 }

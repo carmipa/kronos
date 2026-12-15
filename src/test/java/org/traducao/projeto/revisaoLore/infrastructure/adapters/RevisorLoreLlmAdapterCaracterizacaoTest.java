@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.traducao.projeto.core.texto.SaidaCapturada;
 import org.traducao.projeto.lore.domain.PromptRevisaoLore;
 import org.traducao.projeto.revisaoLore.infrastructure.config.RevisaoLoreLlmProperties;
 
@@ -17,6 +18,10 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.traducao.projeto.core.texto.SaidaCapturada.PEDACO;
+import static org.traducao.projeto.core.texto.SaidaCapturada.PEDACO_NA_LINHA;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR_NA_LINHA;
 
 /**
  * PROPÓSITO DE NEGÓCIO: caracteriza a stack LLM própria da Revisão de Lore contra
@@ -197,6 +202,64 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
             assertEquals(1, srv.chamadasChat(), "não deve haver segunda tentativa após interrupção");
             assertTrue(interrompidaAoFinal[0], "o flag de interrupção deve ser preservado");
             assertTrue(resultado[0].isEmpty());
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a resposta do modelo e o corpo do erro do servidor entram no log da revisão
+     * de lore; com quebra de linha de verdade, partiam o registro.
+     * <p>INVARIANTES DO DOMÍNIO: cada registro sai inteiro, com o escape visível; a proposta devolvida
+     * guarda o texto do modelo como ele veio.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: registro partido ou proposta com escape reprova.
+     */
+    @Test
+    @DisplayName("resposta e causa citadas no log da lore não partem o registro")
+    void textoCitadoNoLogFicaNumaLinhaSo() throws Exception {
+        try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste();
+             SaidaCapturada saida = new SaidaCapturada(RevisorLoreLlmAdapter.class)) {
+            srv.enfileirarChat(200, respostaChat("Kanata" + SEPARADOR + "chegou."));
+            Optional<String> r = adapter(srv.baseUrl()).revisar("S", "[[TAG0]]Kanata arrived.",
+                "[[TAG0]]Canata chegou.", List.of("nome"));
+
+            assertEquals(Optional.of("[[TAG0]]Kanata" + SEPARADOR + "chegou."), r);
+            String reparo = saida.registro("Marcador [[TAGn]] reparado na revisao de lore");
+            assertTrue(reparo.contains("[[TAG0]]Kanata" + SEPARADOR_NA_LINHA + "chegou."), reparo);
+        }
+        try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste();
+             SaidaCapturada saida = new SaidaCapturada(RevisorLoreLlmAdapter.class)) {
+            srv.enfileirarChat(400, "contexto excedido" + PEDACO);
+            assertTrue(adapter(srv.baseUrl()).revisar("S", "en", "pt", List.of()).isEmpty());
+
+            String falha = saida.registro("Falha na chamada LLM");
+            assertTrue(falha.contains("contexto excedido" + PEDACO_NA_LINHA), falha);
+        }
+        try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste();
+             SaidaCapturada saida = new SaidaCapturada(RevisorLoreLlmAdapter.class)) {
+            srv.enfileirarChat(200, respostaChat("Uma" + SEPARADOR + "linha" + PEDACO));
+            assertTrue(adapter(srv.baseUrl()).revisar("S", "[[TAG0]]Kanata [[TAG1]]arrived.",
+                "[[TAG0]]Canata [[TAG1]]chegou.", List.of("nome")).isEmpty());
+
+            String recusada = saida.registro("sem linha final utilizável (tentativa");
+            assertTrue(recusada.contains("Uma" + SEPARADOR_NA_LINHA + "linha"), recusada);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a resposta que não é JSON também é citada no log, e a causa do leitor tem duas
+     * linhas.
+     * <p>INVARIANTES DO DOMÍNIO: o registro sai inteiro, com a causa escapada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: registro partido reprova.
+     */
+    @Test
+    @DisplayName("resposta que não é JSON citada no log da lore não parte o registro")
+    void respostaQueNaoEhJsonCitadaNoLogFicaNumaLinhaSo() throws Exception {
+        try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste();
+             SaidaCapturada saida = new SaidaCapturada(RevisorLoreLlmAdapter.class)) {
+            srv.enfileirarChat(200, "nao sou JSON");
+            assertTrue(adapter(srv.baseUrl()).revisar("S", "en", "pt", List.of()).isEmpty());
+
+            String falha = saida.registro("Falha na chamada LLM");
+            assertTrue(falha.contains("at [Source"), "pré-condição: a causa do leitor de JSON foi citada: " + falha);
         }
     }
 }

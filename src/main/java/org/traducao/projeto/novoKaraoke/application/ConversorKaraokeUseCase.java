@@ -15,6 +15,7 @@ import org.traducao.projeto.novoKaraoke.infrastructure.NovoKaraokePersistencia;
 import org.traducao.projeto.telemetria.TelemetriaService;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra;
 
@@ -1811,8 +1812,17 @@ public class ConversorKaraokeUseCase {
             .toList();
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: encurta o verso para caber numa linha do console da conversão.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só para exibição, e sempre uma linha só: quebra real, tabulação e
+     * caractere invisível do arquivo saem escapados. O escape vem depois do corte, para não sair
+     * pela metade.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: verso nulo lança {@link NullPointerException}, como antes.
+     */
     private static String resumir(String texto) {
-        return texto.length() <= 70 ? texto : texto.substring(0, 67) + "...";
+        return TextoEmUmaLinha.semControles(texto.length() <= 70 ? texto : texto.substring(0, 67) + "...");
     }
 
     /** Grupo de eventos KFX da mesma frase (mesmo texto, janela contígua). */

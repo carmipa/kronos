@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
+import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
@@ -298,6 +299,43 @@ class TextoCitadoNumaLinhaSoTest {
         assertTrue(avisos.getFirst().contains(comTabulacao), avisos.getFirst());
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: quando a legenda publicada não pode ser relida, ou o registro da publicação
+     * não pode ser gravado, o painel e o log citam a causa.
+     * <p>INVARIANTES DO DOMÍNIO: as três mensagens saem inteiras; a publicação segue, com a fala nova na
+     * legenda.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha ou registro partido, ou legenda não publicada, reprova.
+     */
+    @Test
+    void falhaAoLerOuRegistrarAPublicacaoSaiInteira() throws Exception {
+        Path cache = raiz.resolve("cache").resolve("Obra").resolve("ep.cache.json");
+        Path destino = Files.createDirectories(raiz.resolve("saida")).resolve("ep_PT-BR.ass");
+        publicador().publicar(destino, documentoDeUmaFala("Oi."), false, false, new ArrayList<>(), cache);
+        LeitorLegendaAss leitorQueFalha = new LeitorLegendaAss() {
+            @Override
+            public DocumentoLegenda ler(Path arquivo) {
+                throw new ArquivoLegendaException("disco ocupado" + PEDACO_FORJADO);
+            }
+        };
+        EscritorLegendaAss escritorQueFalha = new EscritorLegendaAss() {
+            @Override
+            public void escrever(Path arquivo, DocumentoLegenda documento) {
+                if (arquivo.toString().contains(".publicado")) {
+                    throw new ArquivoLegendaException("sem permissão" + PEDACO_FORJADO);
+                }
+                super.escrever(arquivo, documento);
+            }
+        };
+
+        publicador(leitorQueFalha, escritorQueFalha).publicar(destino, documentoDeUmaFala("Olá."), false, false,
+            new ArrayList<>(), cache);
+
+        conferirLinha("[ MESCLA ] ep_PT-BR.ass: não consegui ler o arquivo ou a base (disco ocupado");
+        conferirLinha("[ MESCLA ] registro da publicação NÃO gravado (sem permissão");
+        conferirLog("Registro da publicação");
+        assertTrue(Files.readString(destino, StandardCharsets.UTF_8).contains(",Olá."));
+    }
+
     // ---- tradutor de máquina ----
 
     /**
@@ -432,7 +470,16 @@ class TextoCitadoNumaLinhaSoTest {
      * <p>COMPORTAMENTO EM CASO DE FALHA: erro de montagem propaga.
      */
     private PublicadorLegendaMescla publicador() {
-        return new PublicadorLegendaMescla(new LeitorLegendaAss(), new LeitorLegendaSrt(), new EscritorLegendaAss(),
+        return publicador(new LeitorLegendaAss(), new EscritorLegendaAss());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o mesmo publicador, com a leitura e a escrita de ASS do cenário.
+     * <p>INVARIANTES DO DOMÍNIO: o resto é real.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro de montagem propaga.
+     */
+    private PublicadorLegendaMescla publicador(LeitorLegendaAss leitor, EscritorLegendaAss escritor) {
+        return new PublicadorLegendaMescla(leitor, new LeitorLegendaSrt(), escritor,
             new EscritorLegendaSrt(), console,
             new PoliticaBackupTraducao(new CacheTraducaoService(new ObjectMapper()), console));
     }

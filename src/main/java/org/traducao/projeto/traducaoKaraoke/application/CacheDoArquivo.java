@@ -8,6 +8,7 @@ import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.traducaoKaraoke.domain.VersosDaLetra;
@@ -167,8 +168,8 @@ public class CacheDoArquivo {
     /**
      * PROPÓSITO DE NEGÓCIO: escreve o caminho de uma cópia no console da tela.
      *
-     * <p>INVARIANTES DO DOMÍNIO: barras normais — o painel troca a barra invertida seguida de
-     * {@code n} por quebra de linha, e o caminho sairia partido.
+     * <p>INVARIANTES DO DOMÍNIO: barras normais, para o caminho sair igual ao das outras telas que
+     * citam cópia do cache; o Windows aceita as duas barras.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: cópia nula vira texto vazio.
      */
@@ -191,6 +192,13 @@ public class CacheDoArquivo {
         return semVersoPerdido(mapa, new java.util.HashMap<>());
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: o mesmo descarte de verso perdido, guardando à parte as letras suspeitas
+     * para que o valor antigo delas continue no cache enquanto não houver tradução nova.
+     * <p>INVARIANTES DO DOMÍNIO: o mapa recebido não muda; cada letra descartada do reaproveitamento
+     * entra em {@code suspeitas} com o texto como está no cache e é avisada no painel numa linha só.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mapa nulo ou vazio volta como veio, sem suspeitas.
+     */
     Map<String, String> semVersoPerdido(Map<String, String> mapa, Map<String, String> suspeitas) {
         if (mapa == null || mapa.isEmpty()) {
             return mapa;
@@ -201,7 +209,8 @@ public class CacheDoArquivo {
                 filtrado.remove(entrada.getKey());
                 suspeitas.put(entrada.getKey(), entrada.getValue());
                 logStream.publicarLog(CANAL_LOG, "   [CACHE] retraduzindo letra com verso perdido: \""
-                    + entrada.getValue() + "\" (original: \"" + entrada.getKey() + "\")");
+                    + TextoEmUmaLinha.semControles(entrada.getValue()) + "\" (original: \""
+                    + TextoEmUmaLinha.semControles(entrada.getKey()) + "\")");
             }
         }
         return filtrado;

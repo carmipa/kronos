@@ -8,10 +8,12 @@ import org.traducao.projeto.auditorConteudoLegendas.domain.AuditoriaException;
 import org.traducao.projeto.auditorConteudoLegendas.domain.ModoAuditoria;
 import org.traducao.projeto.auditorConteudoLegendas.domain.RelatorioAuditoriaConteudo;
 import org.traducao.projeto.auditorConteudoLegendas.support.AssAuditoriaFixtures;
+import org.traducao.projeto.core.texto.SaidaCapturada;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -19,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR_NA_LINHA;
 
 @QuarkusTest
 class AuditorConteudoUseCaseTest {
@@ -227,5 +231,33 @@ class AuditorConteudoUseCaseTest {
             .filter(a -> a.regra().contains("Sobreposição"))
             .count();
         assertEquals(1, sobreposicoes);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a descrição do problema cita a fala da legenda; com separador de linha de
+     * verdade, a linha do console partia.
+     * <p>INVARIANTES DO DOMÍNIO: a linha sai inteira; o relatório JSON relido do disco guarda a descrição
+     * com o texto real.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha partida ou relatório com escape reprova.
+     */
+    @Test
+    void falaCitadaNoConsoleFicaNumaLinhaSo(@TempDir Path tempDir) throws IOException {
+        Path original = tempDir.resolve("ep05_eng.srt");
+        Path traduzido = tempDir.resolve("ep05_pt.srt");
+        String tempo = "1\n00:00:01,000 --> 00:00:03,000\n";
+        Files.writeString(original, tempo + "{\\fad(200,200)}Go\n");
+        Files.writeString(traduzido, tempo + "{\\fad(200,200)}Vamos embora" + SEPARADOR + "daqui agora mesmo\n");
+
+        RelatorioAuditoriaConteudo relatorio;
+        try (SaidaCapturada saida = new SaidaCapturada(AuditorConteudoUseCase.class)) {
+            relatorio = useCase.auditar(original, traduzido);
+
+            String linha = saida.linha("Fragmento de efeito visual");
+            assertTrue(linha.endsWith("gerou sentença completa ('Vamos embora" + SEPARADOR_NA_LINHA
+                + "daqui agora mesmo')."), linha);
+        }
+        String descricoes = new ObjectMapper().readTree(Path.of(relatorio.getCaminhoRelatorioJson()).toFile())
+            .findValuesAsText("descricao").toString();
+        assertTrue(descricoes.contains("Vamos embora" + SEPARADOR + "daqui"), descricoes);
     }
 }

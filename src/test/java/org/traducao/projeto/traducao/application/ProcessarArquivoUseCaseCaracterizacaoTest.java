@@ -114,6 +114,8 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     // Lore que o validador do harness enxerga (pares inconfundíveis do conserto de entidade). Vazia
     // por padrão, como sempre foi; só o cenário do conserto do cache declara um par.
     private LoreAtivaFake loreDoValidadorTeste = LoreAtivaFake.vazia();
+    // Leitor de ASS do harness: o real, salvo no cenário em que a leitura falha.
+    private LeitorLegendaAss leitorTeste = new LeitorLegendaAss();
     // Lore que só o validador da tentativa enxerga; nula, ele é o mesmo do portão final, como em
     // produção. Só o cenário do conserto no portão final separa os dois.
     private LoreAtivaFake loreDaTentativaTeste = null;
@@ -553,6 +555,31 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
             "releitura impossivel tem de sair NAO VERIFICADO; console: " + logger.mensagens);
     }
 
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a causa de não conseguir reler a legenda gravada pode ter várias linhas; citada
+     * no painel, partia a mensagem, e a segunda metade parecia erro do sistema.
+     * <p>INVARIANTES DO DOMÍNIO: uma mensagem, uma linha, com o escape visível no lugar da quebra.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o console recebido.
+     */
+    @Test
+    @DisplayName("conferencia do arquivo gravado: a causa da releitura que falhou sai numa linha so")
+    void conferenciaCitaACausaNumaLinhaSo() {
+        LoggerCapturador logger = new LoggerCapturador();
+        leitorTeste = new LeitorLegendaAss() {
+            @Override
+            public org.traducao.projeto.legenda.domain.DocumentoLegenda ler(Path arquivo) {
+                throw new org.traducao.projeto.legenda.domain.ArquivoLegendaException(
+                    "disco ocupado" + (char) 0x0A + "[FAIL] Pasta de entrada inválida");
+            }
+        };
+
+        montar(new FakeLlmPort(), logger).conferirArquivoGravado(raiz.resolve("ep.ass"), false, List.of(
+            new EntradaCache(0, "Default", "He is coming.", "Ele esta chegando.", "en", "pt-br")));
+
+        assertEquals(List.of("   [ CONFERENCIA ] NAO VERIFICADO: nao consegui reler ep.ass para conferir a gravacao "
+            + "(disco ocupado\\" + "u000A[FAIL] Pasta de entrada inválida)"), logger.mensagens);
+    }
 
     /**
      * MEDIDO NA PRIMEIRA CORRIDA EM PRODUCAO desta guarda (DanMachi S01E01, 2026-09-09): as 14
@@ -1827,7 +1854,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * e reprova o teste que montou.
      */
     private ProcessarArquivoUseCase montar(FakeLlmPort llm, ConsoleUILogger uiLogger) {
-        LeitorLegendaAss leitorAss = new LeitorLegendaAss();
+        LeitorLegendaAss leitorAss = leitorTeste;
         EscritorLegendaAss escritorAss = new EscritorLegendaAss();
         LeitorLegendaSrt leitorSrt = new LeitorLegendaSrt();
         EscritorLegendaSrt escritorSrt = new EscritorLegendaSrt();

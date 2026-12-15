@@ -27,7 +27,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | peers | **5** |
 | infra transversal | **2** |
 | classes em `src/main` | **519** |
-| classes em `src/test` | **513** |
+| classes em `src/test` | **515** |
 
 ---
 
@@ -939,7 +939,7 @@ core/
 
 ---
 
-## Testes — 513 classes
+## Testes — 515 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1088,7 +1088,7 @@ config/
 └── ModoExecucaoDispatcherTest.java
 ```
 
-#### `core` — 35 classes
+#### `core` — 36 classes
 
 ```text
 core/
@@ -1128,6 +1128,7 @@ core/
 │   │   └── RevisorGramaticalMudo.java
 │   ├── FonteVietnamitaLegadaTest.java
 │   ├── FronteiraTermoAssTest.java
+│   ├── SaidaCapturada.java
 │   ├── TextoEmUmaLinhaTest.java
 │   ├── TextoSemTagsTest.java
 │   └── TokenDeControleLlmTest.java
@@ -1494,7 +1495,7 @@ revisaoConcordancia/
     └── TelemetriaDaCadeiaDeCorretoresTest.java
 ```
 
-#### `revisaoLore` — 29 classes
+#### `revisaoLore` — 30 classes
 
 ```text
 revisaoLore/
@@ -1519,6 +1520,7 @@ revisaoLore/
 │   ├── RevisarLoreUseCaseTest.java
 │   ├── RosterSolteiroEhEstreitoDePropositoTest.java
 │   ├── SoAcusaOQueALoreConheceTest.java
+│   ├── TextoCitadoNaRevisaoDeLoreTest.java
 │   └── ValidadorCandidatoLoreServiceTest.java
 └── infrastructure/
     ├── adapters/

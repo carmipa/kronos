@@ -3,6 +3,7 @@ package org.traducao.projeto.traducaoKaraoke.application;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.core.texto.TextoSemTags;
 import org.traducao.projeto.llm.domain.LlmPort;
 import org.traducao.projeto.llm.domain.Lote;
@@ -212,13 +213,13 @@ public class TradutorDeLetraKaraoke {
             telemetriaService.registrarAlucinacaoPrevenida();
             recusaDoMascarador.add("Marcador perdido (" + e.getMessage() + "); linha mantida: " + original);
             logStream.publicarLog(CANAL_LOG, "   [MARCADOR PERDIDO] traducao DESCARTADA por falta de tag: \""
-                + e.traducaoRecusada() + "\"");
+                + TextoEmUmaLinha.semControles(e.traducaoRecusada()) + "\"");
             return traduzirSemMarcador(original, recusaDoMascarador, avisos, sequencialLote, promptSistemaCongelado);
         } catch (AlucinacaoDetectadaException e) {
             telemetriaService.registrarAlucinacaoPrevenida();
             avisos.add("Alucinação detectada (" + e.getMessage() + "); linha mantida: " + original);
             logStream.publicarLog(CANAL_LOG, "   [AVISO] Alucinação interceptada — linha mantida sem tradução: "
-                + RegistroDaExecucao.visivelResumido(original));
+                + RegistroDaExecucao.resumidoParaTela(original));
             return null;
         }
     }
@@ -266,7 +267,7 @@ public class TradutorDeLetraKaraoke {
                 avisos.add("Verso perdido na resposta (\"" + traduzido + "\"); refeita verso a verso: "
                     + semTags.textoLimpo() + " => " + porVerso);
                 logStream.publicarLog(CANAL_LOG, "   [VERSO A VERSO] a resposta juntou os versos e encurtou; refeita: "
-                    + porVerso);
+                    + TextoEmUmaLinha.semControles(porVerso));
                 traduzido = porVerso;
             }
         }
@@ -278,7 +279,7 @@ public class TradutorDeLetraKaraoke {
                 + semTags.textoLimpo());
             logStream.publicarLog(CANAL_LOG,
                 "   [AVISO] Alucinação interceptada na letra — mantida sem tradução: "
-                    + semTags.textoLimpo());
+                    + TextoEmUmaLinha.semControles(semTags.textoLimpo()));
             return null;
         }
         return semTags.recompor(traduzido);
@@ -326,7 +327,7 @@ public class TradutorDeLetraKaraoke {
                 + gradiente.textoVisivel());
             logStream.publicarLog(CANAL_LOG,
                 "   [AVISO] Alucinação interceptada na letra — mantida sem tradução: "
-                    + gradiente.textoVisivel());
+                    + TextoEmUmaLinha.semControles(gradiente.textoVisivel()));
             return null;
         }
         return gradiente.recompor(traduzido);
@@ -374,7 +375,7 @@ public class TradutorDeLetraKaraoke {
             return null;
         }
         logStream.publicarLog(CANAL_LOG, "   [SEM MARCADOR] refazendo com a frase limpa; as tags voltam recolocadas: "
-            + frase);
+            + TextoEmUmaLinha.semControles(frase));
         List<String> recusaDoSegundoTiro = new ArrayList<>();
         TraducaoLote resposta;
         try {
@@ -406,13 +407,15 @@ public class TradutorDeLetraKaraoke {
             avisos.addAll(recusaDoMascarador);
             avisos.add("Segundo tiro reprovado (" + e.getMessage() + "); letra mantida: " + frase);
             logStream.publicarLog(CANAL_LOG,
-                "   [AVISO] segundo tiro reprovado — letra mantida sem tradução: " + e.getMessage());
+                "   [AVISO] segundo tiro reprovado — letra mantida sem tradução: "
+                    + TextoEmUmaLinha.semControles(e.getMessage()));
             return null;
         }
         String recomposta = moldura.get().recompor(traduzido);
         String motivo = recusaDoMascarador.isEmpty() ? "mascarador falhou" : recusaDoMascarador.getFirst();
         avisos.add("Refeita sem marcador (" + motivo + "); traduzida: " + frase + " => " + traduzido);
-        logStream.publicarLog(CANAL_LOG, "   [SEM MARCADOR] traduzida: " + frase + "  =>  " + traduzido);
+        logStream.publicarLog(CANAL_LOG, "   [SEM MARCADOR] traduzida: "
+            + TextoEmUmaLinha.semControles(frase) + "  =>  " + TextoEmUmaLinha.semControles(traduzido));
         return recomposta;
     }
 
@@ -472,8 +475,8 @@ public class TradutorDeLetraKaraoke {
                 + "); a tradução de karaokê parou em vez de gravar o resto em inglês. Letra: " + letra);
         }
         avisos.add("LLM não traduziu" + etapa + " (" + causa + "); letra mantida: " + letra);
-        logStream.publicarLog(CANAL_LOG, "   [AVISO] LLM não traduziu" + etapa + " (" + causa + ") — letra mantida: "
-            + letra);
+        logStream.publicarLog(CANAL_LOG, "   [AVISO] LLM não traduziu" + etapa + " ("
+            + TextoEmUmaLinha.semControles(causa) + ") — letra mantida: " + TextoEmUmaLinha.semControles(letra));
         return false;
     }
 
@@ -570,8 +573,8 @@ public class TradutorDeLetraKaraoke {
             avisos.add("Resposta com " + recebidas + " linha(s) para " + versosEnviados
                 + " verso(s); letra mantida: " + letra + " | resposta recusada: " + recusada);
             logStream.publicarLog(CANAL_LOG, "   [AVISO] resposta do LLM com " + recebidas
-                + " linha(s) para " + versosEnviados + " verso(s) — letra mantida no original: " + letra
-                + " | recusada: " + recusada);
+                + " linha(s) para " + versosEnviados + " verso(s) — letra mantida no original: "
+                + TextoEmUmaLinha.semControles(letra) + " | recusada: " + TextoEmUmaLinha.semControles(recusada));
             return null;
         }
         return unida.get();

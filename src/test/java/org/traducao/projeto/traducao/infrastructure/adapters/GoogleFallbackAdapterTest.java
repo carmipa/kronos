@@ -3,11 +3,16 @@ package org.traducao.projeto.traducao.infrastructure.adapters;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.traducao.projeto.core.texto.SaidaCapturada;
 
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.traducao.projeto.core.texto.SaidaCapturada.PEDACO;
+import static org.traducao.projeto.core.texto.SaidaCapturada.PEDACO_NA_LINHA;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR;
+import static org.traducao.projeto.core.texto.SaidaCapturada.SEPARADOR_NA_LINHA;
 
 /**
  * PROPÓSITO DE NEGÓCIO: fixa o mascaramento/restauração e a recusa por corrupção do
@@ -178,5 +183,49 @@ class GoogleFallbackAdapterTest {
 
         assertTrue(r.isPresent(), "conteúdo entre parênteses não pode ser tratado como marcador mutilado");
         assertEquals("Escolha (b), nao (a).", r.get());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a falha de rede, a resposta que não é JSON, a tradução com marcador quebrado e
+     * a tag repetida são citadas no log; com quebra de linha de verdade, partiam o registro.
+     * <p>INVARIANTES DO DOMÍNIO: cada registro sai inteiro; o motivo devolvido ao caso de uso guarda a
+     * causa real.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: registro partido ou motivo com escape reprova.
+     */
+    @Test
+    @DisplayName("causa e tradução citadas no log não partem o registro")
+    void textoCitadoNoLogFicaNumaLinhaSo() throws Exception {
+        GoogleFallbackAdapter semRede = new GoogleFallbackAdapter(new ObjectMapper()) {
+            @Override
+            protected RespostaHttp executarGet(String url) throws Exception {
+                throw new java.io.IOException("conexao derrubada" + PEDACO);
+            }
+        };
+        try (SaidaCapturada saida = new SaidaCapturada(GoogleFallbackAdapter.class)) {
+            assertEquals("falha de comunicacao: conexao derrubada" + PEDACO, semRede.traduzir("Hello").motivo());
+
+            String rede = saida.registro("falha de comunicação");
+            assertTrue(rede.contains("conexao derrubada" + PEDACO_NA_LINHA), rede);
+        }
+        try (SaidaCapturada saida = new SaidaCapturada(GoogleFallbackAdapter.class)) {
+            String motivo = new AdapterFake(200, "nao sou JSON").traduzir("Hello").motivo();
+
+            assertTrue(motivo.contains("\n at [Source"), "pré-condição: a causa do leitor de JSON tem duas linhas: "
+                + motivo);
+            saida.registro("resposta em formato inesperado");
+        }
+        try (SaidaCapturada saida = new SaidaCapturada(GoogleFallbackAdapter.class)) {
+            new AdapterFake(200, jsonGoogle("Olá" + SEPARADOR + "[T7] mundo")).traduzir("{\\i1}Hello world");
+
+            String mutilada = saida.registro("marcadores de tag/quebra mutilados");
+            assertTrue(mutilada.contains("Olá" + SEPARADOR_NA_LINHA), mutilada);
+        }
+        try (SaidaCapturada saida = new SaidaCapturada(GoogleFallbackAdapter.class)) {
+            new AdapterFake(200, jsonGoogle("[T0] Olá [T0] mundo"))
+                .traduzir("{\\i1" + SEPARADOR + "}Hello world");
+
+            String repetida = saida.registro("contagem da tag ASS");
+            assertTrue(repetida.contains("{\\i1" + SEPARADOR_NA_LINHA + "}"), repetida);
+        }
     }
 }

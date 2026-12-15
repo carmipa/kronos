@@ -2,6 +2,7 @@ package org.traducao.projeto.raspagemRevisao.application;
 
 import org.springframework.stereotype.Component;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.raspagemRevisao.domain.PoliticaRetraducao;
 
 import java.util.ArrayList;
@@ -104,13 +105,21 @@ public class ApresentacaoFalaSuspeita {
             + texto(traducaoAtual) + AnsiCores.RESET);
         if (motivos != null) {
             for (String m : motivos) {
-                saida.add("     " + AnsiCores.DIM + "• " + m + AnsiCores.RESET);
+                saida.add("     " + AnsiCores.DIM + "• " + texto(m) + AnsiCores.RESET);
             }
         }
         return List.copyOf(saida);
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: o texto citado no achado (inglês, legenda ou motivo), numa linha só.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só para exibição; a barra seguida de {@code N} da legenda passa
+     * como está, e quebra real ou caractere invisível saem escapados.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nulo vira vazio; nunca lança.
+     */
     private static String texto(String valor) {
-        return valor == null ? "" : valor;
+        return valor == null ? "" : TextoEmUmaLinha.semControles(valor);
     }
 }

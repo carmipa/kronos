@@ -2,6 +2,7 @@ package org.traducao.projeto.raspagemRevisao.application;
 
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.llm.domain.LlmPort;
 import org.traducao.projeto.qualidadeTraducao.application.IsoladorQuebraDialogo;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
@@ -203,6 +204,15 @@ public class ProvedorCorrecaoFala {
             : new Resultado.Obtida(ajustado, true);
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: pede ao modelo a correção de uma fala. A que ainda está em inglês tenta
+     * antes a tradução metade a metade e, se a revisão não servir, a tradução direta do original.
+     * <p>INVARIANTES DO DOMÍNIO: a quebra da legenda volta onde estava; resposta igual ao texto atual
+     * não conta como correção; no texto da tela, o detalhe da recusa, que cita a resposta do modelo,
+     * sai numa linha só, e na evidência gravada ele vai como é.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem proposta aproveitável devolve recusa com código e motivo,
+     * e a fala fica como está; falha de comunicação chega aqui como resposta vazia e também é recusa.
+     */
     private Resultado obterDoLlm(
         String originalEn, String traducaoAtual, List<String> motivos, ContextoRevisao contexto) {
         // FALA PARTIDA POR \N, e ainda em ingles: cada metade vai ao modelo separada e a
@@ -228,7 +238,8 @@ public class ProvedorCorrecaoFala {
         }
         if (tentativa.revisado().isEmpty()) {
             return new Resultado.Recusada(
-                "     " + AnsiCores.RED + "Revisão não aplicada: " + tentativa.detalhe() + AnsiCores.RESET,
+                "     " + AnsiCores.RED + "Revisão não aplicada: "
+                    + TextoEmUmaLinha.semControles(tentativa.detalhe()) + AnsiCores.RESET,
                 false, tentativa.codigo(), tentativa.detalhe(), tentativa.proposta());
         }
         String novaTraducao = tentativa.revisado().get();
@@ -555,8 +566,8 @@ public class ProvedorCorrecaoFala {
      */
     private Optional<String> desistiu(String trecho, String motivo) {
         System.out.println("     " + AnsiCores.DIM
-            + "[SEGMENTO] rota por metade desistiu: " + motivo
-            + " | trecho: " + (trecho == null ? "" : trecho.strip())
+            + "[SEGMENTO] rota por metade desistiu: " + TextoEmUmaLinha.semControles(motivo)
+            + " | trecho: " + (trecho == null ? "" : TextoEmUmaLinha.semControles(trecho.strip()))
             + AnsiCores.RESET);
         return Optional.empty();
     }

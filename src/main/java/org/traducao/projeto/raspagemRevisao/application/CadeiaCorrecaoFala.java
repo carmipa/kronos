@@ -10,6 +10,7 @@ import org.traducao.projeto.raspagemRevisao.domain.ResultadoDeteccaoConcordancia
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -171,7 +172,7 @@ public class CadeiaCorrecaoFala {
             } else {
                 sessao.registrarCorrecao(textoMascOriginal, mascaradorTags.mascarar(corrigida).texto());
                 avisos.add("     PT corrigido por regra segura: "
-                    + AnsiCores.GREEN + corrigida + AnsiCores.RESET);
+                    + AnsiCores.GREEN + TextoEmUmaLinha.semControles(corrigida) + AnsiCores.RESET);
                 return new Tentativa(
                     new DecisaoFala.Corrigir(corrigida, avisos),
                     List.of(new DetalheRevisao(nomeArquivo, evento.indice(), evento.estilo(),
@@ -277,7 +278,8 @@ public class CadeiaCorrecaoFala {
         }
 
         sessao.registrarCorrecao(textoMascOriginal, mascaradorTags.mascarar(novaTraducao).texto());
-        avisos.add("     PT corrigido: " + AnsiCores.GREEN + novaTraducao + AnsiCores.RESET);
+        avisos.add("     PT corrigido: " + AnsiCores.GREEN
+            + TextoEmUmaLinha.semControles(novaTraducao) + AnsiCores.RESET);
         evidencias.add(new DetalheRevisao(nomeArquivo, evento.indice(), evento.estilo(),
             modoEfetivo == ModoRevisaoLegendas.LLM_CONCORDANCIA ? "CORRIGIDA_LLM" : "CORRIGIDA_GOOGLE",
             auditoria.motivos(), "Correção validada e persistida.",
