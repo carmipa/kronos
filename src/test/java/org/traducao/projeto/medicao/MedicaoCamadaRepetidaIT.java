@@ -60,7 +60,7 @@ class MedicaoCamadaRepetidaIT {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) do que esta medição chama de "MESMO texto".
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE do que esta medição chama de "MESMO texto".
      *
      * <p>Ela procura eventos no mesmo tempo com o mesmo texto — a assinatura da camada de karaokê
      * duplicada. O que decide "mesmo" é a normalização: se ela colapsar demais, a medição acusa
@@ -104,7 +104,7 @@ class MedicaoCamadaRepetidaIT {
         if (!Files.isDirectory(raiz)) {
             // NAO VERIFICADO, e nao "zero camada repetida": pasta ausente e cegueira do
             // instrumento, e sair com a mesma cara de "medi e nao achei nada" e o defeito
-            // que a regra 12 persegue.
+            // a evitar aqui.
             System.out.println("NAO VERIFICADO: pasta inexistente em " + raiz.toAbsolutePath()
                 + " — nenhum numero de camada repetida e afirmado.");
             return;

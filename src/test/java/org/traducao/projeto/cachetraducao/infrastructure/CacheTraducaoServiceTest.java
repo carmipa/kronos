@@ -234,7 +234,7 @@ class CacheTraducaoServiceTest {
     }
 
     // ------------------------------------------------------------------------------------------
-    // LENTE DE BOA-FÉ (regra 15): os testes acima provam que o arquivo .geracao_ é CRIADO. Nenhum
+    // ENGANO DE BOA-FÉ: os testes acima provam que o arquivo .geracao_ é CRIADO. Nenhum
     // prova que ele SERVE. A promessa feita ao operador — "o trabalho daquela geração continua
     // recuperável" — só é verdadeira se o arquivo voltar a ser um cache carregável, e é nisso que
     // ele vai confiar depois de horas de LLM.
@@ -488,7 +488,7 @@ class CacheTraducaoServiceTest {
         assertTrue(saida.contains("[CACHE] ATENÇÃO"), saida);
     }
 
-    /** Controle de fronteira (A1): a MESMA fala repetida com a MESMA tradução é o normal. */
+    /** Controle de fronteira: a MESMA fala repetida com a MESMA tradução é o normal. */
     @Test
     void repeticaoComAMesmaTraducaoNaoAvisa() {
         Path f = dir.resolve("ep.cache.json");

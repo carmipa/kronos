@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * PROPÓSITO DE NEGÓCIO: congela, no código, o que a responsividade do painel conquistou em 14/10/2026
  * e que um commit distraído desfaria sem nenhum teste reclamar: fonte e ícone servidos pelo próprio
  * KRONOS, layout que não estoura a tela do celular, menu em gaveta que não desloca as dicas, e dicas
- * no componente canônico da regra 6-A.
+ * no componente canônico.
  *
  * <h2>O prejuízo que originou</h2>
  * Medido em 14/10/2026: com o Google bloqueado, cada ícone virava o nome do glifo por extenso e
@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li>grade que preenche usa {@code auto-fit}, nunca {@code auto-fill} (regra de CSS do Paulo);</li>
  *   <li>o balão antigo {@code [data-tooltip]::after/::before} não volta;</li>
  *   <li>a gaveta ({@code .sidebar}) não se move por {@code transform};</li>
- *   <li>toda dica escrita no HTML tem texto e no máximo 160 caracteres (regra 6-A);</li>
+ *   <li>toda dica escrita no HTML tem texto e no máximo 160 caracteres;</li>
  *   <li>o {@code index.html} carrega {@code dica.css} antes do CSS do projeto e o {@code dica.js}; o
  *       {@code app.js} liga o conversor.</li>
  * </ul>
@@ -179,7 +179,7 @@ class CatracaResponsividadeTest {
             }
         }
         assertTrue(lidos >= 8 && dicas >= 100, "NÃO VERIFICOU — " + lidos + " HTML e " + dicas + " dicas lidos");
-        assertTrue(violacoes.isEmpty(), "HTML que desfaz a responsividade ou a regra 6-A:\n" + String.join("\n", violacoes));
+        assertTrue(violacoes.isEmpty(), "HTML que desfaz a responsividade ou a regra das dicas:\n" + String.join("\n", violacoes));
     }
 
     @Test

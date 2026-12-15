@@ -283,7 +283,7 @@ class DetectorConcordanciaServiceTest {
      * SOZINHO acusava "vocativo feminino com referencia masculina". A guarda nova: evidencia
      * masculina objeto-only ({@code him/his}) nao dispara o vocativo.
      *
-     * <p>CASO-CONTROLE (A1): o LEGITIMO com o MESMO sinal (referencia masculina + vocativo feminino no
+     * <p>CASO-CONTROLE: o LEGITIMO com o MESMO sinal (referencia masculina + vocativo feminino no
      * PT) continua acusando quando a evidencia e de SUJEITO/vocativo — e o
      * {@link #vocativoFemininoSemReferenciaFemininaContinuaAcusando()} logo acima ("Mr. Gottn" ->
      * "A senhora"). Os dois juntos separam o defeito do legitimo.

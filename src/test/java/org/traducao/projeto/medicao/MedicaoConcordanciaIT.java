@@ -60,7 +60,7 @@ class MedicaoConcordanciaIT {
     DetectorConcordanciaService detector;
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) do instrumento desta medição — o próprio
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE do instrumento desta medição — o próprio
      * {@link DetectorConcordanciaService} de produção, resolvido pelo CDI.
      *
      * <p>INVARIANTES DO DOMÍNIO: tem de ACUSAR uma concordância quebrada montada à mão e tem de

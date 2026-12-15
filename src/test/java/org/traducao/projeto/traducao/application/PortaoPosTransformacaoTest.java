@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * PROPÓSITO DE NEGÓCIO: prova o portão depois da última transformação
  * ({@link ProcessarArquivoUseCase#desfazerTransformacoesQueReprovam}). Até 08/10/2026 a fala que
  * passava no portão e ficava reprovável depois das transformações era gravada assim, e a releitura
- * A6 só registrava — 8 casos no log desde 17/09.
+ * do arquivo só registrava — 8 casos no log desde 17/09.
  *
  * <p>INVARIANTES DO DOMÍNIO: desfaz para a versão APROVADA (nunca para o inglês), só quando a
  * transformada reprova e a aprovada passa; não mexe em fala boa, em pendente nem na que já
@@ -51,7 +51,7 @@ class PortaoPosTransformacaoTest {
     }
 
     @Test
-    @DisplayName("A1: transformação que mantém a fala aprovável fica (o acento, o termo restaurado)")
+    @DisplayName("contra-caso: transformação que mantém a fala aprovável fica (o acento, o termo restaurado)")
     void transformacaoBoaFica() {
         String original = "Deploy the Mobile\\NSuit.";
         Map<String, String> validadas = new HashMap<>(Map.of(original, "Lance o Mobile\\NSuit."));

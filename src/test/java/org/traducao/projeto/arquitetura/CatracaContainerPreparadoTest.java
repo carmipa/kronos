@@ -154,7 +154,7 @@ class CatracaContainerPreparadoTest {
      * degradação passou verde justamente porque havia um Redis alheio
      * respondendo, ou seja, a ausência nunca chegou a ser exercitada.
      *
-     * <p>É o que a decisão de 03/08 no cérebro proíbe: Redis PRÓPRIO, nunca o
+     * <p>É o que a decisão de 03/08 proíbe: Redis PRÓPRIO, nunca o
      * compartilhado, porque reusar cria vínculo de confiança entre projetos.
      */
     @Test
@@ -251,7 +251,7 @@ class CatracaContainerPreparadoTest {
      *
      * <p>É a regra de falha fechada que {@code docs/ref-docker.md} já exigia da
      * tradução de caminho na borda, aplicada uma camada antes — e a mesma lição do
-     * {@code ${VAR:?}} da REGRA-DESTE-DOCKER do site do Christiano, onde
+     * {@code ${VAR:?}} herdada de outro projeto, onde
      * {@code ${VAR}} vazio subia o contêiner com senha em branco.
      *
      * <p>Prova de fora do teste: {@code docker compose --env-file /dev/null config}

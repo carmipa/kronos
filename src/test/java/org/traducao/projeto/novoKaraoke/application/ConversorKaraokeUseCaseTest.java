@@ -131,7 +131,7 @@ class ConversorKaraokeUseCaseTest {
      * Effect, os 155 eventos KFX por episódio saíam byte a byte, a animação inteira misturada à letra
      * na tela. Caso real medido em 2026-09-21 no {@code C:\animes\ANIMES-TESTES}.
      *
-     * <h2>Caso-controle de fronteira (A1)</h2>
+     * <h2>Caso-controle de fronteira</h2>
      * O MESMO arquivo traz um cartão {@code Sign} e diálogo {@code Default} com o campo Effect VAZIO.
      * Eles NÃO podem ser arrastados pela nova evidência: o carimbo {@code fx} separa o karaokê do
      * resto, ao contrário da assinatura de template ({@code \t} + densidade), que pegaria o letreiro
@@ -178,7 +178,7 @@ class ConversorKaraokeUseCaseTest {
      * linhas. Antes deste conserto, {@code textoVisivel()} trocava o {@code \N} por espaço e a saída
      * colava "inglês PT" numa linha só (a mistura que o Paulo apontou em 21/09, medida no .ass real).
      *
-     * <h2>Caso-controle de fronteira (A1)</h2>
+     * <h2>Caso-controle de fronteira</h2>
      * O par bilíngue num evento vira DUAS linhas ({@code \N} preservado); o KFX puro silábico (sem
      * {@code \N}, coberto por {@code kfxApenasSilabicoViraLinhaSimplesENaoArquivoGrande}) continua UMA
      * linha, sem {@code \N} INVENTADO. Os dois lados carregam o mesmo sinal superficial (evento
@@ -210,7 +210,7 @@ class ConversorKaraokeUseCaseTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: o outro lado da fronteira (A1) do fix #2 — a quebra {@code \N} de um
+     * PROPÓSITO DE NEGÓCIO: o outro lado da fronteira do fix #2 — a quebra {@code \N} de um
      * verso MONOLÍNGUE (o fansub quebrou uma linha de letra em duas, mesma língua, SEM tradução PT
      * do outro lado) NÃO é par bilíngue e tem de ACHATAR para uma linha, o comportamento histórico.
      *
@@ -350,7 +350,7 @@ class ConversorKaraokeUseCaseTest {
      * (estilo "Karaoke Simples") era re-classificada como musica: o nome contem "karaoke", que a
      * substring do padrao musical casa. Achado da auditoria profunda de 21/09.
      *
-     * <p>A2: sem a guarda jaSimplificado, a 2a passada reprocessa as linhas "Karaoke Simples" e o
+     * <p>Sem a guarda jaSimplificado, a 2a passada reprocessa as linhas "Karaoke Simples" e o
      * resultado diverge do da 1a — este teste reprova.
      */
     @Test
@@ -571,7 +571,7 @@ class ConversorKaraokeUseCaseTest {
      * (23:12) saía "...fall sound asleep Tire / minha roupa e coroa...", a frase portuguesa quebrada
      * no meio pelo renderizador.
      *
-     * <p>A1 — o mesmo sinal superficial (três partes com {@code \N}) em verso MONOLÍNGUE, e com o
+     * <p>Contra-caso — o mesmo sinal superficial (três partes com {@code \N}) em verso MONOLÍNGUE, e com o
      * português EM CIMA, continua achatando: só a ordem original→português é par.
      */
     @Test
@@ -590,9 +590,9 @@ class ConversorKaraokeUseCaseTest {
         assertTrue(saida.contains("Karaoke Simples,,0,0,0,,Take off my dress and crown, then I can fall sound asleep\\NTire minha roupa e coroa, então posso adormecer profundamente."),
             () -> "original de dois versos + PT tinha de sair em DUAS linhas (original unido \\N PT):\n" + saida);
         assertTrue(saida.contains("Karaoke Simples,,0,0,0,,Have a little break We are running through the lights"),
-            () -> "A1: verso monolingue de tres partes tinha de continuar ACHATADO:\n" + saida);
+            () -> "contra-caso: verso monolingue de tres partes tinha de continuar ACHATADO:\n" + saida);
         assertTrue(saida.contains("Karaoke Simples,,0,0,0,,Tire minha roupa e coroa Take off my dress and crown then I can fall sound asleep"),
-            () -> "A1: portugues EM CIMA nao e o par original\\NPT — continua achatado:\n" + saida);
+            () -> "contra-caso: portugues EM CIMA nao e o par original\\NPT — continua achatado:\n" + saida);
     }
 
     /**
@@ -622,7 +622,7 @@ class ConversorKaraokeUseCaseTest {
      * dois lados davam português e o par saía colado numa linha (Unicorn E14, 23:01). Medido com o
      * dicionário real sobre 217 pares do cache: 8 pares colados; com a regra da assimetria, 2.
      *
-     * <p>A1 — o mesmo sinal (lado de cima com palavras aceitas pelo pt_BR) num verso português
+     * <p>Contra-caso — o mesmo sinal (lado de cima com palavras aceitas pelo pt_BR) num verso português
      * monolíngue, SEM palavra só-inglesa em cima, continua achatado.
      */
     @Test
@@ -640,7 +640,7 @@ class ConversorKaraokeUseCaseTest {
         assertTrue(saida.contains("Karaoke Simples,,0,0,0,,Can't escape from my sole fate\\NNão posso escapar do meu destino"),
             () -> "ingles com palavras que o pt_BR aceita + PT tinha de sair em DUAS linhas:\n" + saida);
         assertTrue(saida.contains("Karaoke Simples,,0,0,0,,Quero estar nos seus braços Você tremeu diante de mim"),
-            () -> "A1: verso portugues monolingue (sem palavra so-inglesa em cima) continua achatado:\n" + saida);
+            () -> "contra-caso: verso portugues monolingue (sem palavra so-inglesa em cima) continua achatado:\n" + saida);
     }
 
     /**
@@ -649,7 +649,7 @@ class ConversorKaraokeUseCaseTest {
      * primeiro verso romaji: na tela do Unicorn E01 (23:22) apareciam três linhas — o verso 1 e a
      * tradução ainda acesos, e o verso 2 sem tradução embaixo.
      *
-     * <p>A1 — as cópias CURTAS da animação (fade/wipe, centésimos) do mesmo texto continuam
+     * <p>Contra-caso — as cópias CURTAS da animação (fade/wipe, centésimos) do mesmo texto continuam
      * fundidas com o verso inteiro: uma linha só.
      */
     @Test
@@ -661,7 +661,7 @@ class ConversorKaraokeUseCaseTest {
             + "Dialogue: 0,0:23:20.80,0:23:24.84,ED,,0,0,0,,{\\fad(200,200)}Kagi o nakushi kaketa\n"
             + "Dialogue: 0,0:23:14.92,0:23:20.80,ED - EN,,0,0,0,,{\\fad(200,200)}Você nunca sabe o amor que eu senti.\n"
             + "Dialogue: 0,0:23:20.80,0:23:24.84,ED - EN,,0,0,0,,{\\fad(200,200)}Você nunca sabe o amor que eu senti.\n"
-            // A1: copias de fade de 5 cs do mesmo texto, coladas ao verso inteiro que vem depois
+            // contra-caso: copias de fade de 5 cs do mesmo texto, coladas ao verso inteiro que vem depois
             + "Dialogue: 0,0:24:00.00,0:24:00.05,ED - EN,,0,0,0,,{\\fad(200,200)}Uma flor desabrochou apenas para ser esmagada.\n"
             + "Dialogue: 0,0:24:00.05,0:24:00.10,ED - EN,,0,0,0,,{\\fad(200,200)}Uma flor desabrochou apenas para ser esmagada.\n"
             + "Dialogue: 0,0:24:00.10,0:24:04.00,ED - EN,,0,0,0,,{\\fad(200,200)}Uma flor desabrochou apenas para ser esmagada.\n",
@@ -675,7 +675,7 @@ class ConversorKaraokeUseCaseTest {
         assertTrue(saida.contains("0:23:20.80,0:23:24.84,Karaoke Simples,,0,0,0,,Kagi o nakushi kaketa\\NVocê nunca sabe o amor que eu senti."),
             () -> "verso 2 tinha de sair com a traducao embaixo, nao sozinho:\n" + saida);
         long flor = saida.lines().filter(l -> l.contains("Karaoke Simples") && l.contains("Uma flor")).count();
-        assertEquals(1, flor, () -> "A1: copias curtas da animacao + verso inteiro = UMA linha:\n" + saida);
+        assertEquals(1, flor, () -> "contra-caso: copias curtas da animacao + verso inteiro = UMA linha:\n" + saida);
     }
 
     /**
@@ -683,7 +683,7 @@ class ConversorKaraokeUseCaseTest {
      * momento ({@code yasashikatta}, encerramento do Guilty Crown) entra na linha limpa com a sua
      * tradução. Antes ficava no estilo original, animado e no canto, e o PT ia sozinho para o topo.
      *
-     * <p>A1 — a SÍLABA solta de KFX (uma palavra, convivendo com a frase no mesmo estilo) continua
+     * <p>Contra-caso — a SÍLABA solta de KFX (uma palavra, convivendo com a frase no mesmo estilo) continua
      * fora: não vira linha própria.
      */
     @Test
@@ -693,10 +693,10 @@ class ConversorKaraokeUseCaseTest {
         Files.writeString(origem, cabecalho()
             + "Dialogue: 1,0:22:39.00,0:22:44.17,ED Roma L1,,0,0,0,,{\\blur3\\fad(200,2000)}yasashikatta\n"
             + "Dialogue: 1,0:22:39.00,0:22:44.17,ED,,0,0,0,,{\\blur3\\fad(200,2000)}e gentilmente\n"
-            // A1: frase + silaba acesa junto (mesmo estilo), como o fill da OPL2
+            // contra-caso: frase + silaba acesa junto (mesmo estilo), como o fill da OPL2
             + "Dialogue: 0,0:01:37.00,0:01:39.80,OPL2,,0,0,0,fx,{\\pos(640,60)}Do you feel alone\n"
             + "Dialogue: 0,0:01:37.61,0:01:39.90,OPL2,,0,0,0,fx,{\\pos(700,60)}alone\n"
-            // A1 do acervo (DanMachi S00E04): nota sustentada "m" do KFX, sozinha na tela, carimbo fx
+            // contra-caso do acervo (DanMachi S00E04): nota sustentada "m" do KFX, sozinha na tela, carimbo fx
             + "Dialogue: 0,0:02:54.70,0:02:54.70,OP Romaji 2,,0,0,0,fx,{\\an5\\pos(1221,76.5)}a\n"
             + "Dialogue: 1,0:02:54.70,0:03:02.79,OP Romaji 2,,0,0,0,fx,{\\an5\\pos(1260,76.5)\\blur7.5}m\n",
             StandardCharsets.UTF_8);
@@ -705,13 +705,13 @@ class ConversorKaraokeUseCaseTest {
 
         String saida = Files.readString(destino.resolve(origem.getFileName()), StandardCharsets.UTF_8);
         assertFalse(saida.lines().anyMatch(l -> l.contains("Karaoke Simples") && l.endsWith(",m")),
-            () -> "A1: a letra 'm' sustentada do KFX (fx) nao pode virar linha limpa sozinha:\n" + saida);
+            () -> "contra-caso: a letra 'm' sustentada do KFX (fx) nao pode virar linha limpa sozinha:\n" + saida);
         assertTrue(saida.contains("Karaoke Simples,,0,0,0,,yasashikatta\\Ne gentilmente"),
             () -> "o verso de uma palavra tinha de ir para a linha limpa com o PT embaixo:\n" + saida);
         assertFalse(saida.contains("ED Roma L1,,0,0,0,,{\\blur3\\fad(200,2000)}yasashikatta"),
             () -> "o verso nao pode continuar animado no estilo original, separado da traducao:\n" + saida);
         assertFalse(saida.lines().anyMatch(l -> l.contains("Karaoke Simples") && l.endsWith(",alone")),
-            () -> "A1: a silaba 'alone' acesa junto com a frase NAO vira linha propria:\n" + saida);
+            () -> "contra-caso: a silaba 'alone' acesa junto com a frase NAO vira linha propria:\n" + saida);
     }
 
     /**
@@ -740,7 +740,7 @@ class ConversorKaraokeUseCaseTest {
      * PROPÓSITO DE NEGÓCIO (24/09/2026, 08th E05): a camada portuguesa vai para BAIXO mesmo quando
      * "soa" romaji — "A que eu amo." (a-que-eu-a-mo, 75%) subia acima de "Love! Meguriaeta".
      *
-     * <p>A1 — sem dicionário, a ordem continua pela proporção de romaji (comportamento anterior).
+     * <p>Contra-caso — sem dicionário, a ordem continua pela proporção de romaji (comportamento anterior).
      */
     @Test
     void camadaPortuguesaVaiParaBaixoMesmoSoandoRomaji() throws Exception {
@@ -749,7 +749,7 @@ class ConversorKaraokeUseCaseTest {
         Files.writeString(origem, cabecalho()
             + "Dialogue: 0,0:23:35.18,0:23:39.81,Song ENG,,0,0,0,,{\\fad(100,100)}A que eu amo.\n"
             + "Dialogue: 0,0:23:35.18,0:23:39.81,Song JP,,0,0,0,,{\\fad(100,100)}Love! Meguriaeta\n"
-            // A1 do acervo (86 Part 2): romaji PULVERIZADO letra a letra + a camada inglesa — o
+            // contra-caso do acervo (86 Part 2): romaji PULVERIZADO letra a letra + a camada inglesa — o
             // pt_BR aceita as letras soltas, e o romaji nao pode descer por isso
             + "Dialogue: 0,0:22:20.86,0:22:25.99,Opening,,0,0,0,,{\\an8}t e i k a n, s o r e m o i m a\n"
             + "Dialogue: 0,0:22:20.86,0:22:25.99,Opening,,0,0,0,,{\\an2}Resignation, maybe now it's all just empty ambition\n",
@@ -761,7 +761,7 @@ class ConversorKaraokeUseCaseTest {
         assertTrue(saida.contains("Karaoke Simples,,0,0,0,,Love! Meguriaeta\\NA que eu amo."),
             () -> "o original (mistura) em cima e o PT embaixo:\n" + saida);
         assertTrue(saida.contains("t e i k a n, s o r e m o i m a\\NResignation"),
-            () -> "A1: romaji pulverizado continua EM CIMA (letra solta nao e portugues):\n" + saida);
+            () -> "contra-caso: romaji pulverizado continua EM CIMA (letra solta nao e portugues):\n" + saida);
     }
 
     /**
@@ -770,7 +770,7 @@ class ConversorKaraokeUseCaseTest {
      * traduzida (medido: linhas com PT na música 32 → 0, sem aviso). Agora o arquivo anterior
      * DIFERENTE é copiado para backup antes de ser regravado.
      *
-     * <p>A1 — reexecutar a MESMA origem (conteúdo igual) não gera backup: nada de lixo a cada clique.
+     * <p>Contra-caso — reexecutar a MESMA origem (conteúdo igual) não gera backup: nada de lixo a cada clique.
      */
     @Test
     void regravarComConteudoDiferentePreservaOAnteriorEmBackup() throws Exception {
@@ -790,7 +790,7 @@ class ConversorKaraokeUseCaseTest {
 
         novoConversor().converterArquivo(origem, destino, true, "20260924_130000");
         assertFalse(Files.exists(destino.resolve(ConversorKaraokeUseCase.PASTA_BACKUP).resolve("20260924_130000")),
-            "A1: regravar o MESMO conteudo nao pode gerar backup");
+            "contra-caso: regravar o MESMO conteudo nao pode gerar backup");
     }
 
     private static ConversorKaraokeUseCase novoConversor() {

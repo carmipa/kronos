@@ -146,7 +146,7 @@ class MedicaoAnomaliaIntroduzidaIT {
 
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) do único instrumento desta medição — o
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE do único instrumento desta medição — o
      * {@link #introduzida(AnomaliaConteudo, List)}, que separa o defeito que a TRADUÇÃO criou do
      * defeito que já vinha da legenda em inglês.
      *

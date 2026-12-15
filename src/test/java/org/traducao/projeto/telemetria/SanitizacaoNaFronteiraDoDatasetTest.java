@@ -25,7 +25,7 @@ import static org.traducao.projeto.telemetria.FixtureCaminhoWindows.marcadorDriv
  * nenhum acervo a atravessa sem passar pelo sanitizador.
  *
  * <h2>O prejuízo que originou, medido em 2026-08-20</h2>
- * Varredura da mesma classe de falha depois de consertar o karaokê (regra 5): o acervo do
+ * Varredura da mesma classe de falha depois de consertar o karaokê: o acervo do
  * DIÁLOGO tinha <b>402 caminhos {@code C:\animes\<obra>}</b> nos avisos, <b>já publicados</b>.
  * Eles nascem da mensagem do portão obra × contexto, que cita o arquivo. O README do dataset
  * promete "nada de caminhos de máquina" e o dado não honrava — estado-alvo tratado como

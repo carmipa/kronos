@@ -54,7 +54,7 @@ class MedicaoFalasVaziasIT {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) do único instrumento desta medição — o
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE do único instrumento desta medição — o
      * {@link #visivel(String)}, que decide o que sobra para o espectador ler.
      *
      * <p>INVARIANTES DO DOMÍNIO: tem de achar a fala que é SÓ ornamento (tag e quebra, nada de

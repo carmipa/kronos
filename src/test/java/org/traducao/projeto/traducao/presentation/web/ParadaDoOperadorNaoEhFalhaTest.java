@@ -49,13 +49,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * registrado como FALHOU na telemetria. O caso de uso converte a interrupção cooperativa em
  * {@link TraducaoParcialException} para salvar o progresso, e o controller tratava toda essa
  * exceção como falha — o ramo {@code [PARADO]} existia e nunca era alcançado por esse caminho.
- * Parada do operador e queda do LLM davam o mesmo sinal, o que a regra 12 proíbe.
+ * Parada do operador e queda do LLM davam o mesmo sinal, e sinal ambíguo é defeito.
  *
  * <h2>Invariantes do domínio</h2>
  * <ul>
  *   <li>Interrupção cooperativa ⇒ lote CANCELADO, nenhuma telemetria de falha.</li>
  *   <li>A MESMA exceção sem interrupção (LLM caiu no meio) continua FALHOU — é o caso-controle
- *       de fronteira (A1): mesmo sinal superficial, desfecho oposto.</li>
+ *       de fronteira: mesmo sinal superficial, desfecho oposto.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>

@@ -23,12 +23,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * PROPÓSITO DE NEGÓCIO: guarda de ACERVO do achatador — roda o Passo 2 de produção sobre as obras
  * reais e reprova se qualquer linha simplificada renderizar uma LINHA VAZIA na tela ({@code \N} de
- * borda ou {@code \N\N}). É o invariante global do fix #2 (regra 9: correção vale para todas as
+ * borda ou {@code \N\N}). É o invariante global do fix #2 (a correção vale para todas as
  * obras, não só o Unicorn). Nasceu por ordem de Paulo em 21/09/2026, quando a auditoria adversarial
- * profunda pediu que a capacidade de medir o acervo virasse guarda de verdade (regra 23), em vez de
+ * profunda pediu que a capacidade de medir o acervo virasse guarda de verdade, em vez de
  * um harness descartável.
  *
- * <h2>Três estados, nunca dois (regra 23)</h2>
+ * <h2>Três estados, nunca dois</h2>
  * <ul>
  *   <li><b>PASSOU</b>: rodou sobre pelo menos uma obra com karaokê e nenhuma linha vazia saiu.</li>
  *   <li><b>REPROVOU</b>: alguma obra produziu linha vazia — o fix #2 regrediu para aquela estrutura.</li>
@@ -59,7 +59,7 @@ class AchatadorAcervoSemLinhaVaziaIT {
     @Test
     @DisplayName("achatador nao produz linha vazia em nenhuma obra do acervo")
     void nenhumaLinhaVaziaNoAcervo() throws IOException {
-        // CONTROLE POSITIVO (regra 9): antes de confiar num "zero", provar que o detector sabe dizer
+        // CONTROLE POSITIVO: antes de confiar num "zero", provar que o detector sabe dizer
         // NAO. Uma linha simples com \N de borda TEM de ser flagrada; uma limpa NAO pode ser.
         assertTrue(temLinhaVazia("texto qualquer" + BR),
             "instrumento cego: nao detecta \\N de borda — o zero do acervo nao valeria");

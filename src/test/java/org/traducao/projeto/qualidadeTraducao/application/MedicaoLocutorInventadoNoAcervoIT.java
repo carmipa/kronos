@@ -141,8 +141,8 @@ class MedicaoLocutorInventadoNoAcervoIT {
             // instrumento legítima devolvida ao INGLÊS. O falso positivo só apareceu quando as
             // respostas foram medidas ANTES de passar pelo portão, fora do cache.
             //
-            // Zero de busca é hipótese, nunca conclusão (regra 8), e "não achei com este
-            // instrumento" não pode sair com a cara de "não existe" (regra 12).
+            // Zero de busca é hipótese, nunca conclusão, e "não achei com este
+            // instrumento" não pode sair com a cara de "não existe".
             System.out.println("  *** ATENÇÃO: este zero é do universo de SOBREVIVENTES. O cache");
             System.out.println("      só contém o que a regra APROVOU, então falso positivo dela");
             System.out.println("      é invisível aqui POR CONSTRUÇÃO. Para medir falso positivo,");

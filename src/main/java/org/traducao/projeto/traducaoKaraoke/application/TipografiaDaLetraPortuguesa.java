@@ -41,7 +41,7 @@ import java.util.regex.Pattern;
  * quadro a quadro.
  *
  * <p>INVARIANTES DO DOMÍNIO: nunca troca a fonte sem ter VERIFICADO, nas fontes do vídeo, que a da
- * música não desenha o texto (A8: não verificado não autoriza mudança). A fonte do diálogo que não
+ * música não desenha o texto (não verificado não autoriza mudança). A fonte do diálogo que não
  * viaja no vídeo é aceita — é a que o player já usa para todas as falas do episódio —, menos a de
  * codificação vietnamita antiga ({@link #codificacaoAntiga}), que tem glifo e desenha a letra
  * errada. Não mexe no
@@ -155,7 +155,7 @@ public final class TipografiaDaLetraPortuguesa {
      * já precisou dela — para a música inteira sair numa fonte só.
      *
      * <p>INVARIANTES DO DOMÍNIO: a verificação de glifo já foi feita na música (outra linha dela não
-     * era desenhada pela fonte estilizada, conferido nas fontes do vídeo — A8); aqui só se confere que
+     * era desenhada pela fonte estilizada, conferido nas fontes do vídeo); aqui só se confere que
      * a fonte do diálogo desenha ESTA linha e que ela ainda não tem a troca. Fonte do diálogo de
      * codificação vietnamita antiga nunca entra.
      *
@@ -186,7 +186,7 @@ public final class TipografiaDaLetraPortuguesa {
 
     /**
      * PROPÓSITO DE NEGÓCIO: diz, em uma palavra e um motivo, se a fonte da música foi conferida —
-     * para o resumo do arquivo e o dataset (três estados, A8).
+     * para o resumo do arquivo e o dataset (três estados).
      *
      * <p>INVARIANTES DO DOMÍNIO: {@code NAO_NECESSARIO} quando nenhuma linha precisou perguntar;
      * {@code VERIFICADAS} quando o vídeo foi lido e toda família consultada estava nele;
@@ -246,7 +246,7 @@ public final class TipografiaDaLetraPortuguesa {
      * atração" saiu "ã hora da atraÕóo".
      *
      * <p>INVARIANTES DO DOMÍNIO: a conferência de glifo responde se EXISTE desenho, não se ele é a
-     * letra certa; para essas famílias a resposta não vale, e a troca não acontece (A8). Quem decide
+     * letra certa; para essas famílias a resposta não vale, e a troca não acontece. Quem decide
      * é a regra única do kernel: a cópia por prefixo que morava aqui ({@code .vn}, {@code vni-}) não
      * reconhecia o {@code VnBook-Antiqua} SEM ponto do Gundam ZZ (14/10/2026).
      *

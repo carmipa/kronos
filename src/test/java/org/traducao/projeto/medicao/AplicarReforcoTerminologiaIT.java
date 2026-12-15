@@ -71,7 +71,7 @@ class AplicarReforcoTerminologiaIT {
     @Test
     @DisplayName("APLICA o reforco de terminologia no acervo e confere contra a previsao")
     void aplicar() {
-        // CASO-CONTROLE (regra 9) ANTES de escrever no acervo. Este harness GRAVA, entao o
+        // CASO-CONTROLE ANTES de escrever no acervo. Este harness GRAVA, entao o
         // instrumento cego aqui nao produz so um numero errado: produz uma passada que diz
         // "0 falas corrigidas" sobre um acervo que nunca foi lido, e ninguem tem como saber a
         // diferenca depois. A sonda usa uma raiz inexistente e exige 0 arquivo ANALISADO, sem

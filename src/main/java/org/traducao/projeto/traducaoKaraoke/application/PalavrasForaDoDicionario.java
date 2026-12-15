@@ -19,7 +19,7 @@ import java.util.Set;
  * de 09/10/2026), {@code "Anjel, venha e leve-me pela mão."} e {@code "sonhos que se desfezera"}
  * (0083) e {@code "Cantando Alchemia, Alchemia."} (86 Part 2).
  *
- * <h2>Por que REGISTRA e não refaz — medido, não suposto (regra A8)</h2>
+ * <h2>Por que REGISTRA e não refaz — medido, não suposto</h2>
  * <ul>
  *   <li>Custo do bloqueio, no cache real do karaokê em 09/10/2026: 11.561 letras traduzidas, 1.178
  *       formas que não vêm do inglês, 3 desconhecidas — {@code Anjel}, {@code desfezera},

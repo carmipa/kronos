@@ -48,7 +48,7 @@ public final class VersosDaLetra {
      * e 1,23. (Uma primeira versão deste texto chamou os 14 PARES de "letras" — corrigido pela
      * revisão adversarial.)
      *
-     * <p>LIMITAÇÃO DECLARADA (A8): o limiar foi escolhido olhando esse MESMO conjunto — não havia
+     * <p>LIMITAÇÃO DECLARADA: o limiar foi escolhido olhando esse MESMO conjunto — não havia
      * amostra reservada. Por isso a suspeita nunca apaga nada: só faz retraduzir, e o custo de um
      * falso positivo é uma chamada ao LLM.
      */
@@ -129,7 +129,7 @@ public final class VersosDaLetra {
      * <p>INVARIANTES DO DOMÍNIO: exige as DUAS marcas juntas — original com 2+ versos E tradução
      * sem quebra que termina em barra solta ou tem menos de {@link #FRACAO_MINIMA_SEM_QUEBRA} do
      * tamanho visível do original. Tradução com {@code \N} nunca é suspeita. Suspeita não apaga
-     * nada: o chamador só deixa de reaproveitar e manda ao LLM de novo (regra A8).
+     * nada: o chamador só deixa de reaproveitar e manda ao LLM de novo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer nulo devolve {@code false}.
      */

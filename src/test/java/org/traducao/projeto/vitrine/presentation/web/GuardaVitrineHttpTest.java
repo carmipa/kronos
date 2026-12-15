@@ -217,7 +217,7 @@ class GuardaVitrineHttpTest {
         "HEAD,/api/status",
         "TRACE,/",
     })
-    @DisplayName("A1 por socket cru: caminho disfarçado e método não-leitura não passam")
+    @DisplayName("por socket cru: caminho disfarçado e método não-leitura não passam")
     void caminhoDisfarcado(String metodo, String caminho) throws IOException {
         String status = linhaDeStatus(metodo, caminho);
         assertTrue(status.startsWith("HTTP/1.1 4"), metodo + " " + caminho + " -> " + status);

@@ -21,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * legendas em inglês para o lugar errado — o cenário de erro de BOA-FÉ, não de ataque.
  *
  * <h2>Por que este teste existe</h2>
- * A regra 12 do protocolo: <i>"saída vazia ambígua é bug — 'nada a processar' e 'cego' não podem
- * produzir o mesmo sinal"</i>. A 3.1 depende de duas pastas, e em 16/08/2026 a ORDEM dos dois
+ * Saída vazia ambígua é bug: "nada a processar" e "cego" não podem
+ * produzir o mesmo sinal. A 3.1 depende de duas pastas, e em 16/08/2026 a ORDEM dos dois
  * campos foi invertida na tela (o inglês passou a vir primeiro). Quem tem a memória muscular da
  * ordem antiga põe a pasta errada no primeiro campo — e sem original em inglês a tela não tem
  * espelho, não tem o que comparar, e passa por todas as falas sem auditar nenhuma.
@@ -100,7 +100,7 @@ class CegueiraDaPastaEnCaracterizacaoTest {
             "o arquivo passou inteiro sem uma unica fala comparada — isso tem de ser CONTADO");
         assertEquals("CONCLUIDO_SEM_REFERENCIA", resultado.status(),
             "quatro falas nao olhadas NAO podem sair como o mesmo [SUCESSO] verde de uma obra "
-                + "limpa: cego e nada-a-fazer tem de dar sinais DIFERENTES (regra 12).");
+                + "limpa: cego e nada-a-fazer tem de dar sinais DIFERENTES.");
     }
 
     /**

@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * PROPÓSITO DE NEGÓCIO: medir, no cache REAL do karaokê, quantas letras traduzidas carregam uma
  * palavra que nenhum dicionário reconhece e que não veio do inglês — a classe de defeito de
  * {@code "I'd act on all of my feelings" => "Açãoaria em todos os meus sentimentos."} (Break Blade
- * 1, teste ponta a ponta de 09/10/2026). Existe para a regra A8: antes de uma guarda bloquear ou
+ * 1, teste ponta a ponta de 09/10/2026). Existe porque, antes de uma guarda bloquear ou
  * refazer tradução, o custo dela (o legítimo que ela pegaria) tem de ser um número.
  *
  * <h2>Invariantes do domínio</h2>

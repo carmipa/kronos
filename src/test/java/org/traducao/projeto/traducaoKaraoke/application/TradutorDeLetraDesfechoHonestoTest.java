@@ -28,9 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * PROPÓSITO DE NEGÓCIO: prova os quatro consertos do tradutor da letra apontados pela auditoria da
  * 4.1 de 28/10/2026 — causa da falha preservada e servidor caído parando a execução (B5/C3),
  * marcador inventado pelo modelo ignorado (B1), validação contra o original (B3) e verso perdido
- * conferido já na tradução nova (A3).
+ * conferido já na tradução nova.
  *
- * <p>INVARIANTES DO DOMÍNIO: cada caso doente tem um contra-caso legítimo com o MESMO sinal (A1) —
+ * <p>INVARIANTES DO DOMÍNIO: cada caso doente tem um contra-caso legítimo com o MESMO sinal —
  * recusa do pedido continua sendo problema só da linha; o "Go!" virando pedido de linhas continua
  * reprovado; a resposta de uma linha que não encurtou continua aceita com UMA chamada.
  *
@@ -102,7 +102,7 @@ class TradutorDeLetraDesfechoHonestoTest {
 
         assertNull(saida);
         assertTrue(avisos.stream().anyMatch(a -> a.contains("resposta truncada pelo servidor")),
-            () -> "A7: a causa do adaptador tinha de chegar ao manifesto: " + avisos);
+            () -> "a causa do adaptador tinha de chegar ao manifesto: " + avisos);
     }
 
     @Test
@@ -175,7 +175,7 @@ class TradutorDeLetraDesfechoHonestoTest {
     }
 
     @Test
-    @DisplayName("A3: resposta que juntou os versos e encurtou é refeita verso a verso")
+    @DisplayName("resposta que juntou os versos e encurtou é refeita verso a verso")
     void versoPerdidoNaTraducaoNova() {
         Map<String, String> respostas = Map.of(
             "I seek out the ones who\\Ntry to stomp on them", "Busco aqueles que tentam pisar neles.",
@@ -193,7 +193,7 @@ class TradutorDeLetraDesfechoHonestoTest {
     }
 
     @Test
-    @DisplayName("A3 contra-caso: uma linha que NÃO encurtou é aceita com uma chamada só")
+    @DisplayName("contra-caso: uma linha que NÃO encurtou é aceita com uma chamada só")
     void umaLinhaSemEncurtarPassa() {
         LlmScriptado llm = new LlmScriptado(e -> ok("Faça uma pausa curta, estamos correndo pelas luzes da cidade"));
 

@@ -22,7 +22,7 @@ import java.util.stream.Stream;
  * legendas em {@code obra/texte/traducao_ptbr} e os vídeos em {@code obra/Gundam Unicorn Season 1}.
  *
  * <p>Não há pareamento por número de episódio: quando o nome não casa, a resposta é "não achei", e
- * a fonte fica NÃO VERIFICADA (A8) — trocar a fonte com base no vídeo de OUTRO episódio seria
+ * a fonte fica NÃO VERIFICADA — trocar a fonte com base no vídeo de OUTRO episódio seria
  * decisão tomada sobre dado errado.
  *
  * <p>INVARIANTES DO DOMÍNIO: só lê nomes de arquivo; nunca abre vídeo. Entre os casados, o vídeo de

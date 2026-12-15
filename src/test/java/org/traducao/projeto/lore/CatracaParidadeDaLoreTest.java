@@ -106,7 +106,7 @@ class CatracaParidadeDaLoreTest {
         }
         assertEquals(13, LINHAS_DO_INGLES_DISPENSADAS.get("sem_lore_fr").size());
 
-        // Fronteira (A1): a mesma linha inglesa faltando em OUTRA obra continua reprovando, e uma
+        // Fronteira: a mesma linha inglesa faltando em OUTRA obra continua reprovando, e uma
         // linha neutra faltando no próprio sem_lore_fr também.
         assertTrue(dispensada("tradução sem_lore_fr: falta a linha-base \"- O inglês não marca gênero em adjetivos\""));
         assertFalse(dispensada("tradução sem_lore: falta a linha-base \"- O inglês não marca gênero em adjetivos\""));

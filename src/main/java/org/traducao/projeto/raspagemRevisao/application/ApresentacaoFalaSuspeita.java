@@ -28,7 +28,7 @@ import java.util.List;
  * errado.</b> Auditoria linha a linha depois: 10 de 10 achados batiam com o disco — o dado nunca
  * esteve errado, só a apresentação.
  *
- * <p>É falha de BOA-FÉ no sentido da regra 15: um operador honesto, lendo a interface como ela
+ * <p>É engano de BOA-FÉ: um operador honesto, lendo a interface como ela
  * foi feita, conclui errado sobre o próprio acervo. Achado de boa-fé vira mecanismo, não
  * comentário.
  *

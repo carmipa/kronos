@@ -80,7 +80,7 @@ class MedicaoTermoPerdidoIT {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) — a medição só afirma número depois de o
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE — a medição só afirma número depois de o
      * instrumento ser visto ACHANDO a perda plantada e CALANDO quando o termo está lá.
      *
      * <p>O critério aqui é a {@code FronteiraTermoAss}: o termo tem de estar no inglês e sumir do

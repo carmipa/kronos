@@ -178,7 +178,7 @@ class GoogleTranslateScraperTest {
         }
     }
 
-    /** CASO-CONTROLE (A1): falha de rede comum continua sendo repetida. */
+    /** CASO-CONTROLE: falha de rede comum continua sendo repetida. */
     @Test
     void falhaDeRedeComumContinuaRepetindo() {
         ScraperFalso s = new ScraperFalso(n -> new IOException("timeout"));

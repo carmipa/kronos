@@ -34,7 +34,7 @@ class LatentesDaAuditoria41Test {
         new ClassificadorLetraKaraokeService(new DetectorEfeitoKaraokeService());
 
     @Test
-    @DisplayName("A5: romaji com circunflexo nao vira 'ja portugues'; ingles com acento tambem nao")
+    @DisplayName("romaji com circunflexo nao vira 'ja portugues'; ingles com acento tambem nao")
     void circunflexoDoRomajiNaoEhPortugues() {
         assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, classificador.classificar("ED", "kyô mo ashita mo"));
         assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES,
@@ -42,7 +42,7 @@ class LatentesDaAuditoria41Test {
     }
 
     @Test
-    @DisplayName("A5 contra-caso: portugues com acento continua 'ja portugues'")
+    @DisplayName("contra-caso: portugues com acento continua 'ja portugues'")
     void portuguesComAcentoContinua() {
         assertEquals(ClasseLinhaKaraoke.JA_PORTUGUES, classificador.classificar("ED - EN", "Você não está sozinho"));
         assertEquals(ClasseLinhaKaraoke.JA_PORTUGUES, classificador.classificar("ED - EN", "Três avós no avô"));
@@ -56,7 +56,7 @@ class LatentesDaAuditoria41Test {
     }
 
     @Test
-    @DisplayName("A8: cor decimal do SSA v4 vira a mesma cor em hexadecimal; hexadecimal do ASS fica igual")
+    @DisplayName("cor decimal do SSA v4 vira a mesma cor em hexadecimal; hexadecimal do ASS fica igual")
     void corDecimalDoSsa() {
         assertEquals("\\3c&HFFFFFF&\\3a&H00&", EstiloAss.corEmTag("16777215", 3));
         assertEquals("\\3c&H0000FF&\\3a&H00&", EstiloAss.corEmTag("255", 3));
@@ -75,7 +75,7 @@ class LatentesDaAuditoria41Test {
     }
 
     @Test
-    @DisplayName("A7: credito em kanji nao faz a camada unica inglesa trocar no lugar (a letra original some)")
+    @DisplayName("credito em kanji nao faz a camada unica inglesa trocar no lugar (a letra original some)")
     void creditoNaoEhLetraOriginal(@TempDir Path pasta) throws IOException {
         DocumentoLegenda doc = documento(pasta,
             "Dialogue: 0,0:01:00.00,0:01:30.00,OP Credits,,0,0,0,,作詞・作曲 山田太郎",
@@ -86,7 +86,7 @@ class LatentesDaAuditoria41Test {
     }
 
     @Test
-    @DisplayName("A7 contra-caso: romaji de verdade no mesmo instante continua preservando")
+    @DisplayName("contra-caso: romaji de verdade no mesmo instante continua preservando")
     void romajiDeVerdadeContinua(@TempDir Path pasta) throws IOException {
         DocumentoLegenda doc = documento(pasta,
             "Dialogue: 0,0:01:00.00,0:01:05.00,OP - Romaji,,0,0,0,,kimi no koe wo wasure wa shinai",

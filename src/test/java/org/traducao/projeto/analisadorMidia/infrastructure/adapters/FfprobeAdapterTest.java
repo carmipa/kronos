@@ -291,7 +291,7 @@ class FfprobeAdapterTest {
     /**
      * M2 da auditoria de 08/10/2026: com "-v quiet" a falha do ffprobe saia como
      * "ffprobe falhou com codigo 1. Erro: " -- causa vazia, arquivo corrompido indistinguivel de
-     * sem permissao. O requisito (A3) e a falha CARREGAR a causa; o teste usa o ffprobe real sobre
+     * sem permissao. O requisito e a falha CARREGAR a causa; o teste usa o ffprobe real sobre
      * um arquivo que nao e video, e sai como NAO VERIFICADO (assumption) se o ffprobe nao existir.
      */
     @Test

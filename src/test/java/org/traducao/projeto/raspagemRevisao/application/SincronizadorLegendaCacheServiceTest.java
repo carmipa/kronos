@@ -49,7 +49,7 @@ class SincronizadorLegendaCacheServiceTest {
      * itálico, o valor GRAVADO (traduzido sem itálico) é IDÊNTICO ao texto atual — não é mudança. Antes,
      * a comparação usava o cache CRU (com itálico), então a fala entrava em {@code indices} e o ASS era
      * reescrito com bytes iguais (medido: {@code total=1}, texto antes == depois). Agora só conta o que
-     * REALMENTE muda. Contra-caso (A1) no mesmo teste: cache com itálico sobre texto DIFERENTE continua
+     * REALMENTE muda. Contra-caso no mesmo teste: cache com itálico sobre texto DIFERENTE continua
      * sendo uma mudança de verdade.
      */
     @Test

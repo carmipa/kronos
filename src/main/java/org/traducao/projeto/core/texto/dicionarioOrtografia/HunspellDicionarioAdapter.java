@@ -230,7 +230,7 @@ public class HunspellDicionarioAdapter implements DicionarioOrtograficoPort {
         // acervo ficou 15 minutos parada no CCA sem verificar uma palavra sequer.
         //
         // Loteado, um lote lento derruba so o proprio lote, e o resto do arquivo continua sendo
-        // verificado. Isto e a regra 12 aplicada ao dicionario: "nao achei nada" e "nao tive como
+        // verificado: "nao achei nada" e "nao tive como
         // olhar" nao podem sair iguais para o arquivo inteiro.
         java.util.Map<String, Set<String>> novas = new java.util.LinkedHashMap<>();
         java.util.List<String> pendentes = new java.util.ArrayList<>(ineditas);

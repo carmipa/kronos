@@ -88,7 +88,7 @@ class TradutorDeLetraPerdeVersoTest {
     }
 
     @Test
-    @DisplayName("A1: letra de UM verso com resposta de UMA linha passa como sempre passou")
+    @DisplayName("contra-caso: letra de UM verso com resposta de UMA linha passa como sempre passou")
     void umVersoUmaLinha() {
         String traduzido = tradutor(new LlmQueQuebraEmLinhas(List.of("Você se sente sozinho?")))
             .traduzirViaLlm("{\\fad(200,200)}Do you feel alone", new ArrayList<>(), new AtomicInteger(), "prompt");
@@ -103,6 +103,6 @@ class TradutorDeLetraPerdeVersoTest {
             .traduzirViaLlm("{\\fad(200,200)}Do you feel alone", avisos, new AtomicInteger(), "prompt");
         assertNull(traduzido, "duas linhas para um verso nao podem virar legenda");
         assertTrue(avisos.stream().anyMatch(a -> a.contains("2 linha(s) para 1 verso") && a.contains("Observação: tradução livre.")),
-            () -> "a recusa tem de ficar registrada com as duas contagens (A7): " + avisos);
+            () -> "a recusa tem de ficar registrada com as duas contagens: " + avisos);
     }
 }

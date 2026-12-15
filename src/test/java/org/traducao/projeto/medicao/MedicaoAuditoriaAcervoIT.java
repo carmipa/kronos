@@ -191,7 +191,7 @@ class MedicaoAuditoriaAcervoIT {
 
     /** Mesma régua da tela: a origem sai de QUAL arquivo foi acusado, não do texto. */
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) da régua que esta varredura usa para dizer
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE da régua que esta varredura usa para dizer
      * "isto a tradução causou" — o {@link #classificarOrigem(AnomaliaConteudo, List)}.
      *
      * <p>INVARIANTES DO DOMÍNIO: os três rótulos têm de sair distintos sobre casos montados à

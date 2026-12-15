@@ -275,7 +275,7 @@ public class SessaoRevisaoArquivo {
      * Auditar uma fala já basta para o arquivo ter enxergado: perda PARCIAL de original é normal
      * (índice que não casa) e transformá-la em alarme ensinaria a desligar o alarme.
      *
-     * <p><b>Por que existe:</b> a regra 12 — "nada a processar" e "cego" não podem produzir o
+     * <p><b>Por que existe:</b> "nada a processar" e "cego" não podem produzir o
      * mesmo sinal. Este predicado é a ÚNICA definição de cegueira da tela: o aviso amarelo por
      * arquivo e o total do lote perguntam a ele, em vez de repetir a conta e divergir.
      *

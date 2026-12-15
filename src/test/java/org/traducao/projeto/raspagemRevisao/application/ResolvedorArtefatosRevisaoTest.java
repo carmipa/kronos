@@ -127,7 +127,7 @@ class ResolvedorArtefatosRevisaoTest {
     /**
      * L1 da auditoria de 08/10/2026, ponta da 3.1: o cache da tradução sem lore (2.2) mora em
      * {@code <obra>/sem_lore/} com o MESMO nome do cache da definitiva. A revisão é da definitiva e
-     * nunca pode escolhê-lo — nem quando ele é o único que existe. O CONTROLE (A1) é o cache da
+     * nunca pode escolhê-lo — nem quando ele é o único que existe. O CONTROLE é o cache da
      * definitiva ao lado: esse tem de ser achado.
      */
     @Test
@@ -242,7 +242,7 @@ class ResolvedorArtefatosRevisaoTest {
      * cada {@code _PT-BR.parcial.ass} casava {@link ResolvedorArtefatosRevisao#eLegendaTraduzida} e
      * era revisado de novo — com o cache EN não encontrado e a sincronização caindo em silêncio.
      *
-     * <p>CASO-CONTROLE (A1): o defeito e o legítimo carregam o MESMO sinal ({@code _PT-BR}); a guarda
+     * <p>CASO-CONTROLE: o defeito e o legítimo carregam o MESMO sinal ({@code _PT-BR}); a guarda
      * reprova o parcial E aceita o final. Tirar o {@code !eLegendaParcial} de {@code eArquivoARevisar}
      * faz a primeira asserção falhar.
      */

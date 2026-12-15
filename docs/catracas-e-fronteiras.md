@@ -129,7 +129,7 @@ catraca é cega fora do próprio prefixo — foi por isso que precisaram ser qua
 | `CatracaTelaDestrutivaNasceEmDryRunTest` | 2 | Tela que reescreve o acervo abrir com "gravar" como padrão |
 | `CatracaI18nAutomaticaTest` | 6 | Script da tela trocar o `lang` do `<html>` — com o Google bloqueado, a página ficava em português declarando `en-US`, e o leitor de tela lia com a voz inglesa —, o aviso de falha do tradutor perder o inglês ou o espanhol, ícone e código saírem da lista protegida, o `element.js` virar síncrono ou nascer dicionário (`data-i18n=`). O comportamento no navegador é provado por `ferramentas/navegador/verificar-i18n.mjs` |
 | `CatracaPaginasDeErroTest` | 4 | Página de erro sem o código do catálogo ou editada à mão, tooltip apontando para nada, módulo de idioma em versão diferente da do painel, `/q/health` (que o KRONOS não tem) ou `/login` de volta, endereço externo fora do site do autor e do repositório, e o retorno automático aceitando outra origem — no kit de origem, `?from=//outro-site` levava a pessoa para fora do KRONOS |
-| `CatracaResponsividadeTest` | 4 | O que a responsividade de 14/10/2026 conquistou voltar atrás em silêncio: folha de estilo, script, fonte ou `@import` vindo de fora (sem rede, o ícone virava o nome do glifo e empurrava a tela), `width: 100vw`, `auto-fill`, o balão antigo `[data-tooltip]::after` (invisível, ainda ocupava largura e o celular encolhia o zoom), a gaveta do menu andando por `transform` (a dica canônica abriria fora da tela), dica no HTML vazia ou acima de 160 caracteres, e o painel sem a dica canônica ligada. O comportamento no navegador — estouro de 320 a 1366 px, gaveta, alvos de toque, posição de cada dica, varredura 6-A e axe — é provado por `ferramentas/navegador/verificar-responsividade.mjs` |
+| `CatracaResponsividadeTest` | 4 | O que a responsividade de 14/10/2026 conquistou voltar atrás em silêncio: folha de estilo, script, fonte ou `@import` vindo de fora (sem rede, o ícone virava o nome do glifo e empurrava a tela), `width: 100vw`, `auto-fill`, o balão antigo `[data-tooltip]::after` (invisível, ainda ocupava largura e o celular encolhia o zoom), a gaveta do menu andando por `transform` (a dica canônica abriria fora da tela), dica no HTML vazia ou acima de 160 caracteres, e o painel sem a dica canônica ligada. O comportamento no navegador — estouro de 320 a 1366 px, gaveta, alvos de toque, posição de cada dica, varredura das dicas e axe — é provado por `ferramentas/navegador/verificar-responsividade.mjs` |
 
 ### Catracas de lore (6 guardas, 19 testes)
 
@@ -352,13 +352,13 @@ o que não foi, e o que continua **não comprovado**.
 
 ---
 
-## O que veio do site do Christiano e o que ficou de fora
+## O que veio de outro projeto e o que ficou de fora
 
-Em 11/08/2026 a `REGRA-DESTE-DOCKER.md` daquele projeto foi varrida item a item. Entrou o que é
+Em 11/08/2026 as regras de operação de outro projeto foram varridas item a item. Entrou o que é
 **método**; ficou o que é **mecanismo de lá**. O registro existe para ninguém reabrir a
 discussão sem argumento novo:
 
-| Item da REGRA | Aqui |
+| Item de lá | Aqui |
 |---|---|
 | Portão de leitura com SHA-256 | ✅ `.claude/LEITURA-REGRA-ATUAL.md`, conferido pelo script |
 | Endereço único das guardas · três estados | ✅ `checar-portao.ps1` |

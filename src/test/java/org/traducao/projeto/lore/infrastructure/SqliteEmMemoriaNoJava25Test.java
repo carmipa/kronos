@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <h2>Invariantes do domínio</h2>
  * <ul>
- *   <li>Cada restrição é provada nos DOIS lados (A1): o defeito reprova e o vizinho legítimo, com o
+ *   <li>Cada restrição é provada nos DOIS lados: o defeito reprova e o vizinho legítimo, com o
  *       mesmo sinal superficial, passa. Restrição que só foi vista reprovando pode estar reprovando
  *       tudo.</li>
  *   <li>O banco nasce e morre com a conexão. Nada fica em disco além do nativo extraído pelo driver

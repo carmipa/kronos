@@ -386,7 +386,7 @@ class TraduzirKaraokeUseCaseTest {
             "nada gravado para o arquivo reprovado");
     }
 
-    /** CASO-CONTROLE (A1): a MESMA legenda com o diálogo em Arial é processada e gravada. */
+    /** CASO-CONTROLE: a MESMA legenda com o diálogo em Arial é processada e gravada. */
     @Test
     void mesmaLegendaComDialogoEmArialSegueNormal() throws IOException {
         Files.writeString(pastaEntrada.resolve(NOME_ARQUIVO), legendaComFonteDoDialogo("Arial"), StandardCharsets.UTF_8);
@@ -761,7 +761,7 @@ class TraduzirKaraokeUseCaseTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: A6 do segundo tiro sem marcador — a linha do OP_S2 do Guilty Crown que
+     * PROPÓSITO DE NEGÓCIO: o segundo tiro sem marcador, até o arquivo — a linha do OP_S2 do Guilty Crown que
      * a 4.1 de 09/10/2026 deixou em inglês (tag de cor no meio da frase, marcador perdido) tem de
      * chegar ao ARQUIVO GRAVADO traduzida e com a moldura do original, e ao CACHE do jeito que foi
      * para o arquivo. A prova unitária do tradutor não alcança a gravação; esta alcança.
@@ -818,7 +818,7 @@ class TraduzirKaraokeUseCaseTest {
         assertEquals(4, r.traduzidas(), () -> "as quatro linhas inglesas, a do meio inclusive. Avisos: " + r.avisos());
         assertEquals(0, r.mantidasSemTraducao(), () -> "Avisos: " + r.avisos());
         assertTrue(r.avisos().stream().anyMatch(a -> a.startsWith("Refeita sem marcador")),
-            () -> "A7: o manifesto tem de registrar o segundo tiro: " + r.avisos());
+            () -> "o manifesto tem de registrar o segundo tiro: " + r.avisos());
         String cache = Files.readString(tempDir.resolve("cache").resolve("karaoke")
             .resolve("Anime Teste - S01E01.cache.json"), StandardCharsets.UTF_8);
         assertTrue(cache.contains("reconhecer os outros"), () -> "o cache tem de guardar o que foi para o arquivo: " + cache);

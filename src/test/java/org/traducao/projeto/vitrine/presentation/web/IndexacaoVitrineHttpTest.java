@@ -108,7 +108,7 @@ class IndexacaoVitrineHttpTest {
     }
 
     @Test
-    @DisplayName("A1: só /robots.txt exato é o robots; o mesmo nome em outro lugar é endereço inexistente")
+    @DisplayName("só /robots.txt exato é o robots; o mesmo nome em outro lugar é endereço inexistente")
     void robotsSoNoEnderecoExato() {
         given().header("Accept", NAVEGADOR).get("/sobre/robots.txt").then().statusCode(404);
         given().header("Accept", NAVEGADOR).get("/robots.txt.bak").then().statusCode(404);

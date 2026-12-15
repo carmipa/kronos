@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * desenho — nelas simular e aplicar são BOTÕES distintos, e a ação destrutiva exige escolher.
  * A 3.3 era a exceção, e a exceção era a insegura.
  *
- * <p>É a regra de falha fechada aplicada à interface, e a lente de boa-fé em uma linha: <i>como
+ * <p>É falha fechada aplicada à interface, e o engano de boa-fé em uma pergunta: <i>como
  * uma pessoa honesta, seguindo uma interpretação razoável da tela, causaria dano sem perceber?</i>
  * Apertando o único botão da tela, que é o que qualquer um faz.
  *

@@ -167,7 +167,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 /**
- * PROPÓSITO DE NEGÓCIO: dá dica (regra 6-A) aos controles que se repetem em várias telas ou que o
+ * PROPÓSITO DE NEGÓCIO: dá dica aos controles que se repetem em várias telas ou que o
  * JS cria em lote, com um texto só para cada tipo — o "Procurar..." de cada formulário, o "Limpar"
  * de cada console, as bandeiras, os grupos do menu e as páginas da Documentação.
  *
@@ -1589,7 +1589,7 @@ async function temDialogoNativo() {
         // aba passava a abrir o modal, mesmo com o servidor respondendo {"nativo":true}
         // — so um F5 desfazia. Em quarkusDev isso acontece o tempo todo, porque cada
         // recompilacao derruba o endpoint por instantes. Memorizar indisponibilidade
-        // transitoria como permanente e o mesmo defeito da regra 13: estado anotado na
+        // transitoria como permanente e defeito: estado anotado na
         // execucao em vez de perguntado quando importa.
         return false;
     }

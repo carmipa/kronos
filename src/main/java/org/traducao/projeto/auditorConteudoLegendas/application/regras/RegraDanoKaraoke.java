@@ -59,7 +59,7 @@ public class RegraDanoKaraoke implements RegraAuditoriaConteudo {
             }
 
             String textoOrig = eventoOrig.texto();
-            // Controle compensatório (auditoria de 08/10, A8): a regra de arquivo único deixou de
+            // Controle compensatório (auditoria de 08/10): a regra de arquivo único deixou de
             // acusar a linha só de tags em estilo de música e a nota só de comentário, porque no
             // ORIGINAL elas são o portador de efeito e a nota do fansub. Com o par na mão dá para
             // separar: se o original tinha texto, a tradução apagou o verso/a fala.

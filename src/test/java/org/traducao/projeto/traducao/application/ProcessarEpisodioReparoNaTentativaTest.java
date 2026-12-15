@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *   <li>O LLM falso responde SEMPRE o mesmo candidato, como o aya fez: se o reparo não existir na
  *       tentativa, o desfecho é o original em inglês e o teste reprova pela causa.</li>
  *   <li>Reparo bem-sucedido custa UMA chamada ao modelo e conta uma rejeição e uma recuperação.</li>
- *   <li>A1: defeito sem conserto seguro (pergunta perdida) e reparo que não passa na revalidação
+ *   <li>Contra-caso: defeito sem conserto seguro (pergunta perdida) e reparo que não passa na revalidação
  *       seguem o caminho antigo — três tentativas e o original; o reparo não é porta dos fundos.</li>
  * </ul>
  *
@@ -103,7 +103,7 @@ class ProcessarEpisodioReparoNaTentativaTest {
     }
 
     @ParameterizedTest(name = "[{index}] sem reparo: {0} | modelo: {1}")
-    @DisplayName("A1: sem conserto seguro, ou reparo que reprova de novo — três tentativas e o original")
+    @DisplayName("contra-caso: sem conserto seguro, ou reparo que reprova de novo — três tentativas e o original")
     @CsvSource(delimiter = '|', value = {
         "A rat?!|Que porco colorido!",
         "No... it's too late.|Claro... é tarde demais.",
@@ -209,7 +209,7 @@ class ProcessarEpisodioReparoNaTentativaTest {
     }
 
     @ParameterizedTest(name = "[{index}] legítima: {0} -> {1}")
-    @DisplayName("A1: tradução certa com o mesmo sinal passa intacta, sem reparo nem rejeição")
+    @DisplayName("contra-caso: tradução certa com o mesmo sinal passa intacta, sem reparo nem rejeição")
     @CsvSource(delimiter = '|', value = {
         "Uraki! Above you!|Uraki! Acima de você!",
         "No way!|Claro que não!",

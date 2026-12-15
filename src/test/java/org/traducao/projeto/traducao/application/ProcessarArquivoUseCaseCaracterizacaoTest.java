@@ -231,7 +231,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
          * PROPÓSITO DE NEGÓCIO: dublê que devolve uma resposta EXATA medida no modelo real, para
          * separar a pergunta da geração ("o modelo acerta?") da pergunta da publicação ("a
          * resposta certa chega ao arquivo, ou o portão a devolve ao inglês?"). A segunda é a
-         * fronteira que a A6 cobra, e ela não depende da variância do modelo.
+         * fronteira que importa aqui, e ela não depende da variância do modelo.
          *
          * <p>INVARIANTES DO DOMÍNIO: a fala cujo original contém {@code gatilho} recebe
          * {@code resposta}; qualquer outra segue o comportamento normal do dublê. Casar por
@@ -438,7 +438,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
 
     /**
-     * A6 DO ADITIVO: a conferencia depois da ULTIMA transformacao. Aprovacao intermediaria nao se
+     * A conferencia depois da ULTIMA transformacao. Aprovacao intermediaria nao se
      * transfere para um resultado modificado depois dela, e a auditoria de 09/09/2026 nomeou
      * exatamente este buraco: os ensaios "nao comprovaram o fluxo completo ate a gravacao do .ass".
      *
@@ -446,8 +446,8 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * de texto veria: as duas frases sao portugues impecavel. So reler o disco ve.
      */
     @Test
-    @DisplayName("A6: divergencia entre o disco e o que foi validado e ACUSADA")
-    void a6AcusaDivergenciaEntreDiscoEValidado() throws Exception {
+    @DisplayName("conferencia do arquivo gravado: divergencia entre o disco e o que foi validado e ACUSADA")
+    void conferenciaAcusaDivergenciaEntreDiscoEValidado() throws Exception {
         LoggerCapturador logger = new LoggerCapturador();
         ProcessarArquivoUseCase uc = montar(new FakeLlmPort(), logger);
 
@@ -462,18 +462,18 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
         uc.conferirArquivoGravado(gravado, false, validado);
 
-        assertTrue(logger.mensagens.stream().anyMatch(l -> l.contains("[ A6 ]") && l.contains("ATENCAO")),
-            "a A6 tinha de ACUSAR a divergencia entre disco e validado; console: " + logger.mensagens);
+        assertTrue(logger.mensagens.stream().anyMatch(l -> l.contains("[ CONFERENCIA ]") && l.contains("ATENCAO")),
+            "a conferencia tinha de ACUSAR a divergencia entre disco e validado; console: " + logger.mensagens);
     }
 
     /**
-     * CASO-CONTROLE da anterior, e da forma que a A1 exige: MESMO sinal superficial (a A6 rodando
+     * CASO-CONTROLE da anterior: MESMO sinal superficial (a conferencia rodando
      * sobre um arquivo relido), desfecho oposto. Sem ele, a conferencia poderia acusar tudo e o
      * teste acima passaria do mesmo jeito.
      */
     @Test
-    @DisplayName("A6 CASO-CONTROLE: disco igual ao validado passa em silencio")
-    void a6PassaQuandoDiscoBateComValidado() throws Exception {
+    @DisplayName("conferencia do arquivo gravado, CASO-CONTROLE: disco igual ao validado passa em silencio")
+    void conferenciaPassaQuandoDiscoBateComValidado() throws Exception {
         LoggerCapturador logger = new LoggerCapturador();
         ProcessarArquivoUseCase uc = montar(new FakeLlmPort(), logger);
 
@@ -487,19 +487,19 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
         uc.conferirArquivoGravado(gravado, false, validado);
 
-        assertTrue(logger.mensagens.stream().anyMatch(l -> l.contains("[ A6 ]") && l.contains("nenhuma divergencia")),
+        assertTrue(logger.mensagens.stream().anyMatch(l -> l.contains("[ CONFERENCIA ]") && l.contains("nenhuma divergencia")),
             "arquivo igual ao validado nao pode virar alarme; console: " + logger.mensagens);
         assertTrue(logger.mensagens.stream().noneMatch(l -> l.contains("ATENCAO")),
             "nao pode haver ATENCAO no caso sao; console: " + logger.mensagens);
     }
 
     /**
-     * REGRA 12 dentro da A6: "nao consegui conferir" e "conferi e esta limpo" nao podem produzir a
+     * Dentro da conferencia, "nao consegui conferir" e "conferi e esta limpo" nao podem produzir a
      * mesma saida. Arquivo ausente tem de sair como NAO VERIFICADO, nunca em silencio.
      */
     @Test
-    @DisplayName("A6: arquivo que nao da para reler sai como NAO VERIFICADO")
-    void a6ArquivoIlegivelSaiComoNaoVerificado() {
+    @DisplayName("conferencia do arquivo gravado: arquivo que nao da para reler sai como NAO VERIFICADO")
+    void conferenciaArquivoIlegivelSaiComoNaoVerificado() {
         LoggerCapturador logger = new LoggerCapturador();
         ProcessarArquivoUseCase uc = montar(new FakeLlmPort(), logger);
 
@@ -518,11 +518,11 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * "divergencias" que ela acusou eram as 14 PENDENCIAS do episodio. Para fala pendente o cache
      * grava traduzido VAZIO e o arquivo preserva o ORIGINAL -- dois estados legitimos que nao
      * batem entre si por desenho. Confundi-los faz a guarda gritar em TODO arquivo parcial, que e
-     * o alarme falso que a regra 23 chama de pior que guarda nenhuma.
+     * alarme falso, e isso e pior que guarda nenhuma.
      */
     @Test
-    @DisplayName("A6: pendencia com o original preservado NAO e divergencia")
-    void a6PendenciaNaoEhDivergencia() throws Exception {
+    @DisplayName("conferencia do arquivo gravado: pendencia com o original preservado NAO e divergencia")
+    void conferenciaPendenciaNaoEhDivergencia() throws Exception {
         LoggerCapturador logger = new LoggerCapturador();
         ProcessarArquivoUseCase uc = montar(new FakeLlmPort(), logger);
 
@@ -537,7 +537,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
         uc.conferirArquivoGravado(gravado, false, validado);
 
-        assertTrue(logger.mensagens.stream().anyMatch(l -> l.contains("[ A6 ]") && l.contains("nenhuma divergencia")),
+        assertTrue(logger.mensagens.stream().anyMatch(l -> l.contains("[ CONFERENCIA ]") && l.contains("nenhuma divergencia")),
             "pendencia com original preservado nao pode virar ATENCAO; console: " + logger.mensagens);
         assertTrue(logger.mensagens.stream().anyMatch(l -> l.contains("pendente(s) com o original preservado")),
             "o placar tem de DECLARAR a pendencia, nao apenas calar sobre ela; console: " + logger.mensagens);
@@ -548,8 +548,8 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * alguma etapa gravou outra coisa.
      */
     @Test
-    @DisplayName("A6 CASO-CONTROLE: cache vazio com disco DIFERENTE do original ainda acusa")
-    void a6CacheVazioComDiscoDiferenteAindaAcusa() throws Exception {
+    @DisplayName("conferencia do arquivo gravado, CASO-CONTROLE: cache vazio com disco DIFERENTE do original ainda acusa")
+    void conferenciaCacheVazioComDiscoDiferenteAindaAcusa() throws Exception {
         LoggerCapturador logger = new LoggerCapturador();
         ProcessarArquivoUseCase uc = montar(new FakeLlmPort(), logger);
 
@@ -563,20 +563,20 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
         uc.conferirArquivoGravado(gravado, false, validado);
 
-        assertTrue(logger.mensagens.stream().anyMatch(l -> l.contains("[ A6 ]") && l.contains("ATENCAO")),
+        assertTrue(logger.mensagens.stream().anyMatch(l -> l.contains("[ CONFERENCIA ]") && l.contains("ATENCAO")),
             "cache vazio com disco diferente do original E divergencia; console: " + logger.mensagens);
     }
 
     /**
      * MEDIDO EM 25/09/2026, na primeira execucao da auditoria da 2.1 (0080 E01+E02, aya): as 4
-     * "divergencias" que a A6 acusou eram TODAS fabricadas pelo proprio pipeline. O cache guarda a
+     * "divergencias" que a conferencia acusou eram TODAS fabricadas pelo proprio pipeline. O cache guarda a
      * traducao validada com o italico ("{\i1}Entendido.") e o arquivo recebe a mesma fala depois do
-     * RemovedorItalico ("Entendido."), que e a regra de 22/08. A A6 comparava os dois como se
+     * RemovedorItalico ("Entendido."), que e a regra de 22/08. Ela comparava os dois como se
      * fossem a mesma coisa e acendia ATENCAO em toda execucao com italico.
      */
     @Test
-    @DisplayName("A6: italico removido na gravacao NAO e divergencia")
-    void a6ItalicoRemovidoNaGravacaoNaoEhDivergencia() throws Exception {
+    @DisplayName("conferencia do arquivo gravado: italico removido na gravacao NAO e divergencia")
+    void conferenciaItalicoRemovidoNaGravacaoNaoEhDivergencia() throws Exception {
         LoggerCapturador logger = new LoggerCapturador();
         ProcessarArquivoUseCase uc = montar(new FakeLlmPort(), logger);
 
@@ -596,13 +596,13 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
-     * CASO-CONTROLE DE FRONTEIRA (A1) da anterior: MESMO sinal superficial -- validado com italico e
+     * CASO-CONTROLE DE FRONTEIRA da anterior: MESMO sinal superficial -- validado com italico e
      * disco sem italico --, mas o texto visivel mudou. Tem de continuar acusando, senao o conserto
      * teria cegado a guarda para tudo que passa por uma fala italica.
      */
     @Test
-    @DisplayName("A6 CASO-CONTROLE: italico removido E texto trocado continua acusado")
-    void a6ItalicoRemovidoComTextoTrocadoContinuaAcusado() throws Exception {
+    @DisplayName("conferencia do arquivo gravado, CASO-CONTROLE: italico removido E texto trocado continua acusado")
+    void conferenciaItalicoRemovidoComTextoTrocadoContinuaAcusado() throws Exception {
         LoggerCapturador logger = new LoggerCapturador();
         ProcessarArquivoUseCase uc = montar(new FakeLlmPort(), logger);
 
@@ -615,7 +615,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
         uc.conferirArquivoGravado(gravado, false, validado);
 
-        assertTrue(logger.mensagens.stream().anyMatch(l -> l.contains("[ A6 ]") && l.contains("ATENCAO")),
+        assertTrue(logger.mensagens.stream().anyMatch(l -> l.contains("[ CONFERENCIA ]") && l.contains("ATENCAO")),
             "texto visivel diferente do validado e divergencia real; console: " + logger.mensagens);
     }
 
@@ -625,8 +625,8 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * quarta "divergencia" falsa.
      */
     @Test
-    @DisplayName("A6: pendencia de original italico publicada sem italico NAO e divergencia")
-    void a6PendenciaDeOriginalItalicoNaoEhDivergencia() throws Exception {
+    @DisplayName("conferencia do arquivo gravado: pendencia de original italico publicada sem italico NAO e divergencia")
+    void conferenciaPendenciaDeOriginalItalicoNaoEhDivergencia() throws Exception {
         LoggerCapturador logger = new LoggerCapturador();
         ProcessarArquivoUseCase uc = montar(new FakeLlmPort(), logger);
 
@@ -647,13 +647,13 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
     /**
      * Fala mantida porque a FONTE ja estava em portugues nunca foi ao LLM nem passou pela validacao
-     * -- entra no arquivo como veio. A A6 a reprovava como "modelo devolveu o texto original", uma
+     * -- entra no arquivo como veio. A conferencia a reprovava como "modelo devolveu o texto original", uma
      * frase falsa duas vezes: nao houve modelo e nao houve devolucao. Medido no controle da
      * auditoria de 25/09/2026.
      */
     @Test
-    @DisplayName("A6: fala mantida por fonte ja em portugues NAO reprova como eco do modelo")
-    void a6FonteJaEmPortuguesNaoReprovaComoEco() throws Exception {
+    @DisplayName("conferencia do arquivo gravado: fala mantida por fonte ja em portugues NAO reprova como eco do modelo")
+    void conferenciaFonteJaEmPortuguesNaoReprovaComoEco() throws Exception {
         LoggerCapturador logger = new LoggerCapturador();
         ProcessarArquivoUseCase uc = montar(new FakeLlmPort(), logger);
 
@@ -676,13 +676,13 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
-     * CASO-CONTROLE (A1) da anterior: a MESMA fala identica ao original, sem ter sido mantida por
+     * CASO-CONTROLE da anterior: a MESMA fala identica ao original, sem ter sido mantida por
      * fonte ja em portugues, continua reprovando -- e a traducao que voltou igual, que o portao
      * canonico existe para pegar.
      */
     @Test
-    @DisplayName("A6 CASO-CONTROLE: fala identica ao original que NAO veio da fonte-PT continua reprovada")
-    void a6FalaIdenticaForaDaFontePtContinuaReprovada() throws Exception {
+    @DisplayName("conferencia do arquivo gravado, CASO-CONTROLE: fala identica ao original que NAO veio da fonte-PT continua reprovada")
+    void conferenciaFalaIdenticaForaDaFontePtContinuaReprovada() throws Exception {
         LoggerCapturador logger = new LoggerCapturador();
         ProcessarArquivoUseCase uc = montar(new FakeLlmPort(), logger);
 
@@ -696,7 +696,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
         uc.conferirArquivoGravado(gravado, false, validado, Set.of());
 
-        assertTrue(logger.mensagens.stream().anyMatch(l -> l.contains("[ A6 ]") && l.contains("ATENCAO")),
+        assertTrue(logger.mensagens.stream().anyMatch(l -> l.contains("[ CONFERENCIA ]") && l.contains("ATENCAO")),
             "eco do ingles gravado como traducao tem de reprovar; console: " + logger.mensagens);
     }
 
@@ -744,13 +744,13 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
-     * A7 — CAUSA E AUTORIA PRESERVADAS. Medido na auditoria de 25/09/2026: o aya devolveu quatro
+     * CAUSA E AUTORIA PRESERVADAS. Medido na auditoria de 25/09/2026: o aya devolveu quatro
      * linhas para "3, 2, 1, go!", o pipeline descartou a resposta e manteve o original, e o relatório
      * dizia "modelo devolveu o texto original sem tradução", com a pendência no balde ECO. O sistema
      * atribuía ao modelo uma decisão que foi dele mesmo.
      */
     @Test
-    @DisplayName("A7: fala mantida por contagem de linhas divergente NAO e relatada como eco do modelo")
+    @DisplayName("fala mantida por contagem de linhas divergente NAO e relatada como eco do modelo")
     void falaMantidaPorContagemDivergenteNaoEhRelatadaComoEco() throws Exception {
         Path entrada = escreverAss("ep.ass", "Hello there", "3, 2, 1, go!");
 
@@ -792,7 +792,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
             "a quebra fica onde o modelo separou, uma so: " + conteudo);
     }
 
-    /** A1: o MESMO sinal (duas linhas onde se esperava uma), mas uma das partes é inglês. */
+    /** Contra-caso: o MESMO sinal (duas linhas onde se esperava uma), mas uma das partes é inglês. */
     @Test
     @DisplayName("CONTROLE: parte em ingles cancela a juncao e a fala continua pendente")
     void parteEmInglesCancelaAJuncao() throws Exception {
@@ -824,7 +824,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
             "KPI: " + tel.pendenciasPorCausa());
     }
 
-    /** CASO-CONTROLE (A1) do anterior: o Comment em estilo de letreiro não empresta a categoria. */
+    /** CASO-CONTROLE do anterior: o Comment em estilo de letreiro não empresta a categoria. */
     @Test
     @DisplayName("D8 CASO-CONTROLE: Comment em estilo Sign nao faz o dialogo virar letreiro")
     void commentEmEstiloDeLetreiroNaoMudaODialogo() throws Exception {
@@ -841,12 +841,12 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
-     * CASO-CONTROLE DE FRONTEIRA (A1) da anterior: MESMO desfecho visível (a fala fica em inglês e
+     * CASO-CONTROLE DE FRONTEIRA da anterior: MESMO desfecho visível (a fala fica em inglês e
      * pendente), mas aqui o modelo REALMENTE devolveu o original. Tem de continuar sendo eco —
      * senão o conserto teria apenas trocado um rótulo errado por outro.
      */
     @Test
-    @DisplayName("A7 CASO-CONTROLE: eco de verdade do modelo continua relatado como eco")
+    @DisplayName("CASO-CONTROLE: eco de verdade do modelo continua relatado como eco")
     void ecoDeVerdadeContinuaRelatadoComoEco() throws Exception {
         Path entrada = escreverAss("ep.ass", "Hello there", "KEEPME stays");
 
@@ -1165,7 +1165,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         assertTrue(ditas.stream().noneMatch(l -> l.contains("CONFLITO")),
             "edicao so no arquivo NAO e conflito; console:\n" + String.join("\n", ditas));
         assertTrue(ditas.stream().noneMatch(l -> l.contains("ATENCAO")),
-            "a fala preservada nao e divergencia para a A6; console:\n" + String.join("\n", ditas));
+            "a fala preservada nao e divergencia para a conferencia; console:\n" + String.join("\n", ditas));
     }
 
     /**
@@ -1236,7 +1236,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
-     * CASO-CONTROLE DE FRONTEIRA (A1) da anterior: MESMO sinal — o _PT-BR final já existe e a 2.1
+     * CASO-CONTROLE DE FRONTEIRA da anterior: MESMO sinal — o _PT-BR final já existe e a 2.1
      * roda de novo —, mas nada foi mexido. Não pode gerar backup nem aviso: backup a cada
      * reexecução enterraria o que importa, e aviso sem causa ensina a ignorar o aviso.
      */
@@ -1317,7 +1317,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
             "nenhum lote pode juntar falas que nao sao vizinhas no documento: " + llm.tamanhosDeLote);
     }
 
-    /** CASO-CONTROLE (A1): as mesmas metades, agora vizinhas de verdade, formam a corrente. */
+    /** CASO-CONTROLE: as mesmas metades, agora vizinhas de verdade, formam a corrente. */
     @Test
     @DisplayName("corrente: metades vizinhas de verdade continuam formando corrente")
     void metadesVizinhasFormamCorrente() throws Exception {
@@ -2069,7 +2069,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
         // O CARIMBO DESCREVE O ARQUIVO EM QUE ELE ESTA. Aqui o arquivo E parcial, e a frase
         // pode dizer isso. O par de fronteira esta no teste seguinte: MESMA pendencia, arquivo
-        // FINAL. Sem os dois lados, a guarda prova que enxerga e nao que discrimina (A1).
+        // FINAL. Sem os dois lados, a guarda prova que enxerga e nao que discrimina.
         assertTrue(conteudo.contains("arquivo publicado como parcial"),
             "carimbo do .parcial deve dizer que e parcial, e disse: " + primeiraLinhaDePendencia(conteudo));
     }
@@ -2088,10 +2088,10 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * ; KRONOS pendentes: 14 fala(s) mantida(s) no original — arquivo publicado como parcial
      * </pre>
      * A régua de auditoria do projeto diz que <b>{@code .parcial} não é entrega</b>. Um operador
-     * que aplique essa régua ao carimbo <b>descarta uma entrega válida</b> — é a lente de boa-fé:
+     * que aplique essa régua ao carimbo <b>descarta uma entrega válida</b> — é engano de boa-fé:
      * ninguém precisa errar para o dano acontecer, basta acreditar no que o arquivo diz de si.
      *
-     * <h2>Caso-controle de fronteira (A1)</h2>
+     * <h2>Caso-controle de fronteira</h2>
      * O sinal superficial é o mesmo nos dois testes — {@code falhasDistintas} não vazio. O que
      * muda é só o destino escolhido pelo resolvedor. Uma guarda que olhasse apenas a pendência
      * daria a mesma frase nos dois, que é exatamente o defeito corrigido.
@@ -2126,7 +2126,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: fecha a fronteira A6 da correção de rumo de relógio. A medição no
+     * PROPÓSITO DE NEGÓCIO: fecha a fronteira do arquivo gravado na correção de rumo de relógio. A medição no
      * modelo real respondeu "o modelo acerta com a instrução nova"; ela <b>não</b> respondeu se a
      * resposta certa chega ao arquivo. Guarda que reprova a tradução devolve a fala ao INGLÊS na
      * legenda, e nesse caso a correção pioraria a entrega em vez de melhorá-la.
@@ -2176,7 +2176,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     /** {@code \N} do ASS montado sem literal de escape, para o teste não depender de transporte. */
 
     /**
-     * PROPÓSITO DE NEGÓCIO: fecha a fronteira A6 da instrução de proa. A resposta que o modelo dá
+     * PROPÓSITO DE NEGÓCIO: fecha a fronteira do arquivo gravado na instrução de proa. A resposta que o modelo dá
      * com a instrução nova carrega duas formas que costumam derrubar guarda numérica ao mesmo
      * tempo: o rumo escrito com hífens ({@code 2-8-0}) e a distância com separador de milhar
      * ({@code 5.000} para {@code 5,000}). Se qualquer camada reprovasse, a fala publicada voltaria
@@ -2218,7 +2218,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: fecha a fronteira A6 da correção de acento do futuro. O
+     * PROPÓSITO DE NEGÓCIO: fecha a fronteira do arquivo gravado na correção de acento do futuro. O
      * {@code CorretorHomografoComOriginal} repõe o acento usando o original inglês como prova, mas
      * "a função devolve certo" não é "o arquivo saiu certo": entre a correção e a gravação ainda
      * correm terminologia, normalização de aspas, carimbo de cabeçalho e serialização.
@@ -2884,7 +2884,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
-     * CASO-CONTROLE DE FRONTEIRA (A1) da anterior: o MESMO texto e as mesmas tags, mas começando em
+     * CASO-CONTROLE DE FRONTEIRA da anterior: o MESMO texto e as mesmas tags, mas começando em
      * 6 instantes distintos — animação quadro a quadro. Continua preservado.
      */
     @Test
@@ -2956,7 +2956,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * defeito (consertado na tentativa) e o RESTO piorado ("Core Fighter" virou "Lutador Central").
      *
      * <p>INVARIANTES DO DOMÍNIO: zero chamadas ao modelo; o arquivo gravado traz a fala consertada
-     * e o cache regravado também — a próxima execução reaproveita sem consertar de novo (A6: a
+     * e o cache regravado também — a próxima execução reaproveita sem consertar de novo (a
      * prova lê os dois arquivos do disco).
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem o conserto, o modelo é chamado (1 chamada) e a saída
@@ -2989,7 +2989,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * PROPÓSITO DE NEGÓCIO: a entrada de cache da fala de dois locutores que perdeu a separação
      * ("Por que você\Ndesviou? - Sim.", Reconguista I, 09/10/2026) volta ao modelo POR LOCUTOR e o
      * arquivo sai com um travessão e uma linha por locutor.
-     * <p>INVARIANTES DO DOMÍNIO: a prova lê o arquivo gravado (A6); a antiga torta não chega a ele.
+     * <p>INVARIANTES DO DOMÍNIO: a prova lê o arquivo gravado; a antiga torta não chega a ele.
      * <p>COMPORTAMENTO EM CASO DE FALHA: reaproveitar a torta reprova.
      */
     @Test
@@ -3903,7 +3903,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * L3 da auditoria de 08/10/2026 (reproduzido em execução): com a lore de OUTRA obra e a caixa
      * "ignorar lore existente", o portão era dispensado, a obra era traduzida com a terminologia
      * errada e a saída definitiva regravada. A dispensa só vale para a tradução sem lore. O
-     * CONTROLE (A1) é o mesmo arquivo com o contexto {@code sem_lore} e a caixa: esse passa.
+     * CONTROLE é o mesmo arquivo com o contexto {@code sem_lore} e a caixa: esse passa.
      */
     @Test
     void dispensaDoPortaoSoValeParaTraducaoSemLore() throws Exception {

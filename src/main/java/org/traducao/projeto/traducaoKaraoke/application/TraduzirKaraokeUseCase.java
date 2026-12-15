@@ -480,7 +480,7 @@ public class TraduzirKaraokeUseCase {
         int acentosRepostos = 0;
         List<String> avisos = new ArrayList<>();
         // Original -> traducao QUE VAI PARA O ARQUIVO (depois do acento), do LLM ou do cache. E
-        // sobre ela que a palavra inventada e procurada, depois da ultima transformacao (A6).
+        // sobre ela que a palavra inventada e procurada, depois da ultima transformacao.
         Map<String, String> traduzidasNoArquivo = new java.util.LinkedHashMap<>();
 
         // Traduções desta execução, deduplicadas por texto original (refrão
@@ -866,7 +866,7 @@ public class TraduzirKaraokeUseCase {
      * PROPÓSITO DE NEGÓCIO: acha o vídeo de onde a legenda saiu e lê as fontes dele, para a linha
      * portuguesa da música não sair com caractere de reserva.
      *
-     * <p>INVARIANTES DO DOMÍNIO: só lê; o motivo de não ter lido sobe para o resumo (A7).
+     * <p>INVARIANTES DO DOMÍNIO: só lê; o motivo de não ter lido sobe para o resumo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: vídeo não achado ou leitor ausente devolvem
      * {@link org.traducao.projeto.traducaoKaraoke.domain.FontesDoVideo#naoVerificadas} — nenhuma

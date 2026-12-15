@@ -60,7 +60,7 @@ class MedicaoOriginalRepetidoIT {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) do que esta medição chama de "mesmo
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE do que esta medição chama de "mesmo
      * original": o texto VISÍVEL, sem tags e sem a quebra do ASS.
      *
      * <p>Sem isto, um zero significaria "não há original repetido" e também "meu comparador

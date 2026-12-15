@@ -123,11 +123,11 @@ class AvaliadorReparoRevalidaTest {
     }
 
     /**
-     * A1: o mesmo sinal (entrada recusada pelo reaproveitamento) sem conserto seguro, ou com OUTRO
+     * Contra-caso: o mesmo sinal (entrada recusada pelo reaproveitamento) sem conserto seguro, ou com OUTRO
      * defeito além do consertado — vai ao modelo como antes. E entrada sã não é "consertada".
      */
     @Test
-    @DisplayName("A1: sem conserto, conserto que ainda reprova, ou entrada sã — nada é consertado")
+    @DisplayName("contra-caso: sem conserto, conserto que ainda reprova, ou entrada sã — nada é consertado")
     void entradaSemConsertoSeguroNaoEhConsertada() {
         var av = avaliador0083();
         assertNull(av.repararCacheSePossivel("I'm relieved.", "Estou aliviado(a)."), "alternativa vai ao modelo");

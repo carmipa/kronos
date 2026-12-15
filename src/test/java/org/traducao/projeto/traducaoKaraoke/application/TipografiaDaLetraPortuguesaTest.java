@@ -30,10 +30,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <h2>Invariantes do domínio congelados aqui</h2>
  * <ul>
  *   <li>Troca quando falta glifo na fonte da música e o diálogo desenha o texto.</li>
- *   <li><b>Fronteira (A1):</b> fonte da música DIFERENTE da do diálogo mas completa — o mesmo sinal
+ *   <li><b>Fronteira:</b> fonte da música DIFERENTE da do diálogo mas completa — o mesmo sinal
  *       que leva à pergunta — continua com a fonte estilizada.</li>
  *   <li>Fonte que não viaja no vídeo, leitura que falha, ou fonte do diálogo também sem o glifo:
- *       nada muda, e o estado diz por quê (A8).</li>
+ *       nada muda, e o estado diz por quê.</li>
  *   <li>O vídeo só é lido quando alguma linha precisa perguntar.</li>
  * </ul>
  *
@@ -119,7 +119,7 @@ class TipografiaDaLetraPortuguesaTest {
         assertEquals(1, leituras.get());
     }
 
-    /** Fronteira A1: fonte diferente da do diálogo, mas completa — continua estilizada. */
+    /** Fronteira: fonte diferente da do diálogo, mas completa — continua estilizada. */
     @Test
     @DisplayName("fronteira: fonte da música diferente mas completa não é trocada")
     void fonteCompletaContinua() {

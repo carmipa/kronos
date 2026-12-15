@@ -239,7 +239,7 @@ class AuditorConteudoIntegridadeTest {
             .findFirst().orElseThrow(() -> new AssertionError("sem a anomalia de contagem: " + r.getAnomalias()));
     }
 
-    // 15 — auditoria de 08/10/2026, A2/A3: a fala apagada no MEIO é a apontada (com os dois
+    // 15 — auditoria de 08/10/2026: a fala apagada no MEIO é a apontada (com os dois
     // lados), e as regras fala a fala não acusam o deslocamento como falas trocadas.
     @Test
     void falaApagadaNoMeioEApontadaEPareamentoDeslocadoNaoViraRuido(@TempDir Path dir) throws IOException {
@@ -266,7 +266,7 @@ class AuditorConteudoIntegridadeTest {
             && a.descricao().contains("Efeito Visual Vazado")), "a omissão tem de ser declarada");
     }
 
-    // 16 — fronteira (A1): o MESMO sinal (contagem de falas difere), mas com a estrutura
+    // 16 — fronteira: o MESMO sinal (contagem de falas difere), mas com a estrutura
     // intacta — o tradutor comentou a fala. A posição continua comparável: as regras fala a
     // fala rodam, nada é declarado pulado, e cada anomalia leva os dois eventos.
     @Test
@@ -293,7 +293,7 @@ class AuditorConteudoIntegridadeTest {
         assertEquals("Comment", ausente.eventoTraduzido().tipoLinha());
     }
 
-    // 17 — controle (A1): par legítimo, estrutura igual, efeitos preservados — limpo e com
+    // 17 — controle: par legítimo, estrutura igual, efeitos preservados — limpo e com
     // todas as regras comparativas executadas.
     @Test
     void parLegitimoRodaTodasAsRegrasESaiLimpo(@TempDir Path dir) throws IOException {
@@ -314,7 +314,7 @@ class AuditorConteudoIntegridadeTest {
             "par íntegro executa mais regras que o par deslocado");
     }
 
-    // 18 — auditoria de 08/10/2026, A4: arquivo sem fala nenhuma não é "limpo" — nada foi
+    // 18 — auditoria de 08/10/2026: arquivo sem fala nenhuma não é "limpo" — nada foi
     // auditado. Nos dois modos e nos dois lados.
     @Test
     void arquivoSemFalaNaoSaiLimpo(@TempDir Path dir) throws IOException {
@@ -333,7 +333,7 @@ class AuditorConteudoIntegridadeTest {
             && a.descricao().contains("traduzido")), ambas.getAnomalias().toString());
     }
 
-    // 19 — controle (A1), a fronteira do mesmo sinal: UMA fala basta para auditar de verdade.
+    // 19 — controle, a fronteira do mesmo sinal: UMA fala basta para auditar de verdade.
     @Test
     void arquivoComUmaFalaEAuditadoNormalmente(@TempDir Path dir) throws IOException {
         Path umaFala = srt(dir, "uma.srt", "1\n00:00:01,000 --> 00:00:03,000\nOlá\n");
@@ -349,7 +349,7 @@ class AuditorConteudoIntegridadeTest {
         return p;
     }
 
-    // 20 — auditoria de 08/10/2026, A5: .ass em UTF-16 (comum em BD antigo) que a produção lê
+    // 20 — auditoria de 08/10/2026: .ass em UTF-16 (comum em BD antigo) que a produção lê
     // sem erro não pode ser acusado de "sem [Events]" pela validação de parsing.
     @Test
     void assUtf16LegivelNaoEAcusadoDeSemEvents(@TempDir Path dir) throws IOException {
@@ -361,7 +361,7 @@ class AuditorConteudoIntegridadeTest {
         assertTrue(r.isLimpo(), r.getAnomalias().toString());
     }
 
-    // 21 — fronteira (A1): o defeito real continua recusado, no MESMO encoding e em UTF-8. Quem
+    // 21 — fronteira: o defeito real continua recusado, no MESMO encoding e em UTF-8. Quem
     // recusa um .ass sem [Events] é o leitor de produção, antes do validador: a auditoria falha
     // alto em vez de devolver relatório.
     @Test
@@ -378,7 +378,7 @@ class AuditorConteudoIntegridadeTest {
         }
     }
 
-    // 22 — auditoria de 08/10/2026, A8: marcador de capítulo do fansub (linhas reais do 0080 E02,
+    // 22 — auditoria de 08/10/2026: marcador de capítulo do fansub (linhas reais do 0080 E02,
     // com e sem Name chptr) não é fala — nem timestamp inválido, nem diálogo vazio.
     @Test
     void marcadorDeCapituloNaoEDefeito(@TempDir Path dir) throws IOException {
@@ -392,7 +392,7 @@ class AuditorConteudoIntegridadeTest {
         assertTrue(r.isLimpo(), r.getAnomalias().toString());
     }
 
-    // 22b — A8, medido no acervo: o quadro de KFX que o template grava com duração zero (sílaba
+    // 22b — medido no acervo: o quadro de KFX que o template grava com duração zero (sílaba
     // do encerramento do 86, estilo de música) é invisível de propósito, não timestamp inválido.
     // A fronteira — a mesma duração zero com fala em estilo de diálogo — é o teste 23.
     @Test
@@ -406,7 +406,7 @@ class AuditorConteudoIntegridadeTest {
         assertFalse(temRegra(r, "Timestamp"), r.getAnomalias().toString());
     }
 
-    // 22c — A8, medido no acervo: portador de efeito do karaokê (só tags, estilo de música — linha
+    // 22c — medido no acervo: portador de efeito do karaokê (só tags, estilo de música — linha
     // real da abertura do 86) e nota do fansub só de comentário não são fala perdida.
     @Test
     void portadorDeEfeitoENotaDoFansubNaoSaoDialogoVazio(@TempDir Path dir) throws IOException {
@@ -435,7 +435,7 @@ class AuditorConteudoIntegridadeTest {
             && a.descricao().contains("apagado")), r.getAnomalias().toString());
     }
 
-    // 23 — fronteira (A1): cada sinal do marcador SOZINHO continua defeito. Duração zero com
+    // 23 — fronteira: cada sinal do marcador SOZINHO continua defeito. Duração zero com
     // texto visível é fala que não aparece; texto só de tags com duração é fala perdida.
     @Test
     void duracaoZeroComFalaOuLinhaVaziaComDuracaoContinuamAcusadas(@TempDir Path dir) throws IOException {

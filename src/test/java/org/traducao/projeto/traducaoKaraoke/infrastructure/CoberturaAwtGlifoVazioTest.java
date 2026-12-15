@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * "Complete in Him" aponta á, ã, ê, ç... para glifos vazios, o {@code Font.canDisplay} respondia
  * "desenha", a 4.1 não trocava a fonte e a tela mostrava "prezado por voc ." no lugar de "você".
  *
- * <h2>Os controles (A1: o mesmo sinal dos dois lados)</h2>
+ * <h2>Os controles (o mesmo sinal dos dois lados)</h2>
  * A fonte de teste {@code karaoke/fontes/acento-vazio.ttf} é desenho nosso (um quadrado), gerada por
  * {@code ferramentas/gerar-fonte-teste-acento-vazio.py}: "ã" e "ê" são AMBAS letras acentuadas e
  * AMBAS estão no cmap — só o "ê" aponta para o glifo vazio. O espaço comum e o espaço de largura zero

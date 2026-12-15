@@ -180,7 +180,7 @@ class TerminologiaUnicornFormasMedidasTest {
     }
 
     @Test
-    @DisplayName("A1: 'domínio' comum, sem 'Anno Domini' no inglês, não é tocado")
+    @DisplayName("contra-caso: 'domínio' comum, sem 'Anno Domini' no inglês, não é tocado")
     void dominioComumNaoETocado() {
         String fala = "O ano do domínio da Federação acabou.";
         assertEquals(fala, reforcar("The year of the Federation's dominion is over.", fala),

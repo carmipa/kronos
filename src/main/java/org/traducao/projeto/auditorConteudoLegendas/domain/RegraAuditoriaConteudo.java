@@ -11,7 +11,7 @@ public interface RegraAuditoriaConteudo {
      * PROPÓSITO DE NEGÓCIO: diz se a regra compara o par evento a evento PELA POSIÇÃO — e,
      * portanto, se só pode rodar quando original e traduzido têm a mesma estrutura. Com uma
      * linha a mais ou a menos, a posição k de um lado não é a fala k do outro, e a regra
-     * acusa centenas de "falas trocadas" que não existem (auditoria de 08/10/2026, A2: 379
+     * acusa centenas de "falas trocadas" que não existem (auditoria de 08/10/2026: 379
      * anomalias de efeito vazado num par cujo único defeito era uma fala apagada).
      *
      * <p>INVARIANTES DO DOMÍNIO: o padrão é {@code true}, o lado seguro — regra nova nasce

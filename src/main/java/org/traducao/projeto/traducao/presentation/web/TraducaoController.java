@@ -143,7 +143,7 @@ public class TraducaoController {
         // depois, no log. A varredura de 11/08 corrigiu 7 rotas e não alcançou esta, porque a
         // catraca procurava "filaExecucao.submeter" e aqui o disparo é submeterJobComRelatorio.
         var recusa = guardaCaminho.conferirDiretorio("A pasta de legendas de entrada", req.entrada())
-            // Lente de BOA-FÉ, não adversarial: ninguém aponta a pasta de saída de propósito.
+            // Engano de BOA-FÉ, não ataque: ninguém aponta a pasta de saída de propósito.
             // Em 06/08/2026 uma tradução leu `legenda-simplificada` e sobrescreveu 17 arquivos
             // limpos; hoje o acervo tem traducao_mistral, traducao_aya e traducao_ptbr na mesma
             // obra, e as duas primeiras são baseline de um experimento de dias.
@@ -204,7 +204,7 @@ public class TraducaoController {
                 }
                 System.out.println("\u001B[32m[OK] Servidor LLM ativo.\u001B[0m");
 
-                // Regra 12: "ligado e sem efeito" e "desligado" NÃO podem dar o mesmo sinal. Sem
+                // "Ligado e sem efeito" e "desligado" NÃO podem dar o mesmo sinal. Sem
                 // esta linha, um lote sem nenhuma recuperação é indistinguível de um modelo de
                 // recuperação mal configurado — e o operador só descobriria lendo o yml. O próprio
                 // ProcessarEpisodioUseCase já declara essa preocupação no catch da segunda opinião:

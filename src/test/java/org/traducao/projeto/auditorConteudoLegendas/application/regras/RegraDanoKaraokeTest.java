@@ -77,7 +77,7 @@ class RegraDanoKaraokeTest {
         assertTrue(regra.auditar(original, traduzido).isEmpty());
     }
 
-    // Fronteira (A1): o MESMO estilo inglês, mas a linha tem escrita japonesa — o japonês vence o
+    // Fronteira: o MESMO estilo inglês, mas a linha tem escrita japonesa — o japonês vence o
     // nome do estilo, e mexer nele continua CRITICAL.
     @Test
     void escritaJaponesaEmEstiloInglesContinuaProtegida() throws IOException {

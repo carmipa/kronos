@@ -103,8 +103,8 @@ class CatracaFronteiraQuebraAssTest {
      * <p><b>Por que multiforma.</b> Até 2026-08-05 esta catraca procurava UMA grafia, e por isso
      * afirmava cobertura que não tinha: {@code DetectorIdiomaFonteService} usava
      * {@code (?<![\\p{L}])} — mesma mecânica, mesma falha — em duas linhas, e passava verde.
-     * Guarda que procura uma forma mede a forma, não o invariante. É a regra 8 do protocolo de
-     * evidência aplicada à própria guarda: ela não achar não prova que não há.
+     * Guarda que procura uma forma mede a forma, não o invariante:
+     * ela não achar não prova que não há.
      *
      * <p>Formas com ZERO ocorrência hoje entram de propósito: a catraca existe para o arquivo que
      * ainda não foi escrito. Cada uma foi vista reprovando um caso-controle injetado à mão.

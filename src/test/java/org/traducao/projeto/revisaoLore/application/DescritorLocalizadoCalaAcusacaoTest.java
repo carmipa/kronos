@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code Jupitris}→{@code Júpiter}, {@code Bosnia}→{@code Bósnia}.
  *
  * <h2>Invariantes do domínio</h2>
- * Os contra-testes são a metade que importa (regra A1): a fronteira só está calibrada se a MESMA
+ * Os contra-testes são a metade que importa: a fronteira só está calibrada se a MESMA
  * forma superficial — descritor localizado — for aceita quando o nome sobrevive e RECUSADA quando o
  * nome foi trocado. Silenciar a regra inteira passaria nos testes positivos e cegaria a tela.
  *

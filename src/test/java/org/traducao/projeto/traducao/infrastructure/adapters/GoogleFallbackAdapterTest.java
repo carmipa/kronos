@@ -56,7 +56,7 @@ class GoogleFallbackAdapterTest {
         }
     }
 
-    /** CASO-CONTROLE (A1): falha de rede comum não inventa sinal de parada. */
+    /** CASO-CONTROLE: falha de rede comum não inventa sinal de parada. */
     @Test
     @DisplayName("falha de rede comum nao marca a thread como interrompida")
     void falhaDeRedeNaoInterrompe() {

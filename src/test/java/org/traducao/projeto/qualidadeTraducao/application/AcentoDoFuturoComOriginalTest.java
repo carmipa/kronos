@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * {@code you'll}, {@code We'll} e {@code he'll} — a forma mais comum do futuro na fala. Três das
  * quatro abstenções eram isso, e eu quase declarei "sem marcador" onde o marcador estava.
  *
- * <h2>Caso-controle de fronteira (A1)</h2>
+ * <h2>Caso-controle de fronteira</h2>
  * Os controles legítimos carregam o MESMO sinal superficial do defeito:
  * <ul>
  *   <li><b>Reais, do acervo:</b> as duas ocorrências de {@code vira}, que estão corretas. Uma
@@ -44,7 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *       <i>vir</i> — verbos diferentes.</li>
  *   <li><b>Sintético e declarado:</b> o mais-que-perfeito com {@code had}. Não existe nenhuma
  *       ocorrência no acervo, então o caso é construído, e o gabarito vem da gramática — que é
- *       fundamento fora da implementação, como a A3 exige.</li>
+ *       fundamento fora da implementação.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>

@@ -149,7 +149,7 @@ class ValidadorCandidatoLoreServiceTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: A1 fronteira — quando a fala É só o termo (um cartaz "Phoenix"), trocá-la
+     * PROPÓSITO DE NEGÓCIO: fronteira — quando a fala É só o termo (um cartaz "Phoenix"), trocá-la
      * inteira por "Phenex" é a correção legítima, não truncamento. atual.size()==1 escapa a regra.
      */
     @Test

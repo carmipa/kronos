@@ -213,7 +213,7 @@ public class FontesEmbutidasMkvAdapter implements FontesEmbutidasPort {
          * uma vez por leitura do vídeo.
          *
          * <p>COMPORTAMENTO EM CASO DE FALHA: se o contorno não puder ser medido, vale a resposta do
-         * {@code canDisplay} — a dúvida não autoriza trocar a fonte (A8).
+         * {@code canDisplay} — a dúvida não autoriza trocar a fonte.
          */
         private boolean semDesenho(Font fonte, int cp) {
             if (!fonte.canDisplay(cp)) {

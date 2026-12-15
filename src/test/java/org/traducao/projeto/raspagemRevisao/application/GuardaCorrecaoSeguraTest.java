@@ -505,7 +505,7 @@ class GuardaCorrecaoSeguraTest {
     }
 
     /**
-     * CONTRA-CASO (A1) do conserto acima: a comparação por categoria NÃO pode virar afrouxamento —
+     * CONTRA-CASO do conserto acima: a comparação por categoria NÃO pode virar afrouxamento —
      * uma proposta que introduz uma CATEGORIA de problema que a fala não tinha continua sendo
      * recusada como PROBLEMA_NOVO, mesmo quando reduz a contagem total. Anterior tem 4 motivos de
      * categorias não-gênero; a proposta troca por 3 de gênero (categorias novas): sem esta guarda o
@@ -625,7 +625,7 @@ class GuardaCorrecaoSeguraTest {
     }
 
     /**
-     * O FURO que a lente adversarial achou sobre a própria guarda: o piso de 4 letras deixa passar
+     * O FURO que a revisão adversarial achou sobre a própria guarda: o piso de 4 letras deixa passar
      * {@code "ele ele"}. Não é hipótese — na 2ª rodada o mistral devolveu
      * {@code "Provavelmente, provavelmente pensa…"}, adjacente, e só não escapou porque a palavra é
      * longa. A adjacência fecha isso sem baixar o piso.

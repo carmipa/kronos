@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * reescritas pelo modelo e gravadas como {@code en} ("aos recuerdos" => "aos lembranças"), porque
  * o reconhecimento de PT era uma lista de 26 palavras ou acento.
  *
- * <p>INVARIANTES DO DOMÍNIO (A1 — o legítimo com o mesmo sinal fica): inglês com palavras que o
+ * <p>INVARIANTES DO DOMÍNIO (o legítimo com o mesmo sinal fica): inglês com palavras que o
  * pt_BR aceita ("Do you feel alone", "I see the sun") continua traduzível; romaji que o pt_BR
  * aceita inteiro ("ai suru anata ni sou", medido em 24/09) continua traduzível; sem dicionário,
  * nada muda.
@@ -85,7 +85,7 @@ class LetraJaEmPortuguesNaoVaiAoLlmTest {
     }
 
     @Test
-    @DisplayName("A1: PT sem acento em estilo Eng sai JA_PORTUGUES; ingles e romaji que o pt_BR aceita continuam traduziveis")
+    @DisplayName("PT sem acento em estilo Eng sai JA_PORTUGUES; ingles e romaji que o pt_BR aceita continuam traduziveis")
     void ptSemAcentoNaoVaiAoLlm(@TempDir Path pasta) throws IOException {
         List<String> textos = List.of(
             "Quase como fragmentos de tristeza...",
@@ -107,7 +107,7 @@ class LetraJaEmPortuguesNaoVaiAoLlmTest {
     }
 
     @Test
-    @DisplayName("A1: sem dicionario o plano fica como era (falha fechada)")
+    @DisplayName("contra-caso: sem dicionario o plano fica como era (falha fechada)")
     void semDicionarioNadaMuda(@TempDir Path pasta) throws IOException {
         DocumentoLegenda doc = documento(pasta, List.of("Eu consigo ouvir sua voz."));
 

@@ -184,7 +184,7 @@ class PadraoEstiloMusicalTest {
     /**
      * F11 (24/09/2026): a pergunta FROUXA do alerta "[ SUSPEITO ]". Tem de sugerir musica no nome
      * que a regua estrita nao alcanca ({@code OPL2}, {@code EDA1}) e NAO no diálogo e nas placas,
-     * que disparavam o alerta em todo arquivo (A1 — o mesmo sinal "estilo nao reconhecido com 5+
+     * que disparavam o alerta em todo arquivo (o mesmo sinal "estilo nao reconhecido com 5+
      * eventos" dos dois lados).
      */
     @Test

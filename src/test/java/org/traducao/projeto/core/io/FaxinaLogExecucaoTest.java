@@ -133,7 +133,7 @@ class FaxinaLogExecucaoTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: falha fechada (regra 11). Desligar a faxina não pode virar apagar
+     * PROPÓSITO DE NEGÓCIO: falha fechada. Desligar a faxina não pode virar apagar
      * tudo — o erro mais caro que uma configuração de retenção pode cometer.
      */
     @Test
@@ -150,7 +150,7 @@ class FaxinaLogExecucaoTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: regra 12 — "nada a fazer" e "não consegui" não podem dar o mesmo
+     * PROPÓSITO DE NEGÓCIO: "nada a fazer" e "não consegui" não podem dar o mesmo
      * sinal. Pasta ausente é rotina, não incidente.
      */
     @Test

@@ -95,7 +95,7 @@ class CatracaSeletorDeObraLigadoTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) dos leitores — eles acham o que existe e
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE dos leitores — eles acham o que existe e
      * calam no que não existe.
      *
      * <p>Sem isto, um {@code app.js} reestruturado devolveria listas vazias, nenhuma violação e

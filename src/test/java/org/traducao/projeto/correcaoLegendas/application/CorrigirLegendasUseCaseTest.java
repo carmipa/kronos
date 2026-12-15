@@ -110,7 +110,7 @@ class CorrigirLegendasUseCaseTest {
      * K1 da auditoria de 08/10/2026: com a original "Ep01_eng.ass", o candidato de par gerado por
      * {@code replace("_ENG", ...)} era o PRÓPRIO nome dela, achado "ao lado" — a original era
      * pareada consigo mesma e regravada (o espaço final sumia, e com obra escolhida receberia
-     * português). O lado legítimo (A1) é o mesmo par: a traduzida de verdade tem de ser curada.
+     * português). O lado legítimo é o mesmo par: a traduzida de verdade tem de ser curada.
      */
     @Test
     void originalNuncaEGravadaEOParDeVerdadeECurado() throws IOException {

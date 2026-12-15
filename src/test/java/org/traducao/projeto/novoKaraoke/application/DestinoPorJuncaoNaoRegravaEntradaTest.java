@@ -56,7 +56,7 @@ class DestinoPorJuncaoNaoRegravaEntradaTest {
             }
         };
         // Dublês inertes: sem eles a execução que NÃO deveria acontecer quebrava no fim com NPE e o
-        // vermelho viria de outra causa (A2).
+        // vermelho viria de outra causa.
         conversor.telemetriaService = new org.traducao.projeto.telemetria.TelemetriaService() {
             @Override
             public void registrarOperacao(org.traducao.projeto.telemetria.OperacaoTelemetria operacao) {

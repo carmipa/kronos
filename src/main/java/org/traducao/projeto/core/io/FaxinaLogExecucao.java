@@ -28,7 +28,7 @@ import java.util.stream.Stream;
  * errados no mesmo dia". Um arquivo por execução é o que torna a pergunta "o que aconteceu
  * naquela run?" respondível.
  *
- * <h2>Invariantes do domínio (regra 16 — dano · camadas · prova)</h2>
+ * <h2>Invariantes do domínio (dano · camadas · prova)</h2>
  * <table>
  *   <tr><th>ID</th><th>invariante</th><th>dano se quebrado</th><th>o que protege</th></tr>
  *   <tr><td>LOG-1</td><td>só apaga DENTRO de {@code logs/execucoes}</td>
@@ -49,7 +49,7 @@ import java.util.stream.Stream;
  * </table>
  * Cada linha tem teste com caso-controle em {@code FaxinaLogExecucaoTest}.
  *
- * <h2>Revisão de erro de boa-fé (regra 15)</h2>
+ * <h2>Revisão de erro de boa-fé</h2>
  * Isto é ferramenta DESTRUTIVA, e a pergunta obrigatória é: <i>como uma pessoa honesta causaria
  * dano sem perceber?</i> A resposta encontrada foi <b>apontar o log para uma pasta que já tem
  * outras coisas</b> — e é por isso que a faxina NÃO lê o caminho configurado do log. Ela tem
@@ -58,7 +58,7 @@ import java.util.stream.Stream;
  * que é pasta de SAÍDA de outra ferramenta, e sobrescreveu 17 arquivos limpos — o código fez o
  * que foi mandado, e a interface é que permitiu mandar.
  *
- * <h2>Falha operacional (regra 18)</h2>
+ * <h2>Falha operacional</h2>
  * <ul>
  *   <li><b>pasta ausente</b> — não é erro: nada a fazer, devolve resultado zerado;</li>
  *   <li><b>sem permissão / arquivo travado pelo Windows</b> — o arquivo é PULADO e CONTADO em
@@ -71,7 +71,7 @@ import java.util.stream.Stream;
  * <h2>Comportamento em caso de falha</h2>
  * Nunca lança para o chamador. Devolve o {@link Resultado} com o que apagou e o que não
  * conseguiu apagar — "não apaguei nada" e "não consegui apagar" são estados DIFERENTES e
- * distinguíveis, nunca o mesmo silêncio (regra 12).
+ * distinguíveis, nunca o mesmo silêncio.
  */
 public final class FaxinaLogExecucao {
 
@@ -114,7 +114,7 @@ public final class FaxinaLogExecucao {
             motivosDeFalha = List.copyOf(motivosDeFalha);
         }
 
-        /** Distingue "pasta vazia/inexistente" de "havia coisa e não consegui" (regra 12). */
+        /** Distingue "pasta vazia/inexistente" de "havia coisa e não consegui". */
         public boolean houveImpedimento() {
             return naoRemovidos > 0;
         }
@@ -131,7 +131,7 @@ public final class FaxinaLogExecucao {
      *
      * <p>INVARIANTES DO DOMÍNIO: os cinco invariantes da tabela do Javadoc da classe valem em
      * TODA chamada. Retenção nula ou negativa é tratada como "não apagar nada" — desligar a
-     * faxina jamais pode virar apagar tudo (falha fechada, regra 11).
+     * faxina jamais pode virar apagar tudo (falha fechada).
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança. Pasta ausente devolve resultado zerado;
      * arquivo que não pôde ser apagado entra em {@code naoRemovidos} com o motivo.

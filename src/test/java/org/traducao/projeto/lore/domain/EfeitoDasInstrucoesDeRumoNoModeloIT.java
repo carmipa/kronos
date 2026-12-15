@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * quem escreveu. Se o modelo deixar de obedecer, as duas continuam verdes e ninguém sabe.
  *
  * <h2>A lição que obrigou este arquivo a existir</h2>
- * Vem do vault, do binmapper, em 09/09/2026: uma guarda de tela conferia {@code el.hidden} — o
+ * Vem de outro projeto (binmapper), em 09/09/2026: uma guarda de tela conferia {@code el.hidden} — o
  * ATRIBUTO — enquanto o botão desenhava 157×33 px. <i>Atributo presente não é efeito obtido.</i>
  * Aqui é o mesmo erro com outra roupa: instrução presente no prompt não é instrução obedecida.
  *

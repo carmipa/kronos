@@ -115,7 +115,7 @@ public record EstiloAss(String nome, String fonte, String tamanho, String corCon
         }
         String bruto = corEstilo.trim();
         // SSA v4 ([V4 Styles]) grava a cor em DECIMAL (16777215 = branco). Até 28/10/2026 os 6 a 8
-        // dígitos decimais eram lidos como hexadecimal — "16777215" virava &H777215 (auditoria, A8).
+        // dígitos decimais eram lidos como hexadecimal — "16777215" virava &H777215 (achado de auditoria).
         if (bruto.matches("-?\\d+") && !bruto.regionMatches(true, 0, "&H", 0, 2)) {
             try {
                 long valor = Long.parseLong(bruto) & 0xFFFFFFFFL;

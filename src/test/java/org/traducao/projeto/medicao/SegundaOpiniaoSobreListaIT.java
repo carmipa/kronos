@@ -29,7 +29,7 @@ import java.util.Set;
  * como palavra separada).
  *
  * <h2>Por que LanguageTool, e não um segundo julgamento meu</h2>
- * Regra 20: quem revisa precisa de LENTE DIFERENTE. Reler a lista com o mesmo critério que a
+ * Quem revisa precisa de um CRITÉRIO DIFERENTE. Reler a lista com o mesmo critério que a
  * produziu acha os mesmos erros — nenhum. O LanguageTool traz outro dicionário, montado por outra
  * gente, e discorda do hunspell em exatamente as flexões que faltam a ele.
  *

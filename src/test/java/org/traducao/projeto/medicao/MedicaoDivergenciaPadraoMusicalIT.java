@@ -69,7 +69,7 @@ class MedicaoDivergenciaPadraoMusicalIT {
      * e agrupa os desacordos por estilo, com a contagem de linhas de cada um.
      */
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) — esta medição compara DOIS donos do critério
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE — esta medição compara DOIS donos do critério
      * musical, e um zero só significa "eles concordam" se os dois tiverem sido vistos respondendo.
      *
      * <p>Dois objetos que devolvem sempre a mesma coisa concordam perfeitamente e não dizem nada.

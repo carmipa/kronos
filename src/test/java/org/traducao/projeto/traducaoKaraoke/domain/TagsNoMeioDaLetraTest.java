@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Guilty Crown que ficaram em inglês na 4.1 de 09/10/2026 — volta traduzida com TODAS as tags
  * do original, na ordem, e com a troca de cor caindo em fronteira de palavra.
  *
- * <h2>De onde vem cada gabarito (A3)</h2>
+ * <h2>De onde vem cada gabarito</h2>
  * As linhas são as cruas do {@code Guilty Crown - 13_Track4_PT-BR.ass}. O esperado sai de
  * invariantes que não dependem da implementação: nenhuma tag some nem muda de ordem; tag que
  * abria palavra continua abrindo palavra (senão a cor troca no meio de "pa|ra"); o texto
@@ -150,7 +150,7 @@ class TagsNoMeioDaLetraTest {
     }
 
     @Test
-    @DisplayName("A1: tags que carregam o mesmo sinal dos vetos sem serem vetadas (\\pos, \\p0, \\fad, \\n) passam")
+    @DisplayName("contra-caso: tags que carregam o mesmo sinal dos vetos sem serem vetadas (\\pos, \\p0, \\fad, \\n) passam")
     void fronteiraDosVetos() {
         assertTrue(TagsNoMeioDaLetra.decompor("{\\pos(10,10)}hold {\\c&H1&}on").isPresent(), "\\pos nao e desenho");
         assertTrue(TagsNoMeioDaLetra.decompor("{\\p0}hold {\\c&H1&}on").isPresent(), "\\p0 DESLIGA o desenho");

@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * <h2>Por que o par Four x Quattro nao bastava</h2>
  * Ele já existia e por isso {@code Quattro} era pego. As outras quatro personagens nunca foram
  * DECLARADAS como inconfundíveis, então a mesma guarda ficava cega para elas. O mecanismo estava
- * pronto; faltava a declaração — e declaração ausente é exatamente o {@code 2} da regra 23:
+ * pronto; faltava a declaração — e declaração ausente é exatamente a cegueira calada:
  * "não achei nada" com a cara de "não tinha nada".
  *
  * <h2>Por que nao se resolve tirando o exemplo do prompt</h2>

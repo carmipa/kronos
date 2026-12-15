@@ -186,7 +186,7 @@ class NormalizadorAcentosComunsTest {
     /**
      * PROPÓSITO DE NEGÓCIO: o "que" tônico (08/10/2026) — 579 "O que?!" e 128 "Por que?" medidos
      * no acervo pelo LanguageTool de produção. Os casos RUIM são do acervo; os de controle carregam
-     * o MESMO "que" e não mudam (A1).
+     * o MESMO "que" e não mudam.
      */
     @Test
     @DisplayName("que tonico antes de ? ou ! ganha circunflexo; o que nao e tonico fica")
@@ -209,7 +209,7 @@ class NormalizadorAcentosComunsTest {
     }
 
     @Test
-    @DisplayName("A1 do 'quê': a mesma pontuação depois de conjunção ou 'ter que' cortados não acentua")
+    @DisplayName("contra-caso do 'quê': a mesma pontuação depois de conjunção ou 'ter que' cortados não acentua")
     void queConjuncaoCortadaNaoGanhaCircunflexo() {
         // os 6 casos reais do acervo (08/10/2026) que a regra sem a palavra anterior estragaria
         assertEquals("Tenho que! Tenho que!", norm.normalizar("Tenho que! Tenho que!"));

@@ -35,8 +35,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * em 07/08/2026 (15 de 15 alterações erradas, {@code yasashikatta} → "era legal").
  *
  * <h2>O prejuízo que originou</h2>
- * A guarda {@code tudoSilabavelSemIngles} ({@code 6eeb4b0e}) fechou o caso conhecido, mas a regra
- * 5 do método exige varrer a MESMA CLASSE de falha nos outros fluxos antes de dar por fechado. A
+ * A guarda {@code tudoSilabavelSemIngles} ({@code 6eeb4b0e}) fechou o caso conhecido, mas falta
+ * varrer a MESMA CLASSE de falha nos outros fluxos antes de dar por fechado. A
  * classe é "amostra curta decide errado", e o que sobra dela no acervo nunca foi contado. Sem
  * este número, "o algoritmo está bom" seria opinião.
  *
@@ -55,7 +55,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <h2>Comportamento em caso de falha</h2>
  * Acervo inacessível faz o teste FALHAR com o caminho na mensagem, e zero falas analisadas
  * também — resultado vazio por instrumento cego não pode ser lido como "não há furo"
- * (regra 8: resultado zero é hipótese, nunca conclusão).
+ * (resultado zero é hipótese, nunca conclusão).
  */
 @EnabledIfSystemProperty(named = "kronos.medicao", matches = "true")
 class MedicaoLinhaCurtaKaraokeIT {
@@ -168,7 +168,7 @@ class MedicaoLinhaCurtaKaraokeIT {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CALIBRAÇÃO do instrumento (regra 9). Um caso-controle montado à mão,
+     * PROPÓSITO DE NEGÓCIO: CALIBRAÇÃO do instrumento. Um caso-controle montado à mão,
      * cuja resposta é conhecida, tem de sair pelo classificador com a classe esperada — senão a
      * medição acima estaria contando com um instrumento que não enxerga.
      *
@@ -249,7 +249,7 @@ class MedicaoLinhaCurtaKaraokeIT {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: aplica a regra 5 do método — achou um defeito, varra a MESMA CLASSE
+     * PROPÓSITO DE NEGÓCIO: procura a MESMA CLASSE do defeito já achado
      * nos outros fluxos. A fatia {@code traducao} blinda desenho vetorial antes do LLM
      * ({@code SeletorEventosTraduziveis}: "1. Blindagem Contra Lixo Vetorial Absoluto"), usando
      * {@code ProtecaoLegendaAssService.temDesenhoVetorial}. O corretor de karaokê NÃO consulta
@@ -268,7 +268,7 @@ class MedicaoLinhaCurtaKaraokeIT {
         assertTrue(Files.isDirectory(ACERVO), "acervo inacessivel em " + ACERVO);
         ProtecaoLegendaAssService protecao = new ProtecaoLegendaAssService();
 
-        // CALIBRACAO (regra 9): o instrumento tem de reprovar um caso doente montado a mao,
+        // CALIBRACAO: o instrumento tem de reprovar um caso doente montado a mao,
         // senao "zero desenhos" seria indistinguivel de "nao sei enxergar desenho".
         assertTrue(protecao.temDesenhoVetorial("{\\p1}m 0 970 l 1920 970{\\p0}"),
             "instrumento cego: nao reconhece nem o desenho vetorial explicito");

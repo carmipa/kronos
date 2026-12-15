@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * PROPÓSITO DE NEGÓCIO: ENSAIO, no modelo real, de quanto um segundo tiro determinístico conserta
  * a palavra inventada da letra de karaokê — a medida que decide se a guarda refaz ou só registra
- * (regra A8: a ação de cada estado sai da consequência, e o custo do bloqueio é medido antes).
+ * (a ação de cada estado sai da consequência, e o custo do bloqueio é medido antes).
  *
  * <h2>Critério declarado ANTES de rodar</h2>
  * Um segundo tiro só vale se, nos 4 casos conhecidos, a primeira resposta reproduzir a invenção

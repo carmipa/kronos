@@ -267,7 +267,7 @@ class MapeadorMidiaServiceTest {
         assertTrue(plano.avisos().get(0).contains("S00E01"), "o aviso nomeia o especial: " + plano.avisos());
     }
 
-    /** CASO-CONTROLE (A1): especial com legenda S00 EXPLÍCITA continua pareando, ao lado do regular. */
+    /** CASO-CONTROLE: especial com legenda S00 EXPLÍCITA continua pareando, ao lado do regular. */
     @Test
     void especialComLegendaS00ExplicitaContinuaPareando(@TempDir Path tempDir) throws IOException {
         Path videos = Files.createDirectory(tempDir.resolve("videos"));
@@ -288,7 +288,7 @@ class MapeadorMidiaServiceTest {
     }
 
     /**
-     * CASO-CONTROLE (A1): pasta só de especiais, com legenda sem temporada, continua pareando — sem
+     * CASO-CONTROLE: pasta só de especiais, com legenda sem temporada, continua pareando — sem
      * episódio regular de mesmo número não há com quem confundir.
      */
     @Test
@@ -306,7 +306,7 @@ class MapeadorMidiaServiceTest {
         assertEquals(2, plano.tarefas().size(), "os dois especiais entram: " + plano);
     }
 
-    /** CASO-CONTROLE (A1): o parcial SOZINHO continua sendo usado — a penalidade só desempata. */
+    /** CASO-CONTROLE: o parcial SOZINHO continua sendo usado — a penalidade só desempata. */
     @Test
     void parcialSozinhoContinuaUsado(@TempDir Path tempDir) throws IOException {
         Path videos = Files.createDirectory(tempDir.resolve("videos"));

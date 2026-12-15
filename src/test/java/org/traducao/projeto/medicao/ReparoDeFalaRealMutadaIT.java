@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
  * <h2>Por que este harness existe</h2>
  * Depois de 26/08/2026 o acervo está limpo: a 3.3 roda e corrige ZERO falas. Esse zero não
  * distingue <i>"o corretor é bom e já fez o trabalho"</i> de <i>"o corretor não enxerga nada"</i>.
- * É a regra 12 aplicada à própria tela — e a única forma de separar as duas leituras é dar a ela
+ * A única forma de separar as duas leituras é dar a ela
  * um defeito que se sabe existir e ver se ele volta.
  *
  * <p>O {@code DiagnosticoCorretorConcordanciaIT} já faz isso com 22 frases escritas à mão. Aqui a
@@ -142,7 +142,7 @@ class ReparoDeFalaRealMutadaIT {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) da MUTAÇÃO — antes de medir o corretor, é
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE da MUTAÇÃO — antes de medir o corretor, é
      * preciso saber que o defeito foi mesmo introduzido.
      *
      * <p>INVARIANTES DO DOMÍNIO: uma fala com acento tem de sair diferente, e o bloco de tags tem

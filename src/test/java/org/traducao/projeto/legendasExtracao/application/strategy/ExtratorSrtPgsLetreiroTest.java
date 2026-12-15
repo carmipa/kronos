@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * "Signs &amp; Songs" (default + forced) antes da "Full Subtitles", a 1.2 extraía só os 3 letreiros
  * com status de sucesso. O filtro de faixa reduzida existia só na estratégia ASS.
  *
- * <p>INVARIANTES DO DOMÍNIO: faixa reduzida só é escolhida se não houver outra. CONTROLES (A1): só a
+ * <p>INVARIANTES DO DOMÍNIO: faixa reduzida só é escolhida se não houver outra. CONTROLES: só a
  * reduzida existe -> ela volta; nenhuma reduzida -> a regra antiga (default/eng/por) vale intacta.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: a faixa errada reprova mostrando o id escolhido.

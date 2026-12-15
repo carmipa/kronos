@@ -160,7 +160,7 @@ public class AuditorConteudoUseCase {
                 // Mesma lógica do bloqueio ASS↔SRT, um degrau abaixo: com uma linha a mais ou a
                 // menos, a posição k de um lado não é a fala k do outro. Rodar as regras fala a
                 // fala aí produzia 379 "efeitos vazados" num par cujo único defeito era UMA fala
-                // apagada (auditoria de 08/10/2026, A2) — o defeito real afogado em ruído.
+                // apagada (auditoria de 08/10/2026) — o defeito real afogado em ruído.
                 boolean pareamentoPorPosicaoConfiavel =
                     docOriginal.eventos().size() == docTraduzido.eventos().size();
                 List<String> puladas = new ArrayList<>();
@@ -334,7 +334,7 @@ public class AuditorConteudoUseCase {
      * PROPÓSITO DE NEGÓCIO: impede que um arquivo sem nenhuma fala saia "limpo". Toda regra
      * percorre as falas; com zero falas nenhuma acusa nada, e um .srt de 0 bytes era
      * declarado limpo — "não achei nada" e "não tinha o que achar" com a mesma cara
-     * (auditoria de 08/10/2026, A4, reproduzido).
+     * (auditoria de 08/10/2026, reproduzido).
      * <p>INVARIANTES DO DOMÍNIO: zero eventos {@code Dialogue} ⇒ uma anomalia ERROR sem
      * evento; uma fala basta para não disparar.
      * <p>COMPORTAMENTO EM CASO DE FALHA: documento nulo conta como sem falas; não lança.

@@ -840,7 +840,7 @@ public class TradutorLotesService {
                     original, traduzido);
                 uiLogger.log("[ WARN ] Linha ASS pesada contaminada pelo LLM — mantida sem tradução (revise manualmente): " + original);
                 avisos.add("Linha ASS pesada mantida sem tradução por resposta suspeita do LLM: " + original);
-                // A7: o PIPELINE desistiu e devolveu o original. Sem a causa no desfecho, a fala de
+                // O PIPELINE desistiu e devolveu o original. Sem a causa no desfecho, a fala de
                 // locutores remontava com este trecho em inglês ("- Vá até lá.\N- Sorry.") e nada
                 // a marcava pendente (auditoria de 28/10/2026).
                 desfecho.registrarOriginalMantido(original, "resposta suspeita do LLM em linha ASS pesada");

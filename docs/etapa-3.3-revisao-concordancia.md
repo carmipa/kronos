@@ -48,7 +48,7 @@ mudando é contada e vai ao log. O banner final mostra a contagem **"Por correto
 | **não toca palavra ambígua** | `guia`, `figura`, `caça`, `soldado` ficam intactas |
 
 > Este bloco existe na interface, não só aqui. Uma tela que **reescreve o acervo** tem de dizer o
-> que faz antes de o operador clicar — é a lente de boa-fé aplicada ao desenho, não documentação
+> que faz antes de o operador clicar — é o desenho evitando o engano de boa-fé, não documentação
 > pós-fato.
 
 ---

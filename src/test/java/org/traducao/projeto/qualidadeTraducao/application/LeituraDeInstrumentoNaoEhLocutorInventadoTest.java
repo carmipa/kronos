@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * truncada, que passou. Falso positivo em guarda bloqueante não só devolve inglês: ele empurra o
  * pipeline para aceitar a próxima resposta, que pode ser pior.
  *
- * <h2>O denominador (A8)</h2>
+ * <h2>O denominador</h2>
  * 438 pares {@code (original, resposta do modelo)} gerados no aya-expanse-8b sobre o corpus da
  * frente de proa, validados antes e depois da correção:
  * <pre>

@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <ul>
  *   <li>A pasta {@code static} só tem extensões da lista pública da {@link PoliticaVitrine};
  *       arquivo fora dela reprova o BUILD, além de ser recusado pelo filtro em execução.</li>
- *   <li>O detector de segredo é calibrado na fronteira (A1): reprova o caso doente e aprova o
+ *   <li>O detector de segredo é calibrado na fronteira: reprova o caso doente e aprova o
  *       legítimo que carrega o mesmo formato ("S01E01", "1.5", caminho já encurtado).</li>
  *   <li>Todo dado de demonstração que a política referencia existe e é JSON válido, e há uma
  *       fatia de demonstração para cada fatia listada — senão a tela abre vazia ou quebrada.</li>
@@ -68,7 +68,7 @@ class VitrineConteudoPublicoTest {
     }
 
     @Test
-    @DisplayName("A1: o detector reprova o doente e aprova o legítimo do mesmo formato")
+    @DisplayName("o detector reprova o doente e aprova o legítimo do mesmo formato")
     void detectorCalibrado() {
         assertEquals(List.of("caminho com unidade"), achados("Pasta: C:\\animes\\86 | arquivos: 3"));
         assertTrue(achados("Legendas: /acervo/86/traducao_ptbr").contains("pasta de usuário ou acervo"));

@@ -134,7 +134,7 @@ class ExtrairLegendaUseCaseTest {
 
     /**
      * E4 da auditoria de 08/10/2026 (reproduzido: 400 MKV, Parar aos 6 s -> 66 OK, 334 "FALHA"
-     * e banner SUCESSO): a parada do operador não é falha. O CONTROLE (A1) é a MESMA exceção sem
+     * e banner SUCESSO): a parada do operador não é falha. O CONTROLE é a MESMA exceção sem
      * a parada: aí é falha de verdade e o lote segue.
      */
     @Test
@@ -241,7 +241,7 @@ class ExtrairLegendaUseCaseTest {
     }
 
     /**
-     * CASO-CONTROLE (A1): pasta SÓ com MKVs publicados continua extraindo — é como o acervo do
+     * CASO-CONTROLE: pasta SÓ com MKVs publicados continua extraindo — é como o acervo do
      * notebook foi regenerado em 12/10, a partir do publicado, quando a pasta de origem não existia.
      */
     @Test
@@ -256,7 +256,7 @@ class ExtrairLegendaUseCaseTest {
         assertEquals(0, rel.getSaidasDoRemuxIgnoradas());
     }
 
-    /** CASO-CONTROLE (A1): o MKV publicado escolhido DIRETAMENTE é extraído — o operador pediu aquele. */
+    /** CASO-CONTROLE: o MKV publicado escolhido DIRETAMENTE é extraído — o operador pediu aquele. */
     @Test
     void saidaDoRemuxEscolhidaDiretamenteContinuaExtraindo(@TempDir Path base) throws IOException {
         Path obra = Files.createDirectory(base.resolve("obra"));
@@ -273,7 +273,7 @@ class ExtrairLegendaUseCaseTest {
     /**
      * Cópia de trabalho e backup do KRONOS ({@code _kronos_regen_*}, {@code _kronos_backup_*}) dentro
      * da pasta da obra não são origem: com o mesmo nome do original, viravam colisão no lote. O
-     * controle (A1) é a pasta {@code kronos} sem o sublinhado, que é do operador e é percorrida.
+     * controle é a pasta {@code kronos} sem o sublinhado, que é do operador e é percorrida.
      */
     @Test
     void pastaDeTrabalhoDoKronosNaoEhOrigem(@TempDir Path base) throws IOException {

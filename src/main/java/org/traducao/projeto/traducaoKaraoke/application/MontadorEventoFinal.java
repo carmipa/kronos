@@ -135,7 +135,7 @@ public class MontadorEventoFinal {
      *
      * <h2>Por que {@code Comment:} e não apagar a linha</h2>
      * O ASS tem o tipo de linha que nenhum player desenha, e ele é a forma reversível: o evento
-     * continua no arquivo com o texto, o tempo e a posição originais, à vista de quem auditar (A7),
+     * continua no arquivo com o texto, o tempo e a posição originais, à vista de quem auditar,
      * e volta a ser {@code Dialogue:} trocando uma palavra. Medido em 12/10/2026: a linha
      * {@code Comment:} atravessa o {@code mkvmerge} e o libass não a desenha quando lê a faixa de
      * dentro do MKV, enquanto o {@code Dialogue:} do mesmo instante aparece.

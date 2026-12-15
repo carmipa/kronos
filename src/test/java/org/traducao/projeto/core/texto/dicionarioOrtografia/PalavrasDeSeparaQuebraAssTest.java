@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * {@code "Dreamer...\NSonhador..."} dava {@code "NSonhador"} e o achatador colava o par (0083,
  * 27:00.47, 24/09/2026).
  *
- * <p>A1: o mesmo sinal superficial — um {@code N} maiúsculo no começo da palavra — continua
+ * <p>Contra-caso: o mesmo sinal superficial — um {@code N} maiúsculo no começo da palavra — continua
  * intacto quando é letra da palavra ({@code "Nada"}, {@code "Não"}), com ou sem quebra antes.
  */
 class PalavrasDeSeparaQuebraAssTest {

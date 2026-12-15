@@ -29,12 +29,12 @@ class RevisarLegendasFragmentoCrossEventoTest {
                 "Today, I learned a secret that affects", "the whole world, and I must act."),
             "o caso REAL do Unicorn ep22 tem de ser reconhecido como fragmento");
 
-        // LEGITIMO 1 (A1): frase completa termina em pontuacao -> NAO e fragmento
+        // LEGITIMO 1: frase completa termina em pontuacao -> NAO e fragmento
         assertFalse(RevisarLegendasUseCase.continuaNoProximoEvento(
                 "Today I learned a secret.", "the whole world is different now."),
             "pontuacao terminal fecha a frase — marcar aqui seria reprovar o certo");
 
-        // LEGITIMO 2 (A1): proximo comeca MAIUSCULO (frase nova) -> conservador NAO marca
+        // LEGITIMO 2: proximo comeca MAIUSCULO (frase nova) -> conservador NAO marca
         assertFalse(RevisarLegendasUseCase.continuaNoProximoEvento(
                 "Get out of there", "Now!"),
             "comeco de frase nova nao e continuacao inequivoca; o vies e nao marcar");

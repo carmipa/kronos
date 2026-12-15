@@ -14,7 +14,7 @@
     foi disparado enquanto ele traduzia. Nao houve erro visivel para quem rodou o teste: a suite
     passou verde, e a perda so apareceu quando alguem foi procurar o .ass que nao existia.
 
-    TRES ESTADOS (regra 23 — guarda tem tres, nunca dois):
+    TRES ESTADOS (guarda tem tres, nunca dois):
         0 = PODE compilar (KRONOS parado, ou vivo e ocioso)
         1 = NAO COMPILE (job em andamento — compilar mata)
         2 = NAO VERIFICADO (nao consegui olhar; NAO e aprovacao)
@@ -152,7 +152,7 @@ if ($lidos -eq 0) {
 if (-not $maisRecente) {
     Sair 2 ("[2] NAO VERIFICADO — li $lidos log(s) e nenhum tinha linha com carimbo " +
         "'yyyy-MM-dd HH:mm:ss'. Sem o relogio da aplicacao nao da para saber se ha job; alvo " +
-        "vazio sai 2, jamais 0 (regra 23).") 'Yellow'
+        "vazio sai 2, jamais 0.") 'Yellow'
 }
 
 $paradoHa = [int]($agora - $maisRecente).TotalSeconds
@@ -177,7 +177,7 @@ if ($sinaisDeJob) {
 
 # Escrita viva que nao reconheco NAO e permissao. Tela nova, prefixo novo, log novo: o portao
 # cai aqui e escala, em vez de aprovar por nao entender — guarda que descarta o que nao entende
-# aprova por cegueira (regra 23).
+# aprova por cegueira.
 Sair 2 ("[2] NAO VERIFICADO — $nomeDoAtivo recebeu linha ha ${paradoHa}s (limite " +
     "${OciosoSegundos}s), mas nenhuma casa o vocabulario de job conhecido. Pode ser tela nova " +
     "que este portao ainda nao aprendeu. Olhe o log antes de compilar.") 'Yellow'

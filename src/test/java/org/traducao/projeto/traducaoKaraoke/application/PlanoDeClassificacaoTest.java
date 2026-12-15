@@ -213,13 +213,13 @@ class PlanoDeClassificacaoTest {
             "com o romaji irmao no instante, a traducao e TROCADA no lugar (romaji em cima)");
         assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, plano.classeNaPosicao(1), "o romaji do 08th fica intacto");
         assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, plano.classeNaPosicao(3),
-            "A1: linha que MISTURA ingles e japones e a de cima — intacta");
+            "contra-caso: linha que MISTURA ingles e japones e a de cima — intacta");
         assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, plano.classeNaPosicao(4),
-            "A1: romaji com 1 palavra que so o ingles reconhece NAO e 'toda ingles'");
+            "contra-caso: romaji com 1 palavra que so o ingles reconhece NAO e 'toda ingles'");
         assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(5),
             "verso de uma palavra so-inglesa ('Dreamer...') tambem e todo ingles");
         assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, plano.classeNaPosicao(6),
-            "A1: verso de uma palavra ROMAJI ('itoshii') fica intacto");
+            "contra-caso: verso de uma palavra ROMAJI ('itoshii') fica intacto");
     }
 
     @Test
@@ -276,7 +276,7 @@ class PlanoDeClassificacaoTest {
      * em 22:54.60; com pareamento EXATO o inglês empilhava {@code inglês\Nportuguês} e a tela
      * mostrava romaji + inglês + português.
      *
-     * <p>A1 — o mesmo sinal (camada romaji perto no tempo) a mais de meio segundo nas pontas é OUTRO
+     * <p>Contra-caso — o mesmo sinal (camada romaji perto no tempo) a mais de meio segundo nas pontas é OUTRO
      * momento, e a camada única continua empilhando a original.
      */
     @Test
@@ -293,7 +293,7 @@ class PlanoDeClassificacaoTest {
         assertTrue(plano.temOriginalPreservadaNoInstante(doc.eventos().get(1)),
             "12 cs no fim: e o MESMO verso — o ingles nao pode empilhar sobre o romaji");
         assertFalse(plano.temOriginalPreservadaNoInstante(doc.eventos().get(3)),
-            "A1: 60 cs no fim ja e outro momento — sem par, a original tem de empilhar");
+            "contra-caso: 60 cs no fim ja e outro momento — sem par, a original tem de empilhar");
     }
 
     /**
@@ -304,7 +304,7 @@ class PlanoDeClassificacaoTest {
      * português com o romaji na tela. Medido no acervo pelo plano de produção: as 50 fatias (5 em
      * 10 episódios) e NENHUMA outra das 14.375 linhas traduzíveis mudam de decisão.
      *
-     * <p>A1 — o mesmo sinal (inglês sobreposto ao romaji) sem estar CONTIDO: começa dentro da janela
+     * <p>Contra-caso — o mesmo sinal (inglês sobreposto ao romaji) sem estar CONTIDO: começa dentro da janela
      * e termina 1 s depois dela. A original não cobre o evento inteiro, e trocar no lugar apagaria a
      * letra no trecho descoberto — continua empilhando.
      */
@@ -326,17 +326,17 @@ class PlanoDeClassificacaoTest {
                 () -> "fatia " + fatia + " esta inteira dentro do romaji: o ingles nao pode empilhar");
         }
         assertFalse(plano.temOriginalPreservadaNoInstante(doc.eventos().get(4)),
-            "A1: termina 1 s depois do romaji — a original nao cobre o evento, tem de empilhar");
+            "contra-caso: termina 1 s depois do romaji — a original nao cobre o evento, tem de empilhar");
     }
 
     /**
-     * A1 da folga do F6, achado no acervo em 24/09/2026: a folga vale para EMPILHAR, nunca como
+     * Contra-caso da folga do F6, achado no acervo em 24/09/2026: a folga vale para EMPILHAR, nunca como
      * evidência de que uma linha é música. Uma fala de DIÁLOGO que coincide no tempo com um verso
      * romaji (ZZ: "Como posso pilotar o Zeta Gundam se tenho medo de Newtypes?", 27 cs de diferença
      * no fim) tem de continuar fora da música — senão iria ao LLM como letra.
      */
     @Test
-    @DisplayName("F6/A1: dialogo que coincide com verso romaji (27 cs) continua FORA da musica")
+    @DisplayName("F6, contra-caso: dialogo que coincide com verso romaji (27 cs) continua FORA da musica")
     void folgaNaoTransformaDialogoEmMusica(@org.junit.jupiter.api.io.TempDir Path pasta) throws IOException {
         DocumentoLegenda doc = documento(pasta,
             "Dialogue: 0,0:10:00.00,0:10:04.27,OP - Romaji,,0,0,0,,Hontou no koto sa",
@@ -361,7 +361,7 @@ class PlanoDeClassificacaoTest {
      * sílaba) e marcava o instante. A original de verdade (romaji do ED) é FRASE, nunca fragmento —
      * ver {@link #originalPreservadaPorInstante} (o caso-controle SÃO que precisa continuar TRUE).
      *
-     * <h2>Caso-controle de fronteira (A1)</h2>
+     * <h2>Caso-controle de fronteira</h2>
      * A sílaba romaji-aparente no mesmo instante NÃO marca (aqui, FALSE); a FRASE romaji real no
      * mesmo instante MARCA (em {@link #originalPreservadaPorInstante}, TRUE). Os dois carregam o
      * mesmo sinal superficial ("parece romaji"); a régua é ser sílaba de fill ou frase.
@@ -424,7 +424,7 @@ class PlanoDeClassificacaoTest {
      * ingleses, cada um com um português empilhado. Paulo: o original fica INTACTO em cima e embaixo
      * fica SÓ o português.
      *
-     * <p>A1, mesmo sinal dos dois lados: as duas linhas candidatas são "toda inglês na camada
+     * <p>Mesmo sinal dos dois lados: as duas linhas candidatas são "toda inglês na camada
      * original". Só a que tem a tradução do fansub no MESMO momento fica intacta; a que canta
      * sozinha (Zeta, 0:00:40) continua virando português empilhado (F8 de 24/09).
      */
@@ -454,9 +454,9 @@ class PlanoDeClassificacaoTest {
             "com o original intacto em cima, 'Alive in this serious age' vira SO portugues");
         assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(7), "o fansub continua traduzivel");
         assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(8),
-            "A1: o mesmo ingles na mesma camada, SEM traducao ao lado, continua traducao (empilha)");
+            "contra-caso: o mesmo ingles na mesma camada, SEM traducao ao lado, continua traducao (empilha)");
         assertFalse(plano.temOriginalPreservadaNoInstante(doc.eventos().get(8)),
-            "A1: sozinho ele e a letra — nao pode achar a si mesmo como original");
+            "contra-caso: sozinho ele e a letra — nao pode achar a si mesmo como original");
     }
 
     /**
@@ -481,7 +481,7 @@ class PlanoDeClassificacaoTest {
         assertTrue(plano.temOriginalPreservadaNoInstante(doc.eventos().get(1)),
             "e o fansub vira so portugues");
         assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(2),
-            "A1: sozinha (Zeta) ela continua virando portugues empilhado");
+            "contra-caso: sozinha (Zeta) ela continua virando portugues empilhado");
     }
 
     /** FALHA FECHADA: documento nulo e posição fora da faixa não podem virar exceção. */

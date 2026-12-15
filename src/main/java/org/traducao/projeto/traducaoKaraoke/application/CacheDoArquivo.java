@@ -152,8 +152,8 @@ public class CacheDoArquivo {
      * cacheadas, e "Faça uma pequena pausa" continuaria no lugar dos dois versos para sempre.
      *
      * <p>INVARIANTES DO DOMÍNIO: a decisão é de {@link VersosDaLetra#suspeitaDeVersoPerdido}. A
-     * suspeita NÃO apaga nada: a letra só volta ao LLM (A8). Cada descarte é publicado com o texto
-     * antigo, porque o cache é editável à mão e o operador precisa ver o que deixou de valer (A7).
+     * suspeita NÃO apaga nada: a letra só volta ao LLM. Cada descarte é publicado com o texto
+     * antigo, porque o cache é editável à mão e o operador precisa ver o que deixou de valer.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: mapa nulo ou vazio volta como veio.
      */

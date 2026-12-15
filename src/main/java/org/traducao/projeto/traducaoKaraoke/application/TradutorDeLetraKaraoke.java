@@ -50,7 +50,7 @@ import java.util.regex.Pattern;
  * <h2>Invariantes do domínio</h2>
  * <ul>
  *   <li>Resposta inválida, recusa do pedido ou alucinação devolvem {@code null} — a linha fica
- *       no idioma original e um aviso é registrado COM A CAUSA que o adaptador deu (A7: até
+ *       no idioma original e um aviso é registrado COM A CAUSA que o adaptador deu (até
  *       28/10/2026 toda falha virava "LLM não retornou tradução").</li>
  *   <li>Servidor indisponível (falha que o adaptador não classificou como recusa deste pedido) NÃO
  *       é problema da linha: lança {@link ServidorLlmIndisponivelException} e a execução para,
@@ -195,7 +195,7 @@ public class TradutorDeLetraKaraoke {
             return null;
         }
         // Os avisos desta tentativa ficam de lado ate se saber se o segundo tiro a salva: se
-        // salvar, "linha mantida" seria MENTIRA no manifesto (A7) — a linha saiu traduzida.
+        // salvar, "linha mantida" seria MENTIRA no manifesto — a linha saiu traduzida.
         List<String> recusaDoMascarador = new ArrayList<>();
         String unida = unirVersos(resposta.linhasTraduzidas(), VersosDaLetra.contar(original), recusaDoMascarador, original);
         if (unida == null) {
@@ -349,7 +349,7 @@ public class TradutorDeLetraKaraoke {
      *       que o modelo já se perdeu ("rely" virou "Relatório recebido. Início da transmissão."),
      *       e a resposta fluente sem âncora — eco, meta-resposta, texto desproporcional — só o
      *       par enxerga.</li>
-     *   <li>A7: o desfecho fica escrito. Salva, a linha ganha um aviso de "refeita sem marcador"
+     *   <li>O desfecho fica escrito. Salva, a linha ganha um aviso de "refeita sem marcador"
      *       com o motivo da recusa anterior e o resultado; perdida, os avisos das DUAS tentativas
      *       vão ao manifesto, e nenhum deles diz que o modelo não respondeu.</li>
      * </ul>
@@ -554,7 +554,7 @@ public class TradutorDeLetraKaraoke {
      *
      * <p>INVARIANTES DO DOMÍNIO: a regra é de {@link VersosDaLetra#unirResposta} — 1 linha passa,
      * N linhas só quando N é o número de versos enviados. A recusa fica REGISTRADA com as duas
-     * contagens (A7): o operador vê que a letra ficou em inglês porque a resposta não batia, e
+     * contagens: o operador vê que a letra ficou em inglês porque a resposta não batia, e
      * não por falha do servidor.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: contagem que não bate devolve {@code null} e registra
@@ -564,7 +564,7 @@ public class TradutorDeLetraKaraoke {
         Optional<String> unida = VersosDaLetra.unirResposta(linhas, versosEnviados);
         if (unida.isEmpty()) {
             int recebidas = linhas == null ? 0 : linhas.size();
-            // A7: guardar O QUE o modelo mandou, e não só as contagens — medido em 24/09/2026 (1
+            // Guardar O QUE o modelo mandou, e não só as contagens — medido em 24/09/2026 (1
             // recusa em 929 traduções), o manifesto dizia que houve recusa sem dizer de quê.
             String recusada = linhas == null ? "" : String.join(" | ", linhas);
             avisos.add("Resposta com " + recebidas + " linha(s) para " + versosEnviados

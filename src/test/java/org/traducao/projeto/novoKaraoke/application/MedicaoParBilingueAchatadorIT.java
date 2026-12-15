@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * reais do cache do karaokê. É o instrumento que decide se uma mudança na heurística melhora ou
  * piora — o dublê dos testes de unidade não mostra que o pt_BR aceita "Can't", "escape" e "fate".
  *
- * <h2>Universo e casos (A4)</h2>
+ * <h2>Universo e casos</h2>
  * Cada letra DISTINTA de um verso só do cache, com a sua tradução: {@code EN\NPT} TEM de virar duas
  * linhas (positivo — errar cola inglês e português numa linha, o dano real); {@code EN\NEN} e
  * {@code PT\NPT} de letras vizinhas NÃO podem (negativos — errar deixa um verso monolíngue em duas
@@ -44,7 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code -Dkronos.medicao=true}: lê dado de execução, ausente no CI.
  *
  * <h2>Comportamento em caso de falha</h2>
- * Três estados (regra 23): cache ausente, menos de 50 pares ou dicionário inglês fora do ar ABORTAM
+ * Três estados: cache ausente, menos de 50 pares ou dicionário inglês fora do ar ABORTAM
  * como NÃO VERIFICADO (não é aprovação nem reprovação); nenhuma linha da saída casar com o esperado
  * é instrumento cego e reprova — "0 erros" sobre nada não vale.
  */
@@ -113,7 +113,7 @@ class MedicaoParBilingueAchatadorIT {
             "NAO VERIFICADO: so " + lista.size() + " pares distintos no cache — amostra pequena demais");
         conv.converterArquivo(origem, destino, true);
         // Sem o dicionario ingles o achatador cai no fallback do diacritico: o numero sairia, mas
-        // seria o do FALLBACK, nao o da regra que esta medicao existe para julgar (A5/A8).
+        // seria o do FALLBACK, nao o da regra que esta medicao existe para julgar.
         org.junit.jupiter.api.Assumptions.assumeTrue(conv.corretorOrtografico.inglesDisponivel(),
             "NAO VERIFICADO: dicionario ingles indisponivel — mediria o fallback, nao a regra");
 

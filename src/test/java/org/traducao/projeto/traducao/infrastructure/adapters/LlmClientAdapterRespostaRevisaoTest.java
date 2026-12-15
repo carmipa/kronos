@@ -104,7 +104,7 @@ class LlmClientAdapterRespostaRevisaoTest {
     }
 
     /**
-     * CONTRA-CASO (A1): a 2ª passada NÃO afrouxa quando UM marcador ERA esperado. A proposta que
+     * CONTRA-CASO: a 2ª passada NÃO afrouxa quando UM marcador ERA esperado. A proposta que
      * perde a tag continua rejeitada (o {@link #rejeitaRespostaQuePerdeMarcador} cobre isso), e uma
      * que traz uma tag a MENOS também — a remoção só vale quando NENHUM marcador era esperado.
      */

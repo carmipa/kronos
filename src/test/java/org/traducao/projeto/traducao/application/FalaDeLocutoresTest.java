@@ -47,7 +47,7 @@ class FalaDeLocutoresTest {
     }
 
     /**
-     * Fronteira (A1): todas estas têm o MESMO sinal superficial — {@code \N} e travessão — e nenhuma
+     * Fronteira: todas estas têm o MESMO sinal superficial — {@code \N} e travessão — e nenhuma
      * pode ser separada, porque não é inequivocamente fala de locutores.
      */
     @Test

@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * PROPÓSITO DE NEGÓCIO: o CUSTO, no cache real, de recusar a entrada que perdeu a separação dos
- * locutores (regra A8): quantas falas de vários locutores o acervo já tem, quantas saíram tortas e,
+ * locutores: quantas falas de vários locutores o acervo já tem, quantas saíram tortas e,
  * portanto, quantas voltariam ao modelo na próxima execução da 2.1.
  *
  * <h2>Invariantes do domínio</h2>

@@ -141,7 +141,7 @@ class CatracaHarnessDeMedicaoTest {
          *
          * <h2>O detector estava ESTREITO, e a catraca acusou quem cumpria</h2>
          * A primeira versao procurava so a palavra {@code controle}. Este projeto chama a mesma
-         * coisa de <b>calibração</b> (regra 9) e fala em <b>instrumento cego</b>, e o
+         * coisa de <b>calibração</b> e fala em <b>instrumento cego</b>, e o
          * {@code MedicaoColisaoCacheEntreObrasIT} — que tem um caso-controle de manual, com
          * positivo e negativo — aparecia na lista de divida.
          *

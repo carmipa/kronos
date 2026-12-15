@@ -173,7 +173,7 @@ class SpikeLanguageToolContraGoldSetIT {
         // tagger.
         lt.disableRule("MORFOLOGIK_RULE_PT_BR");
 
-        // CASO-CONTROLE (regra 9), e ele tem de vir DEPOIS do disableRule: o que sobra e a
+        // CASO-CONTROLE, e ele tem de vir DEPOIS do disableRule: o que sobra e a
         // GRAMATICA, e e ela que este spike mede contra o gold set. Sem este bloco, um motor que
         // subisse mudo diria "o LanguageTool nao achou nada no gold set" — que se le como "as 60
         // falas estao boas" e e o oposto do que teria acontecido.

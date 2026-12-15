@@ -9,7 +9,7 @@
 
     Idempotente: o que já está instalado é conferido, não reinstalado.
 
-    TRÊS ESTADOS no relatório final, nunca dois (regra 23):
+    TRÊS ESTADOS no relatório final, nunca dois:
         OK          instalado e RESPONDEU a uma chamada real
         FALTA       ausente, com o comando exato para instalar
         NAO-VERIF   presente mas não respondeu como esperado — que NÃO é aprovação
@@ -136,7 +136,7 @@ foreach ($idioma in $Idiomas) {
 
     # PROVA DE VIDA com caso-controle: uma palavra inventada TEM de ser reprovada. Sem dicionário
     # o hunspell não reclama de nada, e "não reclamou" seria lido como "tudo válido" — o defeito
-    # que a regra 12 descreve, e que este script existe para não cometer.
+    # que este script existe para não cometer.
     if (TemComando 'hunspell') {
         $saida = @('^zzzqqqxxxnaoexiste') | & hunspell -a -d $idioma -i UTF-8 2>&1
         $reprovou = $saida | Where-Object { $_ -match '^[&#]' }

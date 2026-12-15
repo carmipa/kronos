@@ -66,7 +66,7 @@ class MascaradorTagsTest {
      * sai da fala que vai ao modelo; a tag de verdade fica.
      *
      * <p>INVARIANTES DO DOMÍNIO: comentário é o bloco SEM barra invertida. O sinal é o mesmo
-     * dos dois lados da fronteira (um par de chaves); o que separa é a barra (A1).
+     * dos dois lados da fronteira (um par de chaves); o que separa é a barra.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: tag com barra apagada, ou comentário que sobra,
      * reprova; {@code null} entra e sai.

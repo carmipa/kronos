@@ -234,7 +234,7 @@ public class GuardaCaminhoEntrada {
 
     /**
      * PROPÓSITO DE NEGÓCIO: impede que uma tradução LEIA a pasta onde traduções são GRAVADAS.
-     * É a lente de boa-fé aplicada à porta: ninguém faz isso de propósito, e quem faz não
+     * É proteção contra engano de boa-fé: ninguém faz isso de propósito, e quem faz não
      * percebe até o arquivo bom já ter virado o arquivo ruim.
      *
      * <h2>O prejuízo que originou</h2>

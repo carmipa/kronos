@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * espera a fila esvaziar, e a fila estava vazia — enquanto o achatamento só rodava 8 s depois; e
  * nada impedia achatar a tradução ainda sendo escrita.
  *
- * <p>A1 — a SIMULAÇÃO (read-only) continua fora da fila, como a do Passo 1: não pode ficar presa
+ * <p>Contra-caso — a SIMULAÇÃO (read-only) continua fora da fila, como a do Passo 1: não pode ficar presa
  * atrás de uma tradução de horas.
  */
 class AchatarEntraNaFilaTest {
@@ -88,7 +88,7 @@ class AchatarEntraNaFilaTest {
     }
 
     @Test
-    @DisplayName("A1: simular (read-only) NAO entra na fila")
+    @DisplayName("contra-caso: simular (read-only) NAO entra na fila")
     void simularNaoEntraNaFila(@TempDir Path pasta) throws Exception {
         Path origem = Files.createDirectories(pasta.resolve("traducao_ptbr-karaoke-ptbr"));
         FilaQueConta fila = new FilaQueConta();

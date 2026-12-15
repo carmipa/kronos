@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <h2>Invariantes do domínio congelados aqui (linhas reais do 86 Parte 1 E02)</h2>
  * <ul>
  *   <li>Romaji em sílabas aceso no meio da linha inglesa: o original está na tela.</li>
- *   <li><b>Fronteira (A1):</b> o mesmo sinal — sílabas acesas no meio — com sílabas INGLESAS não
+ *   <li><b>Fronteira:</b> o mesmo sinal — sílabas acesas no meio — com sílabas INGLESAS não
  *       conta: a letra cantada em inglês continua empilhando.</li>
  *   <li>Menos de {@value PlanoDeClassificacao#MINIMO_SILABAS_DO_ORIGINAL} sílabas distintas não
  *       decidem; as três camadas da mesma sílaba contam uma vez.</li>
@@ -95,7 +95,7 @@ class RomajiEmSilabasTest {
             "o romaji esta na tela em silabas e o ingles voltaria a empilhar: romaji + ingles + portugues");
     }
 
-    /** Fronteira A1: o mesmo sinal (sílabas acesas no meio), só que inglesas. */
+    /** Fronteira: o mesmo sinal (sílabas acesas no meio), só que inglesas. */
     @Test
     @DisplayName("fronteira: sílabas INGLESAS acesas não contam — a letra cantada em inglês continua empilhando")
     void silabasInglesasNaoContam() {

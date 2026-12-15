@@ -9,7 +9,7 @@
 *.iml
 build/
 
-# Artefatos de assistentes de IA nunca entram em contexto de imagem (regra 26).
+# Artefatos de assistentes de IA nunca entram em contexto de imagem.
 .claude/
 .codex/
 .gemini/

@@ -120,7 +120,7 @@ class DetectorIdiomaFonteServiceTest {
     }
 
     /**
-     * CASO-CONTROLE DE FRONTEIRA (A1) da anterior: o MESMO sinal — acentos em palavra minuscula,
+     * CASO-CONTROLE DE FRONTEIRA da anterior: o MESMO sinal — acentos em palavra minuscula,
      * nenhuma stopword portuguesa — numa fala que e portugues. Tem de continuar reconhecida.
      */
     @Test

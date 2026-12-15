@@ -132,7 +132,7 @@ class RetraduzirFalaComDefeitoIT {
     private record Alvo(Path arquivo, int indice, String pt, String palavra) {}
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) dos dois instrumentos — o dicionário, que
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE dos dois instrumentos — o dicionário, que
      * escolhe as falas, e o tradutor, que as reescreve.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: imprime e devolve {@code false}; nada é gravado.
@@ -645,7 +645,7 @@ class RetraduzirFalaComDefeitoIT {
      *
      * <p>INVARIANTES DO DOMÍNIO: se NENHUMA retradução voltou do LLM, o instrumento está cego e
      * nada é gravado — "o modelo não melhorou nenhuma" e "o modelo não respondeu" não podem sair
-     * com o mesmo desfecho (regra 12).
+     * com o mesmo desfecho.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: pasta de relatórios ausente é criada; falha de escrita
      * do CSV propaga, porque relatório que some em silêncio é pior que erro.

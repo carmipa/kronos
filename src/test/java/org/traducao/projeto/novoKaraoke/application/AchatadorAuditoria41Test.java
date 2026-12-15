@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * camadas de línguas diferentes são conteúdo distinto e ficam; romaji preservado acima; diálogo e
  * placas byte a byte; bloco que não reconstrói fica intacto; nunca se perde trecho de música.
  *
- * <p>INVARIANTES DO DOMÍNIO: cada correção tem o contra-caso com o mesmo sinal (A1): variante de
+ * <p>INVARIANTES DO DOMÍNIO: cada correção tem o contra-caso com o mesmo sinal: variante de
  * verdade do mesmo verso continua fundida; tipografia empilhada de verdade continua achatada.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção mostra o arquivo gerado.

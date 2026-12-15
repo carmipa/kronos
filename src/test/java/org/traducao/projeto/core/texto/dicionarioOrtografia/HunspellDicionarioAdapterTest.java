@@ -88,7 +88,7 @@ class HunspellDicionarioAdapterTest {
             "sem verificador não se pode acusar ninguém — seria inventar defeito");
         assertFalse(adapter.disponivel(),
             "ESTADO 2 PERDIDO: o adaptador se diz disponível sem ter verificado nada. É assim que "
-                + "'não olhei' vira 'está limpo' no relatório, que é o defeito da regra 12.");
+                + "'não olhei' vira 'está limpo' no relatório.");
     }
 
     /**

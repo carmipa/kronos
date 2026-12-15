@@ -51,7 +51,7 @@ class ProvenienciaAindaValeIT {
     GerenciadorContexto contextos;
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) do instrumento desta verificação — a
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE do instrumento desta verificação — a
      * comparação de hash do prompt, que é o que decide entre REUSAR o cache e RETRADUZIR do zero.
      *
      * <p>INVARIANTES DO DOMÍNIO: prompts diferentes têm de dar hashes diferentes, e o mesmo

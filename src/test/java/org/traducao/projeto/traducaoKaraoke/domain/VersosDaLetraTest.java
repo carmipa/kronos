@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * PROPÓSITO DE NEGÓCIO: congela a regra que impede a letra de vários versos de perder o segundo
  * verso na volta do LLM (F5, 24/09/2026). Os textos são os do cache real do karaokê do Unicorn.
  *
- * <p>INVARIANTES DO DOMÍNIO: cada regra é exercitada nos DOIS lados da fronteira (A1) — o defeito
+ * <p>INVARIANTES DO DOMÍNIO: cada regra é exercitada nos DOIS lados da fronteira — o defeito
  * e o legítimo que carrega o mesmo sinal superficial.
  */
 class VersosDaLetraTest {
@@ -41,7 +41,7 @@ class VersosDaLetraTest {
     }
 
     @Test
-    @DisplayName("A1: uma linha para dois versos (o modelo fundiu numa frase) e aceita como esta")
+    @DisplayName("contra-caso: uma linha para dois versos (o modelo fundiu numa frase) e aceita como esta")
     void umaLinhaFundidaEhAceita() {
         assertEquals("Eu posso ser uma garota comum, enquanto estive bem ao seu lado.",
             VersosDaLetra.unirResposta(List.of("Eu posso ser uma garota comum, enquanto estive bem ao seu lado."), 2)
@@ -68,14 +68,14 @@ class VersosDaLetraTest {
     }
 
     @Test
-    @DisplayName("cache truncado e suspeito; A1: a fusao legitima dos mesmos versos nao e")
+    @DisplayName("cache truncado e suspeito; contra-caso: a fusao legitima dos mesmos versos nao e")
     void suspeitaDeVersoPerdidoNaFronteira() {
         String original = "{\\fad(200,200)}Have a little break" + N + "We’re running through the lights, out of breath";
         assertTrue(VersosDaLetra.suspeitaDeVersoPerdido(original, "{\\fad(200,200)}Faça uma pequena pausa"),
             "0,33 do tamanho do original: o segundo verso sumiu");
         assertFalse(VersosDaLetra.suspeitaDeVersoPerdido(original,
             "{\\fad(200,200)}Faça uma pequena pausa, estamos correndo pelas luzes, sem fôlego"),
-            "A1: os dois versos fundidos numa frase sao legitimos");
+            "contra-caso: os dois versos fundidos numa frase sao legitimos");
         assertTrue(VersosDaLetra.suspeitaDeVersoPerdido("God, what a judgement" + N + "Is my punishment",
             "Deus, que julgamento! \\"), "barra solta no fim e a marca do verso perdido");
         assertFalse(VersosDaLetra.suspeitaDeVersoPerdido("God, what a judgement" + N + "Is my punishment",

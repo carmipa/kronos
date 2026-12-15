@@ -117,7 +117,7 @@ class ProvedorCorrecaoFalaMarcadoresTest {
      * abandonava a fala no run e a marcava para não repetir, como se fosse desfecho permanente — só
      * porque o Google piscou.
      *
-     * <p>CASO-CONTROLE (A1): os dois lados têm o MESMO sinal superficial (uma {@code Recusada}, a
+     * <p>CASO-CONTROLE: os dois lados têm o MESMO sinal superficial (uma {@code Recusada}, a
      * fala mantida). O que os separa: transitório NÃO marca "não insistir" e faz um retry (2
      * chamadas ao provedor); permanente marca e não retenta. Trocar {@code !transitoria} de volta
      * por {@code true} — o defeito antigo — faz a primeira metade falhar.

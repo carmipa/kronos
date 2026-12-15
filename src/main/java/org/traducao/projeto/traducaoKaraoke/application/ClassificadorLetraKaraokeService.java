@@ -377,7 +377,7 @@ public class ClassificadorLetraKaraokeService {
      * PROPÓSITO DE NEGÓCIO: a letra já está em português? Acento decide sozinho — mas só o acento
      * que o romaji e o inglês não têm. Até 28/10/2026 qualquer â/ê/ô/é/à decidia: "kyô mo ashita
      * mo" (romaji com circunflexo) e "Déjà vu, I've just been here before" saíam JA_PORTUGUES — o
-     * romaji empilhava com a tradução e o inglês nunca era traduzido (auditoria, A5).
+     * romaji empilhava com a tradução e o inglês nunca era traduzido (achado de auditoria).
      *
      * <p>INVARIANTES DO DOMÍNIO: o acento vale quando a palavra acentuada, sem o acento, NÃO é
      * romaji silabável ("você" → "voce" não é; "kyô" → "kyo" é; "déjà" → "deja" é) e a linha não

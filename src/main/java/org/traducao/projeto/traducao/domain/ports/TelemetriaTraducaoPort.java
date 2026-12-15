@@ -47,7 +47,7 @@ public interface TelemetriaTraducaoPort {
      * <p>INVARIANTES DO DOMÍNIO: substitui o registro anterior do mesmo arquivo — a última
      * execução é a que vale, como no {@code .ass} de saída. Lista vazia é gravada como vazia, e
      * isso é informação: significa "conferi e nenhuma fala ficou para trás", que é diferente de
-     * "não conferi". Ver a regra 12 do método: saída vazia ambígua é bug.
+     * "não conferi". Saída vazia ambígua é bug.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: erro de I/O é logado e NÃO propaga. Este registro é
      * acessório — perder o dataset jamais pode custar a legenda que acabou de ser traduzida.

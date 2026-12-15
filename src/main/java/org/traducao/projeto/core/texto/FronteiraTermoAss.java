@@ -89,7 +89,8 @@ public final class FronteiraTermoAss {
      * as palavras justamente para achar "Mobile\NSuit"; trocar o trecho casado inteiro por
      * "Mobile Suit" apagava a quebra, e a fala passava a reprovar no portão de estrutura depois de
      * já aprovada. Medido no log de 17/09/2026: "We can grab some\Nnormal suits..." e "They hated his
-     * mobile suit,\Nand they hated Tag!" publicadas numa linha só, acusadas pela releitura A6.
+     * mobile suit,\Nand they hated Tag!" publicadas numa linha só, acusadas pela releitura do
+     * arquivo gravado.
      *
      * <h2>Invariantes do domínio</h2>
      * <ul>

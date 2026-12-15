@@ -12,10 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * {@code ED_S2_roma}, {@code ED_Romaji1}, {@code Romanji}) são camada ORIGINAL — preservada. O
  * classificador tinha regex própria com {@code \b}, mais estreita que a do dono no peer
  * {@code legenda}; com texto que tem inglês ("Sayonara my love"), a linha ia ao LLM e empilhava
- * quatro linhas na tela (auditoria da 4.1, 28/10/2026, A4).
+ * quatro linhas na tela (auditoria da 4.1, 28/10/2026).
  *
  * <p>INVARIANTES DO DOMÍNIO: a abreviação {@code ED-ROM} (86) continua original; {@code Romance} e
- * a camada inglesa continuam traduzíveis (A1 — o mesmo sinal, o lado legítimo).
+ * a camada inglesa continuam traduzíveis (o mesmo sinal, o lado legítimo).
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção nomeia o estilo.
  */

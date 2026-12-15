@@ -18,7 +18,7 @@ import java.time.Duration;
  * <h2>Por que no BOOT, e não num agendador</h2>
  * O KRONOS é ferramenta de mesa: sobe, trabalha horas, desce. Não há processo perene onde um
  * agendador diário faça sentido, e um agendador que só roda com a aplicação de pé é precisamente
- * o "estado calculado pelo processo vivo" que a regra 13 proíbe — ficaria verde eterno justamente
+ * o estado que só existe enquanto o processo vive — ficaria verde eterno justamente
  * quando ninguém está usando. O boot é o momento em que se sabe, com certeza, que o disco vai
  * começar a receber log novo.
  *

@@ -97,7 +97,7 @@ public final class TempoEventoUtil {
      * Name {@code chptr} —, de duração zero de propósito: não é fala, é índice de capítulo
      * para o player. Até 08/10/2026 cada um virava ERROR "Timestamp Inválido" e WARNING
      * "Diálogo Vazio", em todo release real (5 por arquivo no 0080 E02), e "limpo" ficava
-     * inalcançável (auditoria de 08/10/2026, A8).
+     * inalcançável (auditoria de 08/10/2026).
      * <p>Medido no acervo em 08/10/2026 (738 .ass, 2.124.707 falas, 32.296 de duração zero):
      * o predicado aceita 4.512 — 72 marcadores e notas do fansub ({@code {ED}}, {@code {OP
      * Start}}, {@code {name check}}) e 4.440 quadros de efeito só de tags; todos invisíveis
@@ -128,7 +128,7 @@ public final class TempoEventoUtil {
      * PROPÓSITO DE NEGÓCIO: reconhece o quadro de efeito de karaokê (KFX) que o template do
      * fansub grava com duração zero — sílaba que aparece e some na animação, invisível de
      * propósito. Cada um virava ERROR "Timestamp Inválido": 978 no 86 e 26.742 no DanMachi, e
-     * a abertura de cada episódio tornava "limpo" inalcançável (auditoria de 08/10/2026, A8,
+     * a abertura de cada episódio tornava "limpo" inalcançável (auditoria de 08/10/2026,
      * medido no acervo).
      * <p>INVARIANTES DO DOMÍNIO: duração exatamente zero E estilo que declara música, perguntado
      * ao dono único ({@link PadraoEstiloMusical#nomeDeclaraMusica}). Medido: as 27.720 linhas de
@@ -152,7 +152,7 @@ public final class TempoEventoUtil {
      * nenhuma tag de override) e o portador de efeito de karaokê (só tags, em estilo de música —
      * o brilho, o borrão, a moldura da sílaba). Medido no acervo em 08/10/2026: 41.146 linhas
      * assim viravam WARNING "Diálogo Vazio" — 12.188 só na abertura do 86 —, afogando o
-     * relatório (auditoria de 08/10/2026, A8).
+     * relatório (auditoria de 08/10/2026).
      * <p>INVARIANTES DO DOMÍNIO: texto não vazio feito só de blocos {@code {...}}; e (nenhum bloco
      * com barra invertida) ou (estilo que declara música, perguntado ao dono único). Fala de
      * diálogo que perdeu o texto e ficou só com tags continua acusada. A letra que perde o

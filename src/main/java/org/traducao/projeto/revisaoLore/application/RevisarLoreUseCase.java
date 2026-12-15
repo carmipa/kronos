@@ -427,12 +427,12 @@ public class RevisarLoreUseCase {
      * pendências de propósito: falta de tradução é trabalho da 3.1, não da 3.2, e contá-las fazia a
      * tela fechar amarela por problema alheio. ALGUMAS falas não traduzidas continuam verde. Mas:
      * <ul>
-     *   <li><b>100% idênticas</b> — a tela não comparou NADA (regra 12: "nada a corrigir" e "não
+     *   <li><b>100% idênticas</b> — a tela não comparou NADA ("nada a corrigir" e "não
      *       comparei nada" não podem dar o mesmo sinal): ou o par está errado, ou a 2ª pasta não é
      *       a tradução. É o defeito que a 3.1 pagou para eliminar (CONCLUIDO_SEM_REFERENCIA);</li>
      *   <li><b>maioria (mais da metade)</b> — a pasta está predominantemente NÃO traduzida. O
      *       limite é a MAIORIA matemática ({@code encaminhadas*2 > auditadas}), não uma porcentagem
-     *       inventada (regra A8): mais falas em inglês do que a 3.2 conseguiu sequer auditar por
+     *       inventada: mais falas em inglês do que a 3.2 conseguiu sequer auditar por
      *       lore significa "pasta errada / não pronta", e verde ali engana.</li>
      * </ul>
      *

@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <ul>
  *   <li>As oito obras DanMachi trocam o inglês que sobrou ({@code Aiz}, {@code Hestia Familia},
  *       {@code Dungeon}) pela forma decidida.</li>
- *   <li>Fronteira (A1): a forma decidida que JÁ está em português não é tocada — {@code Ais},
+ *   <li>Fronteira: a forma decidida que JÁ está em português não é tocada — {@code Ais},
  *       {@code Familia Hestia}, {@code masmorra} minúsculo e {@code Guilda} (que contém
  *       {@code Guild} como prefixo).</li>
  *   <li>Grafia descartada nunca é termo protegido: proteger {@code Aiz} o manteria na tela.</li>

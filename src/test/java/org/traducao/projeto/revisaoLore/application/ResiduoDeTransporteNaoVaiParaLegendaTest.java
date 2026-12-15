@@ -96,7 +96,7 @@ class ResiduoDeTransporteNaoVaiParaLegendaTest {
     }
 
     @Test
-    @DisplayName("A1 FRONTEIRA: o sentinela LEGITIMO [[TAGn]] da mascara NAO e residuo — proposta aceita")
+    @DisplayName("FRONTEIRA: o sentinela LEGITIMO [[TAGn]] da mascara NAO e residuo — proposta aceita")
     void marcadorLegitimoDaMascaraNaoEhResiduo() {
         // Como a 3.2 chama de verdade (RevisarLoreUseCase:802-803): os TRES textos vao MASCARADOS,
         // porque o diff de tokens exige atual e proposta na mesma regua. A `\N` da fala virou
@@ -117,7 +117,7 @@ class ResiduoDeTransporteNaoVaiParaLegendaTest {
     }
 
     @Test
-    @DisplayName("A1 FRONTEIRA: [[TAGx]] mal-formado (nao [[TAG<numero>]]) continua sendo residuo")
+    @DisplayName("FRONTEIRA: [[TAGx]] mal-formado (nao [[TAG<numero>]]) continua sendo residuo")
     void marcadorMalFormadoContinuaSendoResiduo() {
         // A excecao e ESTREITA: so o sentinela real [[TAG<numero>]] escapa. Um [[TAGword]] ou
         // [[TAG]] nao e sentinela do mascarador e tem de continuar barrado, senao a excecao viraria

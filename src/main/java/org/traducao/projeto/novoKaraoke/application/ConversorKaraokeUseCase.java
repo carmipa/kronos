@@ -548,7 +548,7 @@ public class ConversorKaraokeUseCase {
             pareadas++;
             // O ORIGINAL (romaji) deve ficar em cima. Proporção de sílaba japonesa é a mesma
             // régua que o detector já usa para separar romaji de karaokê em inglês.
-            // LIMITACAO DECLARADA (regra 22, auditoria 21/09/A3): este contador so mede a inversao
+            // LIMITACAO DECLARADA (auditoria de 21/09): este contador so mede a inversao
             // ROMAJI×nao-romaji. Nao mede inversao ingles×PT (os dois pontuam ~0 romaji), e para os
             // pares vindos de empilharCamadas a regua e a MESMA que os ordenou -> invertidas=0 por
             // construcao (nao ha inversao possivel neles, entao 0 e a resposta CERTA, so nao e uma
@@ -1487,7 +1487,7 @@ public class ConversorKaraokeUseCase {
      * ({@code do}), então é inglês; {@code "Deixe a luz passar"} tem 4 portuguesas, então é a
      * tradução. Sem lista de palavras para manter (ordem do Paulo, 21/09).
      *
-     * <p>FALLBACK (regra 22): dicionário indisponível (mapa sem veredicto para as palavras) cai no
+     * <p>FALLBACK: dicionário indisponível (mapa sem veredicto para as palavras) cai no
      * DIACRÍTICO português — pega a tradução acentuada (a maioria) e achata a PT sem acento nenhum
      * (volta ao comportamento antigo); nunca vira linha errada nem vazia.
      */

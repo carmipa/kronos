@@ -69,7 +69,7 @@ public class ProcessarEpisodioUseCase {
      * devolveu o texto original sem tradução", com a pendência contada como ECO. Medido em
      * 25/09/2026: "3, 2, 1, go!" foi descartada porque o aya respondeu QUATRO linhas para uma, e
      * nos logs do acervo havia dezenas de abandonos por contagem de linhas, resíduo, entidade
-     * trocada e desproporção — todos publicados como eco. É a A7: a causa e a autoria da
+     * trocada e desproporção — todos publicados como eco. A causa e a autoria da
      * alteração não podem ser atribuídas à origem.
      */
     private static final ThreadLocal<java.util.Map<String, String>> CAUSAS_DO_LOTE =
@@ -551,7 +551,7 @@ public class ProcessarEpisodioUseCase {
      *       estava. Juntar por espaço deixaria o {@code reaplicar} pôr a quebra no ponto de
      *       equilíbrio ({@code "Quem é você? Por\Nque está aqui?"}); o {@code reaplicar} só insere
      *       as quebras que ainda faltam.</li>
-     *   <li>A7: a junção vai ao log e ao console ({@code [ JUNTADA ]}), com as partes.</li>
+     *   <li>A junção vai ao log e ao console ({@code [ JUNTADA ]}), com as partes.</li>
      * </ul>
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer condição não satisfeita devolve a lista recebida,
@@ -599,7 +599,7 @@ public class ProcessarEpisodioUseCase {
      *       que o portão sabe consertar; o resultado passa de novo pelas DUAS validações
      *       ({@code validarFala} e {@code validarPar}). Se ainda reprovar, a reprovação nova sobe e
      *       vira outra tentativa — o reparo nunca é porta dos fundos.</li>
-     *   <li>A7: o candidato do modelo, o texto reparado e o motivo vão para o log e para o console
+     *   <li>O candidato do modelo, o texto reparado e o motivo vão para o log e para o console
      *       ({@code [REPARADA]}), e a telemetria conta a resposta rejeitada E a fala recuperada —
      *       o mesmo par de contadores da retentativa.</li>
      * </ul>

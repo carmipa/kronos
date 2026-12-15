@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class RevisaoLoreLogPersistenciaTest {
 
     @Test
-    @DisplayName("A1: caminho ocupado ganha sufixo; caminho livre mantem o nome base")
+    @DisplayName("caminho ocupado ganha sufixo; caminho livre mantem o nome base")
     void caminhoUnicoNaoSobrescreveERespeitaOLivre(@TempDir Path dir) throws IOException {
         // OCUPADO: um relatorio ja existe naquele carimbo -> o proximo NAO pode ser o mesmo nome.
         Files.createFile(dir.resolve("revisao_lore_20260917_120000_000.json"));

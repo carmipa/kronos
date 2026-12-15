@@ -162,7 +162,7 @@ class RevisarLegendasCacheIntegracaoTest {
      * vezes — no pré-laço (SEM_REFERÊNCIA_SEGURA) e de novo no laço (FORA_DO_ESCOPO). Medido:
      * {@code problemas=1} mas {@code pendentes=2}. Sem referência segura não há como comparar, então
      * a fala é preservada e contada UMA vez. A fala 0 (com vínculo seguro) existe só para o arquivo
-     * não bloquear inteiro; os testes de sync seguro acima são o contra-caso (A1): fala COM
+     * não bloquear inteiro; os testes de sync seguro acima são o contra-caso: fala COM
      * referência segura continua sendo revisada/restaurada normalmente.
      */
     @Test

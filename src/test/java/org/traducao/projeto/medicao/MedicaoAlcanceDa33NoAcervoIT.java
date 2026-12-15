@@ -113,7 +113,7 @@ class MedicaoAlcanceDa33NoAcervoIT {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) dos TRÊS instrumentos usados aqui. Um zero em
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE dos TRÊS instrumentos usados aqui. Um zero em
      * qualquer coluna só significa alguma coisa se o instrumento daquela coluna tiver sido visto
      * respondendo.
      *

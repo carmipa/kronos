@@ -153,7 +153,7 @@ public class ProcessarArquivoUseCase {
      * PROPÓSITO DE NEGÓCIO: põe o portão na fronteira certa — DEPOIS da última transformação e antes
      * de gravar. O portão valida a fala e em seguida ela ainda passa pelo termo obrigatório, pelo
      * reforço de terminologia, pelas aspas, pelo acento, pelo dicionário, pelo homógrafo e pelo
-     * glossário. Quando uma dessas etapas deixava a fala reprovável, a releitura A6 só registrava,
+     * glossário. Quando uma dessas etapas deixava a fala reprovável, a conferência do fim só registrava,
      * com o arquivo já gravado. Medido no log desde 17/09/2026, 8 casos:
      * <pre>
      *   "We can grab some\Nnormal suits..."  -> a troca de termo comeu a quebra (2 casos)
@@ -173,7 +173,7 @@ public class ProcessarArquivoUseCase {
      * </ul>
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança; mapas nulos devolvem lista vazia. Devolve um
-     * aviso por fala desfeita, com a aprovada, a transformada e o motivo (A7).
+     * aviso por fala desfeita, com a aprovada, a transformada e o motivo.
      *
      * @param validadas o mapa original → tradução DEPOIS das transformações; é corrigido no lugar
      * @param aprovadas o mapa original → tradução como o portão aprovou
@@ -1056,7 +1056,7 @@ public class ProcessarArquivoUseCase {
             }
             // Terceiro resgate: a fala de locutores cuja entrada de cache foi recusada so pela
             // separacao torta, e cuja refacao por locutor nao fechou. A antiga e portugues e passou
-            // no portao final; o ingles seria pior. A7: o motivo da refacao e a antiga vao ao log.
+            // no portao final; o ingles seria pior. O motivo da refacao e a antiga vao ao log.
             String antigaDoCache = recuoDoCache.get(original);
             if (antigaDoCache != null) {
                 traducoesValidadas.put(original, antigaDoCache);
@@ -1129,7 +1129,7 @@ public class ProcessarArquivoUseCase {
         for (String original : falhasDistintas) {
             telemetriaTraducao.registrarFallbackMantido();
             String motivoFalha = motivoPorFalha.get(original);
-            // A7: quando foi o PIPELINE que desistiu e manteve o original, a causa é a dele, não
+            // Quando foi o PIPELINE que desistiu e manteve o original, a causa é a dele, não
             // o "devolveu o texto original" que o portão final deduz da saída idêntica. A
             // corrupção de marcador já tem registro próprio e precedência, por isso fica fora.
             String causaRegistrada = desfecho.causaDoOriginalMantido().get(original);
@@ -1326,8 +1326,8 @@ public class ProcessarArquivoUseCase {
             }
         }
 
-        // O PORTÃO NA FRONTEIRA CERTA: depois da última transformação e antes de gravar. A A6
-        // (conferirArquivoGravado) acusava fala que passou no portão e reprova no arquivo, mas só
+        // O PORTÃO NA FRONTEIRA CERTA: depois da última transformação e antes de gravar. A
+        // conferência do fim (conferirArquivoGravado) acusava fala que passou no portão e reprova no arquivo, mas só
         // registrava — o arquivo já estava gravado. Medido no log: 8 casos desde 17/09/2026.
         List<String> desfeitas = desfazerTransformacoesQueReprovam(
             traducoesValidadas, aprovadasPeloPortao, avaliadorCache::motivoFalhaFinal);
@@ -1568,7 +1568,7 @@ public class ProcessarArquivoUseCase {
         PublicadorLegendaMescla.ResultadoPublicacao publicacao = publicador.publicar(arquivoSaida, documentoFinal,
             ehSrt, permitirRetraducao && arquivoSaida.equals(arquivoSaidaFinal), avisos, arquivoCache);
         Path backupSobrescrita = publicacao.backup();
-        // A6 DO ADITIVO: a aprovação tem de alcançar a ÚLTIMA transformação, e a última aqui é a
+        // A aprovação tem de alcançar a ÚLTIMA transformação, e a última aqui é a
         // gravação. Tudo o que este método valida acontece ANTES da terminologia, da normalização
         // de aspas, do carimbo de cabeçalho e da serialização — e a auditoria de 09/09 apontou
         // exatamente isso: "os ensaios não comprovaram o fluxo completo até a gravação do .ass".
@@ -1643,11 +1643,11 @@ public class ProcessarArquivoUseCase {
      * TODAS as transformações — terminologia, normalização de aspas, carimbo de cabeçalho e
      * serialização.
      *
-     * <h2>Por que existe (A6 do aditivo, 2026-09-09)</h2>
+     * <h2>Por que existe (2026-09-09)</h2>
      * Aprovação intermediária não se transfere para um resultado modificado depois dela. Este
      * método validava a tradução numa etapa e continuava alterando o texto por centenas de linhas
      * antes de escrever — e a auditoria de terceiro nomeou o buraco com todas as letras: os ensaios
-     * "não comprovaram o fluxo completo até a gravação do {@code .ass}". A tabela da A6 é explícita:
+     * "não comprovaram o fluxo completo até a gravação do {@code .ass}". Dizer que
      * <b>"o arquivo correto foi produzido" exige arquivo GRAVADO E RELIDO</b>, não o retorno de uma
      * função.
      *
@@ -1657,11 +1657,11 @@ public class ProcessarArquivoUseCase {
      *       divergirem, alguma etapa depois da validação mexeu no texto sem passar por portão.</li>
      *   <li>Roda o MESMO portão canônico ({@code motivoFalhaFinal}) sobre o texto do disco. Fala
      *       que passou antes e reprova agora é regressão que o próprio pipeline introduziu.</li>
-     *   <li><b>Não apaga e não reescreve nada.</b> A8: suspeita não autoriza alteração automática,
+     *   <li><b>Não apaga e não reescreve nada.</b> Suspeita não autoriza alteração automática,
      *       e o arquivo já está publicado — desfazer aqui seria destruir a única saída existente.
      *       A ação é DENUNCIAR: log de aviso por fala e uma linha no console do operador.</li>
      *   <li>Falha ao reler é {@code NÃO VERIFICADO} declarado, nunca silêncio: "não consegui
-     *       conferir" e "conferi e está certo" não podem produzir a mesma saída (regra 12).</li>
+     *       conferir" e "conferi e está certo" não podem produzir a mesma saída.</li>
      * </ul>
      *
      * <h2>Comportamento em caso de falha</h2>
@@ -1674,7 +1674,7 @@ public class ProcessarArquivoUseCase {
      */
     // COSTURA DE TESTE, e nao acidente de visibilidade: o pacote consegue chamar esta
     // conferencia com um arquivo montado a mao e um cache montado a mao, que e o unico jeito
-    // de VER a A6 acusando divergencia sem depender de um escritor defeituoso de verdade.
+    // de VER a guarda acusar divergencia sem depender de um escritor defeituoso de verdade.
     void conferirArquivoGravado(Path arquivoSaida, boolean ehSrt, List<EntradaCache> entradasCache) {
         conferirArquivoGravado(arquivoSaida, ehSrt, entradasCache, Set.of());
     }
@@ -1698,7 +1698,7 @@ public class ProcessarArquivoUseCase {
      *       reprovada: o portão canônico só sabe dizer que ela é idêntica ao original, o que é
      *       verdade por construção e não prova nada sobre o idioma. Reprová-la com "o modelo
      *       devolveu o texto original" era falso duas vezes — não houve modelo nem devolução.
-     *       Calá-la seria pior: foi a A6 que mostrou "Uma, wait!" saindo em inglês.</li>
+     *       Calá-la seria pior: foi esta conferência que mostrou "Uma, wait!" saindo em inglês.</li>
      * </ul>
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: igual à sobrecarga de três argumentos.
@@ -1721,16 +1721,16 @@ public class ProcessarArquivoUseCase {
     void conferirArquivoGravado(Path arquivoSaida, boolean ehSrt, List<EntradaCache> entradasCache,
             Set<String> mantidasPorFonteNoAlvo, Set<Integer> preservadasDoArquivo) {
         if (entradasCache.isEmpty()) {
-            uiLogger.log("   [ A6 ] nada a conferir no arquivo gravado: nenhuma fala traduzida nesta execucao");
+            uiLogger.log("   [ CONFERENCIA ] nada a conferir no arquivo gravado: nenhuma fala traduzida nesta execucao");
             return;
         }
         DocumentoLegenda relido;
         try {
             relido = ehSrt ? leitorSrt.ler(arquivoSaida) : leitor.ler(arquivoSaida);
         } catch (RuntimeException naoDeu) {
-            uiLogger.log("   [ A6 ] NAO VERIFICADO: nao consegui reler " + arquivoSaida.getFileName()
+            uiLogger.log("   [ CONFERENCIA ] NAO VERIFICADO: nao consegui reler " + arquivoSaida.getFileName()
                 + " para conferir a gravacao (" + naoDeu.getMessage() + ")");
-            log.warn("A6: releitura de {} falhou; a conferencia pos-gravacao NAO rodou", arquivoSaida, naoDeu);
+            log.warn("Conferencia do arquivo gravado: releitura de {} falhou; a conferencia pos-gravacao NAO rodou", arquivoSaida, naoDeu);
             return;
         }
 
@@ -1752,7 +1752,7 @@ public class ProcessarArquivoUseCase {
             String gravado = noDisco.get(entrada.indice());
             if (gravado == null) {
                 divergentes++;
-                log.warn("A6: fala {} foi traduzida e NAO esta no arquivo gravado", entrada.indice());
+                log.warn("Conferencia do arquivo gravado: fala {} foi traduzida e NAO esta no arquivo gravado", entrada.indice());
                 continue;
             }
             if (mantidasPorFonteNoAlvo.contains(entrada.original())
@@ -1761,7 +1761,7 @@ public class ProcessarArquivoUseCase {
                 continue;
             }
             // PENDENTE NAO E DIVERGENCIA, e confundir os dois faz esta guarda gritar em todo
-            // arquivo parcial — o alarme falso que a regra 23 diz ser pior que guarda nenhuma.
+            // arquivo parcial — e alarme falso é pior que guarda nenhuma.
             //
             // MEDIDO na primeira corrida em producao (DanMachi S01E01, 2026-09-09): as 14
             // "divergencias" que esta guarda acusou eram as 14 PENDENCIAS. Para elas o cache
@@ -1769,8 +1769,8 @@ public class ProcessarArquivoUseCase {
             // nao batem entre si por desenho.
             //
             // FICA DECLARADO O QUE ISTO REVELOU, e nao esta consertado aqui: gravar vazio no
-            // cache PERDE a informacao de que a fala esta pendente e por que (A7 do aditivo —
-            // causa e autoria preservadas). O certo seria o cache registrar a pendencia com o
+            // cache PERDE a informacao de que a fala esta pendente e por que.
+            // O certo seria o cache registrar a pendencia com o
             // motivo, em vez de uma traducao que nao existe.
             boolean pendenteComOriginalPreservado =
                 (entrada.traduzido() == null || entrada.traduzido().isBlank())
@@ -1781,21 +1781,21 @@ public class ProcessarArquivoUseCase {
             }
             if (!gravado.equals(esperadoNoDisco(entrada.traduzido(), ehSrt))) {
                 divergentes++;
-                log.warn("A6: o disco divergiu do que foi validado na fala {}.\n  validado: \"{}\"\n  no disco: \"{}\"",
+                log.warn("Conferencia do arquivo gravado: o disco divergiu do que foi validado na fala {}.\n  validado: \"{}\"\n  no disco: \"{}\"",
                     entrada.indice(), entrada.traduzido(), gravado);
                 continue;
             }
             String motivo = avaliadorCache.motivoFalhaFinal(entrada.original(), gravado);
             if (motivo != null) {
                 reprovadosAgora++;
-                log.warn("A6: fala {} PASSOU antes das transformacoes e REPROVA no arquivo gravado: {}\n  original: \"{}\"\n  gravado : \"{}\"",
+                log.warn("Conferencia do arquivo gravado: fala {} PASSOU antes das transformacoes e REPROVA no arquivo gravado: {}\n  original: \"{}\"\n  gravado : \"{}\"",
                     entrada.indice(), motivo, entrada.original(), gravado);
             }
         }
 
-        // O placar sai SEMPRE, inclusive em zero (regra 12): "conferi e esta limpo" e "a
+        // O placar sai SEMPRE, inclusive em zero: "conferi e esta limpo" e "a
         // conferencia nao rodou" nao podem ter a mesma cara no console.
-        // O placar sai SEMPRE e mostra os TRES estados, inclusive em zero (regra 12 e A4):
+        // O placar sai SEMPRE e mostra os TRES estados, inclusive em zero:
         // conferidas, pendentes-com-original-preservado, e divergencia de verdade.
         String pendentes = pendentesPreservadas > 0
             ? ", " + pendentesPreservadas + " pendente(s) com o original preservado (estado esperado)"
@@ -1812,11 +1812,11 @@ public class ProcessarArquivoUseCase {
                     .collect(java.util.stream.Collectors.joining(", "));
         }
         if (divergentes == 0 && reprovadosAgora == 0) {
-            uiLogger.log("   [ A6 ] arquivo gravado conferido: " + entradasCache.size()
+            uiLogger.log("   [ CONFERENCIA ] arquivo gravado conferido: " + entradasCache.size()
                 + " fala(s) relida(s) do disco, nenhuma divergencia" + pendentes);
             return;
         }
-        uiLogger.log("   [ A6 ] ATENCAO no arquivo gravado: " + divergentes
+        uiLogger.log("   [ CONFERENCIA ] ATENCAO no arquivo gravado: " + divergentes
             + " divergencia(s) entre disco e validado, " + reprovadosAgora
             + " fala(s) que passaram antes e reprovam agora (de " + entradasCache.size()
             + " relidas" + pendentes + "). Detalhe no log; o arquivo NAO foi alterado.");

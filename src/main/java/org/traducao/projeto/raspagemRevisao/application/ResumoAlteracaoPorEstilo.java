@@ -23,7 +23,7 @@ import java.util.Map;
  * produto.
  *
  * <p>Este resumo traz aquela comparação para dentro da corrida: o veto de música passa a se
- * provar sozinho, toda vez, sem depender de alguém estar olhando. É a regra 23 — documento e
+ * provar sozinho, toda vez, sem depender de alguém estar olhando. Documento e
  * hash provam a ENTRADA; só guarda executável prova a SAÍDA.
  *
  * <h2>Invariantes do domínio</h2>

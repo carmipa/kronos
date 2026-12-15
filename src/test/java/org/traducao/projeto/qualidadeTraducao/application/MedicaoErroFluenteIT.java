@@ -50,11 +50,11 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * trocado ({@code launch} → {@code pousou}) e ESPANHOL lido como português
  * ({@code "Traiga la medicina."}).
  *
- * <h2>CORREÇÃO DO PRÓPRIO NÚMERO — o que a A3 derrubou aqui</h2>
+ * <h2>CORREÇÃO DO PRÓPRIO NÚMERO — o gabarito que caiu</h2>
  * A primeira versão desta classe anunciava <b>"0 falsos positivos em 60 pares reais do acervo"</b>.
  * O número era verdadeiro sobre o que foi medido e <b>o gabarito era inválido</b>: aqueles 60 pares
  * foram presumidos corretos porque estavam gravados no cache — isto é, o gabarito veio da SAÍDA DA
- * PRODUÇÃO, que é o comportamento <i>observado</i>, exatamente o que a A3 proíbe. Denominador
+ * PRODUÇÃO, que é o comportamento <i>observado</i>, e não o esperado. Denominador
  * honesto é <b>9 pares revisados um a um</b>, com fundamento escrito no recurso, mais o décimo
  * declarado <b>INCONCLUSIVO</b> e fora da conta.
  *
@@ -68,10 +68,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  *       as BOAS, e a das corrompidas é um piso frouxo.</li>
  *   <li>O conjunto de referência é PAREADO nas 10 primeiras: mesma fala, só a semântica muda.
  *       Assunto e comprimento iguais dos dois lados, então a diferença medida é semântica.</li>
- *   <li><b>A3</b> — cada BOA traz veredito e fundamento revisados à mão. Caso cujo fundamento não
+ *   <li>Cada BOA traz veredito e fundamento revisados à mão. Caso cujo fundamento não
  *       se sustenta sai como {@code INCONCLUSIVO} e <b>não entra no denominador</b>: medir contra
  *       gabarito que eu mesmo declarei duvidoso seria inventar o número.</li>
- *   <li><b>A8</b> — falso positivo e falso negativo medidos com denominador explícito, e separados
+ *   <li>Falso positivo e falso negativo medidos com denominador explícito, e separados
  *       nas partições {@code ajuste} e {@code reservado}. O reservado nunca entra em afinação de
  *       prompt. O teto de aceitação foi declarado ANTES de conhecer qualquer resultado.
  *       <p>Limitação declarada: a v1 do prompt foi escrita sem olhar resultado nenhum, então para
@@ -161,10 +161,10 @@ class MedicaoErroFluenteIT {
         List<Julgado> saida = new ArrayList<>();
         for (JsonNode par : grupo) {
             String esperado = par.path("veredito").asText();
-            // A3: caso sem fundamento suficiente NAO entra no denominador. Medir contra um
+            // Caso sem fundamento suficiente NAO entra no denominador. Medir contra um
             // gabarito que eu mesmo declarei duvidoso seria inventar o numero.
             if ("INCONCLUSIVO".equals(esperado)) {
-                System.out.println("  [FORA DO DENOMINADOR] inconclusivo por A3: "
+                System.out.println("  [FORA DO DENOMINADOR] inconclusivo por falta de fundamento: "
                     + par.path("en").asText() + "  ->  " + par.path("pt").asText());
                 System.out.println("      motivo: " + par.path(chaveFundamento).asText());
                 continue;
@@ -195,8 +195,8 @@ class MedicaoErroFluenteIT {
         System.out.println();
         System.out.println("=== CALIBRACAO DO INSTRUMENTO DE ERRO FLUENTE ===");
         System.out.println("  modelo carregado ...... " + modelo);
-        System.out.println("  gabarito .............. revisado par a par, com fundamento declarado (A3)");
-        System.out.println("  particoes ............. 'ajuste' e 'reservado'; o reservado nunca entra em afinacao (A8)");
+        System.out.println("  gabarito .............. revisado par a par, com fundamento declarado");
+        System.out.println("  particoes ............. 'ajuste' e 'reservado'; o reservado nunca entra em afinacao");
 
         List<Julgado> todos = new ArrayList<>();
         todos.addAll(julgarTodos(modelo, ref.path("boas"), "fundamento"));
@@ -204,7 +204,7 @@ class MedicaoErroFluenteIT {
         assertTrue(!todos.isEmpty(),
             "nenhum par foi julgado: o modelo nao respondeu no contrato, e zero aqui e cegueira");
 
-        // A8: falso positivo E falso negativo, com DENOMINADOR EXPLICITO, e separados por particao.
+        // Falso positivo E falso negativo, com DENOMINADOR EXPLICITO, e separados por particao.
         double piorFalsoPositivo = 0;
         for (String particao : List.of("ajuste", "reservado")) {
             List<Julgado> daParticao = todos.stream().filter(j -> particao.equals(j.particao())).toList();
@@ -230,7 +230,7 @@ class MedicaoErroFluenteIT {
         System.out.printf("  TOTAL: boas julgadas %d, corrupcoes pegas %d de %d%n",
             boas.size(), pegas, ruins.size());
 
-        // O criterio de aceitacao foi declarado ANTES de conhecer o resultado (A8): a constante
+        // O criterio de aceitacao foi declarado ANTES de conhecer o resultado: a constante
         // TETO_FALSO_POSITIVO_PCT existe desde a primeira versao desta classe, com o motivo escrito.
         assertTrue(piorFalsoPositivo <= TETO_FALSO_POSITIVO_PCT,
             "falso positivo acima do teto em alguma particao: reprovar traducao correta devolve a "

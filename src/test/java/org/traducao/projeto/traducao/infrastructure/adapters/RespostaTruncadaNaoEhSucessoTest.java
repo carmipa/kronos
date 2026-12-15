@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <h2>Por que servidor de verdade e não dublê</h2>
  * O defeito vive no TRANSPORTE, entre o JSON do servidor e o objeto Java. Um dublê da porta
  * pularia justamente o trecho que estava quebrado, e o teste ficaria verde sem tocar no
- * defeito — regra 10: o instrumento tem de alcançar a classe de falha. O servidor é local, de
+ * defeito: o instrumento tem de alcançar a classe de falha. O servidor é local, de
  * porta efêmera, e responde exatamente o JSON que a auditoria de 2026-09-09 usou.
  *
  * <p>INVARIANTES DO DOMÍNIO: {@code finish_reason} ausente NÃO reprova. Servidor que não informa

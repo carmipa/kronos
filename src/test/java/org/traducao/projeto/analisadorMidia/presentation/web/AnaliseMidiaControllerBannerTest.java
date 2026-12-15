@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * tela vira toda linha "[SUCESSO]" em toast verde.
  *
  * <p>INVARIANTES DO DOMÍNIO: "[SUCESSO]" só sem falha; a contagem de falhas sempre aparece quando
- * existe. O CONTROLE (A1) é o lote limpo: esse continua dizendo sucesso.
+ * existe. O CONTROLE é o lote limpo: esse continua dizendo sucesso.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: um banner de sucesso com falha reprova mostrando a frase.
  */

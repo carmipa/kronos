@@ -97,7 +97,7 @@ class RenomeadorUseCaseTest {
     /**
      * R2 da auditoria de 08/10/2026, fiel ao acervo: no ZZ o especial S00E01 virou "S01E01" e o
      * episódio 1 real ficou com o nome antigo; no 0083 o "S01E03-5" tomou o nome do E03. Os
-     * CONTROLES (A1) carregam o mesmo sinal — traço ou ponto colado ao SxxEyy — e são episódio
+     * CONTROLES carregam o mesmo sinal — traço ou ponto colado ao SxxEyy — e são episódio
      * inteiro: " - Titulo" com espaço e ".1080p" têm de continuar sendo renomeados.
      */
     @Test
@@ -358,7 +358,7 @@ class RenomeadorUseCaseTest {
         assertTrue(Files.exists(arquivoOriginal));
         assertFalse(Files.exists(arquivoRenomeado));
         assertFalse(Files.exists(manifestoProjeto));
-        // Controle (A1): uma aplicação só, desfeita — não sobra pilha fantasma para um segundo
+        // Controle: uma aplicação só, desfeita — não sobra pilha fantasma para um segundo
         // desfazer "voltar" a algo que nunca existiu.
         assertTrue(renomeadorUseCase.pilhaDeManifestos(tempDir).isEmpty());
         assertEquals("SEM_MANIFESTO", renomeadorUseCase.reverterRenomeacao(tempDir).status());

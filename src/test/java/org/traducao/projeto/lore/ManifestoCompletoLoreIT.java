@@ -56,10 +56,10 @@ import static org.junit.jupiter.api.Assertions.fail;
  *   <li><b>Ordem conta onde o consumidor a enxerga.</b> Conjuntos e mapas são ordenados antes do hash
  *       (a iteração de {@code Set.copyOf} muda a cada JVM). Pares inconfundíveis e as listas de
  *       equivalência guardam a ordem declarada: é a que o carregador novo tem de reproduzir.</li>
- *   <li>O gabarito é o catálogo vivo de hoje, lido pelo leitor de produção (A3). Ele não sai do
+ *   <li>O gabarito é o catálogo vivo de hoje, lido pelo leitor de produção. Ele não sai do
  *       carregador novo.</li>
  *   <li>Os controles moram aqui dentro: o instrumento é visto reprovando um byte, um termo e uma
- *       troca de ordem de par, e aceitando a troca de ordem de um conjunto (A1).</li>
+ *       troca de ordem de par, e aceitando a troca de ordem de um conjunto.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
@@ -151,7 +151,7 @@ class ManifestoCompletoLoreIT {
     }
 
     /**
-     * Controle de FRONTEIRA (A1): os dois casos carregam o mesmo sinal — a ordem de iteração mudou.
+     * Controle de FRONTEIRA: os dois casos carregam o mesmo sinal — a ordem de iteração mudou.
      * Num conjunto (termos protegidos) a ordem não é conteúdo e NÃO pode reprovar; num par
      * inconfundível a ordem é a declarada e TEM de reprovar. Um termo a menos reprova sempre.
      */

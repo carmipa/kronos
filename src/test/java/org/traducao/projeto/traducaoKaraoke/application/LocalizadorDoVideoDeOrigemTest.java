@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       ({@code obra/texte/traducao_ptbr} com os vídeos em {@code obra/Season 1}).</li>
  *   <li>Os sufixos da esteira ({@code _Track4}, {@code _PT-BR}, {@code .parcial}, {@code _PTBR})
  *       não separam legenda e vídeo; o vídeo de origem vence o publicado.</li>
- *   <li><b>Fronteira (A1):</b> o episódio VIZINHO tem quase o mesmo nome e nunca é escolhido; dois
+ *   <li><b>Fronteira:</b> o episódio VIZINHO tem quase o mesmo nome e nunca é escolhido; dois
  *       candidatos iguais são ambiguidade, não sorteio.</li>
  * </ul>
  *
@@ -74,7 +74,7 @@ class LocalizadorDoVideoDeOrigemTest {
         assertEquals(publicado, LocalizadorDoVideoDeOrigem.localizar(legenda).video());
     }
 
-    /** Fronteira A1: o vizinho difere em um dígito — o nome parecido não basta. */
+    /** Fronteira: o vizinho difere em um dígito — o nome parecido não basta. */
     @Test
     @DisplayName("fronteira: o episódio vizinho nunca é escolhido; sem o próprio, a resposta é o motivo")
     void vizinhoNuncaEhEscolhido() throws IOException {

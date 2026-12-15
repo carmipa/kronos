@@ -5,7 +5,7 @@
 .DESCRIPTION
     PROPOSITO: `pode-compilar.ps1` e a guarda que impede compilar por cima de um job vivo do
     KRONOS. Guarda exercitada so no caso sao pode estar aprovando por nao enxergar nada, entao
-    ela precisa ser VISTA reprovando um caso doente montado a mao (regra 9).
+    ela precisa ser VISTA reprovando um caso doente montado a mao.
 
     A CICATRIZ QUE ORIGINOU ESTE ARREIO — 17/08/2026:
         21:37  pode-compilar.ps1 -> [0] PODE COMPILAR ... "log nao e escrito ha 605s"
@@ -102,7 +102,7 @@ Test-Cenario -Nome 'SAO job terminou ha muito' `
     -IdadeSegundos 600 -CriarLogs $true -Esperado 0
 
 # CEGO: escrita viva que o portao nao reconhece. Tela nova, prefixo novo. Nao entender NAO e
-# permissao (regra 23).
+# permissao.
 Test-Cenario -Nome 'CEGO vocabulario desconhecido' `
     -UltimaLinha '[tela-que-ainda-nao-existe] fazendo algo pesado' `
     -IdadeSegundos 5 -CriarLogs $true -Esperado 2

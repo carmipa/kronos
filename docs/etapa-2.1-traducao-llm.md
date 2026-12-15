@@ -123,7 +123,7 @@ sequenceDiagram
   excluídas do LLM como letreiro animado; elas recebem a tradução da fala irmã **do mesmo estilo**,
   com as próprias tags — a legenda não pisca mais português → inglês. Verso de música com o mesmo
   texto não herda (outro estilo).
-- **Conferência pós-gravação (A6):** relê o arquivo gravado. O itálico removido na saída não é
+- **Conferência pós-gravação:** relê o arquivo gravado. O itálico removido na saída não é
   divergência; fala mantida porque a fonte já estava em português aparece como NÃO VERIFICADA, com
   exemplos, porque não passou pelo LLM nem pela validação. Também não é divergência o ajuste que a
   gravação faz para não cortar a fala: a quebra de linha de verdade dentro do texto (um Enter no
@@ -133,7 +133,7 @@ sequenceDiagram
   dicionário, o homógrafo, o cartão de data e o glossário mexem na fala DEPOIS do portão. Antes de gravar, cada fala transformada é
   conferida de novo; se a transformação a deixou reprovável e a versão que o portão aprovou passa,
   volta a aprovada (`[ DESFEITA ]`, e o placar `[ PORTAO POS-TRANSFORMACAO ]` sai sempre). Era o que
-  a A6 acusava sem poder agir: em 17/09, a troca de termo composto apagava o `\N` de dentro do termo
+  a conferência pós-gravação acusava sem poder agir: em 17/09, a troca de termo composto apagava o `\N` de dentro do termo
   ("Quin\NMantha") e duas falas iam ao ar numa linha só. A troca agora devolve a quebra no lugar.
 - **Dicionário, termos de lore e a quebra `\N`:** o dicionário nunca acentua termo de lore, nem
   palavra de dentro de termo de lore composto — o "Aida" de "Aida Rayhunton" fica sem acento, e

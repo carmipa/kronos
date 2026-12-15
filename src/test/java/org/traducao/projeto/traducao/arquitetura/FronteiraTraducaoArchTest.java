@@ -602,7 +602,7 @@ class FronteiraTraducaoArchTest {
 
     /**
      * Arestas {@code traducao.application} → qualquer pacote {@code infrastructure} (da fatia ou
-     * de peer), congeladas por IDENTIDADE (A4). As fatias {@code legenda}, {@code lore} e
+     * de peer), congeladas por IDENTIDADE. As fatias {@code legenda}, {@code lore} e
      * {@code traducaoCorrige} já proíbem application → infrastructure; a {@code traducao} não tinha
      * regra nenhuma (auditoria de 28/10/2026). As arestas abaixo são a linha de base medida no
      * bytecode nessa data: tirar qualquer uma delas exige porta nova, que é trabalho próprio e não

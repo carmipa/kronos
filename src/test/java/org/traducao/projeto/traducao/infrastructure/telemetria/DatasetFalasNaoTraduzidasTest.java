@@ -90,7 +90,7 @@ class DatasetFalasNaoTraduzidasTest {
     /**
      * PROPÓSITO DE NEGÓCIO: lista vazia grava arquivo VAZIO, não deixa de gravar. "Conferi e
      * nenhuma fala ficou para trás" é diferente de "não conferi", e arquivo ausente não pode
-     * significar as duas coisas — é a regra 12 do método: saída vazia ambígua é bug.
+     * significar as duas coisas — saída vazia ambígua é bug.
      */
     @Test
     @DisplayName("lista vazia grava arquivo vazio — ausente e vazio nao podem ser a mesma coisa")

@@ -57,7 +57,7 @@ class RemuxarLoteUseCaseTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (A1) — a MESMA legenda com o diálogo em Arial segue para o
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE — a MESMA legenda com o diálogo em Arial segue para o
      * remux e é publicada.
      * INVARIANTES DO DOMÍNIO: a reprovação depende só da fonte.
      * COMPORTAMENTO EM CASO DE FALHA: status diferente de CONCLUIDO reprova.
@@ -84,7 +84,7 @@ class RemuxarLoteUseCaseTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (A1) da leitura — legenda PT externa salva em ANSI
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE da leitura — legenda PT externa salva em ANSI
      * (cp1252), com acento, continua indo ao remux; a verificação de fonte não pode transformá-la em
      * FALHA I/O.
      * INVARIANTES DO DOMÍNIO: leitura tolerante, como a do validador de entrada.

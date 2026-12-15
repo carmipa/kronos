@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * pergunta perdida. Todas têm português limpo na saída; só o original prova o defeito.
  *
  * <p>INVARIANTES DO DOMÍNIO: cada caso RUIM saiu do acervo real (caches de 08/10) ou da tradução
- * do zero de 08/10; cada caso BOM carrega o MESMO sinal do ruim (A1) — a mesma abertura "No", o
+ * do zero de 08/10; cada caso BOM carrega o MESMO sinal do ruim — a mesma abertura "No", o
  * mesmo "?", a mesma fala idêntica — e tem de passar.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: reprovação de um caso BOM é falso positivo (a fala iria para
@@ -43,7 +43,7 @@ class ValidadorSentidoDaFalaTest {
     }
 
     @ParameterizedTest(name = "[{index}] BOM polaridade: {0} -> {1}")
-    @DisplayName("A1: mesma abertura negativa, resposta certa — passa")
+    @DisplayName("contra-caso: mesma abertura negativa, resposta certa — passa")
     @CsvSource(delimiter = '|', value = {
         "No.|Não.",
         "No way!|Claro que não!",
@@ -77,7 +77,7 @@ class ValidadorSentidoDaFalaTest {
     }
 
     @ParameterizedTest(name = "[{index}] BOM pergunta: {0} -> {1}")
-    @DisplayName("A1: o mesmo \"?\" no original, PT legítimo sem interrogação ou com ela — passa")
+    @DisplayName("contra-caso: o mesmo \"?\" no original, PT legítimo sem interrogação ou com ela — passa")
     @CsvSource(delimiter = '|', value = {
         "A rat?!|Um rato?!",
         "Better we take it apart than strangers do, right?|É melhor nós desmontarmos do que estranhos.",
@@ -105,7 +105,7 @@ class ValidadorSentidoDaFalaTest {
     }
 
     @Test
-    @DisplayName("A1 do eco: nome devolvido igual (com ou sem aspas) e fonte que já citava — passam")
+    @DisplayName("contra-caso do eco: nome devolvido igual (com ou sem aspas) e fonte que já citava — passam")
     void identicaLegitimaENaoEcoPassam() {
         assertDoesNotThrow(() -> validador.validarPar("Kamille!", "\"Kamille!\""));
         assertDoesNotThrow(() -> validador.validarPar("Kamille!", "Kamille!"));
@@ -135,7 +135,7 @@ class ValidadorSentidoDaFalaTest {
     }
 
     @ParameterizedTest(name = "[{index}] registro preservado: {0} -> {1}")
-    @DisplayName("A1 do registro: o mesmo nome no original, tratamento preservado — passa")
+    @DisplayName("contra-caso do registro: o mesmo nome no original, tratamento preservado — passa")
     @CsvSource(delimiter = '|', value = {
         "Kou!|Kou!",
         "Uraki! Above you!|Uraki! Acima de você!",
@@ -167,7 +167,7 @@ class ValidadorSentidoDaFalaTest {
     }
 
     @ParameterizedTest(name = "[{index}] sem reparo: {0} -> {1}")
-    @DisplayName("A1 do reparo: mesmo sinal sem defeito, ou defeito sem conserto seguro — nada muda")
+    @DisplayName("contra-caso do reparo: mesmo sinal sem defeito, ou defeito sem conserto seguro — nada muda")
     @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
         "No way!|Claro que não!",
         "No problem.|Sim, sem problema.",
@@ -256,7 +256,7 @@ class ValidadorSentidoDaFalaTest {
     }
 
     @ParameterizedTest(name = "[{index}] BOM igual a exemplo: {0} -> {1}")
-    @DisplayName("A1: a mesma fala de exemplo, legítima — o próprio exemplo, termo já no original, ou sem termo da lore")
+    @DisplayName("contra-caso: a mesma fala de exemplo, legítima — o próprio exemplo, termo já no original, ou sem termo da lore")
     @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
         "Psyco Gundam?|Psyco Gundam?",
         "PSYCO GUNDAM|Psyco Gundam?",
@@ -289,7 +289,7 @@ class ValidadorSentidoDaFalaTest {
     }
 
     @ParameterizedTest(name = "[{index}] parêntese legítimo ou ausente: {0} -> {1}")
-    @DisplayName("A1: o mesmo parêntese, quando o original já tinha, ou tradução sem parêntese — nada acusado")
+    @DisplayName("contra-caso: o mesmo parêntese, quando o original já tinha, ou tradução sem parêntese — nada acusado")
     @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
         "The NT-D (Newtype Destroyer).|O NT-D (Destruidor de Newtypes).",
         "I'm relieved.|Que alívio.",
@@ -323,12 +323,12 @@ class ValidadorSentidoDaFalaTest {
     }
 
     /**
-     * A1 da barra: o MESMO sinal (barra entre letras que o original não tem) em tradução certa. O
+     * Contra-caso da barra: o MESMO sinal (barra entre letras que o original não tem) em tradução certa. O
      * primeiro é o caso legítimo medido nos caches; os outros são as barras que o português usa de
      * verdade. Original COM barra também não acusa.
      */
     @ParameterizedTest(name = "[{index}] barra legítima: {0} -> {1}")
-    @DisplayName("A1: barra que não é alternativa de gênero, ou que o original já tinha — nada acusado")
+    @DisplayName("contra-caso: barra que não é alternativa de gênero, ou que o original já tinha — nada acusado")
     @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
         "There's one unit! Can't confirm IFF!|Há uma unidade! Não consigo confirmar a identificação amigo/inimigo!",
         "We're going 300 kph!|Estamos a 300 km/h!",

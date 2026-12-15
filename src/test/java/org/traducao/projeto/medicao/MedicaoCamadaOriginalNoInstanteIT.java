@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * PROPÓSITO DE NEGÓCIO: fotografa, pelo plano de PRODUÇÃO, a decisão "já existe a letra original
  * na tela neste instante?" para cada linha que a 4.1 traduz — a decisão que manda EMPILHAR
  * {@code inglês\Nportuguês} (regra F8) ou trocar no lugar. Duas fotos, antes e depois de mexer no
- * critério, comparadas por identidade do evento (A4), dizem exatamente quais linhas do acervo
+ * critério, comparadas por identidade do evento, dizem exatamente quais linhas do acervo
  * mudam de decisão e permitem conferir uma a uma.
  *
  * <h2>O prejuízo que originou</h2>
@@ -52,7 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <h2>Comportamento em caso de falha</h2>
  * Acervo ausente ou zero linha traduzível FALHA — foto vazia por instrumento cego não é "nada
- * muda" (regra 8). O controle positivo exige as duas decisões presentes na mesma foto.
+ * muda". O controle positivo exige as duas decisões presentes na mesma foto.
  */
 @EnabledIfSystemProperty(named = "kronos.medicao", matches = "true")
 class MedicaoCamadaOriginalNoInstanteIT {

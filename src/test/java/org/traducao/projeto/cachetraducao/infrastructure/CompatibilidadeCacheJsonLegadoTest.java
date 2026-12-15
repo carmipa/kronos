@@ -146,7 +146,7 @@ class CompatibilidadeCacheJsonLegadoTest {
     }
 
     /**
-     * CONTRAPROVA da tolerância acima (regra 9): o instrumento precisa ter sido visto REPROVANDO.
+     * CONTRAPROVA da tolerância acima: o instrumento precisa ter sido visto REPROVANDO.
      * Um campo novo com VALOR preenchido não é evolução aditiva, e tem de derrubar a catraca.
      */
     @Test

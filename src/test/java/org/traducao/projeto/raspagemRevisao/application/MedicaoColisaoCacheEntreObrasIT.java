@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <h2>Comportamento em caso de falha</h2>
  * Acervo ou cache inacessível faz FALHAR com o caminho — zero colisões por não ter olhado nada
- * seria lido como "está tudo certo", que é o pior falso-verde possível (regra 8).
+ * seria lido como "está tudo certo", que é o pior falso-verde possível.
  */
 @EnabledIfSystemProperty(named = "kronos.medicao", matches = "true")
 class MedicaoColisaoCacheEntreObrasIT {
@@ -146,7 +146,7 @@ class MedicaoColisaoCacheEntreObrasIT {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CALIBRAÇÃO (regra 9). Se o instrumento não reprovar o caso doente
+     * PROPÓSITO DE NEGÓCIO: CALIBRAÇÃO. Se o instrumento não reprovar o caso doente
      * conhecido, o "zero colisões" acima não vale nada.
      */
     @Test

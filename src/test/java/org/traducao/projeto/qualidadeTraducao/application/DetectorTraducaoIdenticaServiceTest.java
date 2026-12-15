@@ -355,7 +355,7 @@ class DetectorTraducaoIdenticaServiceTest {
      * PROPÓSITO DE NEGÓCIO: o eco que só muda a pontuação final continua sendo eco. Medido em 08/10/2026:
      * recusado o parêntese inventado, "A pursuer?! (Perseguidor?!)" voltou como "A pursuer?!!" e passava
      * como traduzida; "Mom?! (Mãe?!)" voltou como "Mom?!!" e a régua absolvia "Mom" como nome.
-     * <p>INVARIANTES DO DOMÍNIO: A1 — o mesmo sinal (só a pontuação final mudou) em nome ou termo segue
+     * <p>INVARIANTES DO DOMÍNIO: o mesmo sinal (só a pontuação final mudou) em nome ou termo segue
      * absolvido: são os casos reais dos caches ("Judau?!" → "Judau?", "Reccoa...!" → "Reccoa!"). Original
      * feito só de pontuação não vira eco de nada.
      * <p>COMPORTAMENTO EM CASO DE FALHA: eco aceito, ou nome acusado, reprova o teste.

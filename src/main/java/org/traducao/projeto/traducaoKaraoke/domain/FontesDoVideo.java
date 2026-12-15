@@ -6,8 +6,8 @@ package org.traducao.projeto.traducaoKaraoke.domain;
  *
  * <p>INVARIANTES DO DOMÍNIO: {@code motivoNaoVerificado} preenchido significa que a cobertura é
  * {@link CoberturaDeFontes#nenhuma()} e que NENHUMA decisão de fonte pode ser tomada com base nela
- * (A8: não verificado não é aprovação). O motivo sobe para o resumo do arquivo e para o dataset
- * (A7), em vez de virar um "nada a corrigir" calado.
+ * (não verificado não é aprovação). O motivo sobe para o resumo do arquivo e para o dataset,
+ * em vez de virar um "nada a corrigir" calado.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: cobertura nula vira {@link CoberturaDeFontes#nenhuma()}.
  *

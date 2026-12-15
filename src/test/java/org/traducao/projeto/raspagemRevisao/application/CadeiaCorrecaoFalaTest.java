@@ -114,7 +114,7 @@ class CadeiaCorrecaoFalaTest {
      * — o LLM COMPLETOU a frase cortada com conteúdo inventado. Erro fluente é o pior desfecho:
      * lê-se certo e muda o sentido.
      *
-     * <p>CASO-CONTROLE (A1): a MESMA fala (NAO_TRADUZIDA), com o flag e sem ele. Com o flag: pendente,
+     * <p>CASO-CONTROLE: a MESMA fala (NAO_TRADUZIDA), com o flag e sem ele. Com o flag: pendente,
      * evidência {@code FRAGMENTO_CROSS_EVENTO}, ZERO chamadas à rede (gate antes do provedor). Sem o
      * flag: segue o fluxo e alcança a rede, como antes. Tirar o gate do {@code decidir} faz a primeira
      * metade falhar.

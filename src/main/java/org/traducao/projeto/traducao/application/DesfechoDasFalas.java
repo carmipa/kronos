@@ -12,7 +12,7 @@ import java.util.Set;
  * perdiam no caminho:
  * <ul>
  *   <li>a CAUSA real de cada fala em que o pipeline desistiu e manteve o original, para o
- *       relatório e o KPI não chamarem de "eco do modelo" uma decisão do sistema (A7);</li>
+ *       relatório e o KPI não chamarem de "eco do modelo" uma decisão do sistema;</li>
  *   <li>quais falas foram traduzidas pela SEGUNDA OPINIÃO (outro modelo), para o cache não as
  *       gravar sob o carimbo do modelo principal — a promessa que {@code ProcessarEpisodioUseCase}
  *       declarava desde 11/08/2026 e que não tinha consumidor nenhum.</li>

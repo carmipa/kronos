@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code SaidaRemuxJaExisteException} já cuidava. É o operador escolher a própria pasta de
  * vídeos, achando razoável ("quero o arquivo aqui do lado"), e na execução SEGUINTE o
  * {@code X_PTBR.mkv} ser lido como vídeo de entrada. Nada falha, nada avisa, e o acervo passa a
- * ter remux de remux. É engano de boa-fé no sentido exato da regra 15.
+ * ter remux de remux. É engano de boa-fé.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: destino recusado vira erro de infraestrutura no relatório,
  * o lote não começa e nenhum arquivo é criado.

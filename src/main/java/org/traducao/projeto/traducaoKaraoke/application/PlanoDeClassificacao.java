@@ -134,7 +134,7 @@ public final class PlanoDeClassificacao {
      * dos dois reconhece é tratada como possível japonês e barra a conversão. O piso de duas é o que
      * barra "ai suru anata ni sou yo", em que o pt_BR aceita todas menos "yo". Medido no acervo em
      * 24/09/2026: 523 linhas originais distintas, 105 convertidas, todas inglês na leitura, zero
-     * romaji. LIMITAÇÃO DECLARADA (A8): o piso foi escolhido olhando esse mesmo acervo.
+     * romaji. LIMITAÇÃO DECLARADA: o piso foi escolhido olhando esse mesmo acervo.
      *
      * <p>INVARIANTES DO DOMÍNIO: sem corretor, ou com o dicionário inglês fora do ar, NADA muda —
      * o plano sai idêntico ao da versão sem este parâmetro (falha fechada). A linha convertida sai
@@ -182,7 +182,7 @@ public final class PlanoDeClassificacao {
                 ev.estilo(), ev.texto(), new SinaisDeKaraoke(campoEfeitoDe(ev), false));
             // Crédito ("OP Credits", "Staff") em kanji é japonês e casa "op", mas não é a LETRA: se
             // contasse como original preservada, a camada única inglesa trocaria no lugar e a letra
-            // sumiria da tela — a classe do Unicorn 22/23 (auditoria de 28/10/2026, A7).
+            // sumiria da tela — a classe do Unicorn 22/23 (auditoria de 28/10/2026).
             if (previa != ClasseLinhaKaraoke.ORIGINAL_JAPONES || ESTILO_DE_CREDITOS.matcher(
                     ev.estilo() == null ? "" : ev.estilo()).find()) {
                 continue;

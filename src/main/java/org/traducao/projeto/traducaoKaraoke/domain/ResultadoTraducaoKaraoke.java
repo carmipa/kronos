@@ -57,7 +57,7 @@ public record ResultadoTraducaoKaraoke(
     /**
      * {@code NAO_NECESSARIO}, {@code VERIFICADAS (video)} ou {@code NAO_VERIFICADAS: motivo} — três
      * estados, para "nenhuma fonte trocada" nunca significar ao mesmo tempo "conferi" e "não pude
-     * conferir" (A8).
+     * conferir".
      */
     String fontesDaMusica,
     List<String> avisos

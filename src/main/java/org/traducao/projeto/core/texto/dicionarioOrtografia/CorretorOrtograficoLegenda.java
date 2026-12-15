@@ -180,7 +180,7 @@ public class CorretorOrtograficoLegenda {
     /**
      * PROPÓSITO DE NEGÓCIO: o dicionário de ROMAJI respondeu nesta execução? Quem decide "esta
      * linha de letra tem japonês?" pelo veredicto {@link VeredictoPalavra#ROMAJI} precisa saber se
-     * a ausência do rótulo é "não há romaji" ou "não havia como rotular" (regra 23).
+     * a ausência do rótulo é "não há romaji" ou "não havia como rotular".
      *
      * <p>INVARIANTES DO DOMÍNIO: preguiçoso como {@link #inglesDisponivel()} — só é confiável
      * DEPOIS de {@link #classificarPalavras}.

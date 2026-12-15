@@ -10,12 +10,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * PROPÓSITO DE NEGÓCIO: prova a tabela de decisão da vitrine pública — o que pode seguir, o que
- * vira demonstração e o que é recusado — incluindo os casos de FRONTEIRA (A1): o mesmo caminho
+ * vira demonstração e o que é recusado — incluindo os casos de FRONTEIRA: o mesmo caminho
  * com outro método, e caminho de rota perigosa disfarçado por barra dupla, ponto, ponto e
  * vírgula, maiúscula e codificação.
  *
  * <p>INVARIANTES DO DOMÍNIO: o gabarito desta tabela foi escrito a partir do mapa de efeitos de
- * cada rota (levantado no código em 14/10/2026), não lido das constantes da política (A3).
+ * cada rota (levantado no código em 14/10/2026), não lido das constantes da política.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer linha divergente reprova, nomeando método e caminho.
  */
@@ -92,7 +92,7 @@ class PoliticaVitrineTest {
         "HEAD,/pagina-que-nao-existe,NAO_ENCONTRADO",
         "GET,/telemetria,NAO_ENCONTRADO",
         "GET,/apis,NAO_ENCONTRADO",
-        // A1: o mesmo sinal ("endereço sem extensão") dentro das famílias de função é recusa, não 404
+        // contra-caso: o mesmo sinal ("endereço sem extensão") dentro das famílias de função é recusa, não 404
         "GET,/api,BLOQUEAR",
         "GET,/api/telemetria-inexistente,BLOQUEAR",
         "GET,/q,BLOQUEAR",
@@ -120,7 +120,7 @@ class PoliticaVitrineTest {
 
     @ParameterizedTest(name = "{0} {1}")
     @CsvSource({
-        // A1: mesmo caminho legítimo, outro método
+        // contra-caso: mesmo caminho legítimo, outro método
         "POST,/api/status",
         "PUT,/api/contextos",
         "DELETE,/api/telemetria",
@@ -131,7 +131,7 @@ class PoliticaVitrineTest {
         "PATCH,/index.html",
         "TRACE,/",
     })
-    @DisplayName("A1: o mesmo caminho permitido, com método que não é leitura, é recusado")
+    @DisplayName("contra-caso: o mesmo caminho permitido, com método que não é leitura, é recusado")
     void mesmoCaminhoOutroMetodo(String metodo, String caminho) {
         assertEquals(Acao.BLOQUEAR, decidir(metodo, caminho), metodo + " " + caminho);
     }
@@ -154,7 +154,7 @@ class PoliticaVitrineTest {
         "/js\\app.js,/js\\app.js",
         "//js/app.js,/js/app.js",
     })
-    @DisplayName("A1: caminho ambíguo é recusado mesmo quando o normalizado seria permitido")
+    @DisplayName("caminho ambíguo é recusado mesmo quando o normalizado seria permitido")
     void caminhoAmbiguo(String bruto, String normalizado) {
         assertEquals(Acao.BLOQUEAR, PoliticaVitrine.decidir("GET", bruto, normalizado).acao(),
             "bruto=" + bruto + " normalizado=" + normalizado);

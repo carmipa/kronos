@@ -27,7 +27,7 @@ import java.util.TreeSet;
  * seguintes: o relatório apontava a ÚLTIMA linha do episódio (índice 635 no
  * 0080 E02, cuja 3ª fala tinha sido removida) e a anomalia saía só com o lado
  * original, que a tela classifica como "da fonte" (auditoria de 08/10/2026,
- * A2/A3, reproduzido). Agora o par é alinhado na ORDEM, pelo tempo de cada
+ * reproduzido). Agora o par é alinhado na ORDEM, pelo tempo de cada
  * evento — a tradução não mexe no tempo —, e a anomalia aponta a primeira
  * posição em que os dois lados deixam de coincidir, levando os dois eventos.
  *

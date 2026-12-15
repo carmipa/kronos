@@ -47,18 +47,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <ul>
  *   <li>A frase inglesa com efeito palavra a palavra vira só português, sem {@code \N} e sem o
  *       inglês; as palavras do efeito viram {@code Comment:} com tempo, posição e texto intactos.</li>
- *   <li><b>Fronteira (A1):</b> a frase em ROMAJI com efeito sílaba a sílaba carrega o mesmo sinal
+ *   <li><b>Fronteira:</b> a frase em ROMAJI com efeito sílaba a sílaba carrega o mesmo sinal
  *       (frase reconstruída pelos pedaços) e sai intacta, com as sílabas visíveis — a camada
  *       original nunca é tocada.</li>
  *   <li><b>Fronteira do outro lado:</b> a linha inglesa SEM efeito, sozinha na tela, continua
  *       empilhando a original sobre o português — o prejuízo dos 22 de 23 versos do encerramento do
  *       Unicorn que sumiam.</li>
- *   <li>Sem as fontes do vídeo verificadas, a fonte da música não é trocada (A8); o contorno do
+ *   <li>Sem as fontes do vídeo verificadas, a fonte da música não é trocada; o contorno do
  *       diálogo entra porque a frase perdeu o efeito que a contornava.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
- * Cada asserção mostra o arquivo GRAVADO e relido (A6) — a prova alcança a última transformação.
+ * Cada asserção mostra o arquivo GRAVADO e relido — a prova alcança a última transformação.
  */
 class KfxSoPortuguesNoLugarTest {
 
@@ -177,7 +177,7 @@ class KfxSoPortuguesNoLugarTest {
         useCase.telemetriaService = new TraduzirKaraokeUseCaseTest.MockTelemetria();
         useCase.idiomaOriginal = Optional.empty();
         useCase.idiomaTraduzido = Optional.empty();
-        // Sem leitor de fontes: o caminho em que a fonte NÃO pode ser trocada (A8).
+        // Sem leitor de fontes: o caminho em que a fonte NÃO pode ser trocada.
         useCase.fontesEmbutidas = null;
     }
 
@@ -238,15 +238,15 @@ class KfxSoPortuguesNoLugarTest {
                 "Comment: 0,0:01:37.83,0:01:39.90,OP - English,,0,0,0,,{\\pos(940,1050)}lone"),
             comentadas, () -> "as palavras do efeito tem de sair da tela intactas, como Comment:\n" + saida);
 
-        assertEquals(1, r.frasesKfxSoPortugues(), () -> "A7: o manifesto tem de contar a frase. " + r);
-        assertEquals(5, r.silabasKfxSilenciadas(), () -> "A7: o manifesto tem de contar as palavras. " + r);
+        assertEquals(1, r.frasesKfxSoPortugues(), () -> "o manifesto tem de contar a frase. " + r);
+        assertEquals(5, r.silabasKfxSilenciadas(), () -> "o manifesto tem de contar as palavras. " + r);
         assertTrue(saida.contains(FALA), "o dialogo nao pode mudar");
         assertTrue(Files.readString(pastaEntrada.resolve(NOME), StandardCharsets.UTF_8)
             .contains(FRASE_INGLESA_COM_EFEITO.get(1)), "a entrada nao pode mudar");
     }
 
     /**
-     * Fronteira A1: a frase em romaji traz o MESMO sinal que disparou a mudança — pedaços que a
+     * Fronteira: a frase em romaji traz o MESMO sinal que disparou a mudança — pedaços que a
      * reconstroem, na mesma janela — e tem de sair intacta. "A camada da legenda original romaji
      * sempre deve ser preservada" (Paulo, 12/10/2026).
      */
@@ -321,7 +321,7 @@ class KfxSoPortuguesNoLugarTest {
     }
 
     /**
-     * A8: sem as fontes do vídeo lidas, a fonte da música NÃO é trocada — e o resumo diz o motivo.
+     * Sem as fontes do vídeo lidas, a fonte da música NÃO é trocada — e o resumo diz o motivo.
      * O contorno do diálogo entra mesmo assim: a frase perdeu as palavras que a contornavam.
      */
     @Test

@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * arquivos SQL da lore, congelada do mesmo jeito que o job congela ({@link SnapshotContexto#de}), e não
  * com um dublê que devolve o prompt. Nasceu da retradução de 08/10/2026 no acervo: a entrada do cache
  * foi recusada fora do job, mas dentro do job o modelo respondeu "Psyco Gundam?" de novo e o portão
- * aceitou — só a releitura A6 acusou.
+ * aceitou — só a releitura do arquivo gravado acusou.
  *
  * <p>INVARIANTES DO DOMÍNIO: os casos RUIM são os medidos no acervo publicado do Zeta e do ZZ; os BOM
  * carregam o mesmo sinal (igual a exemplo) e têm de passar.

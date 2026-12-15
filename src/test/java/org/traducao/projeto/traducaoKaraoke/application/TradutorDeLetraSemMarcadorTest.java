@@ -105,7 +105,7 @@ class TradutorDeLetraSemMarcadorTest {
             () -> "a traducao certa tinha de chegar a legenda. Avisos: " + avisos);
         assertEquals(2, llm.recebidas.size(), "um tiro mascarado e UM segundo tiro limpo, nada mais");
         assertTrue(avisos.size() == 1 && avisos.getFirst().startsWith("Refeita sem marcador (Marcador perdido"),
-            () -> "A7: o manifesto tem de dizer que a linha foi REFEITA, com o motivo da recusa, e nunca 'mantida': " + avisos);
+            () -> "o manifesto tem de dizer que a linha foi REFEITA, com o motivo da recusa, e nunca 'mantida': " + avisos);
     }
 
     @Test
@@ -121,7 +121,7 @@ class TradutorDeLetraSemMarcadorTest {
         assertEquals("{\\blur4.5\\3c&HF6D6B3&}P{\\3c&HDCDDD2&}e{\\3c&HD6D9C4&}rc{\\3c&HD9D2A9&}e"
             + "{\\3c&HE2C9AA&}b{\\3c&HF4BDCB&}a", saida, () -> "Avisos: " + avisos);
         assertTrue(avisos.getFirst().contains("3 linha(s) para 1 verso"),
-            () -> "A7: a causa da primeira recusa tem de sobreviver no aviso: " + avisos);
+            () -> "a causa da primeira recusa tem de sobreviver no aviso: " + avisos);
     }
 
     @Test
@@ -140,7 +140,7 @@ class TradutorDeLetraSemMarcadorTest {
     }
 
     @Test
-    @DisplayName("A1 do rely: a MESMA palavra curta com traducao legitima passa pelo mesmo portao")
+    @DisplayName("contra-caso do rely: a MESMA palavra curta com traducao legitima passa pelo mesmo portao")
     void palavraCurtaLegitimaPassa() {
         LlmDoGuiltyCrown llm = new LlmDoGuiltyCrown(List.of("Relatório recebido."), Map.of("rely", List.of("confie")));
         String saida = tradutor(llm).traduzirViaLlm(RELY, new ArrayList<>(), new AtomicInteger(), "prompt");

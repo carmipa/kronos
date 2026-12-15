@@ -35,7 +35,7 @@ public record ResultadoRevisaoLegendas(
      * <p><b>Prejuízo medido em 17/08/2026:</b> com a pasta de legendas em inglês apontada para o
      * lugar errado, 4 falas atravessaram a revisão sem serem comparadas com nada e o desfecho saiu
      * {@code CONCLUIDO} — banner verde, {@code [SUCESSO]}, idêntico ao de uma obra realmente
-     * limpa. É a regra 12: "nada a processar" e "cego" não podem produzir o mesmo sinal. O risco
+     * limpa. "Nada a processar" e "cego" não podem produzir o mesmo sinal. O risco
      * era concreto: a ordem dos dois campos de pasta foi invertida na tela em 16/08, e havia ~19
      * obras para passar uma a uma.
      *

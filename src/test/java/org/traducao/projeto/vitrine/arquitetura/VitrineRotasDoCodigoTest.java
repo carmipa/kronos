@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  * <p>INVARIANTES DO DOMÍNIO:
  * <ul>
  *   <li>O gabarito {@link #PERMITIDAS_REVISADAS} é escrito aqui, a partir do mapa de efeitos de
- *       cada rota — não copiado da {@link PoliticaVitrine} (A3). As duas divergirem reprova.</li>
+ *       cada rota — não copiado da {@link PoliticaVitrine}. As duas divergirem reprova.</li>
  *   <li>Toda rota fora do gabarito tem de dar {@link Acao#BLOQUEAR}.</li>
  *   <li>Toda entrada da lista de permitidos corresponde a uma rota real: entrada morta numa lista
  *       de segurança ensina o modelo errado (cicatriz do binmapper, 02/09/2026).</li>

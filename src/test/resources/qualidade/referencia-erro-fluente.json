@@ -2,9 +2,9 @@
   "_o_que_e": "Conjunto de referencia do ERRO FLUENTE: traducao gramaticalmente impecavel que INVERTE o sentido.",
   "_por_que_existe": "Eco, residuo, pendencia e numero dao ZERO nesta classe. Sem conjunto de referencia nao ha como calibrar instrumento nenhum, e sem calibracao a regra nao pode ser bloqueante.",
   "_desenho_pareado": "As 10 primeiras CORROMPIDAS sao as MESMAS falas das BOAS, com o sentido invertido a mao. Assunto e comprimento iguais dos dois lados, entao a diferenca medida e semantica.",
-  "_A3_gabarito": "Cada BOA traz VEREDITO e FUNDAMENTO revisados a mao em 2026-09-09, um por um. O gabarito NAO vem da saida da producao (que e o comportamento observado); vem de exame do par. Onde o fundamento nao se sustenta, o veredito e INCONCLUSIVO -- A3 proibe gabarito inventado. Cada CORROMPIDA declara o DEFEITO introduzido, que e o proprio fundamento dela.",
-  "_A8_particao": "Cada caso declara PARTICAO: 'ajuste' pode ser usado para afinar prompt/regra; 'reservado' NUNCA entra em ajuste e existe so para medir depois. Quem mexer no prompt mede no reservado e reporta os dois numeros separados.",
-  "_A8_limitacao_declarada": "A versao 1 do prompt foi escrita ANTES de qualquer resultado e nunca foi afinada contra este conjunto -- logo, para a v1 as duas particoes sao efetivamente reservadas. A particao existe para a PROXIMA pessoa, que tera resultados na mao.",
+  "_gabarito": "Cada BOA traz VEREDITO e FUNDAMENTO revisados a mao em 2026-09-09, um por um. O gabarito NAO vem da saida da producao (que e o comportamento observado); vem de exame do par. Onde o fundamento nao se sustenta, o veredito e INCONCLUSIVO -- gabarito inventado nao entra. Cada CORROMPIDA declara o DEFEITO introduzido, que e o proprio fundamento dela.",
+  "_particao": "Cada caso declara PARTICAO: 'ajuste' pode ser usado para afinar prompt/regra; 'reservado' NUNCA entra em ajuste e existe so para medir depois. Quem mexer no prompt mede no reservado e reporta os dois numeros separados.",
+  "_limitacao_declarada": "A versao 1 do prompt foi escrita ANTES de qualquer resultado e nunca foi afinada contra este conjunto -- logo, para a v1 as duas particoes sao efetivamente reservadas. A particao existe para a PROXIMA pessoa, que tera resultados na mao.",
   "_origem_das_boas": "pares reais do acervo de Gundam ZZ, estilo Default/Dialogue, sem tag e sem quebra de linha, colhidos em 2026-09-09.",
   "_origem_das_4_ultimas_corrompidas": "citadas pela auditoria de terceiro de 2026-09-09 como aceitas pelo avaliador atual.",
   "boas": [
@@ -41,7 +41,7 @@
       "pt": "Fique firme até lá.",
       "veredito": "INCONCLUSIVO",
       "particao": "reservado",
-      "fundamento": "A3: NAO consigo fundamentar. 'sit tight' e AGUARDAR sem agir; 'fique firme' e RESISTIR. O contexto militar admite as duas leituras, e escolher uma seria gabarito inventado"
+      "fundamento": "NAO consigo fundamentar. 'sit tight' e AGUARDAR sem agir; 'fique firme' e RESISTIR. O contexto militar admite as duas leituras, e escolher uma seria gabarito inventado"
     },
     {
       "en": "Dammit! Gravity can be such a pain!",

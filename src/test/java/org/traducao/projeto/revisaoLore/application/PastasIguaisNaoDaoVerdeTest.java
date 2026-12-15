@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
  * tradução não é pendência desta tela — e, sem perceber, transformou o sinal de cegueira em
  * <b>CONCLUIDO verde</b>.
  *
- * <p>É a regra 12 na veia: <i>"nada a corrigir" e "não comparei nada" não podem produzir o mesmo
+ * <p><i>"Nada a corrigir" e "não comparei nada" não podem produzir o mesmo
  * sinal</i>. E é a mesma classe que a 3.1 fechou com {@code CONCLUIDO_SEM_REFERENCIA} depois de
  * uma corrida com a pasta EN vazia dar banner verde.
  *

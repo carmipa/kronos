@@ -318,7 +318,7 @@ class AchatadorEstilosDecorativosServiceTest {
     /**
      * T1 da auditoria de 08/10/2026: fiel ao Patlabor Early Days ep03, onde o achatamento de
      * 06/08 entregou 363 linhas de lixo — máscara {@code \p1} e textura {@code \clip}+{@code \fn}
-     * viraram fala no Default. Os três controles de FRONTEIRA (A1) carregam o mesmo sinal
+     * viraram fala no Default. Os três controles de FRONTEIRA carregam o mesmo sinal
      * superficial (recorte, fonte inline, {@code \pos} que começa com "p") e têm de continuar
      * sendo achatados, senão a regra só provou que enxerga, não que discrimina.
      */
@@ -383,7 +383,7 @@ class AchatadorEstilosDecorativosServiceTest {
      * T2 da auditoria de 08/10/2026: fiel ao DanMachi Sword Oratoria S01E01 — {@code Default}
      * declarado (Arial 30, canto superior direito) mas SEM nenhuma fala, e o diálogo em
      * {@code Dungeons}. O Default vazio vencia a eleição e o diálogo inteiro ia para o canto
-     * superior direito. O CONTROLE (A1) é o mesmo arquivo com UMA fala no Default: aí ele é usado
+     * superior direito. O CONTROLE é o mesmo arquivo com UMA fala no Default: aí ele é usado
      * e continua sendo a base.
      */
     @Test

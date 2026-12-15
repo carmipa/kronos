@@ -106,7 +106,7 @@ class CatracaMenuPadronizadoTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) do leitor do menu — ele acha um item bem
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE do leitor do menu — ele acha um item bem
      * formado e NÃO acha num HTML sem menu.
      *
      * <p>Sem isto, um {@code index.html} reestruturado devolveria zero itens, zero violações e

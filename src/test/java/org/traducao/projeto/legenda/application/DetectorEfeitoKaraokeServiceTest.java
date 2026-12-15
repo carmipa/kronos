@@ -25,7 +25,7 @@ class DetectorEfeitoKaraokeServiceTest {
         assertTrue(detector.efeitoDeclaraKaraoke("Effector [fx]"));
         assertTrue(detector.efeitoDeclaraKaraoke("karaoke"));
         assertTrue(detector.efeitoDeclaraKaraoke("template"));
-        // CASO-CONTROLE de fronteira (A1): dialogo e Signs tem o campo VAZIO — o legitimo que NAO
+        // CASO-CONTROLE de fronteira: dialogo e Signs tem o campo VAZIO — o legitimo que NAO
         // pode ser arrastado. "fx" avulso dentro de outra palavra tambem nao conta.
         assertFalse(detector.efeitoDeclaraKaraoke(""));
         assertFalse(detector.efeitoDeclaraKaraoke("   "));

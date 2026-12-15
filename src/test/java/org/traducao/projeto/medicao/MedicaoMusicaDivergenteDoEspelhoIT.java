@@ -49,7 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <h2>Comportamento em caso de falha</h2>
  * Acervo ausente REPROVA com o caminho na mensagem — resultado vazio por acervo inacessível não
- * pode ser lido como "não há passivo" (regra 8: zero é hipótese até o instrumento provar que
+ * pode ser lido como "não há passivo" (zero é hipótese até o instrumento provar que
  * enxerga). Pasta PT sem par em inglês é REPORTADA, nunca contada como zero.
  */
 @QuarkusTest

@@ -208,7 +208,7 @@ class TrocaTipoLegendaUseCaseTest {
     /**
      * A lista de nomes exatos da 1.3 deixava passar {@code .VnTime} e {@code VNI-Times} (registrado em
      * 12/10/2026). Com a regra única do kernel, toda variante vietnamita antiga é achada e trocada; a
-     * vietnamita moderna em Unicode ({@code VNF-}), com o mesmo sinal "começa com VN", fica (A1).
+     * vietnamita moderna em Unicode ({@code VNF-}), com o mesmo sinal "começa com VN", fica.
      */
     @Test
     void variantesVietnamitasForaDaListaAntigaTambemSaoTrocadas(@TempDir Path tempDir) throws IOException {
@@ -254,7 +254,7 @@ class TrocaTipoLegendaUseCaseTest {
      * em QUALQUER lugar da legenda — estilo que nenhuma fala usa, {@code \fn} dentro de
      * {@code Comment:}, linha de estilo com menos colunas que o {@code Format:}. A reprovação só é
      * honesta se a 1.3 resolver tudo o que ela cobra: depois de aplicar, a regra não acha mais nada.
-     * O {@code \fn} de fonte comum no comentário fica (A1).
+     * O {@code \fn} de fonte comum no comentário fica.
      */
     @Test
     void estiloSemFalaComentarioELinhaCurtaComFonteLegadaTambemSaoTrocados(@TempDir Path tempDir) throws IOException {

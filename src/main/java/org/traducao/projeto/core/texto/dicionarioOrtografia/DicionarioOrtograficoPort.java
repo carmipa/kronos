@@ -32,7 +32,7 @@ import java.util.Set;
  * <h2>Comportamento em caso de falha</h2>
  * Verificador ausente ou quebrado NÃO reprova nada e devolve {@code false} em
  * {@link #disponivel()} — os dois sinais juntos, porque "nenhuma palavra desconhecida" e "não
- * consegui olhar" não podem ser o mesmo fato (regra 12). Nunca lança.
+ * consegui olhar" não podem ser o mesmo fato. Nunca lança.
  */
 public interface DicionarioOrtograficoPort {
 

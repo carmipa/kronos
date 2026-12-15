@@ -133,7 +133,7 @@ class CatracaFichaDaOperacaoTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) do leitor — ele reconhece uma ficha completa e
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE do leitor — ele reconhece uma ficha completa e
      * NÃO inventa uma onde não há.
      *
      * <p>Sem isto, um HTML reestruturado devolveria zero telas, zero violações e build verde.

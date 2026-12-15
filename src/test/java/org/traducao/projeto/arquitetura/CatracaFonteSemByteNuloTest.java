@@ -67,7 +67,7 @@ class CatracaFonteSemByteNuloTest {
     }
 
     /**
-     * CASO-CONTROLE DE FRONTEIRA (A1): o MESMO sinal superficial — um separador NUL no código —
+     * CASO-CONTROLE DE FRONTEIRA: o MESMO sinal superficial — um separador NUL no código —
      * escrito do jeito certo (o escape de seis caracteres) é aceito; o byte cru é reprovado.
      */
     @Test

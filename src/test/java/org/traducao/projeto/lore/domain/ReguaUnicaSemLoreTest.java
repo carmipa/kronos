@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * tradução crua no endereço DEFINITIVO da obra.
  *
  * <p>INVARIANTES DO DOMÍNIO: os dois ids reservados são reconhecidos; ids vizinhos, que carregam o
- * mesmo prefixo (o sinal superficial da regra), não são (A1 — fronteira); e nenhum código de
+ * mesmo prefixo (o sinal superficial da regra), não são (fronteira); e nenhum código de
  * produção volta a comparar {@code ID_SEM_LORE} literalmente fora do contrato.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: reprova listando o caso ou o arquivo que quebrou a régua.

@@ -215,7 +215,7 @@ class AplicarRetraducaoLidaIT {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) das quatro guardas deste gravador, com os
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE das quatro guardas deste gravador, com os
      * casos REAIS que originaram cada uma. Guarda exercitada só no arquivo são pode estar
      * aprovando por não enxergar nada.
      *

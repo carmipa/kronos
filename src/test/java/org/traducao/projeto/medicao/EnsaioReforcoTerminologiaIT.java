@@ -51,7 +51,7 @@ class EnsaioReforcoTerminologiaIT {
     @Test
     @DisplayName("acervo: quantas falas as regras de terminologia atuais corrigiriam")
     void ensaiar() {
-        // CASO-CONTROLE (regra 9): o ensaio nao escreve, entao o instrumento a calibrar e o
+        // CASO-CONTROLE: o ensaio nao escreve, entao o instrumento a calibrar e o
         // proprio use case — se ele voltar mudo, "0 falas mudariam" se le como "as regras nao
         // alcancam nada" quando pode ser "ele nao olhou". A sonda e uma raiz que NAO existe: o
         // servico tem de devolver resultado com zero arquivos ANALISADOS, e nao estourar nem

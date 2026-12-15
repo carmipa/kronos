@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * corretor que perdesse a capacidade de escrever produziria exatamente esse relatório, e a
  * varredura seguiria "limpa" para sempre.
  *
- * <p>É a regra 9 do protocolo — instrumento calibrado contra caso-controle. Uma guarda
+ * <p>É o instrumento calibrado contra caso-controle: uma guarda
  * exercitada só no arquivo são pode estar aprovando por não enxergar nada.
  *
  * <h2>Por que este caso-controle não precisa de LLM</h2>
@@ -254,7 +254,7 @@ class CorrecaoChegaAoArquivoTest {
     }
 
     // ------------------------------------------------------------------------------------------
-    // LENTE DE BOA-FÉ (regra 15): não "como alguém quebra isto de propósito", mas como uma pessoa
+    // ENGANO DE BOA-FÉ: não "como alguém quebra isto de propósito", mas como uma pessoa
     // honesta, seguindo interpretação razoável da tela, causa dano sem perceber. Esta fatia
     // SOBRESCREVE legenda — é a classe de ferramenta em que a pergunta é obrigatória.
     // ------------------------------------------------------------------------------------------
@@ -370,7 +370,7 @@ class CorrecaoChegaAoArquivoTest {
     }
 
     // ------------------------------------------------------------------------------------------
-    // LENTE ADVERSARIAL: como alguém — ou o próprio acervo — quebra isto de propósito. Diferente
+    // ATAQUE: como alguém — ou o próprio acervo — quebra isto de propósito. Diferente
     // da boa-fé acima: aqui a entrada é hostil, não ingênua.
     // ------------------------------------------------------------------------------------------
 

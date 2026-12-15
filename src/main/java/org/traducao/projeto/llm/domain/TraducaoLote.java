@@ -38,7 +38,7 @@ import java.util.Map;
  * @param causasDoOriginalMantido texto MASCARADO enviado → causa real, para cada fala em que o
  *        PIPELINE desistiu e devolveu o original. Sem isto, a fala chegava ao relatório como
  *        "o modelo devolveu o texto original" — o sistema atribuindo à origem uma decisão dele
- *        mesmo (A7). Medido na auditoria de 25/09/2026: "3, 2, 1, go!" foi descartada porque o
+ *        mesmo. Medido na auditoria de 25/09/2026: "3, 2, 1, go!" foi descartada porque o
  *        modelo devolveu QUATRO linhas para uma, e o relatório dizia eco.
  */
 public record TraducaoLote(

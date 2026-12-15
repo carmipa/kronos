@@ -199,7 +199,7 @@ class SilabaDeFraseIrmaTest {
     }
 
     /**
-     * A1 (caso-controle de FRONTEIRA, 2026-09-21): o fansub divide a letra em pedaços que às
+     * Caso-controle de FRONTEIRA (2026-09-21): o fansub divide a letra em pedaços que às
      * vezes têm DUAS palavras ({@code "you are"}), e o corte antigo "MENOS de duas palavras"
      * abortava o grupo inteiro ao topá-los — os 9 fragmentos de
      * <i>"If you are holding holding onto fear"</i> iam ao LLM e viravam lixo. Medido no cache
@@ -211,7 +211,7 @@ class SilabaDeFraseIrmaTest {
      * ({@code copiaDeTipografiaNaoEhSilaba} acima cobre esse lado). O corte que separa os dois é
      * "MENOS palavras que a frase", não "menos de duas".
      *
-     * <p>A2: sob o corte antigo esta asserção REPROVA — a presença de {@code "you are"} disparava
+     * <p>Sob o corte antigo esta asserção REPROVA — a presença de {@code "you are"} disparava
      * {@code algumEhFrase} e todos os pedaços saíam como {@code TRADUZIVEL_INGLES}.
      */
     @Test
@@ -240,7 +240,7 @@ class SilabaDeFraseIrmaTest {
     }
 
     /**
-     * A1 (caso-controle de FRONTEIRA no INSTANTE, 2026-09-21): o fill de karaokê ADIANTA a linha —
+     * Caso-controle de FRONTEIRA no INSTANTE (2026-09-21): o fill de karaokê ADIANTA a linha —
      * o primeiro pedaço começa uma fração antes da frase. Medido no OPL2 do Unicorn ep01:
      * <i>"We didnt see all its meaning"</i> começa em 0:02:39.53, mas o pedaço {@code We} começa
      * em 0:02:39.38 (0,15s antes). O corte antigo só tinha folga no FIM, excluía o {@code We}, a

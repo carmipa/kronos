@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * A regra única de fonte vietnamita antiga (14/10/2026). Cada caso doente vem do acervo medido; cada
  * controle legítimo carrega o MESMO sinal superficial (começa com V/Vn, estilo existe, \fn existe) e
- * tem de passar — guarda que reprova o legítimo é pior que guarda nenhuma (A1).
+ * tem de passar — guarda que reprova o legítimo é pior que guarda nenhuma.
  */
 class FonteVietnamitaLegadaTest {
 
@@ -39,7 +39,7 @@ class FonteVietnamitaLegadaTest {
     }
 
     @Test
-    @DisplayName("fronteira A1: o mesmo 'começa com V/Vn' em fonte comum ou vietnamita Unicode NÃO é legada")
+    @DisplayName("fronteira: o mesmo 'começa com V/Vn' em fonte comum ou vietnamita Unicode NÃO é legada")
     void naoConfundeFonteComumComLegada() {
         for (String f : List.of("Vinque Sans", "Verdana", "VNF-Futura", "Vivaldi", "Arial", "FrancophilSans", "", "  ")) {
             assertFalse(FonteVietnamitaLegada.ehLegada(f), f);
@@ -101,12 +101,12 @@ class FonteVietnamitaLegadaTest {
     }
 
     /**
-     * A1 do banimento: o sinal que agora reprova (estilo que nenhuma fala usa, {@code \fn} dentro de
+     * Contra-caso do banimento: o sinal que agora reprova (estilo que nenhuma fala usa, {@code \fn} dentro de
      * {@code Comment:}) aparece igualzinho com fonte legítima — vietnamita moderna em Unicode
      * ({@code VNF-}), {@code Vinque Sans}, {@code Verdana} — e isso tem de passar.
      */
     @Test
-    @DisplayName("fronteira A1: estilo sem fala e \\fn em Comment com VNF-, Vinque Sans e Verdana não reprovam")
+    @DisplayName("fronteira: estilo sem fala e \\fn em Comment com VNF-, Vinque Sans e Verdana não reprovam")
     void mesmoSinalComFonteLegitimaNaoReprova() {
         String linhaEstilo = "Style: Song ENG,FrancophilSans,63,&H00FFFFFF,&H00000000,&H00000000,&H4BD3AE6A,-1,0,0,0,"
             + "100,100,2,0,1,1,0,2,56,56,45,1";

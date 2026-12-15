@@ -56,7 +56,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <h2>Comportamento em caso de falha</h2>
  * Acervo ausente ou zero eventos analisados FALHA com o caminho na mensagem — resultado vazio por
- * instrumento cego não é "não há mistura" (regra 8).
+ * instrumento cego não é "não há mistura".
  */
 @EnabledIfSystemProperty(named = "kronos.medicao", matches = "true")
 class MisturaKaraokeDiagnosticoIT {
@@ -76,7 +76,7 @@ class MisturaKaraokeDiagnosticoIT {
             "nenhuma pasta traducao_ptbr no alcance — sem acervo o vazio significaria "
                 + "\"nao medi\", nunca \"nao ha mistura\". Passe -Dkronos.acervo e/ou -Dkronos.medicao.obra");
 
-        // Calibracao (regra 9): o instrumento tem de separar ingles de romaji nos casos conhecidos.
+        // Calibracao: o instrumento tem de separar ingles de romaji nos casos conhecidos.
         assertTrue(classificador.classificar("Opening", "No matter how hard I wish, nothing ever changes")
                 == ClasseLinhaKaraoke.TRADUZIVEL_INGLES,
             "caso-controle SAO (86): se parar de ser traduzivel, o instrumento cegou");

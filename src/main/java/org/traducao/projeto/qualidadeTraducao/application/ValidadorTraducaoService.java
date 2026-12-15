@@ -317,7 +317,7 @@ public class ValidadorTraducaoService {
     //                cortada); o 20º é pergunta indireta aceitável.
     // Fora do ajuste, nas 1.300 falas traduzidas do zero em 08/10: 1 caso, real ("'Our'?" ->
     // "Nosso"). Falso negativo declarado: "Like this?!" -> "Como quiser!" escapa porque a
-    // tradução abre com "Como" — a exclusão de interrogativo é larga de propósito (A8: a
+    // tradução abre com "Como" — a exclusão de interrogativo é larga de propósito (a
     // reprovação vira outra tentativa, e o esgotamento republica o INGLÊS; errar para mais aqui
     // custa uma fala em inglês na tela).
     // ---------------------------------------------------------------------------------
@@ -598,7 +598,7 @@ public class ValidadorTraducaoService {
         // DEPOIS do laço de temperaturas — então o modelo ecoar "Damn it!" nunca virava outra
         // tentativa. E o portão comparava com aspas: '"Damn it!"' passava como "diferente", o
         // normalizador de aspas (que roda depois do portão) as tirava, e o inglês ia para a tela
-        // como tradução — medido no 86 ep 1 em 08/10 (A6 acusou as 2 falas no arquivo gravado).
+        // como tradução — medido no 86 ep 1 em 08/10 (a releitura do arquivo gravado acusou as 2).
         // Aqui o detector já compara sem o envelope de aspas, e a mesma mensagem do portão final.
         if (detectorIdentica.pareceNaoTraduzida(original, traduzido)) {
             throw new AlucinacaoDetectadaException("modelo devolveu o texto original sem tradução: \""

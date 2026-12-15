@@ -155,7 +155,7 @@ class CorretorAcentoPorPadraoServiceTest {
     }
 
     /**
-     * O DEFEITO DA AUDITORIA DA 3.3 (17/09/2026), lente de corrupcao estrutural: o {@code \\N} do
+     * O DEFEITO DA AUDITORIA DA 3.3 (17/09/2026), corrupcao estrutural: o {@code \\N} do
      * ASS e quebra VISUAL de linha, nao fim de oracao. O lookahead de {@code NOS_TONICO} tratava a
      * quebra como fim de oracao e acentuava o {@code nos} OBJETO no meio da clausula. Como 24,6%
      * das falas do acervo tem {@code \\N}, o wrap cai depois de {@code nos} com frequencia.

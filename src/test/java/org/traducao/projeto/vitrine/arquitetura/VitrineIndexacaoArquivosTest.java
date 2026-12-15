@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       {@link IndexacaoVitrine#FRAGMENTOS}; e todo item da lista existe no disco.</li>
  *   <li>Todo {@code .html} fora de {@code errors/} com {@code <!DOCTYPE} é página e está em
  *       {@link IndexacaoVitrine#PAGINAS_PUBLICAS} ({@code index.html} responde por {@code /}).</li>
- *   <li>O detector é calibrado na fronteira (A1): os dois casos de controle são {@code .html}, e só
+ *   <li>O detector é calibrado na fronteira: os dois casos de controle são {@code .html}, e só
  *       o conteúdo os separa.</li>
  * </ul>
  *
@@ -63,7 +63,7 @@ class VitrineIndexacaoArquivosTest {
     }
 
     @Test
-    @DisplayName("A1: o detector separa fragmento de página pelo conteúdo, não pela extensão")
+    @DisplayName("o detector separa fragmento de página pelo conteúdo, não pela extensão")
     void detectorCalibrado() throws IOException {
         assertFalse(ehDocumentoCompleto(ESTATICO.resolve("sobre").resolve("sobre.html")),
             "o fragmento conhecido sobre/sobre.html foi lido como página completa");

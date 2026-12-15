@@ -15,7 +15,7 @@ app:
 # A faxina que apaga os vencidos e core.io.FaxinaLogExecucao, disparada no boot.
 # Ela NAO le este caminho de proposito: tem pasta propria e fixa. Se lesse, apontar
 # o log para uma pasta com outras coisas faria a faxina apagar essas outras coisas
-# — a revisao de erro de boa-fe (regra 15) esta no Javadoc dela.
+# — a revisao de erro de boa-fe esta no Javadoc dela.
 quarkus:
   log:
     file:
@@ -160,7 +160,7 @@ tradutor:
   # Protecao de romaji pelo PAREAMENTO das duas camadas de karaoke (romaji e traducao ocupam o
   # mesmo tempo na tela). Sinal PRIMARIO, independente de nome de estilo e de fonte -- que sao
   # normalizados de proposito. DESLIGADA por padrao: com false a decisao do que traduzir fica
-  # identica a de antes. Ver o Plano-Mestre da protecao de romaji no cerebro (2026-07-25).
+  # identica a de antes (decisao de 2026-07-25).
   protecao-romaji-pareamento: false
   # Autoriza um modelo a REAPROVEITAR o cache produzido por OUTRO modelo, quando lore, prompt,
   # idiomas e schema sao identicos e so o modelo difere.

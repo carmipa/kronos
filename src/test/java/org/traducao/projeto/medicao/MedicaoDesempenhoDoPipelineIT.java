@@ -112,7 +112,7 @@ class MedicaoDesempenhoDoPipelineIT {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) do RELÓGIO — antes de afirmar "esta operação
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE do RELÓGIO — antes de afirmar "esta operação
      * custa X ms", é preciso saber que o cronômetro distingue rápido de lento.
      *
      * <p>INVARIANTES DO DOMÍNIO: uma pausa de 40 ms tem de sair maior que uma de 5 ms. Um relógio

@@ -19,7 +19,7 @@ class GuardaCaminhoEntradaTest {
 
     /**
      * E7 da auditoria de 08/10/2026: o "Copiar como caminho" do Windows entrega o caminho entre
-     * aspas, e a guarda o recusava como inválido (HTTP 400 reproduzido na 1.2). CONTROLE (A1): o
+     * aspas, e a guarda o recusava como inválido (HTTP 400 reproduzido na 1.2). CONTROLE: o
      * caminho de uma pasta que NÃO existe continua recusado mesmo entre aspas, e aspa só de um
      * lado não é par.
      */
@@ -65,7 +65,7 @@ class GuardaCaminhoEntradaTest {
     }
 
     /**
-     * CONTRA-CASO (A1): o alvo NORMAL da revisao e uma pasta comum NAO disparam — avisar neles seria
+     * CONTRA-CASO: o alvo NORMAL da revisao e uma pasta comum NAO disparam — avisar neles seria
      * o alarme falso que ensina a ignorar o aviso.
      */
     @Test
@@ -96,7 +96,7 @@ class GuardaCaminhoEntradaTest {
      * PROPÓSITO DE NEGÓCIO: a recusa de traduzir a partir da pasta de SAÍDA (cicatriz de 06/08:
      * 17 arquivos limpos sobrescritos) vale para o caminho colado do Explorer, com aspas. Até
      * 09/10/2026 as aspas faziam o {@code Path.of} lançar, e a exceção era lida como "nada a
-     * recusar". CONTROLE (A1): a pasta de ENTRADA de verdade, com as mesmas aspas, passa.
+     * recusar". CONTROLE: a pasta de ENTRADA de verdade, com as mesmas aspas, passa.
      */
     @Test
     void pastaDeSaidaEntreAspasContinuaRecusada(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) {

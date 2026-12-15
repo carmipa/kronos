@@ -97,7 +97,7 @@ class ResumoAlteracaoPorEstiloTest {
 
     /**
      * O TERCEIRO ESTADO. Tamanho diferente quebra o pareamento por posição; devolver zero aqui
-     * seria "aprovar por cegueira" — a regra 23 em uma linha.
+     * seria "aprovar por cegueira".
      */
     @Test
     @DisplayName("contagem de eventos diferente e NAO COMPARAVEL, nunca zero")

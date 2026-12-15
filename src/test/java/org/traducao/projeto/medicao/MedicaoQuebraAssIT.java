@@ -70,7 +70,7 @@ class MedicaoQuebraAssIT {
         "(\\p{Lu}\\p{L}+)" + Pattern.quote(ESPACO_DURO) + "(\\p{Lu}\\p{L}+)");
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) — o instrumento tem de ser visto ACHANDO o
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE — o instrumento tem de ser visto ACHANDO o
      * caso plantado e CALANDO no caso são, antes de qualquer número valer.
      *
      * <h2>Por que esta medição precisa disto</h2>

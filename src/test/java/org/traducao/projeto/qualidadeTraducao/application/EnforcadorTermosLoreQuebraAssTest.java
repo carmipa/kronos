@@ -112,7 +112,7 @@ class EnforcadorTermosLoreQuebraAssTest {
      * <p>O ESPERADO MUDOU em 08/10/2026, e não para afrouxar: até então ele era "a Quin Mantha", a
      * saída antiga, que trocava o trecho casado inteiro e APAGAVA a quebra. O original tem uma quebra;
      * a legenda sem ela reprova no portão de estrutura ("quebras de linha divergentes do original") —
-     * foram 2 falas assim no log de 17/09, acusadas pela releitura A6 depois de gravadas. O termo
+     * foram 2 falas assim no log de 17/09, acusadas pela releitura depois de gravadas. O termo
      * continua alcançado; agora a quebra volta no mesmo lugar ({@code FronteiraTermoAss}).
      */
     @Test

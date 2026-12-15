@@ -312,7 +312,7 @@ class MineracaoGlossarioIT {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE (regra 9) dos dois cortes que decidem o que vira
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE dos dois cortes que decidem o que vira
      * candidato — {@link #MAX_PALAVRAS} e {@link #MIN_OCORRENCIAS}.
      *
      * <p>INVARIANTES DO DOMÍNIO: o contador tem de separar a expressão curta (candidata) da
