@@ -3,6 +3,7 @@ package org.traducao.projeto.qualidadeTraducao.application;
 import org.traducao.projeto.core.texto.FronteiraTermoAss;
 
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.qualidadeTraducao.application.nomeProprio.PalavraInglesaQueENome;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
 import org.traducao.projeto.qualidadeTraducao.domain.LoreAtivaPort;
 
@@ -516,15 +517,15 @@ public class ValidadorTraducaoService {
         // vocabulário de TAREFA, que nome próprio não produz.
         String semTermosDaLore = removerTermosProtegidos(visivel);
 
-        String residuo = residuoEmIngles(semTermosDaLore);
+        String residuo = residuoEmIngles(semTermosDaLore, textoOriginal, textoTraduzido);
         if (residuo != null) {
             throw new AlucinacaoDetectadaException("Resíduo em inglês (\"" + residuo + "\"): " + textoTraduzido);
         }
 
-        Matcher outroIdioma = PADRAO_OUTRO_IDIOMA.matcher(semTermosDaLore);
-        if (outroIdioma.find()) {
+        String outroIdioma = palavraDeOutroIdioma(semTermosDaLore, textoOriginal, textoTraduzido);
+        if (outroIdioma != null) {
             throw new AlucinacaoDetectadaException(
-                "Palavra de outro idioma (\"" + outroIdioma.group(1) + "\"): " + textoTraduzido);
+                "Palavra de outro idioma (\"" + outroIdioma + "\"): " + textoTraduzido);
         }
 
         if (PADRAO_PREAMBULO.matcher(visivel).find()) {
@@ -1657,12 +1658,14 @@ public class ValidadorTraducaoService {
      * PROPÓSITO DE NEGÓCIO: procura na tradução a palavra ou a contração que ficou em inglês, e diz qual é,
      * para o aviso citá-la.
      *
-     * <p>INVARIANTES DO DOMÍNIO: a exceção de nome próprio vale só para a ocorrência capitalizada cadastrada;
-     * outra palavra inglesa na mesma fala continua bloqueando, como em {@code Will transform}.
+     * <p>INVARIANTES DO DOMÍNIO: só três coisas absolvem a palavra, e cada uma só a ela mesma: o nome
+     * cadastrado com maiúscula ({@code Will}), o nome que o original traz ({@link PalavraInglesaQueENome}) e a
+     * gagueira. Outra palavra inglesa na mesma fala continua bloqueando, como em {@code Will transform}.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: sem palavra inglesa devolve {@code null}; nunca lança.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem palavra inglesa devolve {@code null}; sem original, só o nome
+     * cadastrado e a gagueira absolvem; nunca lança.
      */
-    private static String residuoEmIngles(String texto) {
+    private static String residuoEmIngles(String texto, String original, String traducao) {
         Matcher matcher = PADRAO_RESIDUO.matcher(texto);
         while (matcher.find()) {
             String palavra = matcher.group(1);
@@ -1671,11 +1674,61 @@ public class ValidadorTraducaoService {
                 && !palavra.equals(palavra.toUpperCase());
             boolean nomeProprioProvavel = capitalizada
                 && RESIDUOS_TAMBEM_NOMES.contains(palavra.toLowerCase());
-            if (!nomeProprioProvavel) {
+            if (!nomeProprioProvavel && !ehGagueira(texto, matcher.start(1), matcher.end(1))
+                && !PalavraInglesaQueENome.noOriginal(palavra, original, traducao)) {
                 return palavra;
             }
         }
         Matcher contracao = PADRAO_CONTRACAO_INGLES.matcher(texto);
         return contracao.find() ? contracao.group() : null;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: reconhece a gagueira em português que começa como palavra inglesa: "Is-isso é meu.".
+     *
+     * <p>INVARIANTES DO DOMÍNIO: depois do hífen vem a mesma sílaba e mais letras; "The-the gato" repete a
+     * palavra inglesa inteira e não é gagueira.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: palavra no fim do texto devolve {@code false}; nunca lança.
+     */
+    private static boolean ehGagueira(String texto, int inicio, int fim) {
+        int repeticao = fim + 1;
+        int depois = repeticao + (fim - inicio);
+        return depois < texto.length() && texto.charAt(fim) == '-'
+            && texto.regionMatches(true, inicio, texto, repeticao, fim - inicio)
+            && Character.isLetter(texto.charAt(depois));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: procura na tradução a palavra francesa que o modelo pôs no lugar do português, e diz
+     * qual é.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a palavra que é da própria fala ({@link #francesQueEDaFala}) não condena, e as
+     * outras da mesma tradução continuam condenando.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem palavra francesa devolve {@code null}; nunca lança.
+     */
+    private static String palavraDeOutroIdioma(String texto, String original, String traducao) {
+        Matcher matcher = PADRAO_OUTRO_IDIOMA.matcher(texto);
+        while (matcher.find()) {
+            if (!francesQueEDaFala(matcher.group(1), original, traducao)) {
+                return matcher.group(1);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: "déjà vu" e o nome de uma canção são da própria fala, e não do modelo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o original tem a palavra, e é inglês ou igual à tradução. Com legenda de origem
+     * francesa, "Vous" no original não explica "Vous" na tradução.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem original devolve {@code false}; nunca lança.
+     */
+    private static boolean francesQueEDaFala(String palavra, String original, String traducao) {
+        String fonte = visivel(original);
+        return contemTermoIgnorandoCaixa(fonte, palavra)
+            && (PADRAO_RESIDUO.matcher(fonte).find() || fonte.equalsIgnoreCase(visivel(traducao)));
     }
 }

@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **556** |
-| classes em `src/test` | **577** |
+| classes em `src/main` | **557** |
+| classes em `src/test` | **578** |
 
 ---
 
@@ -41,7 +41,7 @@ graph TB
     G3["<b>Karaokê</b><br/>traducaoKaraoke (34)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
-    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (17)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (19)"]:::peer
+    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (17)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (20)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (40)"]:::base
     G0 --> PEERS
     G1 --> PEERS
@@ -872,7 +872,7 @@ lore/
     └── CorrecoesTerminologiaMacrossRevisao.java
 ```
 
-#### `qualidadeTraducao` — 19 classes
+#### `qualidadeTraducao` — 20 classes
 
 ```text
 qualidadeTraducao/
@@ -880,6 +880,7 @@ qualidadeTraducao/
 │   ├── nomeProprio/
 │   │   ├── DetectorNomeProprioTraduzido.java
 │   │   ├── ExtratorCandidatosNomeProprio.java
+│   │   ├── PalavraInglesaQueENome.java
 │   │   ├── PalavrasIntocaveisDaFala.java
 │   │   └── VeredictoNomeProprio.java
 │   ├── CorretorHomografoComOriginal.java
@@ -976,7 +977,7 @@ core/
 
 ---
 
-## Testes — 577 classes
+## Testes — 578 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1404,7 +1405,7 @@ novoKaraoke/
     └── DestinoPadraoKaraokeSimplesTest.java
 ```
 
-#### `qualidadeTraducao` — 45 classes
+#### `qualidadeTraducao` — 46 classes
 
 ```text
 qualidadeTraducao/
@@ -1436,6 +1437,7 @@ qualidadeTraducao/
 │   ├── MensagemDaRecusaCitaAPalavraTest.java
 │   ├── NormalizadorAcentosComunsTest.java
 │   ├── OracaoNaoEhRotuloDeFalanteTest.java
+│   ├── PalavraEstrangeiraQueOOriginalSustentaTest.java
 │   ├── QuebraAssNaoEscondeTermoDeLoreTest.java
 │   ├── QuebraAssPropriedadeTest.java
 │   ├── QuebraDentroDoNomeNaoInventaTrocaTest.java
