@@ -108,19 +108,23 @@ final class EntradasDeAntes {
      * fala continua.
      *
      * <p>INVARIANTES DO DOMÍNIO: só muda a fala do modelo de recuperação, que fica com o valor antigo ou, se não
-     * tinha entrada, sem entrada; a revisada por uma pessoa e as demais passam como vieram, na mesma ordem.
+     * tinha entrada, sem entrada; a revisada por uma pessoa, a vez do mesmo texto que tinha tradução própria e as
+     * demais passam como vieram, na mesma ordem.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem fala do modelo de recuperação, devolve a lista recebida.
      *
      * @param naLegenda as entradas com o texto que a legenda recebeu
      * @param doModeloDeRecuperacao os originais que ele traduziu
+     * @param comTraducaoPropria as entradas de {@code naLegenda} cuja tradução era só daquela vez, e não dele
      */
-    List<EntradaCache> semOModeloDeRecuperacao(List<EntradaCache> naLegenda, Set<String> doModeloDeRecuperacao) {
+    List<EntradaCache> semOModeloDeRecuperacao(List<EntradaCache> naLegenda, Set<String> doModeloDeRecuperacao,
+            Set<EntradaCache> comTraducaoPropria) {
         if (doModeloDeRecuperacao.isEmpty()) {
             return naLegenda;
         }
         return naLegenda.stream().map(entrada -> {
-            if (AutoriaDaFala.de(entrada).revisao() || !doModeloDeRecuperacao.contains(entrada.original())) {
+            if (AutoriaDaFala.de(entrada).revisao() || !doModeloDeRecuperacao.contains(entrada.original())
+                    || comTraducaoPropria.contains(entrada)) {
                 return entrada;
             }
             String deAntes = valorPara(entrada.indice(), entrada.original(), null);

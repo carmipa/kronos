@@ -55,17 +55,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("a revisão feita no cache vale na Tradução Local, até a legenda gravada")
 class RevisaoNaTraducaoTest {
 
-    private static final SnapshotContexto LORE = SnapshotContexto.de(new CatalogoLoreSqlite().obras().stream()
+    static final SnapshotContexto LORE = SnapshotContexto.de(new CatalogoLoreSqlite().obras().stream()
         .filter(obra -> "danmachi".equals(obra.getId())).findFirst().orElseThrow());
 
     /** Cada fala: o original, o que está no cache e o que o programa publicaria no lugar, se fosse dele. */
-    private static final String LORE_MUDARIA = "The Demeter Familia arrived.";
-    private static final String LORE_REVISADA = "A Demeter Familia chegou, gente!";
-    private static final String DICIONARIO_MUDARIA = "I know this territory.";
-    private static final String DICIONARIO_REVISADA = "Conheço bem este territorio.";
-    private static final String CONFERENCIA_RECUSARIA = "There are 12 monsters left.";
-    private static final String CONFERENCIA_REVISADA = "Faltam 21 monstros.";
-    private static final String DO_PROGRAMA = "We should rest here.";
+    static final String LORE_MUDARIA = "The Demeter Familia arrived.";
+    static final String LORE_REVISADA = "A Demeter Familia chegou, gente!";
+    static final String DICIONARIO_MUDARIA = "I know this territory.";
+    static final String DICIONARIO_REVISADA = "Conheço bem este territorio.";
+    static final String CONFERENCIA_RECUSARIA = "There are 12 monsters left.";
+    static final String CONFERENCIA_REVISADA = "Faltam 21 monstros.";
+    static final String DO_PROGRAMA = "We should rest here.";
 
     private static final String CABECALHO = """
         [Script Info]
@@ -82,11 +82,12 @@ class RevisaoNaTraducaoTest {
     @TempDir
     Path raiz;
 
-    private final List<String> console = new ArrayList<>();
-    private ProcessarArquivoUseCaseCaracterizacaoTest pecas;
+    final List<String> console = new ArrayList<>();
+    ProcessarArquivoUseCaseCaracterizacaoTest pecas;
+    Path cache;
+    SnapshotContexto lore = LORE;
+    int falasPorLote = 20;
     private Path entrada;
-    private Path cache;
-    private int falasPorLote = 20;
 
     /**
      * PROPÓSITO DE NEGÓCIO: dá um nome de episódio só deste teste, para as cópias dele não se misturarem com as
@@ -414,14 +415,12 @@ class RevisaoNaTraducaoTest {
     @Test
     @DisplayName("fala deixada em inglês de propósito é mantida, e o registro diz que foi quem revisou")
     void falaDeixadaEmInglesDePropositoEhMantida() throws Exception {
-        entrada = entrada.resolveSibling(entrada.getFileName().toString().replace(".ass", ".srt"));
-        Files.writeString(entrada, "1\n00:00:01,000 --> 00:00:02,000\n" + DO_PROGRAMA + "\n\n", StandardCharsets.UTF_8);
+        Path publicada = legendaSrt("1\n00:00:01,000 --> 00:00:02,000\n" + DO_PROGRAMA + "\n\n");
         gravarCache(proveniencia(LORE.promptSistema(), "modelo-teste"), humana(1, DO_PROGRAMA, DO_PROGRAMA));
         FakeLlmPort modelo = new FakeLlmPort();
 
         traduzir(modelo, false);
 
-        Path publicada = raiz.resolve("saida").resolve(entrada.getFileName().toString().replace(".srt", "_PT-BR.srt"));
         assertTrue(Files.readString(publicada, StandardCharsets.UTF_8).contains(DO_PROGRAMA));
         assertEquals(0, modelo.chamadas.get());
         assertEquals(List.of("quem revisou a fala no cache a deixou igual ao original"),
@@ -482,7 +481,7 @@ class RevisaoNaTraducaoTest {
      * <p>INVARIANTES DO DOMÍNIO: cinco instantes fazem o seletor tratá-los como animação, e não como fala.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
      */
-    private static List<String> quadros(String fala, int x) {
+    static List<String> quadros(String fala, int x) {
         List<String> quadros = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
             quadros.add("{\\clip(m " + (x - i) + " 1075 l 888 946 260 829 116 992)}" + fala);
@@ -495,7 +494,7 @@ class RevisaoNaTraducaoTest {
      * <p>INVARIANTES DO DOMÍNIO: a posição da fala na lista é a posição dela no cache.
      * <p>COMPORTAMENTO EM CASO DE FALHA: propaga a {@link IOException}.
      */
-    private void legenda(String... falas) throws IOException {
+    void legenda(String... falas) throws IOException {
         StringBuilder texto = new StringBuilder(CABECALHO);
         for (int i = 0; i < falas.length; i++) {
             texto.append(String.format("Dialogue: 0,0:00:%02d.00,0:00:%02d.00,Default,,0,0,0,,%s\n", i + 1, i + 2,
@@ -505,11 +504,32 @@ class RevisaoNaTraducaoTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: põe uma fala da legenda noutro estilo, como o letreiro de uma música.
+     * <p>INVARIANTES DO DOMÍNIO: só a fala daquela posição muda; o texto e o tempo ficam.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: propaga a {@link IOException}.
+     */
+    void estiloDaFala(int posicao, String estilo) throws IOException {
+        String tempo = String.format("Dialogue: 0,0:00:%02d.00,0:00:%02d.00,", posicao + 1, posicao + 2);
+        Files.writeString(entrada, Files.readString(entrada).replace(tempo + "Default,", tempo + estilo + ","));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: troca a legenda do episódio por uma SRT, que tem número próprio em cada fala.
+     * <p>INVARIANTES DO DOMÍNIO: o texto vai ao disco como recebido; devolve onde sairá a legenda publicada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: propaga a {@link IOException}.
+     */
+    Path legendaSrt(String conteudo) throws IOException {
+        entrada = entrada.resolveSibling(entrada.getFileName().toString().replace(".ass", ".srt"));
+        Files.writeString(entrada, conteudo, StandardCharsets.UTF_8);
+        return raiz.resolve("saida").resolve(entrada.getFileName().toString().replace(".srt", "_PT-BR.srt"));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: de que lore e de que modelo o cache diz ser.
      * <p>INVARIANTES DO DOMÍNIO: a mesma obra e os mesmos idiomas da execução.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
      */
-    private static ProvenienciaCache proveniencia(String prompt, String modelo) {
+    static ProvenienciaCache proveniencia(String prompt, String modelo) {
         return new ProvenienciaCache(ProvenienciaCache.SCHEMA_ATUAL, LORE.id(), ProvenienciaCache.hashDe(prompt), modelo,
             "en", "pt-BR");
     }
@@ -519,7 +539,7 @@ class RevisaoNaTraducaoTest {
      * <p>INVARIANTES DO DOMÍNIO: escrito sem passar pela porta de gravação, como quem edita o arquivo.
      * <p>COMPORTAMENTO EM CASO DE FALHA: propaga a {@link IOException}.
      */
-    private void gravarCache(ProvenienciaCache proveniencia, EntradaCache... entradas) throws IOException {
+    void gravarCache(ProvenienciaCache proveniencia, EntradaCache... entradas) throws IOException {
         Files.createDirectories(cache.getParent());
         new ObjectMapper().writeValue(cache.toFile(), Map.of("proveniencia", proveniencia, "entradas", entradas));
     }
@@ -529,7 +549,7 @@ class RevisaoNaTraducaoTest {
      * <p>INVARIANTES DO DOMÍNIO: sem impressão, como fica quem edita o arquivo à mão.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
      */
-    private static EntradaCache humana(int indice, String original, String traduzido) {
+    static EntradaCache humana(int indice, String original, String traduzido) {
         return new EntradaCache(indice, "Default", original, traduzido, "en", "pt-BR", "REVISAO_HUMANA", null);
     }
 
@@ -538,7 +558,7 @@ class RevisaoNaTraducaoTest {
      * <p>INVARIANTES DO DOMÍNIO: vale tanto quanto a declarada.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
      */
-    private static EntradaCache inferida(int indice, String original, String traduzido) {
+    static EntradaCache inferida(int indice, String original, String traduzido) {
         return new EntradaCache(indice, "Default", original, traduzido, "en", "pt-BR", "REVISAO_INFERIDA", null);
     }
 
@@ -547,7 +567,7 @@ class RevisaoNaTraducaoTest {
      * <p>INVARIANTES DO DOMÍNIO: sem marca nenhuma.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
      */
-    private static EntradaCache comum(int indice, String original, String traduzido) {
+    static EntradaCache comum(int indice, String original, String traduzido) {
         return new EntradaCache(indice, "Default", original, traduzido, "en", "pt-BR");
     }
 
@@ -556,7 +576,7 @@ class RevisaoNaTraducaoTest {
      * <p>INVARIANTES DO DOMÍNIO: o console desta execução substitui o da anterior.
      * <p>COMPORTAMENTO EM CASO DE FALHA: propaga o que a tradução lançar.
      */
-    private ResultadoTraducaoArquivo traduzir(FakeLlmPort modelo, boolean refazer) throws Exception {
+    ResultadoTraducaoArquivo traduzir(FakeLlmPort modelo, boolean refazer) throws Exception {
         console.clear();
         pecas = new ProcessarArquivoUseCaseCaracterizacaoTest();
         pecas.raiz = raiz;
@@ -567,7 +587,7 @@ class RevisaoNaTraducaoTest {
             public synchronized void log(String mensagem) {
                 console.add(mensagem);
             }
-        }).processar(entrada, refazer, LORE);
+        }).processar(entrada, refazer, lore);
     }
 
     /**
@@ -575,7 +595,7 @@ class RevisaoNaTraducaoTest {
      * <p>INVARIANTES DO DOMÍNIO: relida do disco; só a final vale.
      * <p>COMPORTAMENTO EM CASO DE FALHA: legenda final ausente lança e reprova.
      */
-    private List<String> naLegenda() {
+    List<String> naLegenda() {
         String nome = entrada.getFileName().toString().replace(".ass", "_PT-BR.ass");
         return new LeitorLegendaAss().ler(raiz.resolve("saida").resolve(nome)).eventos().stream()
             .filter(EventoLegenda::isDialogo).map(EventoLegenda::texto).toList();
@@ -586,7 +606,7 @@ class RevisaoNaTraducaoTest {
      * <p>INVARIANTES DO DOMÍNIO: relido do disco; campo ausente vira {@code null}.
      * <p>COMPORTAMENTO EM CASO DE FALHA: cache ausente ou ilegível lança {@link IOException}.
      */
-    private List<String> noCache(String campo) throws IOException {
+    List<String> noCache(String campo) throws IOException {
         List<String> valores = new ArrayList<>();
         for (JsonNode entradaDoCache : new ObjectMapper().readTree(cache.toFile()).path("entradas")) {
             valores.add(entradaDoCache.path(campo).asText(null));
@@ -599,7 +619,7 @@ class RevisaoNaTraducaoTest {
      * <p>INVARIANTES DO DOMÍNIO: só a última execução.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
      */
-    private int linhasCom(String... trechos) {
+    int linhasCom(String... trechos) {
         return (int) console.stream().filter(linha -> Arrays.stream(trechos).allMatch(linha::contains)).count();
     }
 }

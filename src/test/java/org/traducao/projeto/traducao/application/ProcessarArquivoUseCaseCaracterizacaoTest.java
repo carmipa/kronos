@@ -336,6 +336,17 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
             return f;
         }
 
+        /**
+         * PROPÓSITO DE NEGÓCIO: dublê que dá uma resposta certa a uma fala e cai antes de chegar às outras.
+         * <p>INVARIANTES DO DOMÍNIO: a resposta é a de {@link #comResposta}; a queda, a de {@link #queCaiNaChamada}.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: determinístico, como os dois.
+         */
+        static FakeLlmPort comRespostaEQuedaNaChamada(String gatilho, String resposta, int chamada) {
+            FakeLlmPort f = comResposta(gatilho, resposta);
+            f.caiNaChamada = chamada;
+            return f;
+        }
+
         /** Resposta do modelo de recuperação; nula, ele está desligado, como no padrão da porta. */
         private String respostaDaSegundaOpiniao;
 

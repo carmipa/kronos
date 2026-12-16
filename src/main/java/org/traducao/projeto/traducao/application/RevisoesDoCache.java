@@ -324,7 +324,7 @@ final class RevisoesDoCache {
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lista vazia não escreve nada.
      */
-    private static void escreverAteOTeto(String arquivo, List<Function<UnaryOperator<String>, String>> linhas,
+    static void escreverAteOTeto(String arquivo, List<Function<UnaryOperator<String>, String>> linhas,
             BiConsumer<String, String> saida) {
         for (int i = 0; i < linhas.size(); i++) {
             escrever(linhas.get(i), i < MAX_NO_PAINEL, saida);

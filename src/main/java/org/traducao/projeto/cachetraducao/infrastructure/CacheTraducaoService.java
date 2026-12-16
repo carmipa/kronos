@@ -1318,11 +1318,10 @@ public class CacheTraducaoService {
      * original → tradução que o tradutor reaproveita. A mesma fala aparece em vários eventos,
      * então repetição com a MESMA tradução é o normal.
      *
-     * <p>INVARIANTES DO DOMÍNIO: repetição com traduções DIFERENTES só nasce de edição à mão
-     * no JSON (o tradutor grava uma tradução por texto). Até 25/09/2026 vencia a última, em
-     * silêncio: quem corrigia a PRIMEIRA ocorrência perdia a correção sem saber. Agora: com
-     * duas traduções de frequências diferentes, vence a MENOS frequente — a editada; em
-     * empate ou com três ou mais, vence a última, como antes. Toda divergência é avisada, e o
+     * <p>INVARIANTES DO DOMÍNIO: repetição com traduções DIFERENTES vem de correção numa das vezes,
+     * e quem lê por evento mantém cada uma. Este mapa só guarda uma por texto, para quem não tem
+     * outra: com duas traduções de frequências diferentes, fica a MENOS frequente, que costuma ser a
+     * corrigida; em empate ou com três ou mais, a última do arquivo. Toda divergência é avisada, e o
      * exemplo citado no aviso sai numa linha só no painel e no log; o mapa leva o valor como está
      * no arquivo. Fala registrada como revisão de uma pessoa não entra nessa disputa nem no aviso:
      * vale por cima, seja qual for a frequência.
@@ -1343,8 +1342,7 @@ public class CacheTraducaoService {
             log.warn("Cache {} tem {} fala(s) com traducoes DIVERGENTES entre as repeticoes. Ex.: {}",
                 arquivoCache, divergentes.size(), divergentes.getFirst());
             System.out.println("[CACHE] ATENÇÃO: " + divergentes.size() + " fala(s) com traduções diferentes "
-                + "nas repetições de " + arquivoCache.getFileName() + " — vale a editada (a menos "
-                + "frequente); no empate, a última. Ex.: " + divergentes.getFirst());
+                + "nas repetições de " + arquivoCache.getFileName() + ". Ex.: " + divergentes.getFirst());
         }
         return mapa;
     }
@@ -1383,7 +1381,7 @@ public class CacheTraducaoService {
                 }
             }
             divergentes.add(TextoEmUmaLinha.semControles("\"" + e.getKey() + "\" -> " + traducoes.keySet()
-                + " (usada: \"" + mapa.get(e.getKey()) + "\")"));
+                + " (onde só cabe uma, vale \"" + mapa.get(e.getKey()) + "\")"));
         }
         return mapa;
     }

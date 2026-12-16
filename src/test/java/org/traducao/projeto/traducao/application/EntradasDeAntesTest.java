@@ -93,8 +93,8 @@ class EntradasDeAntesTest {
      * PROPÓSITO DE NEGÓCIO: a fala que o modelo de recuperação traduziu volta, no cache, ao que ele já tinha. A
      * mesma frase revisada por uma pessoa noutra vez não é dele, e a numeração da legenda pode ter mudado.
      *
-     * <p>INVARIANTES DO DOMÍNIO: a revisada e a fala do modelo principal passam como vieram, na mesma ordem; a do
-     * modelo de recuperação sem entrada anterior não ganha uma.
+     * <p>INVARIANTES DO DOMÍNIO: a revisada, a vez com tradução própria e a fala do modelo principal passam como
+     * vieram, na mesma ordem; a do modelo de recuperação sem entrada anterior não ganha uma.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: revisão trocada, entrada perdida ou inventada reprova.
      */
@@ -103,13 +103,13 @@ class EntradasDeAntesTest {
     void soAFalaDoModeloDeRecuperacaoVoltaAoValorAntigo() {
         List<EntradaCache> arquivo = List.of(revisada(0, "Keep.", "Guarde."), entrada(1, "Keep.", "Keep."));
         List<EntradaCache> naLegenda = List.of(revisada(4, "Keep.", "Guarde."), entrada(5, "Keep.", "Mantenha."),
-            entrada(6, "Room 12.", "Sala 12."), entrada(7, "Hi.", "Oi."));
+            entrada(6, "Room 12.", "Sala 12."), entrada(7, "Hi.", "Oi."), entrada(8, "Keep.", "Fique."));
 
         List<EntradaCache> noCache = deAntes(arquivo, arquivo)
-            .semOModeloDeRecuperacao(naLegenda, Set.of("Keep.", "Room 12."));
+            .semOModeloDeRecuperacao(naLegenda, Set.of("Keep.", "Room 12."), Set.of(naLegenda.getLast()));
 
-        assertEquals(List.of(revisada(4, "Keep.", "Guarde."), entrada(5, "Keep.", "Keep."), entrada(7, "Hi.", "Oi.")),
-            noCache);
+        assertEquals(List.of(revisada(4, "Keep.", "Guarde."), entrada(5, "Keep.", "Keep."), entrada(7, "Hi.", "Oi."),
+            entrada(8, "Keep.", "Fique.")), noCache);
         assertTrue(EntradasDeAntes.temValorForaDaLegenda(noCache, naLegenda));
     }
 

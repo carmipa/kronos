@@ -80,6 +80,22 @@ public enum AutoriaDaFala {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: como a tela chama a tradução de uma pessoa, ao lado do evento em que ela está.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a revisão reconhecida depois, pela comparação com as cópias do arquivo, não é dita
+     * como certeza; a tradução que não é revisão não tem rótulo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem rótulo, texto vazio; não lança.
+     */
+    public String rotuloDaRevisao() {
+        return switch (this) {
+            case REVISAO_HUMANA -> "revisada por você";
+            case REVISAO_INFERIDA -> "revisão reconhecida pelo histórico do arquivo";
+            default -> "";
+        };
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: o resumo que o programa grava junto do texto que escreveu. Se o texto mudar
      * por fora, os dois deixam de corresponder, e é assim que uma edição à mão é percebida.
      *

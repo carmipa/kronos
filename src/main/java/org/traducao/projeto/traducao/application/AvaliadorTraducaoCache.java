@@ -302,6 +302,22 @@ public class AvaliadorTraducaoCache {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: julga a tradução que só uma vez da fala repetida tem no cache. A tradução comum passa por
+     * {@link #avaliarEntradaDoCache} e, antes de publicar, por {@link #motivoFalhaFinal}, onde a recusada ainda tem
+     * conserto ou vira pendência. A de uma vez só tem esta conferência, e por isso ela junta as duas.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só aceita o que as duas aceitam. Sem a segunda, a fala curta gravada em inglês, que a
+     * primeira deixa passar por parecer nome ("Take?"), sairia na legenda como se fosse tradução.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o de {@link #avaliarEntradaDoCache}.
+     */
+    public Veredicto avaliarTraducaoDeUmaVez(String original, String traduzido) {
+        Veredicto veredicto = avaliarEntradaDoCache(original, traduzido);
+        String motivo = veredicto.aceita() ? motivoFalhaFinal(original, traduzido) : null;
+        return motivo == null ? veredicto : Veredicto.recusa(MotivoRecusa.VALIDACAO, MOLDURA_DA_VALIDACAO + motivo);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: diz se um valor é o próprio original na régua ESTRITA da identidade,
      * em que só espaços em branco podem diferir. É a régua da primeira recusa por
      * {@link MotivoRecusa#IGUAL_AO_ORIGINAL} em {@link #avaliarEntradaDoCache}, exposta para o caso

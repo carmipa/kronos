@@ -519,6 +519,8 @@ class CacheTraducaoServiceTest {
 
         assertEquals("Olá", r[0].mapa().get("Hi"));
         assertTrue(saida.contains("[CACHE] ATENÇÃO: 1 fala(s)"), saida);
+        assertTrue(saida.strip().endsWith("nas repetições de ep.cache.json. Ex.: \"Hi\" -> [Olá, Oi] "
+            + "(onde só cabe uma, vale \"Olá\")"), "a frase vale também para quem mantém uma tradução por vez: " + saida);
     }
 
     @Test

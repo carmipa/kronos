@@ -158,4 +158,21 @@ class AutoriaDaFalaTest {
         assertTrue(AutoriaDaFala.REVISAO_HUMANA.revisao());
         assertTrue(AutoriaDaFala.REVISAO_INFERIDA.revisao());
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tela separa a revisão que a pessoa fez da que o programa só reconheceu depois.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: têm rótulo as duas revisões, e só elas.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: rótulo trocado, ou fala do programa chamada de revisada, reprova.
+     */
+    @Test
+    @DisplayName("cada revisão tem o nome dela na tela, e o que não é revisão não tem nenhum")
+    void rotuloSeparaARevisaoDeclaradaDaReconhecida() {
+        assertEquals("revisada por você", AutoriaDaFala.REVISAO_HUMANA.rotuloDaRevisao());
+        assertEquals("revisão reconhecida pelo histórico do arquivo", AutoriaDaFala.REVISAO_INFERIDA.rotuloDaRevisao());
+        for (AutoriaDaFala autoria : AutoriaDaFala.values()) {
+            assertEquals(autoria.revisao(), !autoria.rotuloDaRevisao().isEmpty(), autoria::name);
+        }
+    }
 }

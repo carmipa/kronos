@@ -187,21 +187,32 @@ public class ProcessarArquivoUseCase {
         if (validadas == null || aprovadas == null || motivoFalha == null) {
             return avisos;
         }
-        for (Map.Entry<String, String> traducao : validadas.entrySet()) {
-            String transformada = traducao.getValue();
-            String aprovada = aprovadas.get(traducao.getKey());
-            if (transformada == null || transformada.isBlank() || aprovada == null || transformada.equals(aprovada)) {
-                continue;
-            }
-            String motivo = motivoFalha.apply(traducao.getKey(), transformada);
-            if (motivo != null && motivoFalha.apply(traducao.getKey(), aprovada) == null) {
-                traducao.setValue(aprovada);
-                avisos.add("Transformação desfeita: a fala aprovada pelo portão \"" + aprovada + "\" virou \""
-                    + transformada + "\", que reprova (" + motivo + "). Publicada a aprovada. Original: "
-                    + traducao.getKey());
-            }
-        }
+        validadas.entrySet().forEach(traducao ->
+            desfazerSeReprova(traducao, aprovadas.get(traducao.getKey()), motivoFalha).ifPresent(avisos::add));
         return avisos;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a regra de {@link #desfazerTransformacoesQueReprovam} para uma fala só. Serve à
+     * tradução comum de um texto e à que uma vez dele tem no cache ({@link ValoresPorVez}).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: as daquela; só troca o valor da fala recebida.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nada a desfazer devolve vazio; não lança.
+     */
+    private static java.util.Optional<String> desfazerSeReprova(Map.Entry<String, String> traducao, String aprovada,
+            java.util.function.BiFunction<String, String, String> motivoFalha) {
+        String transformada = traducao.getValue();
+        if (transformada == null || transformada.isBlank() || aprovada == null || transformada.equals(aprovada)) {
+            return java.util.Optional.empty();
+        }
+        String motivo = motivoFalha.apply(traducao.getKey(), transformada);
+        if (motivo == null || motivoFalha.apply(traducao.getKey(), aprovada) != null) {
+            return java.util.Optional.empty();
+        }
+        traducao.setValue(aprovada);
+        return java.util.Optional.of("Transformação desfeita: a fala aprovada pelo portão \"" + aprovada + "\" virou \""
+            + transformada + "\", que reprova (" + motivo + "). Publicada a aprovada. Original: " + traducao.getKey());
     }
 
     /** Tags só no começo e texto visível sem tag depois: o formato de um quadro de transição. */
@@ -480,32 +491,38 @@ public class ProcessarArquivoUseCase {
      * informa: não é recusa, não entra em 'avisos' e não muda a situação do episódio. O resumo sai
      * também com zero; sem nenhuma fala do cache, nada é escrito. A fala revisada por uma pessoa não
      * passa pelos corretores e fica fora da conta, mesmo quando outra vez do mesmo original é do programa.
+     * A tradução comum de um texto tem uma linha, no primeiro evento dela; a que é só de uma vez tem a
+     * linha dela, com uma ocorrência.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: fala pendente (sem texto) fica fora da conta; evento ausente
-     * vira "evento ?"; nunca lança.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala pendente (sem texto) fica fora da conta; nunca lança.
      */
-    private void registrarAjustesNasFalasDoCache(Path arquivoEntrada, Set<String> originais, OrigensDasFalas origens,
-                                                 Map<String, String> antes, Map<String, String> publicadas,
-                                                 Map<String, EventoLegenda> primeiroEventoPorTexto,
-                                                 Map<String, Integer> ocorrenciasPorTexto) {
+    private void registrarAjustesNasFalasDoCache(Path arquivoEntrada, List<EventoLegenda> eventos,
+                                                 OrigensDasFalas origens, Map<String, String> antes,
+                                                 Map<String, String> publicadas, ValoresPorVez porVez,
+                                                 Map<String, List<EventoLegenda>> vezesDaComum) {
         String arquivo = "ajuste automático em " + arquivoEntrada.getFileName();
         int conferidas = 0;
         int mudadas = 0;
-        for (String original : originais) {
-            String doCache = antes.get(original);
-            String publicada = publicadas.get(original);
-            if (!origens.veioDoCache(original) || publicada == null || publicada.isBlank()) {
+        for (EventoLegenda evento : eventos) {
+            String original = evento.texto();
+            ValoresPorVez.Valor propria = porVez.para(evento);
+            if (propria == null && (vezesDaComum.get(original).getFirst() != evento || !origens.veioDoCache(original))) {
+                continue;
+            }
+            String doCache = propria != null ? propria.doCache() : antes.get(original);
+            String publicada = propria != null ? propria.getValue() : publicadas.get(original);
+            if (publicada == null || publicada.isBlank()) {
                 continue;
             }
             conferidas++;
             if (publicada.equals(doCache)) {
                 continue;
             }
-            EventoLegenda evento = primeiroEventoPorTexto.get(original);
+            int ocorrencias = propria != null ? 1 : vezesDaComum.get(original).size();
             java.util.function.Function<java.util.function.UnaryOperator<String>, String> linha = citar ->
                 ConsoleUILogger.PREFIXO_REGISTRO_DO_CACHE + " " + TextoEmUmaLinha.semControles(arquivo + ", evento "
-                    + (evento == null ? "?" : String.valueOf(evento.indice())) + " (" + instanteDe(evento) + "; "
-                    + ocorrenciasPorTexto.getOrDefault(original, 0) + " ocorrência(s)): os corretores mudaram a fala"
+                    + evento.indice() + " (" + instanteDe(evento) + "; " + ocorrencias
+                    + " ocorrência(s)): os corretores mudaram a fala"
                     + " que veio do cache. Antes: \"" + citar.apply(doCache) + "\". Depois: \"" + citar.apply(publicada)
                     + "\". Original: \"" + citar.apply(original) + "\"");
             log.info(linha.apply(java.util.function.UnaryOperator.identity()));
@@ -712,7 +729,8 @@ public class ProcessarArquivoUseCase {
      * versão que a carga leu. A da parada só troca o valor de uma entrada por tradução nova e aceita, e o
      * arquivo mantém a data que tinha. A fala que uma pessoa revisou no cache não passa pela conferência, pelo
      * modelo, pela lore nem pelos corretores, e vai à legenda e de volta ao cache como está, também na retradução
-     * e na parada ({@link RevisoesDoCache}). Com o cache já existente, a pasta de
+     * e na parada ({@link RevisoesDoCache}). A fala repetida com traduções diferentes no cache fica com a de cada
+     * vez ({@link ValoresPorVez}). Com o cache já existente, a pasta de
      * backups é conferida antes de qualquer chamada ao modelo. Cache que existe e não abre nunca é
      * tratado como ausente, nem na retradução liberada: ele pode ter revisões que ela mantém.
      *
@@ -827,8 +845,13 @@ public class ProcessarArquivoUseCase {
         List<EventoLegenda> eventosDoPrograma =
             eventosTraduziveis.stream().filter(evento -> revisoes.para(evento) == null).toList();
 
+        // A vez que tem tradução própria no cache não usa a comum do texto: o texto só é avaliado, e só vai ao
+        // modelo, pelas vezes que dependem dela.
+        ValoresPorVez porVez = ValoresPorVez.de(documento.eventos(), traduzivel, revisoes, carga.entradas(),
+            cacheExistente, avaliadorCache::avaliarTraducaoDeUmaVez);
         LinkedHashSet<String> textosTraduziveisDistintos = new LinkedHashSet<>();
-        eventosDoPrograma.forEach(evento -> textosTraduziveisDistintos.add(evento.texto()));
+        eventosDoPrograma.stream().filter(evento -> porVez.para(evento) == null)
+            .forEach(evento -> textosTraduziveisDistintos.add(evento.texto()));
 
         Map<String, String> cacheReaproveitavel = new HashMap<>();
         // Falas cuja FONTE já está no idioma-alvo (fonte contaminada/meio-traduzida): não vão
@@ -851,12 +874,7 @@ public class ProcessarArquivoUseCase {
         // está no idioma-alvo) sai no console e no log com arquivo, evento, etapa e motivo ANTES da
         // ação. Antes, a recusa da entrada igual ao original não deixava rastro, e uma revisão feita
         // à mão sumia sem explicação. Nada disto entra em 'avisos': recusa do cache não é pendência.
-        Map<String, EventoLegenda> primeiroEventoPorTexto = new HashMap<>();
-        Map<String, Integer> ocorrenciasPorTexto = new HashMap<>();
-        for (EventoLegenda evento : eventosDoPrograma) {
-            primeiroEventoPorTexto.putIfAbsent(evento.texto(), evento);
-            ocorrenciasPorTexto.merge(evento.texto(), 1, Integer::sum);
-        }
+        Map<String, List<EventoLegenda>> vezesDaComum = porVez.vezesDaComum(eventosDoPrograma);
         Map<AvaliadorTraducaoCache.MotivoRecusa, Integer> recusasPorMotivo =
             new java.util.EnumMap<>(AvaliadorTraducaoCache.MotivoRecusa.class);
         int cacheDescartadoFonteNoAlvo = 0;
@@ -869,8 +887,8 @@ public class ProcessarArquivoUseCase {
             if (veredicto != null) {
                 entradasDoCacheAvaliadas++;
             }
-            EventoLegenda primeiroEvento = primeiroEventoPorTexto.get(textoOriginal);
-            int ocorrencias = ocorrenciasPorTexto.getOrDefault(textoOriginal, 0);
+            EventoLegenda primeiroEvento = vezesDaComum.get(textoOriginal).getFirst();
+            int ocorrencias = vezesDaComum.get(textoOriginal).size();
             String reparadoDoCache;
             if (veredicto != null && veredicto.aceita()) {
                 cacheReaproveitavel.put(textoOriginal, cacheado);
@@ -930,6 +948,14 @@ public class ProcessarArquivoUseCase {
                 textosPendentes.add(textoOriginal);
             }
         }
+        entradasDoCacheAvaliadas += porVez.valores().size() + porVez.recusados().size();
+        for (ValoresPorVez.Recusado recusado : porVez.recusados()) {
+            recusasPorMotivo.merge(recusado.veredicto().motivo(), 1, Integer::sum);
+            registrarRecusaDoCache(arquivoEntrada, recusado.evento(), 1, recusado.evento().texto(), recusado.valor(),
+                recusado.veredicto(), "portão do cache",
+                "esta vez recebe a tradução que o programa usa para o mesmo inglês", null,
+                recusasRegistradas++ < MAX_REGISTROS_DO_CACHE_NO_PAINEL);
+        }
         if (entradasDoCacheAvaliadas > 0) {
             // O resumo sai também com zero recusas: sem ele, "nenhuma recusa" e "o registro não rodou"
             // eram iguais no console. Recusa em massa não empurra o painel: passado o teto, uma linha
@@ -953,18 +979,24 @@ public class ProcessarArquivoUseCase {
                 registrarFechamentoDoCache(resumo + " — " + porMotivo + ". Destino: " + cacheReparado
                     + " reparada(s), " + cacheDescartadoFonteNoAlvo
                     + " descartada(s) porque a fonte já está no idioma-alvo, " + cacheSuspeito
-                    + " ao modelo ou ao glossário.");
+                    + " ao modelo ou ao glossário" + (porVez.recusados().isEmpty() ? "." : ", "
+                    + porVez.recusados().size() + " com a tradução que o programa usa para o mesmo inglês."));
             }
         }
+        porVez.avisar(String.valueOf(arquivoEntrada.getFileName()), documento.eventos().stream()
+            .filter(evento -> revisoes.para(evento) != null || traduzivel.test(evento)).toList(), revisoes,
+            cacheReaproveitavel, this::registrarRevisao);
         if (!resolvidasSemModelo.isEmpty()) {
             uiLogger.log("[ GLOSSARIO ] " + resolvidasSemModelo.size()
                 + " fala(s) traduzida(s) pelo glossário de fala completa, sem chamar o modelo.");
         }
+        Set<String> reaproveitadas = new HashSet<>(cacheReaproveitavel.keySet());
+        porVez.valores().forEach(propria -> reaproveitadas.add(propria.getKey()));
         log.info("{} fala(s) distinta(s) reaproveitada(s) do cache ({} reparada(s)), {} ao modelo ou ao glossário, "
                 + "{} descartada(s) por fonte já no idioma-alvo, {} pendente(s) de tradução",
-            cacheReaproveitavel.size(), cacheReparado, cacheSuspeito, cacheDescartadoFonteNoAlvo,
+            reaproveitadas.size(), cacheReparado, cacheSuspeito, cacheDescartadoFonteNoAlvo,
             textosPendentes.size());
-        int falasDoCache = revisoes.textosDistintosCom(cacheReaproveitavel.keySet());
+        int falasDoCache = revisoes.textosDistintosCom(reaproveitadas);
         uiLogger.registrarFalasCache(falasDoCache);
         if (!jaNoIdiomaAlvo.isEmpty()) {
             // Mensagem INFORMATIVA (não entra em 'avisos', que sinaliza pendência e marcaria o
@@ -1049,6 +1081,10 @@ public class ProcessarArquivoUseCase {
                 for (EventoLegenda evento : documento.eventos()) {
                     if (revisoes.para(evento) != null) {
                         entradasCacheParcial.add(revisoes.para(evento));
+                    } else if (porVez.para(evento) != null) {
+                        entradasCacheParcial.add(new EntradaCache(evento.indice(), evento.estilo(), evento.texto(),
+                            porVez.para(evento).doCache(), propriedades.idiomaOriginal(),
+                            propriedades.idiomaTraduzido()));
                     } else if (traduzivel.test(evento)) {
                         String txtFinal = parciaisValidadas.get(evento.texto());
                         if (txtFinal != null && desfecho.traduzidasPorSegundaOpiniao().contains(evento.texto())) {
@@ -1278,7 +1314,7 @@ public class ProcessarArquivoUseCase {
         Map<String, String> obrigatorias = contexto.traducoesObrigatorias();
         if (!obrigatorias.isEmpty()) {
             int trocadas = 0;
-            for (Map.Entry<String, String> traducao : traducoesValidadas.entrySet()) {
+            for (Map.Entry<String, String> traducao : porVez.comAsComuns(traducoesValidadas)) {
                 String traduzido = traducao.getValue();
                 if (traduzido == null || traduzido.isBlank()) {
                     continue;
@@ -1315,7 +1351,8 @@ public class ProcessarArquivoUseCase {
             int ajustesEmEntradaDoCache = 0;
             int ajustesNaSaidaDoModelo = 0;
             int ajustesDeOutraOrigem = 0;
-            for (Map.Entry<String, String> traducao : traducoesValidadas.entrySet()) {
+            for (Map.Entry<String, String> traducao : porVez.comAsComuns(traducoesValidadas)) {
+                ValoresPorVez.Valor propria = traducao instanceof ValoresPorVez.Valor valor ? valor : null;
                 String traduzido = traducao.getValue();
                 if (traduzido != null && !traduzido.isBlank()) {
                     var reforco = enforcadorTermosLore.reforcarContando(
@@ -1325,10 +1362,12 @@ public class ProcessarArquivoUseCase {
                         .forEach((termo, n) -> restauradosPorTermo.merge(termo, n, Integer::sum));
                     int ajustesNestaFala = reforco.restauracoesPorTermo().values().stream()
                         .mapToInt(Integer::intValue).sum();
-                    if (ajustesNestaFala > 0) {
+                    if (ajustesNestaFala > 0 && propria != null) {
+                        propria.marcarAjustadaPeloReforco();
+                    } else if (ajustesNestaFala > 0) {
                         ajustadasPeloReforco.add(traducao.getKey());
                     }
-                    switch (origens.de(traducao.getKey())) {
+                    switch (propria != null ? OrigemDaFala.ENTRADA_DO_CACHE : origens.de(traducao.getKey())) {
                         case ENTRADA_DO_CACHE, CONSERTO_DO_CACHE, RECUO_PARA_O_CACHE ->
                             ajustesEmEntradaDoCache += ajustesNestaFala;
                         case MODELO -> ajustesNaSaidaDoModelo += ajustesNestaFala;
@@ -1378,14 +1417,14 @@ public class ProcessarArquivoUseCase {
         // por palavra, e sem o lote cada palavra nova paga um processo externo. Medido em
         // 09/10/2026 no filme de Sidonia: 258,5 s frio contra 30,8 s aquecido, 0 de 1405 saídas
         // diferentes — aquecer só antecipa as consultas, não muda nenhuma resposta.
-        corretorOrtografico.aquecerComTextos(traducoesValidadas.values().stream()
-            .filter(t -> t != null && !t.isBlank())
+        corretorOrtografico.aquecerComTextos(porVez.comAsComuns(traducoesValidadas).stream()
+            .map(Map.Entry::getValue).filter(t -> t != null && !t.isBlank())
             .toList());
         // Nome próprio não leva acento do português. Além dos termos da lore, ficam fora dos dois
         // corretores o nome que a fala copiou do inglês e o plural de termo: sem isso, "Gros" virava
         // "Grós" e "Familias" virava "Famílias" a cada execução, inclusive sobre o cache corrigido à mão.
         PalavrasIntocaveisDaFala nomes = PalavrasIntocaveisDaFala.daLore(contexto.termosProtegidos());
-        for (Map.Entry<String, String> traducao : traducoesValidadas.entrySet()) {
+        for (Map.Entry<String, String> traducao : porVez.comAsComuns(traducoesValidadas)) {
             String traduzido = traducao.getValue();
             if (traduzido != null && !traduzido.isBlank()) {
                 String normalizado = normalizadorAspas.normalizar(traducao.getKey(), traduzido);
@@ -1436,14 +1475,17 @@ public class ProcessarArquivoUseCase {
         // registrava — o arquivo já estava gravado. Medido no log: 8 casos desde 17/09/2026.
         List<String> desfeitas = desfazerTransformacoesQueReprovam(
             traducoesValidadas, aprovadasPeloPortao, avaliadorCache::motivoFalhaFinal);
+        porVez.valores().forEach(propria -> desfazerSeReprova(propria, propria.doCache(), avaliadorCache::motivoFalhaFinal)
+            .ifPresent(desfeitas::add));
         desfeitas.stream().map(TextoEmUmaLinha::semControles).forEach(aviso -> {
             log.warn(aviso);
             uiLogger.log("[ DESFEITA ] " + aviso);
         });
         uiLogger.log("[ PORTAO POS-TRANSFORMACAO ] " + desfeitas.size()
-            + " fala(s) devolvida(s) à versão aprovada, de " + aprovadasPeloPortao.size() + " conferida(s).");
-        registrarAjustesNasFalasDoCache(arquivoEntrada, textosTraduziveisDistintos, origens, aprovadasPeloPortao,
-            traducoesValidadas, primeiroEventoPorTexto, ocorrenciasPorTexto);
+            + " fala(s) devolvida(s) à versão aprovada, de "
+            + (aprovadasPeloPortao.size() + porVez.valores().size()) + " conferida(s).");
+        registrarAjustesNasFalasDoCache(arquivoEntrada, eventosDoPrograma, origens, aprovadasPeloPortao,
+            traducoesValidadas, porVez, vezesDaComum);
 
         // O DICIONÁRIO DIZ O QUE FEZ, em TRÊS estados — e o terceiro é o que faltava.
         //
@@ -1515,14 +1557,20 @@ public class ProcessarArquivoUseCase {
         // título do Zeta). A cópia recebe a tradução da irmã SEM tags do MESMO estilo e mesmo
         // texto, com as próprias tags de prefixo. Mesmo estilo de propósito: verso de música com o
         // mesmo texto de um diálogo não pode herdar tradução — música não é trabalho desta tela.
-        // A fala repetida pode ter uma revisão em cada vez: o quadro segue a irmã que veio antes dele.
+        // A fala repetida pode ter uma tradução em cada vez: o quadro segue a irmã que veio antes dele.
+        java.util.function.Function<EventoLegenda, String> traducaoDoEvento = evento -> {
+            if (revisoes.para(evento) != null) {
+                return revisoes.para(evento).traduzido();
+            }
+            ValoresPorVez.Valor propria = porVez.para(evento);
+            return propria != null ? propria.getValue() : traducoesValidadas.get(evento.texto());
+        };
         Map<String, java.util.TreeMap<Integer, String>> traducaoDaIrma = new HashMap<>();
         for (EventoLegenda irma : documento.eventos()) {
             if (!irma.isDialogo() || !irma.temTexto() || irma.texto().indexOf('{') >= 0 || !traduzivel.test(irma)) {
                 continue;
             }
-            EntradaCache revisao = revisoes.para(irma);
-            String validada = revisao != null ? revisao.traduzido() : traducoesValidadas.get(irma.texto());
+            String validada = traducaoDoEvento.apply(irma);
             String semItalicoIrma = validada == null ? null : removedorItalico.remover(validada);
             if (semItalicoIrma != null && !semItalicoIrma.isBlank() && semItalicoIrma.indexOf('{') < 0) {
                 traducaoDaIrma.computeIfAbsent(irma.estilo() + '\u0000' + irma.texto(), chave -> new java.util.TreeMap<>())
@@ -1530,9 +1578,11 @@ public class ProcessarArquivoUseCase {
             }
         }
         int quadrosHerdados = 0;
+        Set<EntradaCache> comTraducaoPropria = new HashSet<>();
         for (EventoLegenda evento : documento.eventos()) {
             String instante = instanteDe(evento);
             EntradaCache revisao = revisoes.para(evento);
+            ValoresPorVez.Valor propria = porVez.para(evento);
             if (revisao == null && !traduzivel.test(evento)) {
                 java.util.regex.Matcher soPrefixo = evento.isDialogo() && evento.temTexto()
                     ? PREFIXO_DE_TAGS_E_TEXTO.matcher(evento.texto()) : null;
@@ -1558,12 +1608,12 @@ public class ProcessarArquivoUseCase {
                 }
                 continue;
             }
-            if (revisao == null && !traducoesValidadas.containsKey(evento.texto())) {
+            if (revisao == null && propria == null && !traducoesValidadas.containsKey(evento.texto())) {
                 throw new ArquivoLegendaException(
                     "Falha interna: nenhuma tradução encontrada para a fala do evento " + evento.indice()
                         + " em " + arquivoEntrada);
             }
-            String textoValidado = revisao != null ? revisao.traduzido() : traducoesValidadas.get(evento.texto());
+            String textoValidado = traducaoDoEvento.apply(evento);
             boolean semTraducaoUtil = textoValidado == null || textoValidado.isBlank();
             String textoFinal = semTraducaoUtil ? evento.texto() : textoValidado;
             if (semTraducaoUtil) {
@@ -1575,6 +1625,8 @@ public class ProcessarArquivoUseCase {
                 naoTraduzidas.add(new FalaNaoTraduzida(evento.indice(), instante, evento.estilo(),
                     FalaNaoTraduzida.Motivo.TRADUCAO_IGUAL_AO_ORIGINAL,
                     revisao != null ? rotuloDaFalaIgualAoOriginal(OrigemDaFala.REVISAO_DE_PESSOA, false)
+                        : propria != null
+                        ? rotuloDaFalaIgualAoOriginal(OrigemDaFala.ENTRADA_DO_CACHE, propria.ajustadaPeloReforco())
                         : rotuloDaFalaIgualAoOriginal(origens.de(evento.texto()),
                             ajustadasPeloReforco.contains(evento.texto()))));
             }
@@ -1600,6 +1652,9 @@ public class ProcessarArquivoUseCase {
             entradasCache.add(revisao != null ? revisao : new EntradaCache(
                 evento.indice(), evento.estilo(), evento.texto(), textoValidado,
                 propriedades.idiomaOriginal(), propriedades.idiomaTraduzido()));
+            if (propria != null) {
+                comTraducaoPropria.add(entradasCache.getLast());
+            }
         }
 
         // Carimbo de proveniencia NO PROPRIO ARQUIVO. Sem ele, "por que esta fala ficou em
@@ -1666,7 +1721,8 @@ public class ProcessarArquivoUseCase {
         // 11/08/2026 em ProcessarEpisodioUseCase e não tinha consumidor — medido em 25/09/2026.
         // O que o cache já tinha para essa fala continua lá.
         List<EntradaCache> entradasParaCache =
-            entradasDeAntes.semOModeloDeRecuperacao(entradasCache, desfecho.traduzidasPorSegundaOpiniao());
+            entradasDeAntes.semOModeloDeRecuperacao(entradasCache, desfecho.traduzidasPorSegundaOpiniao(),
+                comTraducaoPropria);
         // Substituição atômica da geração: só AQUI o cache ativo deixa de ser o anterior, e só
         // depois de a versão anterior estar em backup. A cópia feita no início (retradução ou troca
         // de lore/modelo), com os mesmos bytes, é esse backup — a geração não é copiada duas vezes.
