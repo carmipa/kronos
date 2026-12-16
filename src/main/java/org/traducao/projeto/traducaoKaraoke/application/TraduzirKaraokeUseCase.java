@@ -33,11 +33,13 @@ import org.traducao.projeto.traducaoKaraoke.domain.FalhaArquivoKaraoke;
 import org.traducao.projeto.traducaoKaraoke.domain.ServidorLlmIndisponivelException;
 import org.traducao.projeto.traducaoKaraoke.domain.StatusExecucaoKaraoke;
 import org.traducao.projeto.core.texto.FonteVietnamitaLegada;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.core.texto.TextoSemTags;
 import org.traducao.projeto.traducaoKaraoke.domain.GradienteKaraoke;
 import org.traducao.projeto.traducaoKaraoke.domain.ResultadoTraducaoKaraoke;
 import org.traducao.projeto.traducaoKaraoke.domain.SinaisDeKaraoke;
 import org.traducao.projeto.traducaoKaraoke.domain.TraducaoKaraokeException;
+import org.traducao.projeto.traducaoKaraoke.domain.VersosDaLetra;
 import org.traducao.projeto.traducaoKaraoke.infrastructure.TraducaoKaraokePersistencia;
 
 import java.io.IOException;
@@ -439,7 +441,8 @@ public class TraduzirKaraokeUseCase {
      * gravado. No resumo, a linha repetida e a de outra camada contam como a letra que as originou:
      * LLM só quando o modelo a traduziu nesta execução. A letra que uma pessoa revisou no cache vence a camada irmã, o resto do cache e o modelo, e
      * nenhum corretor toca nela ({@link LetrasRevisadas}). O {@code sequencialLote} recebido é o contador local da execução, repassado ao
-     * LLM para numerar os lotes desta run.
+     * LLM para numerar os lotes desta run. Letra de mais de um verso que o modelo devolve curta nunca entra calada: ganha aviso, e não
+     * toma o lugar da que estava no cache, mesmo que essa também seja curta.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: falha/alucinação do LLM numa linha mantém o texto
      * original e registra aviso, sem derrubar o arquivo; interrupção cooperativa encerra no
@@ -470,7 +473,7 @@ public class TraduzirKaraokeUseCase {
             cacheDoArquivo.conferirPastaDeBackups(arquivoCache);
         }
         // As entradas que o cache deixou de reaproveitar por suspeita de verso perdido ficam à mão:
-        // se a retradução falhar, vale a tradução antiga, nunca o inglês (C5, 28/10/2026).
+        // se a retradução falhar ou continuar curta, vale a tradução antiga, nunca o inglês (C5, 28/10/2026).
         Map<String, String> suspeitasDoCache = new HashMap<>();
         // Cópia do cache que a troca de lore ou modelo recusou: vale como backup das gravações abaixo.
         java.util.concurrent.atomic.AtomicReference<Path> copiaDaGeracao =
@@ -638,11 +641,24 @@ public class TraduzirKaraokeUseCase {
                                     proveniencia, copiaDaGeracao.get(), versaoLida.get());
                             }
                             String suspeita = suspeitasDoCache.get(original);
+                            if (VersosDaLetra.suspeitaDeVersoPerdido(original, traduzido)) {
+                                String aviso = "A resposta juntou os versos e ficou curta, e refazer verso a verso não "
+                                    + "deu certo; confira se falta um verso: "
+                                    + ClassificadorLetraKaraokeService.extrairTextoVisivel(original) + " => "
+                                    + ClassificadorLetraKaraokeService.extrairTextoVisivel(traduzido);
+                                avisos.add(aviso);
+                                logStream.publicarLog(CANAL_LOG, "   [AVISO] " + TextoEmUmaLinha.semControles(aviso));
+                                // Curta por curta, fica a que já estava na tela: a nova não provou ser melhor.
+                                if (suspeita != null) {
+                                    traduzido = null;
+                                }
+                            }
                             if (traduzido == null && suspeita != null) {
-                                traduzido = suspeita;
+                                // Letra cortada de versões antigas pode terminar numa barra, que a tela desenharia.
+                                traduzido = VersosDaLetra.semBarraSolta(suspeita);
                                 veioDoCache = true;
                                 avisos.add("Retradução da letra suspeita de verso perdido falhou; mantida a "
-                                    + "tradução do cache: " + RegistroDaExecucao.visivelResumido(suspeita));
+                                    + "tradução do cache: " + RegistroDaExecucao.visivelResumido(traduzido));
                             }
                         }
                     }

@@ -1460,6 +1460,117 @@ class TraduzirKaraokeUseCaseTest {
         assertEquals(antes, Files.readString(legenda, StandardCharsets.UTF_8));
     }
 
+    private static final String DOIS_VERSOS = "Have a little break\\NWe're running through the lights";
+    private static final String DOIS_VERSOS_VISIVEL = "Have a little break We're running through the lights";
+    private static final String FICOU_CURTA = "A resposta juntou os versos e ficou curta, e refazer verso a verso "
+        + "não deu certo; confira se falta um verso: ";
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: traduz a pasta com um modelo que junta os versos na frase dada e não responde
+     * aos versos separados.
+     * <p>INVARIANTES DO DOMÍNIO: a letra com os dois versos recebe sempre a mesma frase.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: propaga a exceção da tradução.
+     */
+    private ResultadoTraducaoKaraoke traduzirComOModeloJuntandoEm(String frase) {
+        usarLlm(new LlmPortFake() {
+            @Override
+            public TraducaoLote traduzir(Lote lote) {
+                return lote.linhasOriginais().getFirst().contains("\\N")
+                    ? new TraducaoLote(lote.idLote(), List.of(frase), true, null)
+                    : TraducaoLote.recusadaPeloServidor(lote.idLote(), "recusado");
+            }
+        });
+        return useCase.aplicar(pastaEntrada, CONTEXTO_08TH).getFirst();
+    }
+
+    /** O texto da legenda que a última tradução gravou. */
+    private String legendaGravada() throws IOException {
+        return Files.readString(TraduzirKaraokeUseCase.resolverPastaSaida(pastaEntrada).resolve(NOME_ARQUIVO),
+            StandardCharsets.UTF_8);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a letra curta do cache volta ao modelo para ganhar o verso que falta. Quando a
+     * resposta nova também é curta, ela não pode tomar o lugar da que já estava na tela: a execução
+     * terminava em [SUCESSO] com uma letra pior que a anterior.
+     * <p>INVARIANTES DO DOMÍNIO: fica a do cache, no cache e na legenda, e o manifesto conta as duas
+     * coisas; a resposta que traz a letra inteira entra no lugar dela, sem aviso.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o cache, a legenda ou os avisos que saíram.
+     */
+    @Test
+    void retraducaoQueContinuaCurtaNaoSubstituiADoCache() throws IOException {
+        escreverLegendaCom("Dialogue: 0,0:01:00.00,0:01:05.00,OP - English,,0,0,0,,{\\fad(1,1)}" + DOIS_VERSOS);
+        traduzirComOModeloJuntandoEm("Tire uma pequena folga");
+        assertTrue(legendaGravada().contains("{\\fad(1,1)}Tire uma pequena folga"), "preparo: a curta foi para o cache");
+
+        List<String> painel = painelDoCasoDeUso();
+        ResultadoTraducaoKaraoke curta = traduzirComOModeloJuntandoEm("Pausa");
+        String cache = Files.readString(arquivoCacheDoTeste(), StandardCharsets.UTF_8);
+        String legenda = legendaGravada();
+        ResultadoTraducaoKaraoke inteira = traduzirComOModeloJuntandoEm("Faça uma pausa, estamos correndo pelas luzes");
+
+        assertAll(
+            () -> assertTrue(cache.contains("Tire uma pequena folga") && !cache.contains("Pausa"), cache),
+            () -> assertTrue(legenda.contains("Tire uma pequena folga") && !legenda.contains("Pausa"), legenda),
+            () -> assertEquals(List.of(FICOU_CURTA + DOIS_VERSOS_VISIVEL + " => Pausa",
+                "Retradução da letra suspeita de verso perdido falhou; mantida a tradução do cache: "
+                    + "Tire uma pequena folga"), curta.avisos()),
+            () -> temLinha(painel, "   [AVISO] " + FICOU_CURTA + DOIS_VERSOS_VISIVEL + " => Pausa"),
+            () -> temLinha(painel, "   [CACHE] reaproveitada: Tire uma pequena folga"),
+            () -> assertEquals(List.of(), inteira.avisos()),
+            () -> assertTrue(legendaGravada().contains("Faça uma pausa, estamos correndo pelas luzes"),
+                "contra-caso: a resposta inteira entra"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: sem nada melhor no cache, a letra curta vai para a tela, e quem traduz precisa
+     * saber que ela pode estar sem um verso.
+     * <p>INVARIANTES DO DOMÍNIO: um aviso por letra, no manifesto e no painel, mesmo que ela se repita
+     * na legenda; a frase inteira não é avisada; a quebra de linha vinda do modelo não parte o painel.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra os avisos ou o painel que saíram.
+     */
+    @Test
+    void letraNovaQueFicouCurtaEAvisada() throws IOException {
+        String curta = "Pausa" + SEPARADOR + "curta";
+        escreverLegendaCom("Dialogue: 0,0:01:00.00,0:01:05.00,OP - English,,0,0,0,,{\\fad(1,1)}" + DOIS_VERSOS,
+            "Dialogue: 0,0:02:00.00,0:02:05.00,OP - English,,0,0,0,,{\\fad(1,1)}" + DOIS_VERSOS);
+        List<String> painel = painelDoCasoDeUso();
+        ResultadoTraducaoKaraoke cortada = traduzirComOModeloJuntandoEm(curta);
+        assertTrue(legendaGravada().contains("{\\fad(1,1)}" + curta), legendaGravada());
+
+        escreverLegendaCom("Dialogue: 0,0:01:00.00,0:01:05.00,OP - English,,0,0,0,,{\\an8}" + DOIS_VERSOS);
+        ResultadoTraducaoKaraoke inteira = traduzirComOModeloJuntandoEm("Faça uma pausa, estamos correndo pelas luzes");
+
+        assertAll(
+            () -> assertEquals(List.of(FICOU_CURTA + DOIS_VERSOS_VISIVEL + " => " + curta), cortada.avisos()),
+            () -> temLinha(painel, "   [AVISO] " + FICOU_CURTA + DOIS_VERSOS_VISIVEL + " => Pausa"
+                + SEPARADOR_NA_LINHA + "curta"),
+            () -> assertEquals(List.of(), inteira.avisos(), "contra-caso: a frase inteira não é avisada"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: caches antigos têm letra cortada com uma barra invertida no fim, que a legenda
+     * desenha na tela. Manter a letra do cache não pode trazer a barra de volta.
+     * <p>INVARIANTES DO DOMÍNIO: a letra mantida é a mesma, sem a barra solta, no cache e na legenda.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o cache ou a legenda que saíram.
+     */
+    @Test
+    void letraMantidaDoCacheSaiSemABarraSolta() throws IOException {
+        escreverLegendaCom("Dialogue: 0,0:01:00.00,0:01:05.00,OP - English,,0,0,0,,{\\fad(1,1)}" + DOIS_VERSOS);
+        traduzirComOModeloJuntandoEm("Tire uma folga");
+        String antigo = Files.readString(arquivoCacheDoTeste(), StandardCharsets.UTF_8)
+            .replace("Tire uma folga", "Tire uma folga \\\\").replaceAll(",\\s*\"impressao\"\\s*:\\s*\"[^\"]*\"", "");
+        assertTrue(antigo.contains("folga \\\\\"") && !antigo.contains("impressao"), "preparo: " + antigo);
+        Files.writeString(arquivoCacheDoTeste(), antigo, StandardCharsets.UTF_8);
+
+        traduzirComOModeloJuntandoEm("Pausa");
+
+        String cache = Files.readString(arquivoCacheDoTeste(), StandardCharsets.UTF_8);
+        assertTrue(cache.contains("{\\\\fad(1,1)}Tire uma folga\""), cache);
+        assertTrue(legendaGravada().contains("{\\fad(1,1)}Tire uma folga")
+            && !legendaGravada().contains("folga \\"), legendaGravada());
+    }
+
     /**
      * B2, decisão de Paulo (28/10/2026, "Música inteira"): quando UMA linha portuguesa da música
      * precisa da fonte do diálogo (a fonte estilizada não desenha o acento), a música INTEIRA troca —

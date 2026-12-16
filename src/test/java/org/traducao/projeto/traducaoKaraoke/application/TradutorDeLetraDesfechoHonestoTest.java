@@ -292,6 +292,33 @@ class TradutorDeLetraDesfechoHonestoTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: quando a letra refeita verso a verso não sai, o que vai para a tela é a
+     * primeira tradução, em português. O painel dizia "letra mantida" e citava o verso inglês.
+     * <p>INVARIANTES DO DOMÍNIO: a linha do painel fala do verso que ficou sem tradução, pela recusa ou
+     * pela resposta com linhas a mais, com a causa; a letra devolvida é a primeira tradução.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a linha esperada e o painel recebido.
+     */
+    @Test
+    @DisplayName("verso que não sai é dito como verso sem tradução, não como letra mantida em inglês")
+    void versoQueNaoSaiNaoEDitoComoLetraMantida() {
+        String letra = MOLDURA + "Where is my fragment?\\NLost in the moment";
+        String junta = "Onde está o meu fragmento?";
+        Rodada recusado = rodada(letra, e -> e.contains("\\N") ? ok(junta)
+            : TraducaoLote.recusadaPeloServidor(1, "resposta truncada" + PEDACO));
+        Rodada comentado = rodada(letra, e -> e.startsWith("Lost") ? ok("Perdido", "Nota:" + SEPARADOR + "no momento")
+            : ok(junta));
+
+        assertAll(
+            () -> assertEquals(List.of("   [AVISO] LLM não traduziu verso a verso (resposta truncada" + PEDACO_NA_LINHA
+                + ") — verso sem tradução: Where is my fragment?"), recusado.painel(), "recusa"),
+            () -> assertEquals(List.of("   [AVISO] resposta do LLM com 2 linha(s) para 1 verso — verso sem tradução: "
+                + "Lost in the moment | recusada: Perdido | Nota:" + SEPARADOR_NA_LINHA + "no momento"),
+                comentado.painel(), "linhas a mais"),
+            () -> assertEquals(MOLDURA + junta, recusado.saida()),
+            () -> assertEquals(MOLDURA + junta, comentado.saida()));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: o mesmo defeito nos caminhos da letra com tag no meio: marcador perdido,
      * segundo tiro com a frase limpa e recusa da resposta.
      * <p>INVARIANTES DO DOMÍNIO: a linha sai inteira; a tradução salva no segundo tiro chega à legenda

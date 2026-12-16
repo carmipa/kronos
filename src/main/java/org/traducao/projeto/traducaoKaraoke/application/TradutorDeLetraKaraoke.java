@@ -110,6 +110,9 @@ public class TradutorDeLetraKaraoke {
      */
     static final Double TEMPERATURA_DETERMINISTICA = 0.0d;
 
+    /** Etapa em que cada verso da letra vai sozinho ao modelo, como os avisos a escrevem. */
+    private static final String VERSO_A_VERSO = " verso a verso";
+
     /**
      * Marcador de máscara ({@code [[TAG0]]}) que o modelo inventa nos caminhos que NÃO mandaram
      * marcador nenhum. Reconguista IV, 14/10/2026: "Encontrarei minha força dentro do seu
@@ -451,7 +454,8 @@ public class TradutorDeLetraKaraoke {
      *
      * <p>INVARIANTES DO DOMÍNIO: a classificação é a do adaptador ({@code recusaDaRequisicao}); falha
      * sem essa marca é indisponibilidade, como manda o contrato do {@link TraducaoLote}. Com a thread
-     * interrompida nada é servidor: é o "Parar" do operador, e quem decide é o caso de uso.
+     * interrompida nada é servidor: é o "Parar" do operador, e quem decide é o caso de uso. Na etapa verso
+     * a verso o aviso fala do verso, e não de letra mantida: a tela recebe a primeira tradução.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: resposta útil devolve {@code true}; problema da linha
      * registra o aviso com a causa e devolve {@code false}; servidor indisponível lança
@@ -466,17 +470,18 @@ public class TradutorDeLetraKaraoke {
             : resposta.sucesso() ? "resposta sem linhas"
             : resposta.mensagemErro() == null || resposta.mensagemErro().isBlank() ? "sem diagnóstico do adaptador"
             : resposta.mensagemErro();
+        String desfecho = VERSO_A_VERSO.equals(etapa) ? "verso sem tradução" : "letra mantida";
         if (Thread.currentThread().isInterrupted()) {
-            avisos.add("Tradução interrompida pelo operador" + etapa + "; letra mantida: " + letra);
+            avisos.add("Tradução interrompida pelo operador" + etapa + "; " + desfecho + ": " + letra);
             return false;
         }
         if (resposta == null || (!resposta.sucesso() && !resposta.recusaDaRequisicao())) {
             throw new ServidorLlmIndisponivelException("Servidor LLM indisponível" + etapa + " (" + causa
                 + "); a tradução de karaokê parou em vez de gravar o resto em inglês. Letra: " + letra);
         }
-        avisos.add("LLM não traduziu" + etapa + " (" + causa + "); letra mantida: " + letra);
+        avisos.add("LLM não traduziu" + etapa + " (" + causa + "); " + desfecho + ": " + letra);
         logStream.publicarLog(CANAL_LOG, "   [AVISO] LLM não traduziu" + etapa + " ("
-            + TextoEmUmaLinha.semControles(causa) + ") — letra mantida: " + TextoEmUmaLinha.semControles(letra));
+            + TextoEmUmaLinha.semControles(causa) + ") — " + desfecho + ": " + TextoEmUmaLinha.semControles(letra));
         return false;
     }
 
@@ -520,8 +525,9 @@ public class TradutorDeLetraKaraoke {
      * <p>INVARIANTES DO DOMÍNIO: cada verso vai sozinho; só aceita se TODOS voltarem, unidos por
      * {@code \N} na ordem. A letra montada passa depois pelo mesmo portão contra o original.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer verso que falhe devolve {@code null} e o chamador
-     * fica com a resposta de antes; servidor indisponível propaga.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer verso que falhe é dito no painel e devolve
+     * {@code null}. O chamador fica com a resposta de antes, e o caso de uso decide se ela, curta, vai
+     * para a tela; servidor indisponível propaga.
      */
     private String versoAVerso(String letra, AtomicInteger sequencialLote, String promptSistemaCongelado) {
         List<String> traduzidos = new ArrayList<>();
@@ -536,15 +542,18 @@ public class TradutorDeLetraKaraoke {
             } catch (RuntimeException e) {
                 resposta = falhaDeComunicacao(e);
             }
-            List<String> descartados = new ArrayList<>();
-            if (!respostaUtil(resposta, descartados, verso, " verso a verso")) {
+            if (!respostaUtil(resposta, new ArrayList<>(), verso, VERSO_A_VERSO)) {
                 return null;
             }
-            String unido = unirVersos(semMarcadorInventado(resposta.linhasTraduzidas()), 1, descartados, verso);
-            if (unido == null) {
+            List<String> linhas = semMarcadorInventado(resposta.linhasTraduzidas());
+            Optional<String> unido = VersosDaLetra.unirResposta(linhas, 1);
+            if (unido.isEmpty()) {
+                logStream.publicarLog(CANAL_LOG, "   [AVISO] resposta do LLM com " + linhas.size()
+                    + " linha(s) para 1 verso — verso sem tradução: " + TextoEmUmaLinha.semControles(verso)
+                    + " | recusada: " + TextoEmUmaLinha.semControles(String.join(" | ", linhas)));
                 return null;
             }
-            traduzidos.add(unido);
+            traduzidos.add(unido.get());
         }
         return traduzidos.size() < 2 ? null : String.join("\\N", traduzidos);
     }
