@@ -215,10 +215,6 @@ public class ProcessarArquivoUseCase {
             + transformada + "\", que reprova (" + motivo + "). Publicada a aprovada. Original: " + traducao.getKey());
     }
 
-    /** Tags só no começo e texto visível sem tag depois: o formato de um quadro de transição. */
-    private static final java.util.regex.Pattern PREFIXO_DE_TAGS_E_TEXTO =
-        java.util.regex.Pattern.compile("^((?:\\{[^}]*\\})+)([^{]+)$");
-
     /**
      * Quantos registros de entrada do cache recusada vão ao painel por arquivo, e quantos de fala do
      * cache mudada pelos corretores, cada tipo com a sua conta. O log da execução
@@ -1570,10 +1566,7 @@ public class ProcessarArquivoUseCase {
         // repetida em cópias de 0,08 s com \clip; o seletor as exclui como typesetting de alto
         // risco, e elas saíam em inglês logo depois da fala em português — a legenda PISCAVA
         // (medido em 25/09/2026: 71 quadros em 31 episódios do acervo, 13 de diálogo e 27 de
-        // título do Zeta). A cópia recebe a tradução da irmã SEM tags do MESMO estilo e mesmo
-        // texto, com as próprias tags de prefixo. Mesmo estilo de propósito: verso de música com o
-        // mesmo texto de um diálogo não pode herdar tradução — música não é trabalho desta tela.
-        // A fala repetida pode ter uma tradução em cada vez: o quadro segue a irmã que veio antes dele.
+        // título do Zeta). As regras são de SaidaNaLegenda.
         java.util.function.Function<EventoLegenda, String> traducaoDoEvento = evento -> {
             if (revisoes.para(evento) != null) {
                 return revisoes.para(evento).traduzido();
@@ -1581,19 +1574,8 @@ public class ProcessarArquivoUseCase {
             ValoresPorVez.Valor propria = porVez.para(evento);
             return propria != null ? propria.getValue() : traducoesValidadas.get(evento.texto());
         };
-        Map<String, java.util.TreeMap<Integer, String>> traducaoDaIrma = new HashMap<>();
-        for (EventoLegenda irma : documento.eventos()) {
-            if (!irma.isDialogo() || !irma.temTexto() || irma.texto().indexOf('{') >= 0 || !traduzivel.test(irma)) {
-                continue;
-            }
-            String validada = traducaoDoEvento.apply(irma);
-            String semItalicoIrma = validada == null ? null : removedorItalico.remover(validada);
-            if (semItalicoIrma != null && !semItalicoIrma.isBlank() && semItalicoIrma.indexOf('{') < 0) {
-                traducaoDaIrma.computeIfAbsent(irma.estilo() + '\u0000' + irma.texto(), chave -> new java.util.TreeMap<>())
-                    .put(irma.indice(), semItalicoIrma);
-            }
-        }
-        int quadrosHerdados = 0;
+        SaidaNaLegenda saida = new SaidaNaLegenda(removedorItalico);
+        documento.eventos().stream().filter(traduzivel).forEach(irma -> saida.fala(irma, traducaoDoEvento.apply(irma)));
         // De onde veio o texto de cada fala, para o resumo da publicação. A que sai com o texto da legenda de
         // entrada fica de fora. O quadro herdado tem a origem da irmã, que pode vir depois dele.
         Map<Integer, OrigemDaFala> origemDeCadaFala = new HashMap<>();
@@ -1604,16 +1586,10 @@ public class ProcessarArquivoUseCase {
             EntradaCache revisao = revisoes.para(evento);
             ValoresPorVez.Valor propria = porVez.para(evento);
             if (revisao == null && !traduzivel.test(evento)) {
-                java.util.regex.Matcher soPrefixo = evento.isDialogo() && evento.temTexto()
-                    ? PREFIXO_DE_TAGS_E_TEXTO.matcher(evento.texto()) : null;
-                java.util.TreeMap<Integer, String> irmas = soPrefixo != null && soPrefixo.matches()
-                    ? traducaoDaIrma.get(evento.estilo() + '\u0000' + soPrefixo.group(2)) : null;
-                if (irmas != null) {
-                    Map.Entry<Integer, String> anterior = irmas.floorEntry(evento.indice());
-                    Map.Entry<Integer, String> seguida = anterior != null ? anterior : irmas.firstEntry();
-                    eventosFinais.add(evento.comTexto(soPrefixo.group(1) + seguida.getValue()));
-                    irmaDoQuadro.put(evento.indice(), seguida.getKey());
-                    quadrosHerdados++;
+                java.util.Optional<SaidaNaLegenda.Quadro> quadro = saida.quadro(evento);
+                if (quadro.isPresent()) {
+                    eventosFinais.add(quadro.get().evento());
+                    irmaDoQuadro.put(evento.indice(), quadro.get().fala());
                     continue;
                 }
                 eventosFinais.add(evento);
@@ -1660,7 +1636,7 @@ public class ProcessarArquivoUseCase {
             // MUSICA NAO CHEGA AQUI: o seletorEventos.isTraduzivel logo acima ja mandou musica,
             // karaoke, romaji protegido e estilo-ignorado embora com continue. O veto e aplicado
             // por quem sabe aplica-lo, e nao reimplementado neste laco.
-            String semItalico = removedorItalico.remover(textoFinal);
+            String semItalico = saida.texto(textoFinal);
             if (!java.util.Objects.equals(semItalico, textoFinal)) {
                 falasItalicoRemovido++;
             } else if (removedorItalico.temItalico(textoFinal)) {
@@ -1713,10 +1689,7 @@ public class ProcessarArquivoUseCase {
             carimbo.add("traduziu: " + naOrigem + " fala(s) na origem, " + traduziveis
                 + " traduzivel(is), " + (naOrigem - traduziveis)
                 + " preservada(s) por regra do pipeline (musica, karaoke, estilo ignorado)");
-            if (quadrosHerdados > 0) {
-                carimbo.add("quadros de transicao: " + quadrosHerdados
-                    + " copia(s) com \\clip receberam a traducao da fala irma (contadas entre as preservadas)");
-            }
+            saida.carimboDosQuadros().ifPresent(carimbo::add);
             carimbo.add("lore: " + contexto.nomeExibicao() + " (" + contexto.id() + ")");
             if (!falhasDistintas.isEmpty()) {
                 carimbo.add("pendentes: " + falhasDistintas.size()
@@ -2043,17 +2016,13 @@ public class ProcessarArquivoUseCase {
      * PROPÓSITO DE NEGÓCIO: diz como um texto validado tem de estar no arquivo depois de gravado e
      * relido, para a conferência comparar o disco com o que a gravação devia ter produzido.
      *
-     * <p>INVARIANTES DO DOMÍNIO: aplica, na ordem da saída, a regra do itálico e a do escritor do
-     * formato: {@link EscritorLegendaSrt#textoComoSeraRelido} no {@code .srt},
-     * {@link EventoLegenda#semQuebraCrua} no {@code .ass}. Consulta as regras de quem grava; não tem
-     * regra própria.
+     * <p>INVARIANTES DO DOMÍNIO: a regra é a de {@link SaidaNaLegenda#noDisco}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: texto nulo devolve nulo, que não é igual a texto nenhum do
      * disco; nunca lança.
      */
     private String esperadoNoDisco(String texto, boolean ehSrt) {
-        String semItalico = removedorItalico.remover(texto);
-        return ehSrt ? EscritorLegendaSrt.textoComoSeraRelido(semItalico) : EventoLegenda.semQuebraCrua(semItalico);
+        return new SaidaNaLegenda(removedorItalico).noDisco(texto, ehSrt);
     }
 
 }

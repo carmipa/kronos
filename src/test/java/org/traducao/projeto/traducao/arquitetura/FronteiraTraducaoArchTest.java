@@ -659,6 +659,9 @@ class FronteiraTraducaoArchTest {
      * publicação e saiu dela para o peer do cache, para que outra etapa ache o registro pela mesma conta. Uma porta na
      * {@code traducao} não serviria: a outra etapa não pode depender desta fatia. No mesmo dia e pelo mesmo motivo entrou
      * {@code PublicadorLegendaMescla -> TextosDoRegistro}.
+     *
+     * <p>Também em 16/12/2026, {@code SaidaNaLegenda -> EscritorLegendaSrt}: a regra de como o texto volta do {@code .srt}
+     * já era consultada por {@code ProcessarArquivoUseCase}, e saiu dele para a classe que guarda as regras de saída.
      */
     private static final Set<String> APLICACAO_PARA_INFRAESTRUTURA_CONGELADAS = Set.of(
         "org.traducao.projeto.traducao.application.GuardaContextoObraTraducao -> org.traducao.projeto.lore.infrastructure.GerenciadorContexto",
@@ -679,6 +682,7 @@ class FronteiraTraducaoArchTest {
         "org.traducao.projeto.traducao.application.RecuperarPendenciaFallbackService -> org.traducao.projeto.traducao.infrastructure.config.FallbackOnlineProperties",
         "org.traducao.projeto.traducao.application.ResolvedorCacheTraducao -> org.traducao.projeto.traducao.infrastructure.config.LlmProperties",
         "org.traducao.projeto.traducao.application.ResolvedorCacheTraducao -> org.traducao.projeto.traducao.infrastructure.config.TradutorProperties",
+        "org.traducao.projeto.traducao.application.SaidaNaLegenda -> org.traducao.projeto.legenda.infrastructure.EscritorLegendaSrt",
         "org.traducao.projeto.traducao.application.TradutorLotesService -> org.traducao.projeto.traducao.infrastructure.config.TradutorProperties"
     );
 

@@ -26,7 +26,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **566** |
+| classes em `src/main` | **567** |
 | classes em `src/test` | **585** |
 
 ---
@@ -36,7 +36,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (85)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (86)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (34)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
@@ -217,7 +217,7 @@ auditorConteudoLegendas/
 
 ### Tradução
 
-#### `traducao` — 85 classes
+#### `traducao` — 86 classes
 
 ```text
 traducao/
@@ -248,6 +248,7 @@ traducao/
 │   ├── ResolvedorSaidaLegenda.java
 │   ├── RestauradorFalaIdenticaSemItalico.java
 │   ├── RevisoesDoCache.java
+│   ├── SaidaNaLegenda.java
 │   ├── SeletorEventosTraduziveis.java
 │   ├── SimplificadorItalicoRedundante.java
 │   ├── TradutorLotesService.java
