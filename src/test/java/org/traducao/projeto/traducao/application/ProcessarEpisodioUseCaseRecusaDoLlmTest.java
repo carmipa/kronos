@@ -16,6 +16,7 @@ import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
 import org.traducao.projeto.traducao.domain.ports.TelemetriaTraducaoPort;
 import org.traducao.projeto.traducao.presentation.ui.ConsoleUILogger;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +24,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -50,6 +53,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       requisições. Ao atingir o limite de falas consecutivas recusadas, o episódio aborta
  *       com diagnóstico próprio, em vez de produzir um arquivo inteiro de pendências em
  *       silêncio.</li>
+ *   <li>Erro do PROGRAMA não é nem uma coisa nem outra: para o episódio guardando o que já foi
+ *       traduzido, e o painel e o log dizem qual foi.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
@@ -120,9 +125,39 @@ class ProcessarEpisodioUseCaseRecusaDoLlmTest {
         @Override public Optional<String> corrigirTraducao(String a, String b, String c) { return Optional.empty(); }
     }
 
+    /** Traduz a primeira fala; na segunda quebra por dentro, com a exceção dada (mensagem nula inclusive). */
+    private static final class LlmQueQuebraNaSegunda implements LlmPort {
+        private final RuntimeException erro;
+
+        LlmQueQuebraNaSegunda(RuntimeException erro) {
+            this.erro = erro;
+        }
+
+        @Override public TraducaoLote traduzir(Lote lote) {
+            if (lote.idLote() == 1) {
+                return new TraducaoLote(1, List.of("Bom dia."), true, null);
+            }
+            throw erro;
+        }
+        @Override public StatusLlm verificarDisponibilidade() { return new StatusLlm(true, true, "ok"); }
+        @Override public Optional<String> revisarConcordancia(String a, String b, List<String> c) { return Optional.empty(); }
+        @Override public Optional<String> corrigirTraducao(String a, String b, String c) { return Optional.empty(); }
+    }
+
+    /** Guarda o que foi ao painel, uma entrada por mensagem. */
+    private static final class PainelQueGuarda extends ConsoleUILogger {
+        private final List<String> linhas = new ArrayList<>();
+
+        @Override public synchronized void log(String mensagem) { linhas.add(mensagem); }
+    }
+
     private static ProcessarEpisodioUseCase useCaseCom(LlmPort llm, TelemetriaFake telemetria) {
+        return useCaseCom(llm, telemetria, new ConsoleUILogger());
+    }
+
+    private static ProcessarEpisodioUseCase useCaseCom(LlmPort llm, TelemetriaFake telemetria, ConsoleUILogger painel) {
         return new ProcessarEpisodioUseCase(
-            llm, new ValidadorTraducaoService(LoreAtivaFake.vazia()), new ConsoleUILogger(),
+            llm, new ValidadorTraducaoService(LoreAtivaFake.vazia()), painel,
             telemetria, new MascaradorTags(), new ReparadorMarcadoresLlm(new MascaradorTags()));
     }
 
@@ -192,5 +227,91 @@ class ProcessarEpisodioUseCaseRecusaDoLlmTest {
             "o aborto por disjuntor precisa dizer POR QUE parou: " + erro.getMessage());
         assertEquals(2, erro.getLotesSalvos().size(),
             "o que já foi processado antes do disjuntor não pode ser descartado");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: um erro do programa no meio da tradução parava o episódio sem dizer por
+     * quê: o painel mostrava só "abortado sem gerar saída", e o log não guardava nada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o painel diz que é erro do programa, em qual lote e qual foi, numa
+     * linha só; o log guarda o rastro; a exceção sempre tem mensagem; o lote já traduzido segue salvo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: parada sem motivo, "null" na tela ou rastro perdido reprova.
+     */
+    @Test
+    @DisplayName("erro do programa: para guardando o que já foi feito, e diz qual foi")
+    void erroDoProgramaParaDizendoQualFoi() {
+        IllegalStateException semMensagem = new IllegalStateException();
+        PainelQueGuarda painel = new PainelQueGuarda();
+        List<java.util.logging.LogRecord> registros = java.util.Collections.synchronizedList(new ArrayList<>());
+        java.util.logging.Handler escuta = new java.util.logging.Handler() {
+            @Override public void publish(java.util.logging.LogRecord registro) { registros.add(registro); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        java.util.logging.Logger log = java.util.logging.Logger.getLogger(ProcessarEpisodioUseCase.class.getName());
+        log.addHandler(escuta);
+        TraducaoParcialException parada;
+        try {
+            parada = assertThrows(TraducaoParcialException.class, () ->
+                useCaseCom(new LlmQueQuebraNaSegunda(semMensagem), new TelemetriaFake(), painel).processarEpisodio(
+                    List.of(new Lote(1, List.of("Good morning.")), new Lote(2, List.of("Watch out!"))), null));
+        } finally {
+            log.removeHandler(escuta);
+        }
+
+        assertEquals("Erro do programa no lote 2: IllegalStateException", parada.getMessage());
+        assertEquals(1, parada.getLotesSalvos().size(), "o lote já traduzido não se perde");
+        assertFalse(parada.interrompidaPeloUsuario(), "ninguém pediu para parar");
+        List<String> falhas = painel.linhas.stream().filter(l -> l.startsWith("[ FAIL ]")).toList();
+        assertEquals(List.of("[ FAIL ] Erro do programa no lote 2: IllegalStateException. Não é falha do modelo nem"
+            + " do servidor; o detalhe está no log desta execução."), falhas);
+        List<java.util.logging.LogRecord> comRastro = registros.stream().filter(r -> r.getThrown() != null).toList();
+        assertEquals(1, comRastro.size(), "o rastro do erro vai uma vez ao log");
+        assertSame(semMensagem, comRastro.getFirst().getThrown());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mensagem do erro do programa pode citar a fala, com quebra de linha.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: uma linha só no painel, com a quebra à vista como escape.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha partida reprova.
+     */
+    @Test
+    @DisplayName("erro do programa com quebra de linha na mensagem: o painel mostra uma linha só")
+    void erroDoProgramaComQuebraNaMensagemFicaNumaLinha() {
+        PainelQueGuarda painel = new PainelQueGuarda();
+
+        TraducaoParcialException parada = assertThrows(TraducaoParcialException.class, () ->
+            useCaseCom(new LlmQueQuebraNaSegunda(new IllegalArgumentException("fala" + (char) 0x0A + "[FAIL] outra")),
+                new TelemetriaFake(), painel).processarEpisodio(List.of(new Lote(2, List.of("Watch out!"))), null));
+
+        String falha = painel.linhas.stream().filter(l -> l.startsWith("[ FAIL ]")).findFirst().orElse("nenhuma");
+        assertTrue(falha.contains("lote 2: IllegalArgumentException: fala" + "\\" + "u000A[FAIL] outra."), falha);
+        assertEquals(-1, falha.indexOf((char) 0x0A), falha);
+        assertTrue(parada.getMessage().contains("IllegalArgumentException: fala"), parada.getMessage());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o servidor fora do ar não pode passar a ser contado como erro do programa.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a linha da falha continua a de antes, uma só.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto de erro do programa nesta parada reprova.
+     */
+    @Test
+    @DisplayName("contra-caso: servidor fora do ar não é erro do programa")
+    void servidorForaDoArNaoEhErroDoPrograma() {
+        PainelQueGuarda painel = new PainelQueGuarda();
+
+        assertThrows(TraducaoParcialException.class, () ->
+            useCaseCom(new LlmForaDoAr(), new TelemetriaFake(), painel)
+                .processarEpisodio(List.of(new Lote(1, List.of("KEEPME"))), null));
+
+        List<String> falhas = painel.linhas.stream().filter(l -> l.startsWith("[ FAIL ]")).toList();
+        assertEquals(1, falhas.size(), () -> String.join(" | ", painel.linhas));
+        assertTrue(falhas.getFirst().startsWith("[ FAIL ] ERRO CRÍTICO no Lote 1: Lote 1 falhou na comunicação"),
+            falhas.getFirst());
     }
 }

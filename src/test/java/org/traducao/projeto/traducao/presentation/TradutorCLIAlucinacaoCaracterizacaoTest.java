@@ -275,5 +275,47 @@ class TradutorCLIAlucinacaoCaracterizacaoTest {
                 l.startsWith("[ WARN ] Arquivos com falha") && l.contains("ep1.ass") && l.contains("ep2.ass")),
             "relatório deve listar os dois arquivos com falha");
     }
-}
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: na linha de comando, o erro do programa sem mensagem saía como "(null)" e
+     * sem rastro no log.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a linha do arquivo mostra o nome do erro; o log guarda o rastro.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: "null" na linha ou rastro perdido reprova.
+     */
+    @Test
+    @DisplayName("erro do programa sem mensagem: a linha diz qual foi, e o log guarda o rastro")
+    void erroDoProgramaSemMensagemDizQualFoi(@TempDir Path entrada) throws Exception {
+        Files.writeString(entrada.resolve("ep1.ass"), "conteudo");
+        IllegalStateException erro = new IllegalStateException();
+        List<Throwable> rastros = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        java.util.logging.Handler escuta = new java.util.logging.Handler() {
+            @Override public void publish(java.util.logging.LogRecord r) {
+                if (r.getThrown() != null) {
+                    rastros.add(r.getThrown());
+                }
+            }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        java.util.logging.Logger log = java.util.logging.Logger.getLogger(TradutorCLI.class.getName());
+        log.addHandler(escuta);
+        UiLoggerCaptor uiLogger = new UiLoggerCaptor();
+        try {
+            executar(new ProcessarArquivoComDesfecho() {
+                @Override
+                public ResultadoTraducaoArquivo processar(Path arquivo, boolean permitir, SnapshotContexto contexto) {
+                    throw erro;
+                }
+            }, uiLogger, new TradutorProperties(
+                entrada.toString(), entrada.toString(), entrada.toString(), 20, List.of(), "en", "pt-BR"));
+        } finally {
+            log.removeHandler(escuta);
+        }
+
+        assertTrue(uiLogger.linhas.contains("[ FAIL ] Erro em ep1.ass (IllegalStateException)"),
+            uiLogger.linhas::toString);
+        assertEquals(List.of(erro), rastros, "o rastro do erro vai ao log");
+    }
+}

@@ -238,11 +238,11 @@ public class TradutorCLI {
                 falha++;
                 arquivosComFalha.add(arquivo.getFileName().toString());
             } catch (Exception e) {
-                String errorMsg = e.getMessage();
+                String errorMsg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 if (e.getCause() instanceof TradutorException te) {
                     errorMsg = te.getMessage();
                 }
-                log.error("Erro ao processar {}: {}", arquivo.getFileName(), errorMsg);
+                log.error("Erro ao processar {}: {}", arquivo.getFileName(), errorMsg, e);
                 uiLogger.log("[ FAIL ] Erro em " + arquivo.getFileName() + " (" + errorMsg + ")");
                 falha++;
                 arquivosComFalha.add(arquivo.getFileName().toString());

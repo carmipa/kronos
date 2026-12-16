@@ -354,9 +354,13 @@ public class TraducaoController {
                         System.out.println("[PARADO] " + arquivo.getFileName() + " interrompido pelo usuário.");
                         break;
                     } catch (Exception ex) {
+                        // Erro sem mensagem sai com o nome dele, e o rastro fica no log: "[FAIL] ep01.ass: null"
+                        // não dizia nada a quem lia a tela nem a quem fosse consertar.
+                        String motivo = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+                        log.error("Falha ao traduzir {}", arquivo.getFileName(), ex);
                         resultados.add(org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo.falha(arquivo.getFileName().toString(), loreNome));
-                        registrarTelemetriaFalhaTraducao(arquivo, loreNome, org.traducao.projeto.traducao.domain.StatusArquivoTraducao.FALHOU, ex.getMessage());
-                        System.out.println("[FAIL] " + arquivo.getFileName() + ": " + ex.getMessage());
+                        registrarTelemetriaFalhaTraducao(arquivo, loreNome, org.traducao.projeto.traducao.domain.StatusArquivoTraducao.FALHOU, motivo);
+                        System.out.println("[FAIL] " + arquivo.getFileName() + ": " + motivo);
                     }
                 }
 

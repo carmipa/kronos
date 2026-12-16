@@ -385,4 +385,57 @@ class ParadaDoOperadorNaoEhFalhaTest {
         assertFalse(parado.contains("NÃO foram gravadas"), parado);
         assertFalse(falha.contains("NÃO foram gravadas"), falha);
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: um erro do programa sem mensagem saía como "[FAIL] ep01.ass: null", e nada
+     * dele ficava no log.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o painel mostra o nome do erro; o log guarda o rastro, um por arquivo; o
+     * lote segue para o arquivo seguinte.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: "null" na tela, rastro perdido ou lote parado no primeiro reprova.
+     */
+    @Test
+    void erroDoProgramaSemMensagemDizQualFoiEDeixaRastro(@TempDir Path raiz) throws Exception {
+        List<Throwable> rastros = java.util.Collections.synchronizedList(new ArrayList<>());
+        java.util.logging.Handler escuta = new java.util.logging.Handler() {
+            @Override public void publish(java.util.logging.LogRecord r) {
+                if (r.getThrown() != null) {
+                    rastros.add(r.getThrown());
+                }
+            }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        java.util.logging.Logger log = java.util.logging.Logger.getLogger(TraducaoController.class.getName());
+        log.addHandler(escuta);
+        String console;
+        try {
+            console = consoleDe(raiz, new CasoDeUsoQueQuebra());
+        } finally {
+            log.removeHandler(escuta);
+        }
+
+        assertTrue(console.contains("[FAIL] ep01.ass: IllegalStateException"), console);
+        assertTrue(console.contains("[FAIL] ep02.ass: o arquivo ep02.ass quebrou"), console);
+        assertFalse(console.contains(": null"), console);
+        assertEquals(2, rastros.size(), "um rastro por arquivo");
+    }
+
+    /** Quebra por dentro em todo arquivo: no primeiro sem mensagem, nos outros dizendo o arquivo. */
+    private static final class CasoDeUsoQueQuebra extends ProcessarArquivoUseCase {
+        CasoDeUsoQueQuebra() {
+            super(null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null);
+        }
+
+        @Override
+        public ResultadoTraducaoArquivo processar(Path arquivoEntrada, boolean permitirRetraducao,
+                SnapshotContexto contextoDoJob, boolean ignorarLoreExistente) {
+            String nome = arquivoEntrada.getFileName().toString();
+            throw nome.contains("ep01") ? new IllegalStateException()
+                : new IllegalStateException("o arquivo " + nome + " quebrou");
+        }
+    }
 }

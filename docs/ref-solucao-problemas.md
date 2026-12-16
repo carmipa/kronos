@@ -12,6 +12,7 @@
 | "Servidor LLM indisponível" ao traduzir | LM Studio não está com o servidor local ligado, ou porta diferente de `1234` | LM Studio → Developer → Start Server; ajuste `tradutor.llm.base-url` se necessário |
 | Diálogo de seleção de pasta não abre | SO não é Windows, ou PowerShell bloqueado por política de execução | Sem diálogo nativo (`GET /api/dialogo/capacidade` responde `nativo: false`), o botão "Procurar..." abre o **navegador de pastas do servidor** (`/api/navegador/pastas`), limitado às raízes de `navegador.raizes` — pasta fora delas é recusada com 403. Ou digite o caminho no campo de texto |
 | Porta **8099** já em uso ao rodar `quarkusDev` | Outra instância do app já está rodando (ex.: aberta em outra sessão/terminal) | Pergunte à guarda antes: `pwsh -NoProfile -File .\pode-compilar.ps1` (0 pode · 1 não pode · **2 NÃO VERIFICOU, que não é permissão**). Ela existe porque reiniciar durante uma tradução mata o episódio em curso sem erro visível |
+| A tradução para com `[ FAIL ] Erro do programa no lote N: …`, ou o arquivo sai com `[FAIL]` e o nome de um erro (`IllegalStateException`, por exemplo) | Defeito do próprio KRONOS, e não do modelo nem do servidor | O que já estava traduzido no episódio fica no cache. Rode de novo; se parar no mesmo ponto, o erro completo está no log da execução, em `logs/execucoes/` — é ele que ajuda a consertar |
 
 ---
 

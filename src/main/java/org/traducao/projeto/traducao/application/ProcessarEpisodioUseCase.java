@@ -253,7 +253,9 @@ public class ProcessarEpisodioUseCase {
      * <p>INVARIANTES DO DOMÍNIO: toda saída passa por {@code traduzirComDivisao} antes
      * de ser devolvida como sucesso; o {@code MDC} do lote é sempre limpo no {@code finally}.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: uma falha crítica é logada e repropagada. O
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro do programa (nem do modelo nem do servidor) vira
+     * {@link TradutorException} com o lote e o nome do erro, e o rastro vai ao log: sem isso o painel
+     * mostrava só "abortado sem gerar saída". Falha crítica é logada e repropagada. O
      * catch trata tanto {@link TradutorException} quanto
      * {@link org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException}
      * — desde a E8b a alucinação pertence ao peer {@code qualidadeTraducao} e não é mais
@@ -284,6 +286,13 @@ public class ProcessarEpisodioUseCase {
             log.error("Falha crítica no lote {}: {}", lote.idLote(), causa);
             uiLogger.log("[ FAIL ] ERRO CRÍTICO no Lote " + lote.idLote() + ": " + causa);
             throw e;
+        } catch (RuntimeException e) {
+            String causa = "Erro do programa no lote " + lote.idLote() + ": " + e.getClass().getSimpleName()
+                + (e.getMessage() == null ? "" : ": " + TextoEmUmaLinha.semControles(e.getMessage()));
+            log.error(causa, e);
+            uiLogger.log("[ FAIL ] " + causa + ". Não é falha do modelo nem do servidor; o detalhe está no log"
+                + " desta execução.");
+            throw new TradutorException(causa, e);
         } finally {
             MDC.remove(MDC_LOTE_ID);
             // remove(), não set(null): thread de pool sobrevive ao job, e um ThreadLocal
