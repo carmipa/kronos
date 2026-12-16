@@ -315,29 +315,61 @@ public class CacheTraducaoService {
      * PROPÓSITO DE NEGÓCIO: o que a carga versionada devolve a quem traduz: o mapa reaproveitável
      * (original → traduzido), quantas entradas foram invalidadas por mudança de proveniência, se o
      * arquivo veio do formato antigo (lista pura) e será migrado ao salvar, de que modelo herdou,
-     * a cópia da geração anterior, quando a carga a guardou, e a versão do arquivo que foi lida.
+     * a cópia da geração anterior, quando a carga a guardou, a versão do arquivo que foi lida e, quando
+     * o mapa veio delas, as entradas como estão no arquivo.
      *
      * <p>INVARIANTES DO DOMÍNIO: {@code copiaDaGeracao} só vem preenchida quando a proveniência
      * mudou ou quando uma retradução liberada ignorou o cache; quem gravar depois a entrega como
      * cópia já feita, para a mesma geração não ir duas vezes para a pasta de backups.
      * {@code versaoLida} é obrigatória, sai da mesma leitura que deu o mapa, e quem gravar a devolve.
+     * {@code entradas} guarda uma por evento, com a tradução vazia e a fala repetida que tem outra
+     * tradução, que o mapa não guarda; vem vazia sempre que o mapa não aproveitou o arquivo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@code versaoLida} nula lança {@link NullPointerException};
      * cache que não abre não chega aqui — a carga lança.
      */
     public record ResultadoCarga(Map<String, String> mapa, int invalidadas, boolean migrado,
-            String modeloHerdado, Path copiaDaGeracao, VersaoLida versaoLida) {
+            String modeloHerdado, Path copiaDaGeracao, VersaoLida versaoLida, List<EntradaCache> entradas) {
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: a carga que não aproveitou entrada nenhuma do arquivo.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: {@code entradas} vazia; o resto como foi dado.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: o do construtor completo.
+         */
+        public ResultadoCarga(Map<String, String> mapa, int invalidadas, boolean migrado, String modeloHerdado,
+                Path copiaDaGeracao, VersaoLida versaoLida) {
+            this(mapa, invalidadas, migrado, modeloHerdado, copiaDaGeracao, versaoLida, List.of());
+        }
 
         /**
          * PROPÓSITO DE NEGÓCIO: impede uma carga que não diz que versão do arquivo leu.
          *
-         * <p>INVARIANTES DO DOMÍNIO: só confere a presença.
+         * <p>INVARIANTES DO DOMÍNIO: só confere a presença; arquivo sem a lista de entradas vira lista
+         * vazia.
          *
          * <p>COMPORTAMENTO EM CASO DE FALHA: {@code versaoLida} nula lança
          * {@link NullPointerException}.
          */
         public ResultadoCarga {
             Objects.requireNonNull(versaoLida, "versaoLida");
+            entradas = entradas == null ? List.of() : entradas;
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: o que o arquivo tem para cada evento, para quem precisa devolver a entrada
+         * como ela estava.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: a chave é o índice do evento; índice repetido fica com a primeira
+         * entrada, como na revisão de legendas.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: sem entradas, devolve mapa vazio; não lança.
+         */
+        public Map<Integer, EntradaCache> entradasPorEvento() {
+            Map<Integer, EntradaCache> porEvento = new HashMap<>();
+            entradas.forEach(entrada -> porEvento.putIfAbsent(entrada.indice(), entrada));
+            return porEvento;
         }
 
         /**
@@ -428,7 +460,8 @@ public class CacheTraducaoService {
         if (lido.listaAntiga()) {
             log.warn("Cache sem proveniencia em {} — assumindo compativel nesta migracao; sera versionado a partir de agora.",
                 arquivoCache);
-            return new ResultadoCarga(montarMapa(entradas, arquivoCache), 0, true, null, null, aproveitada);
+            return new ResultadoCarga(montarMapa(entradas, arquivoCache), 0, true, null, null, aproveitada,
+                entradas);
         }
 
         // Formato novo: objeto com proveniencia + entradas.
@@ -447,7 +480,7 @@ public class CacheTraducaoService {
                 System.out.println("[CACHE] REUSO ENTRE MODELOS: " + herdado.size()
                     + " fala(s) de \"" + modeloAnterior + "\" reaproveitada(s) por \""
                     + provenienciaAtual.modeloLlm() + "\". So o que faltar vai ao LLM.");
-                return new ResultadoCarga(herdado, 0, false, modeloAnterior, copia, aproveitada);
+                return new ResultadoCarga(herdado, 0, false, modeloAnterior, copia, aproveitada, entradas);
             }
             log.warn("Proveniencia do cache mudou (lore/modelo) em {} — {} entrada(s) NAO reutilizada(s); geracao anterior guardada em {}.",
                 arquivoCache, entradas.size(), copia);
@@ -457,7 +490,7 @@ public class CacheTraducaoService {
         Map<String, String> mapa = montarMapa(entradas, arquivoCache);
         log.info("Cache carregado de {} ({} entradas reaproveitaveis, contexto {}, modelo {})",
             arquivoCache, mapa.size(), doc.proveniencia().contextoId(), doc.proveniencia().modeloLlm());
-        return new ResultadoCarga(mapa, 0, false, null, null, aproveitada);
+        return new ResultadoCarga(mapa, 0, false, null, null, aproveitada, entradas);
     }
 
     /**
@@ -762,7 +795,7 @@ public class CacheTraducaoService {
     /**
      * PROPÓSITO DE NEGÓCIO: grava o cache versionado de um arquivo de legenda — horas de GPU e as
      * revisões feitas à mão — deixando a versão anterior restaurável e a gravação registrada com o
-     * motivo de quem gravou (fim da tradução, parada no meio, karaokê).
+     * motivo de quem gravou (fim da tradução, karaokê).
      *
      * <p>INVARIANTES DO DOMÍNIO: conteúdo idêntico ao do disco não regrava nem copia; arquivo que
      * não é mais {@code versaoLida} não é trocado; conteúdo diferente faz backup antes da troca
@@ -781,10 +814,60 @@ public class CacheTraducaoService {
      */
     public void salvar(Path arquivoCache, ProvenienciaCache proveniencia, List<EntradaCache> entradas,
             String motivo, Path copiaJaFeita, VersaoLida versaoLida) {
+        gravarDocumento(arquivoCache, proveniencia, entradas, versaoLida,
+            bytes -> gravacao.gravar(arquivoCache, bytes, motivo, copiaJaFeita, versaoLida));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda no cache o que uma tradução parada no meio já obteve, para a próxima
+     * execução recomeçar dali, sem dar ao cache uma autoridade que ele não tinha: a revisão de legendas
+     * leva para a legenda o cache mais novo que ela, e uma parada não é uma correção.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: as mesmas de
+     * {@link #salvar(Path, ProvenienciaCache, List, String, Path, VersaoLida)}, e o arquivo continua com a
+     * data de modificação que tinha. Cache que ainda não existia nasce com a data de agora.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: as mesmas de {@code salvar}; não conseguir manter a data também é
+     * falha de gravação ({@link ArquivoLegendaException}), com o cache ativo intacto e as entradas
+     * guardadas ao lado dele.
+     *
+     * @param motivo operação que grava, usada no nome do backup e no manifesto
+     * @param copiaJaFeita cópia do estado atual que quem chama já fez, ou {@code null}
+     * @param versaoLida a de {@link ResultadoCarga#versaoLida} da carga desta execução
+     */
+    public void salvarExecucaoInterrompida(Path arquivoCache, ProvenienciaCache proveniencia,
+            List<EntradaCache> entradas, String motivo, Path copiaJaFeita, VersaoLida versaoLida) {
+        gravarDocumento(arquivoCache, proveniencia, entradas, versaoLida,
+            bytes -> gravacao.gravarMantendoAData(arquivoCache, bytes, motivo, copiaJaFeita, versaoLida));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a porta de gravação escolhida por quem salva, aplicada aos bytes do documento.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: recebe o JSON pronto e não o altera.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: propaga a {@link IOException} da porta, conflito incluído.
+     */
+    @FunctionalInterface
+    private interface PortaDeGravacao {
+        GravacaoSeguraCache.Resultado gravar(byte[] bytes) throws IOException;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: monta o documento versionado e traduz o desfecho da porta para quem salva, igual
+     * para o fim da execução e para a parada no meio.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o log só diz "salvo" quando a porta gravou.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conflito vira {@link CacheEmConflitoException}; o resto,
+     * {@link ArquivoLegendaException}, com a mensagem da porta.
+     */
+    private void gravarDocumento(Path arquivoCache, ProvenienciaCache proveniencia, List<EntradaCache> entradas,
+            VersaoLida versaoLida, PortaDeGravacao porta) {
         try {
             byte[] bytes = objectMapper.writerWithDefaultPrettyPrinter()
                 .writeValueAsBytes(new CacheDocumento(proveniencia, entradas));
-            if (gravacao.gravar(arquivoCache, bytes, motivo, copiaJaFeita, versaoLida).gravou()) {
+            if (porta.gravar(bytes).gravou()) {
                 log.info("Cache de traducao salvo em {} ({} entradas, contexto {}, modelo {})",
                     arquivoCache, entradas.size(),
                     proveniencia != null ? proveniencia.contextoId() : "?",

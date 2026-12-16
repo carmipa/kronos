@@ -84,8 +84,27 @@ class GravacaoSeguraCacheTest {
         return porta(raiz, Files::readAllBytes);
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a porta do teste com a leitura do arquivo trocada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: relógio fixo em {@link #AGORA}; a data de modificação é a do disco.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: leitor nulo lança {@link NullPointerException}.
+     */
     private GravacaoSeguraCache porta(Path raiz, GravacaoSeguraCache.LeitorDoArquivo leitor) {
-        return new GravacaoSeguraCache(() -> raiz, mapper, Clock.fixed(AGORA, ZoneOffset.UTC), leitor);
+        return porta(raiz, leitor, GravacaoSeguraCache.DATA_DO_DISCO);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a porta do teste com a leitura e a data de modificação trocadas.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: relógio fixo em {@link #AGORA}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: leitor ou data nulos lançam {@link NullPointerException}.
+     */
+    private GravacaoSeguraCache porta(Path raiz, GravacaoSeguraCache.LeitorDoArquivo leitor,
+            GravacaoSeguraCache.DataDoArquivo datas) {
+        return new GravacaoSeguraCache(() -> raiz, mapper, Clock.fixed(AGORA, ZoneOffset.UTC), leitor, datas);
     }
 
     private Path cache(String obra, String nome, byte[] conteudo) throws IOException {
@@ -1890,7 +1909,7 @@ class GravacaoSeguraCacheTest {
                 throw new UncheckedIOException(e);
             }
             return raiz;
-        }, mapper, Clock.fixed(AGORA, ZoneOffset.UTC), Files::readAllBytes);
+        }, mapper, Clock.fixed(AGORA, ZoneOffset.UTC), Files::readAllBytes, GravacaoSeguraCache.DATA_DO_DISCO);
         VersaoLida ausenteNoMeio = lida(noMeio);
         GravacaoSeguraCache.CacheEmConflito depois = assertThrows(GravacaoSeguraCache.CacheEmConflito.class,
             () -> porta.gravar(noMeio, NOVO, "traducao-fim", copia, ausenteNoMeio));
@@ -2173,5 +2192,232 @@ class GravacaoSeguraCacheTest {
         assertTrue(nomeGuardado.endsWith(".conflito_" + CARIMBO + ".json"), nomeGuardado);
         assertFalse(nomeGuardado.endsWith(GravacaoSeguraCache.SUFIXO_CACHE), nomeGuardado);
         assertArrayEquals(NOVO, Files.readAllBytes(conflito.guardado()));
+    }
+
+    // ---- Execução parada no meio: o cache mantém a data que tinha ----
+
+    /** Data de um cache antigo; segundo par, para caber também na precisão de dois segundos do FAT32. */
+    private static final FileTime DATA_DO_CACHE = FileTime.fromMillis(1_000_000_000_000L);
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: um volume em que a data não pode ser lida, ou não pode ser gravada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só a operação escolhida falha, sempre com a mesma mensagem; a outra usa o
+     * disco de verdade.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} na operação escolhida.
+     */
+    private static GravacaoSeguraCache.DataDoArquivo volumeSemData(boolean naLeitura) {
+        return new GravacaoSeguraCache.DataDoArquivo() {
+            @Override
+            public FileTime ler(Path arquivo) throws IOException {
+                if (naLeitura) {
+                    throw new IOException("o volume não informa datas");
+                }
+                return GravacaoSeguraCache.DATA_DO_DISCO.ler(arquivo);
+            }
+
+            @Override
+            public void definir(Path arquivo, FileTime data) throws IOException {
+                if (!naLeitura) {
+                    throw new IOException("o volume não aceita datas");
+                }
+                GravacaoSeguraCache.DATA_DO_DISCO.definir(arquivo, data);
+            }
+        };
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: parar a tradução no meio guarda o que já foi obtido, mas não faz o cache passar
+     * à frente de uma legenda corrigida depois dele.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: conteúdo novo no disco, com a data que o arquivo tinha, inclusive quando só
+     * a data mudou depois da leitura; a cópia da versão anterior continua com a data dela. O lado de lá da
+     * fronteira: a gravação do fim, com os mesmos bytes, renova a data.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: data de agora na gravação parcial, ou data antiga na do fim, reprova.
+     */
+    @Test
+    void execucaoParadaMudaOConteudoEMantemADataQueOCacheTinha() throws Exception {
+        Path raiz = temp.resolve("backups");
+        Path parada = cache("parada", "ep.cache.json", ANTIGO);
+        Files.setLastModifiedTime(parada, DATA_DO_CACHE);
+
+        GravacaoSeguraCache.Resultado r =
+            porta(raiz).gravarMantendoAData(parada, NOVO, "traducao-parcial", null, lida(parada));
+
+        assertTrue(r.gravou());
+        assertArrayEquals(NOVO, Files.readAllBytes(parada));
+        assertEquals(DATA_DO_CACHE, Files.getLastModifiedTime(parada), "a parada não renova a data do cache");
+        assertArrayEquals(ANTIGO, Files.readAllBytes(r.backup()));
+        assertEquals(DATA_DO_CACHE, Files.getLastModifiedTime(r.backup()));
+        assertEquals("gravado", linhasDoManifesto(raiz).getLast()[2]);
+
+        Path salvoSemMudar = cache("salvo-sem-mudar", "ep.cache.json", ANTIGO);
+        VersaoLida versaoLida = lida(salvoSemMudar);
+        FileTime dataDeQuemSalvou = FileTime.fromMillis(1_100_000_000_000L);
+        Files.setLastModifiedTime(salvoSemMudar, dataDeQuemSalvou);
+        assertTrue(porta(raiz).gravarMantendoAData(salvoSemMudar, NOVO, "traducao-parcial", null, versaoLida).gravou());
+        assertEquals(dataDeQuemSalvou, Files.getLastModifiedTime(salvoSemMudar),
+            "a data mantida é a que o arquivo tinha logo antes da gravação");
+
+        Path fim = cache("fim", "ep.cache.json", ANTIGO);
+        Files.setLastModifiedTime(fim, DATA_DO_CACHE);
+        porta(raiz).gravar(fim, NOVO, "traducao-fim", null, lida(fim));
+        assertArrayEquals(NOVO, Files.readAllBytes(fim));
+        assertTrue(Files.getLastModifiedTime(fim).compareTo(DATA_DO_CACHE) > 0, "a execução completa renova a data");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: não pode existir um instante em que o cache já tem o conteúdo da parada e ainda
+     * está com a data de agora: um programa fechado nesse ponto deixaria o cache com autoridade indevida.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a data é posta uma vez, num arquivo que não é o cache, enquanto o cache
+     * ainda tem o conteúdo anterior.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: data posta no próprio cache, ou depois da troca, reprova.
+     */
+    @Test
+    void aDataEPostaNoTemporarioAntesDaTroca() throws Exception {
+        Path arquivo = cache("obra", "ep.cache.json", ANTIGO);
+        Files.setLastModifiedTime(arquivo, DATA_DO_CACHE);
+        List<String> momentos = new java.util.ArrayList<>();
+        GravacaoSeguraCache.DataDoArquivo espia = new GravacaoSeguraCache.DataDoArquivo() {
+            @Override
+            public FileTime ler(Path p) throws IOException {
+                return GravacaoSeguraCache.DATA_DO_DISCO.ler(p);
+            }
+
+            @Override
+            public void definir(Path p, FileTime data) throws IOException {
+                momentos.add((p.equals(arquivo) ? "no cache" : "no temporário") + ", cache "
+                    + (java.util.Arrays.equals(Files.readAllBytes(arquivo), ANTIGO) ? "anterior" : "já trocado")
+                    + ", data " + data);
+                GravacaoSeguraCache.DATA_DO_DISCO.definir(p, data);
+            }
+        };
+
+        porta(temp.resolve("backups"), Files::readAllBytes, espia)
+            .gravarMantendoAData(arquivo, NOVO, "traducao-parcial", null, lida(arquivo));
+
+        assertEquals(List.of("no temporário, cache anterior, data " + DATA_DO_CACHE), momentos);
+        assertArrayEquals(NOVO, Files.readAllBytes(arquivo));
+        assertEquals(List.of(arquivo), arquivosEm(arquivo.getParent()), "sem temporário órfão");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: se a data não pode ser mantida, guardar assim mesmo daria ao cache a autoridade
+     * que a parada não tem. A gravação não acontece, e o progresso vai para o arquivo ao lado.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: data que não pôde ser lida e data que não pôde ser posta no temporário: o
+     * cache fica com os bytes e a data de antes, o conteúdo novo fica no {@code .nao-gravado_}, o manifesto e o
+     * console registram a falha. O lado de lá da fronteira: no mesmo volume, a gravação do fim, que não
+     * depende da data, grava.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache trocado, falha engolida ou progresso perdido reprova.
+     */
+    @Test
+    void dataQueNaoPodeSerMantidaNaoTrocaOCache() throws Exception {
+        for (boolean naLeitura : List.of(true, false)) {
+            String obra = naLeitura ? "sem-ler" : "sem-gravar";
+            Path raiz = temp.resolve("backups-" + obra);
+            Path arquivo = cache(obra, "ep.cache.json", ANTIGO);
+            Files.setLastModifiedTime(arquivo, DATA_DO_CACHE);
+            GravacaoSeguraCache porta = porta(raiz, Files::readAllBytes, volumeSemData(naLeitura));
+
+            Console<GravacaoSeguraCache.Resultado> console = capturarConsole(
+                () -> porta.gravarMantendoAData(arquivo, NOVO, "traducao-parcial", null, lida(arquivo)));
+
+            assertArrayEquals(ANTIGO, Files.readAllBytes(arquivo), obra + ": o cache ficou como estava");
+            assertEquals(DATA_DO_CACHE, Files.getLastModifiedTime(arquivo), obra);
+            IOException erro = assertInstanceOf(IOException.class, console.erro(), obra);
+            assertTrue(erro.getMessage().contains("a data de modificação")
+                && erro.getMessage().contains("O cache ativo ficou como estava"), erro.getMessage());
+            Path guardado = arquivo.resolveSibling("ep.cache.json.nao-gravado_" + CARIMBO + ".json");
+            assertArrayEquals(NOVO, Files.readAllBytes(guardado), obra);
+            assertEquals(List.of(arquivo, guardado), arquivosEm(arquivo.getParent()), obra + ": sem temporário órfão");
+            String[] linha = linhasDoManifesto(raiz).getLast();
+            assertTrue(linha[2].startsWith(naLeitura ? "falha_na_leitura" : "falha_na_data"), linha[2]);
+            assertEquals(sha(ANTIGO), linha[7], obra);
+            assertTrue(console.texto().contains("[CACHE] ERRO: "), console.texto());
+
+            assertTrue(porta.gravar(arquivo, NOVO, "traducao-fim", null, lida(arquivo)).gravou(), obra);
+            assertArrayEquals(NOVO, Files.readAllBytes(arquivo), obra);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: na primeira tradução de um episódio não há cache, logo não há data a manter, e a
+     * parada tem de guardar o progresso como sempre.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o arquivo nasce com a data de agora, mesmo num volume que não informa nem
+     * aceita datas; nenhuma cópia é feita.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: progresso não guardado, ou guardado com data antiga, reprova.
+     */
+    @Test
+    void execucaoParadaSemCacheAnteriorGravaComADataDeAgora() throws Exception {
+        for (boolean naLeitura : List.of(true, false)) {
+            Path arquivo = cache(naLeitura ? "novo-1" : "novo-2", "ep.cache.json", null);
+            long antes = System.currentTimeMillis();
+
+            GravacaoSeguraCache.Resultado r = porta(temp.resolve("backups"), Files::readAllBytes, volumeSemData(naLeitura))
+                .gravarMantendoAData(arquivo, NOVO, "traducao-parcial", null, lida(arquivo));
+
+            assertTrue(r.gravou());
+            assertNull(r.backup());
+            assertArrayEquals(NOVO, Files.readAllBytes(arquivo));
+            assertTrue(Files.getLastModifiedTime(arquivo).toMillis() >= antes - PRECISAO_DA_DATA_MS);
+        }
+    }
+
+    /** O FAT32 guarda a data de modificação de dois em dois segundos. */
+    private static final long PRECISAO_DA_DATA_MS = 2_000;
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: manter a data não pode esconder uma correção feita no cache durante a tradução. A
+     * conferência é pelo conteúdo, e continua valendo na parada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: cache corrigido com a MESMA data da versão lida, e cache corrigido entre a
+     * comparação e a troca, quando o temporário já tem a data antiga: nos dois o arquivo fica com a
+     * correção e o progresso vai para o {@code .conflito_}, que leva a data da gravação que não aconteceu,
+     * e não a do cache.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: correção substituída, ou resultado de hoje com data antiga na pasta,
+     * reprova.
+     */
+    @Test
+    void cacheCorrigidoNoMeioContinuaSendoConflitoQuandoADataSeMantem() throws Exception {
+        Path raiz = temp.resolve("backups");
+        Path antes = cache("antes", "ep.cache.json", ANTIGO);
+        Files.setLastModifiedTime(antes, DATA_DO_CACHE);
+        VersaoLida versaoDeAntes = lida(antes);
+        Files.write(antes, OUTRO);
+        Files.setLastModifiedTime(antes, DATA_DO_CACHE);
+
+        GravacaoSeguraCache.CacheEmConflito naAbertura = assertThrows(GravacaoSeguraCache.CacheEmConflito.class,
+            () -> porta(raiz).gravarMantendoAData(antes, NOVO, "traducao-parcial", null, versaoDeAntes));
+
+        assertArrayEquals(OUTRO, Files.readAllBytes(antes), "a correção ficou no cache");
+        assertEquals(DATA_DO_CACHE, Files.getLastModifiedTime(antes));
+        assertArrayEquals(NOVO, Files.readAllBytes(naAbertura.guardado()));
+
+        Path durante = cache("durante", "ep.cache.json", ANTIGO);
+        Files.setLastModifiedTime(durante, DATA_DO_CACHE);
+        VersaoLida versaoDeDurante = lida(durante);
+        AtomicInteger leituras = new AtomicInteger();
+        GravacaoSeguraCache.LeitorDoArquivo leitor = p -> {
+            if (leituras.incrementAndGet() == 2) {
+                Files.write(p, OUTRO);
+            }
+            return Files.readAllBytes(p);
+        };
+        GravacaoSeguraCache.CacheEmConflito naTroca = assertThrows(GravacaoSeguraCache.CacheEmConflito.class,
+            () -> porta(raiz, leitor).gravarMantendoAData(durante, NOVO, "traducao-parcial", null, versaoDeDurante));
+
+        assertArrayEquals(OUTRO, Files.readAllBytes(durante), "a correção ficou no cache");
+        assertArrayEquals(NOVO, Files.readAllBytes(naTroca.guardado()));
+        long diferenca = Math.abs(Files.getLastModifiedTime(naTroca.guardado()).toMillis() - AGORA.toEpochMilli());
+        assertTrue(diferenca <= PRECISAO_DA_DATA_MS, () -> "data do arquivo de conflito a " + diferenca + " ms da gravação");
     }
 }

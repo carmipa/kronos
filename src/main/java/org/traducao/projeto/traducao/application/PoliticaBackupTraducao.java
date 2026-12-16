@@ -162,6 +162,32 @@ public class PoliticaBackupTraducao {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: guarda o progresso de um episódio que parou no meio (o operador apertou Parar,
+     * o modelo caiu), com a mesma rede de segurança da gravação do fim.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: as mesmas de {@link #salvarCacheDaExecucao}, e o cache continua com a data
+     * de modificação que tinha: parar no meio não faz o cache passar à frente da legenda publicada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: as mesmas de {@link #salvarCacheDaExecucao}; data que não pôde ser
+     * mantida é falha de gravação, com o cache ativo intacto. Quem chama não pode deixar essa falha tomar
+     * o lugar do sinal de parada.
+     *
+     * @param motivo operação que grava, registrada no nome do backup e no manifesto
+     * @param copiaJaFeita cópia do cache ativo feita no início do episódio, ou {@code null}
+     * @param versaoLida a versão do cache que a carga deste episódio leu
+     */
+    public void salvarCacheDaExecucaoInterrompida(
+            Path arquivoCache,
+            ProvenienciaCache proveniencia,
+            List<EntradaCache> entradas,
+            String motivo,
+            Path copiaJaFeita,
+            CacheTraducaoService.VersaoLida versaoLida) {
+        cacheService.salvarExecucaoInterrompida(arquivoCache, proveniencia, entradas, motivo, copiaJaFeita,
+            versaoLida);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: copia uma tradução (ou cache) publicada para uma pasta
      * exclusiva de histórico antes que uma nova versão ocupe o mesmo caminho final.
      *

@@ -8,6 +8,8 @@ import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.traducao.projeto.llm.domain.Lote;
 import org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo;
 import org.traducao.projeto.traducao.domain.StatusArquivoTraducao;
@@ -106,7 +108,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     // Modo "como a produção": agrupamento de frase partida ligado e lote de UMA fala, que é o que o
     // application.yml usa. O padrão do harness (lote de 20, sem agrupamento) é o histórico das
     // caracterizações existentes e continua valendo para elas.
-    private int tamanhoLoteTeste = 20;
+    int tamanhoLoteTeste = 20;
     /** Pasta de saída (sob a raiz do teste) que o {@code montar} configura. */
     private String pastaSaidaTeste = "saida";
     private boolean agruparFraseTeste = false;
@@ -119,6 +121,8 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     // Lore que só o validador da tentativa enxerga; nula, ele é o mesmo do portão final, como em
     // produção. Só o cenário do conserto no portão final separa os dois.
     private LoreAtivaFake loreDaTentativaTeste = null;
+    // Serviço de cache do harness: nulo, o de produção. Só o cenário do volume que não aceita datas o troca.
+    private CacheTraducaoService cacheTeste = null;
 
     /**
      * PROPÓSITO DE NEGÓCIO: adapta a intenção simples destas caracterizações ("traduziu isto" /
@@ -160,6 +164,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     private static final class TelemetriaCaptor implements TelemetriaTraducaoPort {
         TelemetriaTraducao ultima;
         List<org.traducao.projeto.traducao.domain.FalaNaoTraduzida> naoTraduzidas;
+        int fallbacksMantidos;
         @Override public void registrarTraducao(TelemetriaTraducao t) { ultima = t; }
         @Override public void registrarFalasNaoTraduzidas(Path arquivo, String obra,
                 List<org.traducao.projeto.traducao.domain.FalaNaoTraduzida> falas) {
@@ -168,7 +173,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         @Override public void registrarAlucinacaoPrevenida() { /* não exercitado */ }
         @Override public void registrarRespostaTraducaoRejeitada() { /* não exercitado */ }
         @Override public void registrarFalhaTraducaoRecuperada() { /* não exercitado */ }
-        @Override public void registrarFallbackMantido() { /* não exercitado */ }
+        @Override public void registrarFallbackMantido() { fallbacksMantidos++; }
     }
 
     private static final String CABECALHO_ASS = """
@@ -196,7 +201,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * <p>COMPORTAMENTO EM CASO DE FALHA: nunca falha por rede; as respostas são
      * puramente locais e reprodutíveis.
      */
-    private static final class FakeLlmPort implements LlmPort {
+    static final class FakeLlmPort implements LlmPort {
         /**
          * PROPÓSITO DE NEGÓCIO: o que alguém faz com um arquivo enquanto o modelo trabalha.
          * <p>INVARIANTES DO DOMÍNIO: não recebe nem devolve nada; age só no disco do teste.
@@ -328,6 +333,46 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
             FakeLlmPort f = new FakeLlmPort(false, false);
             f.caiNaChamada = chamada;
             return f;
+        }
+
+        /** Resposta do modelo de recuperação; nula, ele está desligado, como no padrão da porta. */
+        private String respostaDaSegundaOpiniao;
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: dublê em que o modelo principal não traduz a fala com {@code KEEPME}, o modelo
+         * de recuperação a traduz, e depois o servidor cai.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: as chamadas ao modelo de recuperação não contam em {@link #chamadas}; a
+         * queda vale para o principal.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: determinístico, como {@link #queCaiNaChamada(int)}.
+         */
+        static FakeLlmPort comSegundaOpiniaoQueCaiNaChamada(String resposta, int chamada) {
+            FakeLlmPort f = queCaiNaChamada(chamada);
+            f.respostaDaSegundaOpiniao = resposta;
+            return f;
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: diz se há modelo de recuperação neste cenário.
+         * <p>INVARIANTES DO DOMÍNIO: vazio significa desligado.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+         */
+        @Override
+        public String modeloRecuperacao() {
+            return respostaDaSegundaOpiniao == null ? "" : "modelo-de-recuperacao";
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: separa a chamada ao modelo de recuperação da chamada ao principal.
+         * <p>INVARIANTES DO DOMÍNIO: sem modelo pedido, é a chamada comum.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: a do principal.
+         */
+        @Override
+        public TraducaoLote traduzir(Lote lote, Double temperatura, String promptCongelado, String modelo) {
+            return modelo == null || modelo.isBlank()
+                ? traduzir(lote, temperatura, promptCongelado)
+                : new TraducaoLote(lote.idLote(), List.of(respostaDaSegundaOpiniao), true, null);
         }
 
         /** O que acontece no disco enquanto o modelo trabalha, na primeira chamada. */
@@ -1849,17 +1894,19 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * fala-nome enxerga a mesma lore do validador; o mesmo adaptador de lore ativa serve ao detector e
      * à guarda do recurso de último caso;
      * todas as peças escrevem no {@code uiLogger} recebido; o gerenciador montado fica em
-     * {@code gerenciadorMontado}.
+     * {@code gerenciadorMontado}; o serviço de cache é o de produção, salvo quando {@code cacheTeste} é
+     * declarado.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não trata erro: exceção na construção de uma peça propaga
      * e reprova o teste que montou.
      */
-    private ProcessarArquivoUseCase montar(FakeLlmPort llm, ConsoleUILogger uiLogger) {
+    ProcessarArquivoUseCase montar(FakeLlmPort llm, ConsoleUILogger uiLogger) {
         LeitorLegendaAss leitorAss = leitorTeste;
         EscritorLegendaAss escritorAss = new EscritorLegendaAss();
         LeitorLegendaSrt leitorSrt = new LeitorLegendaSrt();
         EscritorLegendaSrt escritorSrt = new EscritorLegendaSrt();
         MascaradorTags mascarador = new MascaradorTags();
-        CacheTraducaoService cache = new CacheTraducaoService(new ObjectMapper());
+        CacheTraducaoService cache =
+            cacheTeste != null ? cacheTeste : new CacheTraducaoService(new ObjectMapper());
         ValidadorTraducaoService validador = new ValidadorTraducaoService(loreDoValidadorTeste);
         GerenciadorContexto gerenciador =
             new GerenciadorContexto(List.of(new ContextoTeste(), new ContextoObraAlheia()));
@@ -4741,5 +4788,352 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
             falasDoCache = quantidade;
         }
     }
-}
 
+    // ---- Parada no meio: o que fica no cache ----
+
+    /** Data de um cache antigo; segundo par, para caber também na precisão de dois segundos do FAT32. */
+    private static final java.nio.file.attribute.FileTime DATA_DO_CACHE =
+        java.nio.file.attribute.FileTime.fromMillis(1_000_000_000_000L);
+
+    /** Falas do cenário da parada, na ordem do arquivo. */
+    private static final String IGUAL_NO_CACHE = "The ship leaves at dawn.";
+    private static final String VOLTA_REPROVADA = "KEEPME in room 12.";
+    private static final String NAO_VOLTOU = "Gate 45 is open.";
+    private static final String FONTE_EM_PORTUGUES = "Não é que ele fosse desagradável.";
+    private static final String SEM_ENTRADA = "Good evening, captain.";
+    private static final String ACEITA = "Good morning, my friend.";
+
+    /** Uma fala aprovada de primeira e três temperaturas para a reprovada: a seguinte é a quinta chamada. */
+    private static final int CHAMADA_DA_TERCEIRA_FALA = 5;
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: onde fica o cache do episódio de teste.
+     * <p>INVARIANTES DO DOMÍNIO: {@code ep.cache.json} na pasta da obra de teste.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; não exige que o arquivo exista.
+     */
+    private Path cacheDoEpisodio() {
+        return raiz.resolve("cache").resolve("AnimeTeste").resolve("ep.cache.json");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: lê do disco o que o cache do episódio de teste tem para cada fala.
+     * <p>INVARIANTES DO DOMÍNIO: lê o JSON gravado, sem passar pela carga do cache, que normaliza e recusa;
+     * original na ordem do arquivo, valor byte a byte.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache ausente ou ilegível lança {@link IOException}.
+     */
+    private java.util.Map<String, String> entradasGravadas() throws IOException {
+        java.util.Map<String, String> gravadas = new java.util.LinkedHashMap<>();
+        for (JsonNode e : new ObjectMapper().readTree(cacheDoEpisodio().toFile()).get("entradas")) {
+            gravadas.put(e.get("original").asText(), e.get("traduzido").asText());
+        }
+        return gravadas;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: traduz o episódio até o modelo cair e devolve o sinal da parada.
+     * <p>INVARIANTES DO DOMÍNIO: uma fala por lote; quando há cache, ele recebe a data {@link #DATA_DO_CACHE}
+     * antes de a execução começar.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: execução que conclui, ou que falha de outro jeito, reprova.
+     */
+    private TraducaoParcialException pararNoMeio(Path entrada, boolean retraducao, FakeLlmPort llm,
+            ConsoleUILogger console) throws IOException {
+        tamanhoLoteTeste = 1;
+        if (Files.exists(cacheDoEpisodio())) {
+            Files.setLastModifiedTime(cacheDoEpisodio(), DATA_DO_CACHE);
+        }
+        ProcessarArquivoUseCase traducao = montar(llm, console);
+        return assertThrows(TraducaoParcialException.class,
+            () -> traducao.processar(entrada, retraducao, gerenciadorMontado.snapshotAtivo()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as falas que o modelo devolveu traduzidas antes da parada.
+     * <p>INVARIANTES DO DOMÍNIO: a fala que voltou reprovada (vazia ou igual ao original) não conta.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: parada sem dicionário lança {@link NullPointerException}.
+     */
+    private static Set<String> falasComTraducaoNova(TraducaoParcialException parada) {
+        return parada.getDicionarioParcial().entrySet().stream()
+            .filter(e -> e.getValue() != null && !e.getValue().isBlank() && !e.getValue().equals(e.getKey()))
+            .map(java.util.Map.Entry::getKey).collect(java.util.stream.Collectors.toSet());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as linhas de recusa de entrada do cache que o operador leu.
+     * <p>INVARIANTES DO DOMÍNIO: só o registro por entrada, na ordem; o resumo não entra.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem recusa, devolve lista vazia.
+     */
+    private static List<String> recusas(LoggerCapturador console) {
+        return console.mensagens.stream().filter(l -> l.startsWith("[ CACHE ] ep.ass, evento ")).toList();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o que foi para a legenda do episódio de teste, final ou parcial.
+     * <p>INVARIANTES DO DOMÍNIO: um arquivo só na pasta de saída.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nenhuma legenda publicada reprova.
+     */
+    private String textoPublicado() throws IOException {
+        try (Stream<Path> s = Files.list(raiz.resolve("saida"))) {
+            return Files.readString(s.filter(p -> p.getFileName().toString().startsWith("ep_PT-BR")).findFirst()
+                .orElseThrow(() -> new AssertionError("nenhuma legenda publicada")), StandardCharsets.UTF_8);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o operador vê no console que uma entrada do cache foi recusada e para a tradução
+     * para corrigi-la. A entrada tem de estar no arquivo, como ele a deixou, e a execução seguinte tem de
+     * recusá-la de novo pelo mesmo motivo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: no JSON relido do disco: a tradução nova e aceita substitui a entrada antiga;
+     * a entrada cuja tradução voltou reprovada, a que ainda não voltou do modelo e a da fonte que já está em
+     * português ficam byte a byte; a aceita continua; a fala sem entrada e sem tradução continua sem
+     * entrada. A segunda execução registra as mesmas recusas, com as mesmas palavras, e manda as falas ao
+     * modelo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada perdida, esvaziada, reescrita ou reaproveitada sem passar pelo
+     * portão reprova.
+     */
+    @Test
+    @DisplayName("parada no meio: a entrada recusada continua no cache e e recusada de novo pelo mesmo motivo")
+    void paradaNoMeioMantemNoCacheAEntradaQueNaoGanhouTraducaoNova() throws Exception {
+        String comEspacos = " O portão  54 está “aberto”. ";
+        String daFonteEmPortugues = "Não é que ele fosse \"desagradável\", não.";
+        Path entrada = escreverAss("ep.ass",
+            IGUAL_NO_CACHE, VOLTA_REPROVADA, NAO_VOLTOU, FONTE_EM_PORTUGUES, SEM_ENTRADA, ACEITA);
+        semearCacheDeFalas(IGUAL_NO_CACHE, IGUAL_NO_CACHE, VOLTA_REPROVADA, "Fique na sala 21.",
+            NAO_VOLTOU, comEspacos, FONTE_EM_PORTUGUES, daFonteEmPortugues, ACEITA, "Bom dia, meu amigo.");
+        LoggerCapturador primeira = new LoggerCapturador();
+
+        TraducaoParcialException parada =
+            pararNoMeio(entrada, false, FakeLlmPort.queCaiNaChamada(CHAMADA_DA_TERCEIRA_FALA), primeira);
+
+        assertEquals(Set.of(IGUAL_NO_CACHE), falasComTraducaoNova(parada),
+            "o cenario mudou: so a primeira fala deveria ter voltado aprovada");
+        java.util.Map<String, String> esperado = new java.util.LinkedHashMap<>();
+        esperado.put(IGUAL_NO_CACHE, "fala traduzida");
+        esperado.put(VOLTA_REPROVADA, "Fique na sala 21.");
+        esperado.put(NAO_VOLTOU, comEspacos);
+        esperado.put(FONTE_EM_PORTUGUES, daFonteEmPortugues);
+        esperado.put(ACEITA, "Bom dia, meu amigo.");
+        assertEquals(esperado, entradasGravadas());
+        assertEquals(DATA_DO_CACHE, Files.getLastModifiedTime(cacheDoEpisodio()), "a parada nao renova a data");
+
+        LoggerCapturador segunda = new LoggerCapturador();
+        FakeLlmPort retomada = new FakeLlmPort();
+        montar(retomada, segunda).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        List<String> antes = recusas(primeira).stream().filter(l -> !l.contains(IGUAL_NO_CACHE)).toList();
+        assertEquals(2, antes.size(), () -> "recusas na primeira execucao:\n" + todoOConsole(primeira));
+        assertEquals(antes, recusas(segunda), "a mesma entrada, o mesmo motivo, o mesmo destino");
+        assertTrue(retomada.chamadas.get() >= 3, "as duas recusadas e a que nao tinha entrada foram ao modelo");
+        String publicado = textoPublicado();
+        assertFalse(publicado.contains("sala 21") || publicado.contains("54"),
+            () -> "o valor recusado foi publicado:\n" + publicado);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o operador corrigiu à mão só uma das vezes em que a fala aparece, e depois parou
+     * outra tradução no meio. A correção tem de continuar no evento em que ele a fez, e o valor recusado não
+     * pode passar para ele.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: cada entrada fica com o valor que tinha, e não com o que a carga escolheu
+     * para o texto repetido: a recusada ao lado da corrigida, as duas aceitas e diferentes, e a vazia ao lado
+     * da recusada. A fala traduzida nesta execução entra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: valor de uma repetição copiado para a outra reprova.
+     */
+    @Test
+    @DisplayName("parada no meio: fala repetida com valores diferentes fica como estava em cada evento")
+    void paradaNaoEspalhaOValorDeUmaRepeticaoParaAOutra() throws Exception {
+        String vaziaNumaVez = "Dock 78 is closed.";
+        Path entrada = escreverAss("ep.ass",
+            IGUAL_NO_CACHE, NAO_VOLTOU, NAO_VOLTOU, ACEITA, ACEITA, vaziaNumaVez, vaziaNumaVez);
+        semearCacheDeFalas(IGUAL_NO_CACHE, "", NAO_VOLTOU, "O portão 45 está aberto.",
+            NAO_VOLTOU, "O portão 54 está aberto.", ACEITA, "Bom dia, amigo.", ACEITA, "Bom dia, meu amigo.",
+            vaziaNumaVez, "", vaziaNumaVez, "A doca 87 está fechada.");
+
+        pararNoMeio(entrada, false, FakeLlmPort.queCaiNaChamada(2), new LoggerCapturador());
+
+        List<String> gravadas = new java.util.ArrayList<>();
+        for (JsonNode e : new ObjectMapper().readTree(cacheDoEpisodio().toFile()).get("entradas")) {
+            gravadas.add(e.get("indice").asInt() + " " + e.get("traduzido").asText());
+        }
+        assertEquals(List.of("0 fala traduzida", "1 O portão 45 está aberto.", "2 O portão 54 está aberto.",
+            "3 Bom dia, amigo.", "4 Bom dia, meu amigo.", "5 ", "6 A doca 87 está fechada."), gravadas);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: "N linha(s) salvas no cache para retomar" conta o que o modelo traduziu. O valor
+     * antigo que ficou no arquivo não é tradução salva nem fala mantida no original.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a mesma parada, com e sem as entradas recusadas no cache, dá a mesma mensagem
+     * e a mesma contagem na telemetria.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: contagem que muda por causa do valor mantido reprova.
+     */
+    @Test
+    @DisplayName("parada no meio: o valor antigo mantido nao conta como traducao salva")
+    void valorMantidoNaParadaNaoContaComoTraducaoSalva() throws Exception {
+        Path entrada = escreverAss("ep.ass", IGUAL_NO_CACHE, VOLTA_REPROVADA, NAO_VOLTOU, ACEITA);
+        semearCacheDeFalas(ACEITA, "Bom dia, meu amigo.");
+        String semRecusadas = mensagemDaParada(entrada);
+        int fallbacksSemRecusadas = telemetriaCaptor.fallbacksMantidos;
+
+        Files.delete(cacheDoEpisodio());
+        semearCacheDeFalas(VOLTA_REPROVADA, "Fique na sala 21.", NAO_VOLTOU, "O portão 54 está aberto.",
+            ACEITA, "Bom dia, meu amigo.");
+        telemetriaCaptor.fallbacksMantidos = 0;
+        String comRecusadas = mensagemDaParada(entrada);
+
+        assertEquals("O portão 54 está aberto.", entradasGravadas().get(NAO_VOLTOU), "o valor antigo foi mantido");
+        assertEquals(semRecusadas, comRecusadas);
+        assertTrue(comRecusadas.contains("linha(s) salvas no cache para retomar"), comRecusadas);
+        assertEquals(fallbacksSemRecusadas, telemetriaCaptor.fallbacksMantidos);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o texto da parada que vai ao painel.
+     * <p>INVARIANTES DO DOMÍNIO: a parada é a queda do modelo na terceira fala.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: ver {@link #pararNoMeio}.
+     */
+    private String mensagemDaParada(Path entrada) throws IOException {
+        return org.traducao.projeto.traducao.presentation.MensagemTraducaoParcial.noPainel(
+            pararNoMeio(entrada, false, FakeLlmPort.queCaiNaChamada(CHAMADA_DA_TERCEIRA_FALA), new LoggerCapturador()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o cache diz que um modelo só fez o arquivo, então a tradução do modelo de
+     * recuperação não entra nele, nem na parada. O valor que já estava lá para a mesma fala continua.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a fala com entrada antiga fica com ela; a fala sem entrada continua sem
+     * entrada; a tradução do modelo de recuperação não aparece no arquivo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: tradução do outro modelo no cache, ou entrada antiga perdida, reprova.
+     */
+    @Test
+    @DisplayName("parada no meio: a segunda opiniao fica fora do cache e o valor antigo permanece")
+    void paradaNaoTrocaOValorAntigoPelaSegundaOpiniao() throws Exception {
+        String semEntrada = "KEEPME near room 12.";
+        Path entrada = escreverAss("ep.ass", VOLTA_REPROVADA, semEntrada, IGUAL_NO_CACHE, NAO_VOLTOU);
+        semearCacheDeFalas(VOLTA_REPROVADA, "Fique na sala 21.");
+        // três temperaturas para cada KEEPME e uma para a comum: cai na oitava
+        FakeLlmPort llm = FakeLlmPort.comSegundaOpiniaoQueCaiNaChamada("Fique na sala 12.", 8);
+
+        TraducaoParcialException parada = pararNoMeio(entrada, false, llm, new LoggerCapturador());
+
+        assertEquals("Fique na sala 12.", parada.getDicionarioParcial().get(VOLTA_REPROVADA),
+            "o cenario mudou: o modelo de recuperacao deveria ter respondido");
+        assertEquals(java.util.Map.of(VOLTA_REPROVADA, "Fique na sala 21.", IGUAL_NO_CACHE, "fala traduzida"),
+            entradasGravadas());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: na retradução liberada e na troca de lore, o cache anterior foi descartado de
+     * propósito e já tem cópia. A parada grava só o que é desta execução, e também não faz o cache passar
+     * à frente da legenda publicada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: nenhuma entrada da geração anterior no arquivo; a data é a que ele tinha.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada da geração anterior no arquivo novo, ou data de agora, reprova.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("parada na retraducao liberada ou depois de trocar a lore: so o que e desta execucao, com a data de antes")
+    void paradaComOCacheAnteriorDescartadoNaoTrazNadaDele(boolean retraducao) throws Exception {
+        Path entrada = escreverAss("ep.ass", IGUAL_NO_CACHE, VOLTA_REPROVADA, NAO_VOLTOU);
+        semearCacheDeFalas(IGUAL_NO_CACHE, "O navio parte ao amanhecer.", NAO_VOLTOU, "O portão 45 está aberto.");
+        if (!retraducao) {
+            String gravado = Files.readString(cacheDoEpisodio(), StandardCharsets.UTF_8);
+            String deOutraLore = gravado.replaceFirst("(\"contextoHash\"\\s*:\\s*)\"[^\"]*\"",
+                "$1\"" + "0".repeat(64) + "\"");
+            assertNotEquals(gravado, deOutraLore, "pre-condicao: o cache passa a ser de outra lore");
+            Files.writeString(cacheDoEpisodio(), deOutraLore, StandardCharsets.UTF_8);
+        }
+
+        pararNoMeio(entrada, retraducao, FakeLlmPort.queCaiNaChamada(CHAMADA_DA_TERCEIRA_FALA),
+            new LoggerCapturador());
+
+        assertEquals(java.util.Map.of(IGUAL_NO_CACHE, "fala traduzida", VOLTA_REPROVADA, ""), entradasGravadas());
+        assertEquals(DATA_DO_CACHE, Files.getLastModifiedTime(cacheDoEpisodio()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: só a parada mantém a data. A execução que termina publica a legenda e o cache, e o
+     * cache dela é de agora.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a mesma entrada antiga, com a tradução concluída: conteúdo novo e data
+     * renovada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: data antiga depois de uma execução completa reprova.
+     */
+    @Test
+    @DisplayName("execucao completa continua renovando a data do cache")
+    void execucaoCompletaRenovaADataDoCache() throws Exception {
+        Path entrada = escreverAss("ep.ass", IGUAL_NO_CACHE);
+        semearCacheDeFalas(IGUAL_NO_CACHE, IGUAL_NO_CACHE);
+        Files.setLastModifiedTime(cacheDoEpisodio(), DATA_DO_CACHE);
+
+        montar(new FakeLlmPort(), new LoggerCapturador()).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertEquals(java.util.Map.of(IGUAL_NO_CACHE, "fala traduzida"), entradasGravadas());
+        assertTrue(Files.getLastModifiedTime(cacheDoEpisodio()).compareTo(DATA_DO_CACHE) > 0);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: num volume que não aceita mudar a data dos arquivos, guardar o progresso daria ao
+     * cache a data de agora. O progresso não é guardado no cache, a tela diz isso, e a parada continua sendo
+     * uma parada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: queda do modelo e Parar do operador: sobe a {@link TraducaoParcialException},
+     * com o sinal de quem parou, marcada como progresso não guardado e com o motivo; o cache fica com os
+     * bytes e a data de antes.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache trocado, falha engolida ou sinal de parada perdido reprova.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("parada num volume que nao aceita datas: cache intacto, falha dita e sinal preservado")
+    void dataQueNaoPodeSerMantidaNaoTrocaOCacheNemOSinalDaParada(boolean peloOperador) throws Exception {
+        cacheTeste = org.traducao.projeto.cachetraducao.infrastructure.CacheEmVolumeSemData.servico();
+        Path entrada = escreverAss("ep.ass", IGUAL_NO_CACHE, VOLTA_REPROVADA, NAO_VOLTOU);
+        semearCacheDeFalas(NAO_VOLTOU, "O portão 54 está aberto.");
+        byte[] antes = Files.readAllBytes(cacheDoEpisodio());
+        FakeLlmPort llm = peloOperador ? FakeLlmPort.queInterrompeNaChamada(2) : FakeLlmPort.queCaiNaChamada(2);
+        TraducaoParcialException parada;
+        try {
+            parada = pararNoMeio(entrada, false, llm, new ConsoleUILoggerSilencioso());
+        } finally {
+            Thread.interrupted();
+        }
+
+        assertEquals(peloOperador, parada.interrompidaPeloUsuario(), "o sinal de quem parou");
+        assertTrue(parada.falhaAoGuardarNoCache(), "a tela tem de dizer que o progresso nao foi guardado");
+        assertTrue(parada.motivoFalhaAoGuardarNoCache().contains(
+                org.traducao.projeto.cachetraducao.infrastructure.CacheEmVolumeSemData.MOTIVO),
+            parada.motivoFalhaAoGuardarNoCache());
+        org.junit.jupiter.api.Assertions.assertArrayEquals(antes, Files.readAllBytes(cacheDoEpisodio()),
+            "o cache ficou byte a byte");
+        assertEquals(DATA_DO_CACHE, Files.getLastModifiedTime(cacheDoEpisodio()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o lado de lá da fronteira, no mesmo volume sem datas: sem cache anterior não há
+     * data a manter, e o progresso da parada é guardado, como sempre foi.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o cache nasce com a fala traduzida; a parada não é marcada como progresso
+     * perdido.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: progresso perdido na primeira tradução do episódio reprova.
+     */
+    @Test
+    @DisplayName("parada sem cache anterior guarda o progresso, mesmo no volume que nao aceita datas")
+    void paradaSemCacheAnteriorGuardaOProgresso() throws Exception {
+        cacheTeste = org.traducao.projeto.cachetraducao.infrastructure.CacheEmVolumeSemData.servico();
+        Path entrada = escreverAss("ep.ass", IGUAL_NO_CACHE, VOLTA_REPROVADA, NAO_VOLTOU);
+
+        TraducaoParcialException parada =
+            pararNoMeio(entrada, false, FakeLlmPort.queCaiNaChamada(2), new ConsoleUILoggerSilencioso());
+
+        assertFalse(parada.falhaAoGuardarNoCache(), parada.motivoFalhaAoGuardarNoCache());
+        assertEquals(java.util.Map.of(IGUAL_NO_CACHE, "fala traduzida"), entradasGravadas());
+    }
+}

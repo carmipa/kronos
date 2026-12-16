@@ -614,7 +614,8 @@ public class ProcessarArquivoUseCase {
      * backup antes da troca; a cópia do início de uma retradução, ou a da geração anterior quando a
      * lore ou o modelo mudaram, serve de backup a ambas. Nenhuma das duas substitui um cache que
      * mudou depois de lido aqui, por uma correção à mão ou por outra execução: quem grava devolve a
-     * versão que a carga leu. Com o cache já existente, a pasta de
+     * versão que a carga leu. A da parada só troca o valor de uma entrada por tradução nova e aceita, e o
+     * arquivo mantém a data que tinha. Com o cache já existente, a pasta de
      * backups é conferida antes de qualquer chamada ao modelo. Cache que existe e não abre nunca é
      * tratado como ausente; só a retradução liberada o ignora, e ela o guarda inteiro antes.
      *
@@ -930,12 +931,31 @@ public class ProcessarArquivoUseCase {
                     }
                 }
 
+                Map<Integer, EntradaCache> entradasAnteriores = carga.entradasPorEvento();
                 List<EntradaCache> entradasCacheParcial = new ArrayList<>();
                 for (EventoLegenda evento : documento.eventos()) {
                     if (seletorEventos.isTraduzivel(evento, frequenciaTextoLimpo, instantesPorTexto, protecaoCamadas)) {
                         String txtFinal = parciaisValidadas.get(evento.texto());
-                        if (txtFinal != null
-                                && !desfecho.traduzidasPorSegundaOpiniao().contains(evento.texto())) {
+                        if (txtFinal != null && desfecho.traduzidasPorSegundaOpiniao().contains(evento.texto())) {
+                            txtFinal = null;
+                        }
+                        // Só tradução nova aceita substitui o que o cache já tinha: sem ela, a entrada
+                        // anterior continua como estava, mesmo recusada, e a próxima execução a julga de novo.
+                        // Fala repetida pode ter valores diferentes (corrigida à mão numa das vezes): vale o
+                        // da própria entrada, e o do texto só quando o evento não tem entrada.
+                        String anterior = cacheExistente.get(evento.texto());
+                        boolean semTraducao = txtFinal == null || txtFinal.isBlank();
+                        if (anterior != null && (semTraducao || txtFinal.equals(anterior))) {
+                            EntradaCache propria = entradasAnteriores.get(evento.indice());
+                            boolean mesmaFala = propria != null && evento.texto().equals(propria.original())
+                                && propria.traduzido() != null;
+                            if (mesmaFala && (semTraducao || !propria.traduzido().isBlank())) {
+                                txtFinal = propria.traduzido();
+                            } else {
+                                txtFinal = anterior;
+                            }
+                        }
+                        if (txtFinal != null) {
                             entradasCacheParcial.add(new EntradaCache(
                                 evento.indice(), evento.estilo(), evento.texto(), txtFinal,
                                 propriedades.idiomaOriginal(), propriedades.idiomaTraduzido()));
@@ -946,9 +966,11 @@ public class ProcessarArquivoUseCase {
                     // Sem backup duplicado: a cópia feita no início (retradução ou troca de lore/modelo),
                     // com os mesmos bytes, é o backup desta gravação. A falha ao guardar NÃO pode trocar o sinal de
                     // parada: ela segue suprimida na exceção original, que é a que sobe — marcada,
-                    // para nenhuma tela contar como salvas as linhas que ficaram só na memória.
+                    // para nenhuma tela contar como salvas as linhas que ficaram só na memória. O cache
+                    // continua com a data que tinha: com a de agora, a revisão de legendas o tomaria por
+                    // mais novo que a legenda e trocaria correções feitas nela.
                     try {
-                        politicaBackup.salvarCacheDaExecucao(
+                        politicaBackup.salvarCacheDaExecucaoInterrompida(
                             arquivoCache, proveniencia, entradasCacheParcial, "traducao-parcial", copiaJaFeita,
                             carga.versaoLida());
                     } catch (RuntimeException falhaAoGuardar) {

@@ -71,6 +71,11 @@ import java.util.function.Supplier;
  *       durante as esperas entre tentativas), vale a regra acima. Entre essa conferência e o move
  *       resta uma janela de microssegundos, que só uma trava entre processos fecharia: quem gravar
  *       exatamente nela tem a versão substituída.</li>
+ *   <li>A gravação de uma execução que parou no meio mantém a data de modificação que o cache tinha:
+ *       a revisão de legendas leva o cache para a legenda quando ele é o mais novo dos dois, e um
+ *       cache pela metade não pode passar à frente de uma legenda corrigida depois dele. A data é
+ *       posta no temporário, antes da troca: não existe instante com o conteúdo novo e a data
+ *       nova.</li>
  *   <li>Cópia já feita por quem chamou só dispensa a nova se for um arquivo comum dentro da raiz
  *       de backups, diferente do próprio cache e com EXATAMENTE os bytes atuais.</li>
  *   <li>Na manutenção, a fotografia da sessão guarda o estado anterior à operação inteira; se ela
@@ -94,7 +99,8 @@ import java.util.function.Supplier;
  * <h2>Comportamento em caso de falha</h2>
  * Conflito lança {@link CacheEmConflito} com o caminho do {@code .conflito_}; se nem ele pôde ser
  * gravado, o sinal diz por quê, e o arquivo ativo continua intacto do mesmo jeito. Falha antes da
- * troca (leitura do cache, temporário, backup, arquivo que não para de mudar, troca recusada) lança
+ * troca (leitura do cache, temporário, backup, data anterior que não pôde ser mantida, arquivo que
+ * não para de mudar, troca recusada) lança
  * {@link IOException}, não troca o arquivo ativo, registra a falha no manifesto e guarda os bytes
  * novos ao lado do cache em {@code <arquivo>.nao-gravado_<UTC>.json}, citado na
  * mensagem — o trabalho feito não se perde. A mensagem e o manifesto dizem o que a releitura
@@ -291,6 +297,60 @@ final class GravacaoSeguraCache {
     @FunctionalInterface
     interface LeitorDoArquivo {
         byte[] ler(Path arquivo) throws IOException;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: lê e aplica a data de modificação na gravação que promete não mudá-la.
+     * Existe para o teste simular o volume que recusa a data.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: em produção é {@link #DATA_DO_DISCO}. Nunca esconde a falha, ao
+     * contrário de {@link #definirData}, que serve às cópias: numa cópia a data é informação; aqui
+     * ela decide qual dos dois arquivos, cache ou legenda, tem a última palavra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException}, e a gravação não acontece.
+     */
+    interface DataDoArquivo {
+        /**
+         * PROPÓSITO DE NEGÓCIO: a data que o cache tem antes da gravação.
+         * <p>INVARIANTES DO DOMÍNIO: só lê.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException}.
+         */
+        FileTime ler(Path arquivo) throws IOException;
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: põe a data anterior no temporário que vai tomar o lugar do cache.
+         * <p>INVARIANTES DO DOMÍNIO: não muda o conteúdo.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException}.
+         */
+        void definir(Path arquivo, FileTime data) throws IOException;
+    }
+
+    /** A data de verdade, no sistema de arquivos. */
+    static final DataDoArquivo DATA_DO_DISCO = new DataDoArquivo() {
+        @Override
+        public FileTime ler(Path arquivo) throws IOException {
+            return Files.getLastModifiedTime(arquivo);
+        }
+
+        @Override
+        public void definir(Path arquivo, FileTime data) throws IOException {
+            Files.setLastModifiedTime(arquivo, data);
+        }
+    };
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: com que data o cache fica depois da gravação, que é o que diz à revisão de
+     * legendas se ele pode passar por cima do que está na legenda.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: quem grava escolhe; não há valor implícito.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica; só carrega a escolha.
+     */
+    private enum DataDepoisDaGravacao {
+        /** O instante da gravação: a execução terminou, ou alguém corrigiu o cache. */
+        DE_AGORA,
+        /** A que o arquivo já tinha: a execução parou no meio. Sem arquivo anterior, a de agora. */
+        A_ANTERIOR
     }
 
     /**
@@ -497,12 +557,13 @@ final class GravacaoSeguraCache {
     private final ObjectMapper leitorJson;
     private final Clock relogio;
     private final LeitorDoArquivo leitor;
+    private final DataDoArquivo datas;
     /** Por fotografia de sessão: impressão digital do último conteúdo que esta porta gravou. */
     private final Map<Path, String> ultimoGravadoNaSessao = new ConcurrentHashMap<>();
 
     /**
-     * PROPÓSITO DE NEGÓCIO: monta a porta com a raiz de backups, o relógio e o leitor do arquivo
-     * explícitos, para o teste isolar cada um.
+     * PROPÓSITO DE NEGÓCIO: monta a porta com a raiz de backups, o relógio, o leitor do arquivo e a
+     * data de modificação explícitos, para o teste isolar cada um.
      *
      * <p>INVARIANTES DO DOMÍNIO: nenhuma dependência é opcional; a raiz é resolvida a cada
      * gravação, não capturada aqui.
@@ -510,16 +571,17 @@ final class GravacaoSeguraCache {
      * <p>COMPORTAMENTO EM CASO DE FALHA: dependência nula lança {@link NullPointerException}.
      */
     GravacaoSeguraCache(Supplier<Path> raizBackup, ObjectMapper leitorJson, Clock relogio,
-            LeitorDoArquivo leitor) {
+            LeitorDoArquivo leitor, DataDoArquivo datas) {
         this.raizBackup = Objects.requireNonNull(raizBackup, "raizBackup");
         this.leitorJson = Objects.requireNonNull(leitorJson, "leitorJson");
         this.relogio = Objects.requireNonNull(relogio, "relogio");
         this.leitor = Objects.requireNonNull(leitor, "leitor");
+        this.datas = Objects.requireNonNull(datas, "datas");
     }
 
     /**
      * PROPÓSITO DE NEGÓCIO: a porta de produção — backups em {@code backups/traducao-cache} sob a
-     * raiz operacional do KRONOS, relógio UTC do sistema e leitura direta do disco.
+     * raiz operacional do KRONOS, relógio UTC do sistema, leitura e data direto do disco.
      *
      * <p>INVARIANTES DO DOMÍNIO: a raiz vem de {@link DiretorioBaseKronos} a cada gravação, para a
      * suíte de testes (raiz redirecionada) nunca escrever em {@code ./backups} real.
@@ -530,12 +592,12 @@ final class GravacaoSeguraCache {
     static GravacaoSeguraCache padrao(ObjectMapper leitorJson) {
         return new GravacaoSeguraCache(
             () -> DiretorioBaseKronos.resolver("backups", "traducao-cache"),
-            leitorJson, Clock.systemUTC(), Files::readAllBytes);
+            leitorJson, Clock.systemUTC(), Files::readAllBytes, DATA_DO_DISCO);
     }
 
     /**
      * PROPÓSITO DE NEGÓCIO: grava o cache de um episódio deixando a versão anterior restaurável —
-     * o caminho do fim e da parada no meio da Tradução Local e do karaokê.
+     * o caminho do fim da Tradução Local e de todas as gravações do karaokê.
      *
      * <p>INVARIANTES DO DOMÍNIO: conteúdo idêntico não grava; disco que não é mais a versão lida
      * não é trocado; conteúdo diferente copia o anterior antes da troca, salvo quando
@@ -554,7 +616,31 @@ final class GravacaoSeguraCache {
      */
     Resultado gravar(Path destino, byte[] novos, String motivo, Path copiaJaFeita,
             CacheTraducaoService.VersaoLida versaoLida) throws IOException {
-        return gravarInterno(destino, novos, motivo, copiaJaFeita, false, versaoLida);
+        return gravarInterno(destino, novos, motivo, copiaJaFeita, false, DataDepoisDaGravacao.DE_AGORA, versaoLida);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda o que a Tradução Local já tinha quando parou no meio. O conteúdo
+     * muda, mas o cache não fica mais novo que a legenda por isso: uma execução interrompida não pode
+     * fazer a revisão de legendas trocar o que foi corrigido na legenda pelo que está no cache.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: as mesmas de {@link #gravar}, e o arquivo fica com a data de modificação
+     * que tinha antes desta gravação, inclusive a de um cache já mais novo que a legenda. Não havendo
+     * arquivo anterior, não há data a manter: é igual a {@link #gravar}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: as mesmas de {@link #gravar}; data anterior que não pôde ser lida
+     * ou posta no temporário também lança {@link IOException} antes da troca, com o cache intacto e o
+     * conteúdo novo guardado ao lado dele.
+     *
+     * @param destino caminho ativo do cache
+     * @param novos bytes a gravar
+     * @param motivo operação que grava (vai no nome do backup e no manifesto)
+     * @param copiaJaFeita cópia do estado atual feita por quem chama, ou {@code null}
+     * @param versaoLida a versão do cache que alimentou a execução
+     */
+    Resultado gravarMantendoAData(Path destino, byte[] novos, String motivo, Path copiaJaFeita,
+            CacheTraducaoService.VersaoLida versaoLida) throws IOException {
+        return gravarInterno(destino, novos, motivo, copiaJaFeita, false, DataDepoisDaGravacao.A_ANTERIOR, versaoLida);
     }
 
     /**
@@ -578,7 +664,7 @@ final class GravacaoSeguraCache {
     Resultado gravarComBackupDaSessao(Path destino, byte[] novos, String motivo, Path backupDaSessao,
             CacheTraducaoService.VersaoLida versaoLida) throws IOException {
         Objects.requireNonNull(backupDaSessao, "backupDaSessao");
-        return gravarInterno(destino, novos, motivo, backupDaSessao, true, versaoLida);
+        return gravarInterno(destino, novos, motivo, backupDaSessao, true, DataDepoisDaGravacao.DE_AGORA, versaoLida);
     }
 
     /**
@@ -704,8 +790,8 @@ final class GravacaoSeguraCache {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: a sequência única das duas portas de gravação: ler e comparar,
-     * preparar o temporário, preservar, conferir e trocar, conferir de novo, registrar.
+     * PROPÓSITO DE NEGÓCIO: a sequência única das três portas de gravação: ler e comparar,
+     * preparar o temporário, preservar, acertar a data, conferir e trocar, conferir de novo, registrar.
      *
      * <p>INVARIANTES DO DOMÍNIO: a leitura que abre a gravação usa a política de tentativas de
      * {@link ArquivoAtomicoUtil} (trava passageira não derruba a gravação); os bytes anteriores
@@ -718,7 +804,8 @@ final class GravacaoSeguraCache {
      * repete com a versão nova (no máximo {@value #MAX_RODADAS_ANTES_DA_TROCA} rodadas). Um único
      * instante carimba backup e manifesto. {@code versaoLida} só avança depois de o disco ter sido
      * conferido. Etapas, na ordem: {@code na_leitura}, {@code na_preparacao}, {@code no_backup},
-     * {@code na_troca} (conferência e move) e {@code cache_mudando_durante_a_gravacao}.
+     * {@code na_data} (só quando a data anterior se mantém), {@code na_troca} (conferência e move) e
+     * {@code cache_mudando_durante_a_gravacao}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: o conflito sobe como {@link CacheEmConflito} e não passa
      * pelo tratamento de falha abaixo; falha até a troca, inclusive na leitura inicial esgotada,
@@ -729,7 +816,8 @@ final class GravacaoSeguraCache {
      * {@link #conferir}.
      */
     private Resultado gravarInterno(Path destino, byte[] novos, String motivoBruto, Path copia,
-            boolean modoSessao, CacheTraducaoService.VersaoLida versaoLida) throws IOException {
+            boolean modoSessao, DataDepoisDaGravacao data, CacheTraducaoService.VersaoLida versaoLida)
+            throws IOException {
         Objects.requireNonNull(destino, "destino");
         Objects.requireNonNull(novos, "novos");
         Objects.requireNonNull(versaoLida, "versaoLida");
@@ -764,7 +852,7 @@ final class GravacaoSeguraCache {
             }
             fotografia = modoSessao ? validarFotografia(copia, arquivo) : null;
             Path copiaPrevia = modoSessao ? null : copiaPreviaValida(copia, arquivo);
-            dataAnterior = antigos == null ? null : dataDe(arquivo);
+            dataAnterior = antigos == null ? null : dataDaVersao(arquivo, data);
             etapa = "na_preparacao";
             temporario = gravarTemporario(arquivo.getParent(), nomeOu(arquivo), novos);
             for (int rodada = 1; ; rodada++) {
@@ -784,6 +872,10 @@ final class GravacaoSeguraCache {
                         System.out.println("[CACHE] Versão anterior de " + nomeOu(arquivo)
                             + " guardada em " + backup);
                     }
+                }
+                if (data == DataDepoisDaGravacao.A_ANTERIOR && antigos != null) {
+                    etapa = "na_data";
+                    manterData(temporario, dataAnterior);
                 }
                 etapa = "na_troca";
                 byte[] protegido = antigos;
@@ -815,7 +907,7 @@ final class GravacaoSeguraCache {
                 log.warn("O cache {} mudou entre a comparação e a troca (outro programa gravou); a versão "
                     + "nova também será preservada antes de ser substituída.", arquivo);
                 antigos = atual;
-                dataAnterior = antigos == null ? null : dataDe(arquivo);
+                dataAnterior = antigos == null ? null : dataDaVersao(arquivo, data);
                 if (antigos == null && modoSessao) {
                     throw new IOException("O cache " + arquivo + " foi apagado durante a correção: a "
                         + "manutenção não o recria.");
@@ -1239,7 +1331,9 @@ final class GravacaoSeguraCache {
      * de {@code *.cache.json} confunde com cache, com o nome do cache abreviado quando o total
      * passaria de {@value #MAX_NOME_ARQUIVO} caracteres; criação exclusiva. Primeiro tenta publicar
      * o temporário já escrito (não exige espaço novo); se isso falhar (temporário preso por outro
-     * programa, por exemplo), grava os bytes da memória num temporário novo e publica esse.
+     * programa, por exemplo), grava os bytes da memória num temporário novo e publica esse. A data do
+     * arquivo é a da gravação que não aconteceu, a mesma do nome: o temporário pode já ter recebido a
+     * data do cache, e um resultado de hoje pareceria antigo na pasta.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança — cada tentativa que falha vira exceção
      * suprimida da causa principal; só devolve {@code null}, com log ERROR, quando a última
@@ -1252,6 +1346,7 @@ final class GravacaoSeguraCache {
         Path pasta = arquivo.getParent();
         String base = abreviar(nomeOu(arquivo), MAX_NOME_NO_NAO_GRAVADO) + marca + CARIMBO.format(agora);
         if (temporario != null && Files.isRegularFile(temporario)) {
+            definirData(temporario, FileTime.from(agora));
             try {
                 return publicarExclusivo(temporario, pasta, base, ".json", pasta);
             } catch (IOException | RuntimeException e) {
@@ -1386,6 +1481,51 @@ final class GravacaoSeguraCache {
         } catch (IOException e) {
             log.warn("Data do cache {} ilegível; a cópia leva a data de agora: {}", arquivo, e.getMessage());
             return null;
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a data da versão que vai ser substituída: para as cópias, sempre; para o
+     * próprio cache, quando a gravação a mantém.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só lê; a trava passageira é repetida pela política de
+     * {@link ArquivoAtomicoUtil} quando a data é indispensável.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: gravação que mantém a data lança {@link IOException}, sem trocar
+     * o cache; nas outras, ver {@link #dataDe}.
+     */
+    private FileTime dataDaVersao(Path arquivo, DataDepoisDaGravacao data) throws IOException {
+        if (data == DataDepoisDaGravacao.DE_AGORA) {
+            return dataDe(arquivo);
+        }
+        try {
+            return ArquivoAtomicoUtil.executarComTentativas(() -> datas.ler(arquivo));
+        } catch (IOException e) {
+            throw new IOException("a data de modificação do cache, que tem de ser mantida, não pôde ser lida: "
+                + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: põe no temporário a data que o cache tem, para a troca levar conteúdo e data
+     * de uma vez.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: roda antes da troca, nunca depois: o caminho ativo não passa por um
+     * instante com o conteúdo novo e a data de agora. A trava passageira é repetida pela política de
+     * {@link ArquivoAtomicoUtil}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException}, e a gravação para antes da troca; ao
+     * contrário de {@link #definirData}, não segue com outra data.
+     */
+    private void manterData(Path temporario, FileTime data) throws IOException {
+        try {
+            ArquivoAtomicoUtil.executarComTentativas(() -> {
+                datas.definir(temporario, data);
+                return null;
+            });
+        } catch (IOException e) {
+            throw new IOException("a data de modificação que o cache tinha não pôde ser mantida: "
+                + e.getMessage(), e);
         }
     }
 
