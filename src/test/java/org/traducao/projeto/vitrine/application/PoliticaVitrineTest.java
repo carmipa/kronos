@@ -61,6 +61,8 @@ class PoliticaVitrineTest {
         "POST,/api/traduzir,BLOQUEAR",
         "POST,/api/pipeline/parar,BLOQUEAR",
         "POST,/api/renomear-arquivos/aplicar,BLOQUEAR",
+        "GET,/api/corrigir-cache/pendentes,BLOQUEAR",
+        "POST,/api/corrigir-cache/pendentes,BLOQUEAR",
         "POST,/api/auditoria-conteudo,BLOQUEAR",
         "POST,/api/telemetria/publicar-dataset,BLOQUEAR",
         // MCP e /q

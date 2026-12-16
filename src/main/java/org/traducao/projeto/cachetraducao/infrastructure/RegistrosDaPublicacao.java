@@ -118,17 +118,15 @@ public final class RegistrosDaPublicacao {
     /**
      * PROPÓSITO DE NEGÓCIO: acha a última publicação de um cache, em qualquer pasta de saída.
      *
-     * <p>INVARIANTES DO DOMÍNIO: só olha os registros ao lado do cache, pelo nome que a tradução dá à legenda: o do
-     * episódio sem {@code _ENG}, com {@code _PT-BR}. Vale o gravado por último; no empate, a parcial, porque refazer a
-     * final não muda nada e deixar de fazê-la mantém o episódio preso.
+     * <p>INVARIANTES DO DOMÍNIO: só olha os registros ao lado do cache, por {@link #nomeDaLegenda}. Vale o gravado por
+     * último; no empate, a parcial, porque refazer a final não muda nada e deixar de fazê-la mantém o episódio preso.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem registro, ou com a pasta dos registros fechada, devolve vazio; pasta de
      * saída que não dá para ler vira {@code legenda} nula. Não lança.
      */
     public static Optional<Ultima> ultima(Path arquivoCache) {
         Path registros = arquivoCache.resolveSibling(PASTA);
-        String base = GravacaoSeguraCache.semSufixoDeCache(arquivoCache.getFileName().toString());
-        String semIdioma = base.toUpperCase(Locale.ROOT).endsWith("_ENG") ? base.substring(0, base.length() - 4) : base;
+        String nome = nomeDaLegenda(arquivoCache);
         Ultima ultima = null;
         try {
             List<Path> pastas = Files.isDirectory(registros) ? new ArrayList<>(dentroDe(registros)) : List.of();
@@ -138,7 +136,7 @@ public final class RegistrosDaPublicacao {
             for (Path pasta : pastas) {
                 for (String extensao : List.of(".ass", ".ssa", ".srt")) {
                     for (String parcial : List.of(".parcial", "")) {
-                        Path registro = pasta.resolve(semIdioma + "_PT-BR" + parcial + extensao);
+                        Path registro = pasta.resolve(nome + parcial + extensao);
                         if (Files.isRegularFile(registro) && (ultima == null
                                 || dataDe(registro).compareTo(dataDe(ultima.registro())) > 0)) {
                             ultima = new Ultima(registro, legendaDe(registro), !parcial.isEmpty());
@@ -150,6 +148,17 @@ public final class RegistrosDaPublicacao {
             log.warn("Não consegui procurar a última publicação de {}: {}", arquivoCache, naoAbriu.getMessage());
         }
         return Optional.ofNullable(ultima);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o nome que a tradução dá à legenda de um cache, sem {@code .parcial} nem extensão. É por ele que se
+     * acham, a partir do cache, os registros do episódio.
+     * <p>INVARIANTES DO DOMÍNIO: o do episódio, sem o {@code _ENG} do fim, mais {@code _PT-BR}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    public static String nomeDaLegenda(Path arquivoCache) {
+        String base = GravacaoSeguraCache.semSufixoDeCache(arquivoCache.getFileName().toString());
+        return (base.toUpperCase(Locale.ROOT).endsWith("_ENG") ? base.substring(0, base.length() - 4) : base) + "_PT-BR";
     }
 
     /**

@@ -11,6 +11,7 @@ import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -242,6 +243,30 @@ public class CacheManutencaoService {
                 .sorted()
                 .toList();
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: acha o cache que uma página pediu pelo nome que a lista mostrou.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só vale o arquivo que {@link #listarCachesTraducaoBase} mostraria nesta pasta:
+     * nome vindo da página nunca alcança outro arquivo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer outro nome lança {@link IllegalArgumentException} com a
+     * explicação; pasta que não abre lança {@link IOException}.
+     *
+     * @param cache o caminho a partir da pasta
+     */
+    public Path cacheDaPasta(Path raizCache, String cache) throws IOException {
+        Path raiz = raizCache.toAbsolutePath().normalize();
+        try {
+            Path arquivo = raiz.resolve(cache == null ? "" : cache).normalize();
+            if (listarCachesTraducaoBase(raiz).contains(arquivo)) {
+                return arquivo;
+            }
+        } catch (InvalidPathException nomeImpossivel) {
+            // Cai na mesma recusa do arquivo que não existe.
+        }
+        throw new IllegalArgumentException("Este arquivo não é um cache de tradução desta pasta: " + cache);
     }
 
     /**
