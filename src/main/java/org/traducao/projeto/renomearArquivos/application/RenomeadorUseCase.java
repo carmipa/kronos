@@ -83,7 +83,7 @@ public class RenomeadorUseCase {
     private static final List<String> EXTENSOES_VIDEO = List.of(
         ".mkv", ".mp4", ".avi", ".webm", ".mov", ".m4v", ".wmv", ".flv", ".ts");
     private static final List<String> EXTENSOES_LEGENDA = List.of(
-        ".ass", ".ssa", ".srt", ".vtt", ".sub");
+        ".ass", ".ssa", ".srt", ".vtt", ".sub", ".idx", ".sup");
     private static final ConcurrentMap<String, ReentrantLock> BLOQUEIOS_POR_PASTA = new ConcurrentHashMap<>();
 
     @Inject
@@ -1100,10 +1100,11 @@ public class RenomeadorUseCase {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: classifica extensões de legenda textual ou auxiliar
+     * PROPÓSITO DE NEGÓCIO: classifica extensões de legenda de texto ou de imagem
      * aceitas pela opção 13.
      *
-     * <p>INVARIANTES DO DOMÍNIO: comparação ignora maiúsculas/minúsculas.
+     * <p>INVARIANTES DO DOMÍNIO: comparação ignora maiúsculas/minúsculas; {@code .idx} e
+     * {@code .sub} são um par, e só abrem com o mesmo nome.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: extensão desconhecida devolve falso.
      */

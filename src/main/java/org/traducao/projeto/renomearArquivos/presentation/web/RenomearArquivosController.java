@@ -9,12 +9,13 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.traducao.projeto.core.io.GuardaCaminhoEntrada;
 import org.traducao.projeto.renomearArquivos.application.OperacaoRenomeacaoEmAndamentoException;
 import org.traducao.projeto.renomearArquivos.application.RenomeadorUseCase;
 
-import java.nio.file.Paths;
+import java.nio.file.InvalidPathException;
 import java.util.Map;
-import java.util.function.Supplier;
+import java.util.function.Function;
 
 /**
  * PROPÓSITO DE NEGÓCIO: expõe simulação, aplicação e reversão da opção 13 com
@@ -46,8 +47,8 @@ public class RenomearArquivosController {
     @POST
     @Path("/simular")
     public Response simular(RenomearArquivosRequest request) {
-        return executar(request, () -> renomeadorUseCase.simularComResultado(
-            Paths.get(request.caminhoOrigem()), request.nomePadrao(), request.temporada()));
+        return executar(request, pasta -> renomeadorUseCase.simularComResultado(
+            pasta, request.nomePadrao(), request.temporada()));
     }
 
     /**
@@ -63,8 +64,8 @@ public class RenomearArquivosController {
     @POST
     @Path("/aplicar")
     public Response aplicar(RenomearArquivosRequest request) {
-        return executar(request, () -> renomeadorUseCase.aplicarRenomeacao(
-            Paths.get(request.caminhoOrigem()), request.nomePadrao(), request.temporada()));
+        return executar(request, pasta -> renomeadorUseCase.aplicarRenomeacao(
+            pasta, request.nomePadrao(), request.temporada()));
     }
 
     /**
@@ -80,8 +81,7 @@ public class RenomearArquivosController {
     @POST
     @Path("/reverter")
     public Response reverter(RenomearArquivosRequest request) {
-        return executar(request, () -> renomeadorUseCase.reverterRenomeacao(
-            Paths.get(request.caminhoOrigem())));
+        return executar(request, renomeadorUseCase::reverterRenomeacao);
     }
 
     /**
@@ -89,17 +89,25 @@ public class RenomearArquivosController {
      * para HTTP consistente consumido pelo JavaScript.
      *
      * <p>INVARIANTES DO DOMÍNIO: toda resposta de erro possui JSON com campo
-     * {@code error}; requisição nula ou caminho vazio nunca chega ao caso de uso.
+     * {@code error}; requisição nula ou caminho vazio nunca chega ao caso de uso, e o
+     * caminho colado do Explorer, entre aspas, chega sem elas.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: validação retorna 400, pasta ocupada 409
      * e exceção inesperada 500.
      */
-    private Response executar(RenomearArquivosRequest request, Supplier<Object> operacao) {
+    private Response executar(RenomearArquivosRequest request, Function<java.nio.file.Path, Object> operacao) {
         if (request == null || request.caminhoOrigem() == null || request.caminhoOrigem().isBlank()) {
             return erro(Response.Status.BAD_REQUEST, "Caminho de origem não fornecido.");
         }
+        java.nio.file.Path pasta;
         try {
-            return Response.ok(operacao.get()).build();
+            pasta = GuardaCaminhoEntrada.caminhoDaInterface(request.caminhoOrigem());
+        } catch (InvalidPathException e) {
+            return erro(Response.Status.BAD_REQUEST,
+                "O texto informado não forma um caminho de pasta válido: " + request.caminhoOrigem());
+        }
+        try {
+            return Response.ok(operacao.apply(pasta)).build();
         } catch (OperacaoRenomeacaoEmAndamentoException e) {
             return erro(Response.Status.CONFLICT, e.getMessage());
         } catch (IllegalArgumentException e) {

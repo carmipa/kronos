@@ -6,7 +6,7 @@
 
 ## Para que serve
 
-Painel **"5.2 Renomear Arquivos"** da SPA (grupo **Finalização**). Renomeia em lote arquivos de vídeo — e as legendas da mesma pasta (`.ass`, `.ssa`, `.srt`, `.vtt`, `.sub`) — com nomes confusos de release groups de tracker (ex.: `[DB]86_-_01_(Dual Audio_10bit_BD1080p_x265)_PTBR.mkv`) para um padrão limpo `Nome do Anime - S01E01.mkv`, extraindo o número do episódio por **regex** — com simulação prévia (dry-run) e **reversão completa (undo)**.
+Painel **"5.2 Renomear Arquivos"** da SPA (grupo **Finalização**). Renomeia em lote arquivos de vídeo — e as legendas da mesma pasta (`.ass`, `.ssa`, `.srt`, `.vtt`, `.sub`, `.idx`, `.sup`) — com nomes confusos de release groups de tracker (ex.: `[DB]86_-_01_(Dual Audio_10bit_BD1080p_x265)_PTBR.mkv`) para um padrão limpo `Nome do Anime - S01E01.mkv`, extraindo o número do episódio por **regex** — com simulação prévia (dry-run) e **reversão completa (undo)**.
 
 ![Painel de Renomear Arquivos](../src/main/resources/static/img/screenshots/renomear-arquivos.png)
 
@@ -100,7 +100,7 @@ sequenceDiagram
 { "caminhoOrigem": "C:/animes/[SubsPlease] Nome Anime", "nomePadrao": "Nome Anime", "temporada": 1 }
 ```
 
-`caminhoOrigem` é **obrigatório** (`400` se ausente). A tela exige `temporada` entre **1 e 99**; o backend aceita `temporada` ausente (infere do nome padrão) e recusa valor fora da faixa com `400`. Os três endpoints são **síncronos**: a resposta `200` só sai com o resultado final da operação. Pasta já ocupada por outra operação de renomeação responde `409`; erro inesperado, `500`. O console do painel mostra o detalhe por arquivo.
+`caminhoOrigem` é **obrigatório** (`400` se ausente) e pode vir entre aspas, como o "Copiar como caminho" do Explorer cola. A tela exige `temporada` entre **1 e 99**; o backend aceita `temporada` ausente (infere do nome padrão) e recusa valor fora da faixa com `400`. Os três endpoints são **síncronos**: a resposta `200` só sai com o resultado final da operação. Pasta já ocupada por outra operação de renomeação responde `409`; erro inesperado, `500`. O console do painel mostra o detalhe por arquivo.
 
 ---
 

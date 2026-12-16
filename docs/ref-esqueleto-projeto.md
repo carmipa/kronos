@@ -27,7 +27,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | peers | **5** |
 | infra transversal | **2** |
 | classes em `src/main` | **585** |
-| classes em `src/test` | **614** |
+| classes em `src/test` | **615** |
 
 ---
 
@@ -1005,7 +1005,7 @@ core/
 
 ---
 
-## Testes — 614 classes
+## Testes — 615 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1589,15 +1589,18 @@ remuxer/
     └── RemuxerCLITest.java
 ```
 
-#### `renomearArquivos` — 4 classes
+#### `renomearArquivos` — 5 classes
 
 ```text
 renomearArquivos/
-└── application/
-    ├── DesfazerComArquivoAusenteTest.java
-    ├── NumeroETemporadaNoNomeTest.java
-    ├── RenomeadorExclusaoMutuaTest.java
-    └── RenomeadorUseCaseTest.java
+├── application/
+│   ├── DesfazerComArquivoAusenteTest.java
+│   ├── NumeroETemporadaNoNomeTest.java
+│   ├── RenomeadorExclusaoMutuaTest.java
+│   └── RenomeadorUseCaseTest.java
+└── presentation/
+    └── web/
+        └── RenomearArquivosCaminhoTest.java
 ```
 
 #### `revisaoConcordancia` — 13 classes

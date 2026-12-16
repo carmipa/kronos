@@ -121,6 +121,24 @@ class RenomeadorUseCaseTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: as duas partes da legenda de DVD ({@code .idx} e {@code .sub}) e a de Blu-ray
+     * ({@code .sup}) acompanham o vídeo. Só o {@code .sub} mudava de nome, e o par deixava de abrir.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: arquivo que não é vídeo nem legenda fica com o nome dele.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção mostra o plano inteiro.
+     */
+    @Test
+    void legendaDeImagemAcompanhaOVideo() throws IOException {
+        for (String extensao : new String[] {".mkv", ".idx", ".sub", ".SUP", ".nfo"}) {
+            Files.createFile(tempDir.resolve("[G] Show - 05" + extensao));
+        }
+
+        assertEquals(java.util.Map.of("[G] Show - 05.mkv", "Show - S01E05.mkv", "[G] Show - 05.idx", "Show - S01E05.idx",
+            "[G] Show - 05.sub", "Show - S01E05.sub", "[G] Show - 05.SUP", "Show - S01E05.SUP"), plano("Show"));
+    }
+
+    /**
      * R7 da auditoria de 08/10/2026: a remoção de extensão comia todo segmento curto do fim, e
      * "Show.Name.05.mkv" perdia o episódio; no "Gundam.0083.Stardust.Memory.05.mkv" o 0083 ganhava.
      * CONTROLES do que a regex antiga engolia por acaso e não pode voltar a virar episódio: a
