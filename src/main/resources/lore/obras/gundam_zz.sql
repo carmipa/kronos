@@ -132,15 +132,21 @@ INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Armadura Móvel', 'Mobil
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Armadura Normal', 'Normal Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Armaduras Móveis', 'Mobile Armors');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Armaduras Normais', 'Normal Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Base Central', 'Core Base');  -- [16/12] 4 fala(s) do acervo com "Core Base" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Brilhante', 'Bright');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Corpo Azul', 'Blue Corps');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Corpos Azuis', 'Blue Corps');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Cubely', 'Qubeley');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Eixo', 'Axis');
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Elpeo', 'Ple');  -- [16/12] 41 fala(s) do acervo com "Ple" no inglês saíram assim
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Elpeo Ple', 'Ple');  -- [16/12] 25 fala(s) do acervo com "Ple" no inglês saíram assim
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Espacenoid', 'Spacenoids');  -- [16/12] 1 fala(s) do acervo com "Spacenoids" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Espacenoide', 'Spacenoid');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Espacenóide', 'Spacenoid');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Espada de Raio', 'Beam Saber');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Espadas de Raio', 'Beam Sabers');
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Espaçonais', 'Spacenoids');  -- [16/12] 1 fala(s) do acervo com "Spacenoids" no inglês saíram assim
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Espaçonos', 'Spacenoids');  -- [16/12] 1 fala(s) do acervo com "Spacenoids" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Faccao Glemy', 'Glemy Faction');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Facção Glemy', 'Glemy Faction');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Fala', 'Fa');
@@ -148,21 +154,33 @@ INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Fale', 'Fa');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Fogo', 'Fa');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Fuzil de Feixe', 'Beam Rifle');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Fá', 'Fa');
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Haman Karn', 'Lady Haman');  -- [16/12] 31 fala(s) do acervo com "Lady Haman" no inglês saíram assim
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Jabbers de base', 'Base Jabbers');  -- [16/12] 2 fala(s) do acervo com "Base Jabbers" no inglês saíram assim
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Lado 3', 'Side 3');  -- [16/12] 17 fala(s) do acervo com "Side 3" no inglês saíram assim
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Lua Lua', 'Moon Moon');  -- [16/12] 1 fala(s) do acervo com "Moon Moon" no inglês saíram assim
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Lua Luna', 'Moon Moon');  -- [16/12] 1 fala(s) do acervo com "Moon Moon" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Lâmina de Energia', 'Beam Saber');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Lâminas de Energia', 'Beam Sabers');
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Mecha', 'Mobile Suit');  -- [16/12] 1 fala(s) do acervo com "Mobile Suit" no inglês saíram assim
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Mechas', 'Mobile Suits');  -- [16/12] 21 fala(s) do acervo com "Mobile Suits" no inglês saíram assim
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Miss Louka', 'Miss Roux');  -- [16/12] 2 fala(s) do acervo com "Miss Roux" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Mobil Suit', 'Mobile Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Móveis Suits', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Móvel Armadura', 'Mobile Suit');  -- [16/12] 9 fala(s) do acervo com "Mobile Suit" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Móvel Suit', 'Mobile Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Móvel de Assalto', 'Mobile Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Móvel de Assento', 'Mobile Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Móvel de Combate', 'Mobile Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Móvel de Guerra', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Neo Zeon', 'Axis');  -- [16/12] 28 fala(s) do acervo com "Axis" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Neo Zeón', 'Neo Zeon');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Neo Zéon', 'Neo Zeon');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Neotipo', 'Newtype');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Neotipos', 'Newtypes');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Novo Tipo', 'Newtype');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Novos Tipos', 'Newtypes');
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Novotipo', 'Newtype');  -- [16/12] 1 fala(s) do acervo com "Newtype" no inglês saíram assim
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Novotipos', 'Newtypes');  -- [16/12] mesma troca medida em obra irmã ou no singular
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Plee', 'Ple');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Plê', 'Ple');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Pá', 'Fa');
@@ -184,9 +202,13 @@ INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Sabre de Feixe', 'Beam S
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Sabre de Luz', 'Beam Saber');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Sabre de Raio', 'Beam Saber');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Sabres de Luz', 'Beam Sabers');
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Senhora Haman', 'Lady Haman');  -- [16/12] 4 fala(s) do acervo com "Lady Haman" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Senhorita Haman', 'Lady Haman');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Suit Móvel', 'Mobile Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Suits Móveis', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Tanque Zaku', 'Zaku Tanker');  -- [16/12] 2 fala(s) do acervo com "Zaku Tanker" no inglês saíram assim
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Tempestade Gaza', 'Gaza Storm');  -- [16/12] 4 fala(s) do acervo com "Gaza Storm" no inglês saíram assim
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Tempestade de Gaza', 'Gaza Storm');  -- [16/12] 2 fala(s) do acervo com "Gaza Storm" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Terno Espacial Potenciado', 'Powered Spacesuit');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Terno Móvel', 'Mobile Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Terno Normal', 'Normal Suit');
@@ -196,6 +218,7 @@ INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Ternos Normais', 'Normal
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Ternos de Combate', 'Mobile Suits');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Terranoide', 'Earthnoid');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Terranóide', 'Earthnoid');
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Tipo Novo', 'Newtype');  -- [16/12] 1 fala(s) do acervo com "Newtype" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Titas', 'Titans');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Titãs', 'Titans');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Traje Espacial Potenciado', 'Powered Spacesuit');
@@ -207,6 +230,8 @@ INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Uniforme Normal', 'Norma
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Uniformes Normais', 'Normal Suits');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Velho Tipo', 'Oldtype');
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Velhos Tipos', 'Oldtypes');
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Vencemos Neo Zeon', 'Sieg Zeon');  -- [16/12] 6 fala(s) do acervo com "Sieg Zeon" no inglês saíram assim
+INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Vitória ao Neo Zeon', 'Sieg Zeon');  -- [16/12] 1 fala(s) do acervo com "Sieg Zeon" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('gundam_zz', 'Zeta Duplo', 'ZZ Gundam');
 INSERT INTO lore_traducao VALUES ('gundam_zz', 'Mobile Suit Gundam ZZ', 1,
 'Você é um tradutor especializado em legendas de anime, traduzindo do inglês para português do Brasil.
@@ -383,9 +408,10 @@ Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 INSERT INTO equivalencia_aceita VALUES ('gundam_zz', 'big brother', 0, 'irmão mais velho');
 INSERT INTO equivalencia_aceita VALUES ('gundam_zz', 'big brother', 1, 'irmao mais velho');
 INSERT INTO equivalencia_aceita VALUES ('gundam_zz', 'big brother', 2, 'irmão mais velho');
+INSERT INTO equivalencia_aceita VALUES ('gundam_zz', 'earth sphere', 0, 'esfera terrestre');  -- [16/12] 7 fala(s) certas acusadas sem isto
 INSERT INTO equivalencia_aceita VALUES ('gundam_zz', 'gundam team', 0, 'equipe gundam');
 INSERT INTO equivalencia_aceita VALUES ('gundam_zz', 'gundam team', 1, 'equipe gundam');
-INSERT INTO equivalencia_aceita VALUES ('gundam_zz', 'lady haman', 0, 'senhora haman');
-INSERT INTO equivalencia_aceita VALUES ('gundam_zz', 'lady haman', 1, 'haman karn');
 INSERT INTO equivalencia_aceita VALUES ('gundam_zz', 'mistress chara', 0, 'senhora chara');
+INSERT INTO equivalencia_aceita VALUES ('gundam_zz', 'newtype corps', 0, 'corpo newtype');  -- [16/12] 7 fala(s) certas acusadas sem isto
 INSERT INTO equivalencia_aceita VALUES ('gundam_zz', 'ple-two', 0, 'ple two');
+INSERT INTO equivalencia_aceita VALUES ('gundam_zz', 'rommel corps', 0, 'corpo rommel');  -- [16/12] 5 fala(s) certas acusadas sem isto

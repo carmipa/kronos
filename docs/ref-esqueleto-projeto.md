@@ -27,7 +27,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | peers | **5** |
 | infra transversal | **2** |
 | classes em `src/main` | **575** |
-| classes em `src/test` | **600** |
+| classes em `src/test` | **603** |
 
 ---
 
@@ -995,7 +995,7 @@ core/
 
 ---
 
-## Testes — 600 classes
+## Testes — 603 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1288,7 +1288,7 @@ llm/
     └── FronteiraLlmArchTest.java
 ```
 
-#### `lore` — 45 classes
+#### `lore` — 46 classes
 
 ```text
 lore/
@@ -1337,6 +1337,7 @@ lore/
 ├── CatracaTerminologiaDeLoreUnificadaTest.java
 ├── CorrecaoFaEMobileSuitTest.java
 ├── DanMachiLoreHibridaTest.java
+├── EquivalenciaNaoEscondeNomeTrocadoTest.java
 ├── EquivalenciasChegamDaLoreIT.java
 ├── LoreDeTeste.java
 ├── ManifestoCompletoLoreIT.java
@@ -1601,7 +1602,7 @@ revisaoConcordancia/
     └── FimDaRevisaoConcordanciaTest.java
 ```
 
-#### `revisaoLore` — 36 classes
+#### `revisaoLore` — 38 classes
 
 ```text
 revisaoLore/
@@ -1616,12 +1617,14 @@ revisaoLore/
 │   ├── DescritorLocalizadoCalaAcusacaoTest.java
 │   ├── DetectorTermosLoreServiceTest.java
 │   ├── EquivalenciaDaObraCalaAcusacaoTest.java
+│   ├── EquivalenciaMedidaNaObraTest.java
 │   ├── EscopoDaRevisaoLoreTest.java
 │   ├── FalaIgualAoInglesNaRevisaoDeLoreTest.java
 │   ├── FalaRevisadaNaRevisaoDeLoreTest.java
 │   ├── LetreiroNaoEhFalaTest.java
 │   ├── LlmEmFalaSemIndicioDeLoreEInerteTest.java
 │   ├── MaiusculaDeInicioDeFraseNaoEhNomeTest.java
+│   ├── NomeTrocadoMedidoNaObraTest.java
 │   ├── NomesCitadosNaConferenciaDeLoreTest.java
 │   ├── NomesDaObraDecidemPalavraUnicaTest.java
 │   ├── PastasIguaisNaoDaoVerdeTest.java

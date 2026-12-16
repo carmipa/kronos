@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  * {@code #} (piso 377, de agosto). Na migração para SQL o parser do YAML achou 673 comentários: as
  * 521 linhas inteiras e mais 152 comentários na MESMA linha do dado ({@code Esquadroe de Ponta:
  * Spearhead # 1 <- o defeito que Paulo viu na legenda}), que a contagem por linha nunca enxergou. Os
- * 673 foram migrados e conferidos por texto, um a um. O piso agora é esse.
+ * 673 foram migrados e conferidos por texto, um a um. O piso nasceu aí e sobe com cada entrada medida.
  *
  * <h2>Invariantes do domínio</h2>
  * <ul>
@@ -42,8 +42,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 @DisplayName("CATRACA: a cicatriz da lore só pode CRESCER")
 class CatracaCicatrizNaLoreSqlTest {
 
-    /** Comentários migrados do lore.yaml em 2026-10-09 (521 linhas + 152 na linha do dado). Só sobe. */
-    private static final int PISO = 673;
+    /** Os 673 comentários migrados do lore.yaml em 2026-10-09 e os das entradas medidas depois. Só sobe. */
+    private static final int PISO = 823;
 
     private static final String MARCA_GERADO = "-- [gerado]";
 
