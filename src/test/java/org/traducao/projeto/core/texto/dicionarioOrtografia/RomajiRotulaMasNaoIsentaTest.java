@@ -78,7 +78,8 @@ class RomajiRotulaMasNaoIsentaTest {
     @DisplayName("português tem precedência sobre o romaji")
     void portuguesVenceRomaji() {
         var v = classificar(Set.of("mora", "cara", "sara"));
-        Assumptions.assumeFalse(v.isEmpty(), "hunspell ausente — NÃO VERIFICADO");
+        Assumptions.assumeFalse(Set.of(VeredictoPalavra.NAO_VERIFICADO).containsAll(v.values()),
+            "hunspell ausente — NÃO VERIFICADO");
         for (String p : Set.of("mora", "cara", "sara")) {
             assertEquals(VeredictoPalavra.PORTUGUES_OK, v.get(p),
                 "'" + p + "' é palavra portuguesa e o romaji a roubou: " + v.get(p));

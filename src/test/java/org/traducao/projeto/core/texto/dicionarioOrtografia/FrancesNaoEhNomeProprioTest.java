@@ -94,7 +94,8 @@ class FrancesNaoEhNomeProprioTest {
     @DisplayName("português continua vencendo: palavra PT não vira TERMO_FRANCES")
     void portuguesTemPrecedencia() {
         var v = classificar(Set.of("situação", "colônia", "verdade"));
-        Assumptions.assumeFalse(v.isEmpty(), "hunspell ausente — NÃO VERIFICADO");
+        Assumptions.assumeFalse(Set.of(VeredictoPalavra.NAO_VERIFICADO).containsAll(v.values()),
+            "hunspell ausente — NÃO VERIFICADO");
         for (String p : Set.of("situação", "colônia", "verdade")) {
             assertEquals(VeredictoPalavra.PORTUGUES_OK, v.get(p),
                 "'" + p + "' é português e foi rotulada como outra coisa: " + v.get(p));
