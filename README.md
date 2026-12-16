@@ -66,7 +66,7 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | Passo | Módulo | Descrição |
 |---|--------|-----------|
 | — 📐 | [**Arquitetura**](docs/arquitetura.md) | Visão geral, diagramas de componentes e fluxos de dados |
-| — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 1.137 classes**. Gerada do disco e conferida por catraca |
+| — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 1.138 classes**. Gerada do disco e conferida por catraca |
 | — 🚦 | [**Catracas & Fronteiras**](docs/catracas-e-fronteiras.md) | As **36** guardas executáveis que reprovam o build — como a regra sobrevive à troca de IA |
 | — 🚀 | [**Instalação & Configuração**](docs/instalacao.md) | Pré-requisitos, setup local e primeiros passos |
 | **1.1** 🔍 | [**Análise de Mídia**](docs/etapa-1.1-analise-midia.md) | Auditoria ffprobe e classificação de traduzibilidade das legendas (texto/bitmap) |
@@ -148,7 +148,7 @@ graph TD
     PEERS --> CORE
     SLICES --> EXT["🌍 LM Studio (GPU)<br/>MKVToolNix · FFmpeg"]
     PEERS --> EXT
-    GUARD["🚦 36 guardas executáveis<br/>10 fronteiras ArchUnit + 26 catracas<br/><i>reprovam o build, não avisam</i>"] -.->|congela as arestas| SLICES
+    GUARD["🚦 50 guardas executáveis<br/>11 fronteiras + 39 catracas<br/><i>reprovam o build, não avisam</i>"] -.->|congela as arestas| SLICES
 
     classDef a fill:#1e293b,stroke:#3B82F6,color:#F9FAFB
     classDef b fill:#312e81,stroke:#818CF8,color:#F9FAFB
@@ -164,9 +164,9 @@ graph TD
     class GUARD g
 ```
 
-> **96.563 linhas de Java em 557 classes** em `src/main`, cobertas por **4.685 testes** em 580
+> **96.635 linhas de Java em 557 classes** em `src/main`, cobertas por **4.696 testes** em 581
 > classes de teste (`--rerun-tasks`, 16/12/2026: 0 falhas, 75 pulados) — e o teste já pesa mais
-> que o código: 128.935 linhas em `src/test`. Os números acima são contados, não
+> que o código: 129.312 linhas em `src/test`. Os números acima são contados, não
 > estimados; se algum divergir do código, é bug de documentação.
 
 > Diagrama completo com fluxo de dados e decisões de arquitetura em [docs/arquitetura.md](docs/arquitetura.md).
@@ -297,9 +297,9 @@ kronos/
 │
 ├── src/main/resources/static/   ← SPA (HTML/CSS/JS por painel) + img/screenshots
 ├── src/main/resources/application.yml  ← Configuração principal
-├── src/test/                    ← 4.685 testes em 580 classes, incluindo:
+├── src/test/                    ← 4.696 testes em 581 classes, incluindo:
 │   ├── **/arquitetura/          ←   catracas (Catraca*Test) — padrão perigoso não voltou
-│   ├── **/Fronteira*ArchTest    ←   10 fronteiras, por tipo exato
+│   ├── **/Fronteira*ArchTest    ←   11 fronteiras: quem pode importar quem
 │   └── **/medicao/              ←   harnesses de medição sobre o acervo (desligados por padrão)
 ├── docs/                        ← Esta documentação
 └── build.gradle

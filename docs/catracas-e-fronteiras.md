@@ -13,8 +13,8 @@ dela, mas porque ninguém a lê no momento em que ela importa.
 Documentação não impõe nada. Um arquivo de instruções pode ser ignorado por qualquer agente que
 abra o projeto amanhã. **Um teste vermelho, não.**
 
-Daí a peça central da arquitetura do KRONOS: **49 guardas executáveis** (39 `Catraca*` + 10
-`Fronteira*`), 203 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
+Daí a peça central da arquitetura do KRONOS: **50 guardas executáveis** (39 `Catraca*` + 11
+`Fronteira*`), 210 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
 verificam comportamento — verificam que **um padrão perigoso não voltou**. Elas leem o
 código-fonte, a estrutura de pacotes ou o HTML, e **reprovam o build** ao encontrar a forma do
 bug.
@@ -48,7 +48,7 @@ graph LR
 
 ```mermaid
 graph TB
-    subgraph A["🧱 Fronteira*ArchTest — 10 guardas, 65 testes"]
+    subgraph A["🧱 Fronteira*ArchTest — 11 guardas, 72 testes"]
         direction TB
         A1["Allowlist por TIPO EXATO,<br/>nunca por prefixo de pacote"]
         A2["Uma dependência nova reprova<br/>listando a aresta que apareceu"]
@@ -81,15 +81,16 @@ do código.
 
 ## O inventário completo
 
-Contado em **16/12/2026** nas anotações `@Test` de cada classe: **49 guardas · 203 testes**
-(39 `Catraca*Test` com 138, 10 `Fronteira*` com 65). A suíte completa de 16/12/2026 rodou
-**4.685 testes, 0 falhas, 75 pulados** (os pulados são medições condicionadas: acervo ausente nesta
+Contado em **16/12/2026** nas anotações `@Test` de cada classe: **50 guardas · 210 testes**
+(39 `Catraca*Test` com 138, 11 `Fronteira*` com 72). A suíte completa de 16/12/2026 rodou
+**4.696 testes, 0 falhas, 75 pulados** (os pulados são medições condicionadas: acervo ausente nesta
 máquina ou LM Studio sem modelo carregado).
 
-### Fronteiras — congelam *quem pode importar quem* (10 guardas, 65 testes)
+### Fronteiras — congelam *quem pode importar quem* (11 guardas, 72 testes)
 
 | Guarda | Testes | O que impede |
 |--------|-------:|--------------|
+| `FronteiraEntreFatiasArchTest` | 7 | Qualquer fatia, inclusive a que ainda não existe, passar a depender de outra; o `core` ou um peer conhecer uma fatia; nascer um ciclo entre fatias, de qualquer tamanho; o `domain` conhecer as camadas de fora. As exceções são nominais, com o motivo: os modos de terminal (`config`), o servidor `mcp` e a 5.1 conferindo a legenda com a regra da 1.2 |
 | `FronteiraTraducaoArchTest` | 16 | A fatia `traducao` (tier gold) ganhar qualquer aresta de saída para outra fatia funcional. Congela os tipos de `core` consumidos, um a um |
 | `FronteiraContextoArchTest` | 8 | O peer de lore passar a depender de fatia funcional. O nome é legado — o alvo hoje é `org.traducao.projeto.lore` |
 | `FronteiraTermoAssTest` | 11 | A mecânica de casamento de termo em ASS voltar a viver em 12 arquivos de 7 fatias, com as duas metades (fronteira e separador) divergindo |

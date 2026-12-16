@@ -14,12 +14,12 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 > |---|---|---|
 > | fatias funcionais | **21** | 28 pacotes de topo sob `org.traducao.projeto`, menos 5 peers, `core` e `config` |
 > | peers | **5** | `legenda` · `cachetraducao` · `lore` · `qualidadeTraducao` · `llm` |
-> | classes / linhas em `src/main` | **557** / **96.563** | `find … -name '*.java'` |
-> | classes / linhas em `src/test` | **580** / **128.935** | idem — o teste já pesa mais que o código |
+> | classes / linhas em `src/main` | **557** / **96.635** | `find … -name '*.java'` |
+> | classes / linhas em `src/test` | **581** / **129.312** | idem — o teste já pesa mais que o código |
 > | rotas `/api` | **49** | 39 em **21** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
 > | lore | **79** arquivos SQL, um por obra: **78** do lado da tradução, **77** do lado da revisão; **76** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
-> | guardas executáveis | **49** | 39 `Catraca*Test` + 10 `Fronteira*`, somando 203 testes — mais as 7 classes de guarda da vitrine |
-> | suíte completa | **4.685** testes | `gradlew test --rerun-tasks`: 0 falhas, 75 pulados (medições condicionadas) |
+> | guardas executáveis | **50** | 39 `Catraca*Test` + 11 `Fronteira*`, somando 210 testes — mais as 7 classes de guarda da vitrine |
+> | suíte completa | **4.696** testes | `gradlew test --rerun-tasks`: 0 falhas, 75 pulados (medições condicionadas) |
 >
 > Divergência entre um número aqui e o código é bug de documentação, não licença poética.
 > O primeiro número desta página (72 lores) vinha de contagem de classes Java; a lore virou
@@ -29,7 +29,7 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 
 A arquitetura passou por uma refatoração longa (FASES A–I) que substituiu o antigo monólito de controllers por **fatias isoladas** cujas fronteiras são **congeladas por testes de fitness ArchUnit**. Duas categorias:
 
-- **Fatias funcionais** — uma etapa do pipeline cada (ex.: `traducao`, `legendasExtracao`, `analisadorMidia`, `remuxer`, `revisaoLore`). Uma fatia funcional **não pode** depender de outra: o teste `FronteiraTraducaoArchTest` prova, a cada build, que a Tradução Local tem **ZERO** arestas de saída para outra fatia.
+- **Fatias funcionais** — uma etapa do pipeline cada (ex.: `traducao`, `legendasExtracao`, `analisadorMidia`, `remuxer`, `revisaoLore`). Uma fatia funcional **não pode** depender de outra: o `FronteiraEntreFatiasArchTest` prova isso para **todas** as fatias, a cada build, com as exceções listadas uma a uma, e o `FronteiraTraducaoArchTest` prova que a Tradução Local tem **ZERO** arestas de saída para outra fatia, sem exceção.
 - **Peers** — bibliotecas internas *importáveis* por qualquer fatia, com a superfície pública **congelada por tipo exato**: `legenda` (modelo + I/O de `.ass`/`.srt`, 17 classes), `cachetraducao` (**dono único** do cache e dos registros da publicação, 10 classes), `lore` (lore em 79 arquivos SQL — 78 obras na tradução e 77 na revisão — + terminologia canônica, 24 classes), `qualidadeTraducao` (máscara de tags, validação anti-alucinação, 20 classes) e `llm` (contrato `LlmPort` neutro, 4 classes). Cada peer tem seu próprio `Fronteira<Peer>ArchTest`.
 
 > **O peer `contexto` virou `lore`.** O guarda dele ainda se chama `FronteiraContextoArchTest` — o
@@ -44,14 +44,16 @@ Abaixo de tudo, `core` (fila de execução, I/O atômico, kernel web/SSE, mecân
 
 ### Dois tiers — e a página declara em qual cada fatia está
 
-Estado real vence estado ideal. Hoje há **10 `Fronteira*ArchTest`**, e a leitura honesta da
-contagem é esta: **5 congelam os peers**, **1 congela o formato ASS no `core`** (`FronteiraTermoAss`)
-e **4 congelam fatias** (`traducao` com duas — saída e INBOUND —, `trocaTipoLegenda` e o corretor de
-cache). As demais fatias **não têm guarda própria** — e isso não é dívida escondida, é o nível onde
-a refatoração parou:
+Estado real vence estado ideal. Hoje há **11 `Fronteira*`**, e a leitura honesta da
+contagem é esta: **5 congelam os peers**, **1 congela o formato ASS no `core`** (`FronteiraTermoAss`),
+**1 vale para todas as fatias** (`FronteiraEntreFatias`, desde 16/12/2026) e **4 congelam fatias** uma
+a uma (`traducao` com duas — saída e INBOUND —, `trocaTipoLegenda` e o corretor de cache). As demais
+fatias **não têm guarda própria**: a guarda geral impede que dependam umas das outras, mas não
+congela quais tipos dos peers cada uma usa. Não é dívida escondida, é o nível onde a refatoração
+parou:
 
 - **Tier GOLD** — zero aresta funcional de saída, portas próprias para tudo que sai, guarda de fronteira própria congelando cada tipo consumido. Hoje: `traducao` e os cinco peers.
-- **Tier SECUNDÁRIO** — consome os peers pela superfície pública e depende direto de serviços comuns (telemetria, por exemplo), sem guarda própria. **Não é bug: é o nível onde parou.**
+- **Tier SECUNDÁRIO** — consome os peers pela superfície pública e depende direto de serviços comuns (telemetria, por exemplo), só com a guarda geral. **Não é bug: é o nível onde parou.**
 
 > Elevar **uma** fatia secundária ao gold a deixa mais desacoplada que as irmãs e não torna o
 > sistema mais consistente. Se o objetivo for consistência, o certo é um Plano-Mestre que eleve
@@ -185,7 +187,7 @@ graph TB
         CFG["config<br/>bootstrap de modo"]
     end
 
-    GUARD["🚦 49 guardas executáveis<br/>10 Fronteira* + 39 Catraca*Test<br/>+ guardas da vitrine<br/><i>reprovam o BUILD ao cruzar a fronteira</i>"]
+    GUARD["🚦 50 guardas executáveis<br/>11 Fronteira* + 39 Catraca*Test<br/>+ guardas da vitrine<br/><i>reprovam o BUILD ao cruzar a fronteira</i>"]
 
     FUNC -->|"importa — arestas congeladas por tipo exato"| PEERS
     FUNC --> BASE
