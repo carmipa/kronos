@@ -1,5 +1,7 @@
 package org.traducao.projeto.traducaoKaraoke.application;
 
+import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
+import org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.traducaoKaraoke.domain.ClasseLinhaKaraoke;
@@ -13,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * PROPÓSITO DE NEGÓCIO: decide a classe de TODOS os eventos de um arquivo de legenda de uma vez
@@ -78,6 +81,8 @@ public final class PlanoDeClassificacao {
     private final Map<Integer, List<Integer>> silabasPorFrase;
     /** Posições traduzíveis com a letra original acesa em SÍLABAS no meio delas (ver {@link #originalEmSilabas}). */
     private final Set<Integer> comOriginalEmSilabas;
+    /** Se toda pergunta feita ao dicionário para classificar este arquivo teve resposta. */
+    private final boolean dicionarioRespondeu;
 
     /**
      * Mínimo de sílabas distintas acesas para contar como letra cantada: com menos, uma sílaba solta
@@ -90,11 +95,13 @@ public final class PlanoDeClassificacao {
     private PlanoDeClassificacao(List<ClasseLinhaKaraoke> classePorPosicao,
                                  List<long[]> janelasComOriginalPreservada,
                                  Map<Integer, List<Integer>> silabasPorFrase,
-                                 Set<Integer> comOriginalEmSilabas) {
+                                 Set<Integer> comOriginalEmSilabas,
+                                 boolean dicionarioRespondeu) {
         this.classePorPosicao = List.copyOf(classePorPosicao);
         this.janelasComOriginalPreservada = List.copyOf(janelasComOriginalPreservada);
         this.silabasPorFrase = Map.copyOf(silabasPorFrase);
         this.comOriginalEmSilabas = Set.copyOf(comOriginalEmSilabas);
+        this.dicionarioRespondeu = dicionarioRespondeu;
     }
 
     /**
@@ -147,7 +154,7 @@ public final class PlanoDeClassificacao {
                                               ClassificadorLetraKaraokeService classificador,
                                               org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda corretor) {
         if (documento == null || documento.eventos() == null) {
-            return new PlanoDeClassificacao(List.of(), List.of(), Map.of(), Set.of());
+            return new PlanoDeClassificacao(List.of(), List.of(), Map.of(), Set.of(), true);
         }
         List<EventoLegenda> eventos = documento.eventos();
 
@@ -207,7 +214,8 @@ public final class PlanoDeClassificacao {
                     silabas.contains(i))));
         }
 
-        Set<Integer> todaInglesa = new HashSet<>(originaisTodaInglesas(eventos, classes, silabas, corretor));
+        AtomicBoolean semResposta = new AtomicBoolean();
+        Set<Integer> todaInglesa = new HashSet<>(originaisTodaInglesas(eventos, classes, silabas, corretor, semResposta));
         todaInglesa.removeAll(comTraducaoDoFansubNoMesmoMomento(eventos, classes, todaInglesa));
         if (!todaInglesa.isEmpty()) {
             for (int i : todaInglesa) {
@@ -215,7 +223,7 @@ public final class PlanoDeClassificacao {
             }
             janelasComRomaji.removeIf(j -> todaInglesa.contains((int) j[2]));
         }
-        for (int i : traduziveisJaEmPortugues(eventos, classes, todaInglesa, corretor)) {
+        for (int i : traduziveisJaEmPortugues(eventos, classes, todaInglesa, corretor, semResposta)) {
             classes.set(i, ClasseLinhaKaraoke.JA_PORTUGUES);
         }
         for (int i : inglesCantadoNaCamadaOriginal(eventos, classes)) {
@@ -223,7 +231,7 @@ public final class PlanoDeClassificacao {
             janelasComRomaji.add(new long[] {inicioCs(eventos.get(i)), fimCs(eventos.get(i)), i});
         }
         return new PlanoDeClassificacao(classes, janelasComRomaji, silabasPorFrase,
-            originalEmSilabas(eventos, classes, silabasPorFrase, classificador));
+            originalEmSilabas(eventos, classes, silabasPorFrase, classificador), !semResposta.get());
     }
 
     /**
@@ -459,15 +467,16 @@ public final class PlanoDeClassificacao {
      * PROPÓSITO DE NEGÓCIO: as posições das linhas ORIGINAL cujo texto é todo inglês (regra de
      * Paulo de 24/09/2026), decididas pelos dicionários numa consulta em LOTE por arquivo.
      *
+     * <p>INVARIANTES DO DOMÍNIO: linha que mistura as duas línguas não entra; a pergunta que o dicionário
+     * não respondeu fica anotada em {@code semResposta}.
+     *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem corretor, sem candidata, dicionário inglês fora do ar
      * ou erro na consulta devolvem conjunto vazio — o plano fica como era.
      */
     private static Set<Integer> originaisTodaInglesas(
             List<EventoLegenda> eventos, List<ClasseLinhaKaraoke> classes, Set<Integer> silabas,
-            org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda corretor) {
-        if (corretor == null) {
-            return Set.of();
-        }
+            org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda corretor,
+            AtomicBoolean semResposta) {
         java.util.Map<Integer, List<String>> candidatas = new java.util.LinkedHashMap<>();
         Set<String> todasAsPalavras = new HashSet<>();
         for (int i = 0; i < eventos.size(); i++) {
@@ -489,13 +498,8 @@ public final class PlanoDeClassificacao {
         if (candidatas.isEmpty()) {
             return Set.of();
         }
-        java.util.Map<String, org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra> veredicto;
-        try {
-            veredicto = corretor.classificarPalavras(todasAsPalavras);
-        } catch (RuntimeException e) {
-            return Set.of();
-        }
-        if (!corretor.inglesDisponivel()) {
+        var veredicto = consultar(corretor, todasAsPalavras, semResposta);
+        if (veredicto.isEmpty()) {
             return Set.of();
         }
         Set<Integer> todaInglesa = new HashSet<>();
@@ -522,6 +526,38 @@ public final class PlanoDeClassificacao {
         return todaInglesa;
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a pergunta ao dicionário, num lugar só, anotando quando ela ficou sem resposta: a
+     * classe que sai daí não serve para tirar tradução do cache.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só devolve o veredicto quando o inglês está no ar. Ficou sem resposta a palavra
+     * que o português não verificou e, sem o inglês, a que o português não reconheceu: com todas reconhecidas, o
+     * inglês nem é consultado.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: corretor ausente, erro ou inglês fora do ar devolvem mapa vazio; não
+     * lança.
+     */
+    private static Map<String, VeredictoPalavra> consultar(CorretorOrtograficoLegenda corretor,
+            Set<String> palavras, AtomicBoolean semResposta) {
+        Map<String, VeredictoPalavra> veredicto = new HashMap<>();
+        try {
+            if (corretor != null) {
+                veredicto.putAll(corretor.classificarPalavras(palavras));
+            }
+        } catch (RuntimeException e) {
+            veredicto.clear();
+        }
+        boolean comIngles = corretor != null && corretor.inglesDisponivel();
+        for (String palavra : palavras) {
+            VeredictoPalavra v = veredicto.getOrDefault(palavra, VeredictoPalavra.NAO_VERIFICADO);
+            if (v == VeredictoPalavra.NAO_VERIFICADO || !comIngles && v != VeredictoPalavra.PORTUGUES_OK
+                    && v != VeredictoPalavra.ACENTO_FALTANDO && v != VeredictoPalavra.JAPONES) {
+                semResposta.set(true);
+            }
+        }
+        return comIngles ? veredicto : Map.of();
+    }
+
     /** Estilo de créditos da música (não é camada de letra). */
     private static final java.util.regex.Pattern ESTILO_DE_CREDITOS =
         java.util.regex.Pattern.compile("(?i)(?<!\\p{L})(credits?|cr[eé]ditos?|staff)(?!\\p{L})");
@@ -544,14 +580,12 @@ public final class PlanoDeClassificacao {
      * inglês fora do ar, nada muda: "nenhuma palavra inglesa" sem o dicionário inglês não prova nada.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: erro na consulta devolve conjunto vazio — o plano fica
-     * como era.
+     * como era —, e a pergunta sem resposta fica anotada em {@code semResposta}.
      */
     private static Set<Integer> traduziveisJaEmPortugues(
             List<EventoLegenda> eventos, List<ClasseLinhaKaraoke> classes, Set<Integer> convertidasPeloF8,
-            org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda corretor) {
-        if (corretor == null) {
-            return Set.of();
-        }
+            org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda corretor,
+            AtomicBoolean semResposta) {
         java.util.Map<Integer, List<String>> candidatas = new java.util.LinkedHashMap<>();
         Set<String> todasAsPalavras = new HashSet<>();
         for (int i = 0; i < eventos.size(); i++) {
@@ -571,13 +605,8 @@ public final class PlanoDeClassificacao {
         if (candidatas.isEmpty()) {
             return Set.of();
         }
-        java.util.Map<String, org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra> veredicto;
-        try {
-            veredicto = corretor.classificarPalavras(todasAsPalavras);
-        } catch (RuntimeException e) {
-            return Set.of();
-        }
-        if (!corretor.inglesDisponivel()) {
+        var veredicto = consultar(corretor, todasAsPalavras, semResposta);
+        if (veredicto.isEmpty()) {
             return Set.of();
         }
         Set<Integer> jaPortuguesas = new HashSet<>();
@@ -685,6 +714,18 @@ public final class PlanoDeClassificacao {
      */
     public List<Integer> silabasDaFrase(int posicao) {
         return silabasPorFrase.getOrDefault(posicao, List.of());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: se dá para confiar neste plano para dizer que uma letra do cache não serve mais.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: arquivo em que nenhuma linha precisou do dicionário responde que sim, com ele
+     * instalado ou não.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: uma pergunta sem resposta basta para responder que não.
+     */
+    public boolean dicionarioRespondeu() {
+        return dicionarioRespondeu;
     }
 
     /**

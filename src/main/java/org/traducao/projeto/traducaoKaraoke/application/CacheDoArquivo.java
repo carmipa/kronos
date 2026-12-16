@@ -48,7 +48,8 @@ import java.util.concurrent.atomic.AtomicReference;
  *       o que o criterio novo tornou inalcancavel simplesmente nao volta para o arquivo. Em
  *       2026-08-19 isso passou a ser CONTADO ({@code entradasCacheDescartadas}), porque cache
  *       que encolhe sem numero e indistinguivel de perda de dado. Vale para a execucao que TERMINA:
- *       a que para no meio nao tira nada de um cache que ela aproveitou.</li>
+ *       a que para no meio nao tira nada de um cache que ela aproveitou, nem a que ficou sem o
+ *       dicionario, porque sem ele a classe de uma linha nao prova nada.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
@@ -259,6 +260,39 @@ public class CacheDoArquivo {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a mesma gravação, para a execução que não conseguiu classificar as linhas com
+     * segurança (sem o dicionário): não usar uma entrada não prova que ela não serve mais.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a entrada sem uso fica inteira, como na parada no meio; o que esta execução
+     * aplicou entra igual.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o de {@link #salvar}.
+     *
+     * @return a cópia da versão substituída, ou {@code null} se não havia uma ou se nada mudou
+     */
+    public Path salvarSemDescartar(Path arquivoCache, DocumentoLegenda documento, Map<String, String> traducoes,
+                                   ProvenienciaCache proveniencia, Path copiaJaFeita,
+                                   CacheTraducaoService.VersaoLida versaoLida) {
+        return gravar(arquivoCache, documento, traducoes, proveniencia, "karaoke", copiaJaFeita, versaoLida,
+            aproveitadasERevisoes(versaoLida));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: tudo o que estava no cache e não pode sair dele quando a execução não chegou a
+     * conferir a legenda inteira.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: na ordem do arquivo, cada entrada uma vez. De um cache recusado, só as letras
+     * revisadas por uma pessoa.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache ausente devolve lista vazia.
+     */
+    private static List<EntradaCache> aproveitadasERevisoes(CacheTraducaoService.VersaoLida versaoLida) {
+        Set<EntradaCache> entradas = new LinkedHashSet<>(versaoLida.entradasAproveitadas());
+        entradas.addAll(versaoLida.revisoes());
+        return List.copyOf(entradas);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: a gravação comum à execução completa e à interrompida, com o motivo
      * que vai para o nome do backup e para o manifesto.
      *
@@ -344,9 +378,7 @@ public class CacheDoArquivo {
                 && !VersosDaLetra.suspeitaDeVersoPerdido(letra.original(), letra.traduzido()))
             .forEach(letra -> unido.put(letra.original(), letra.traduzido()));
         LetrasRevisadas.vigentes(versaoLida.revisoes()).forEach((letra, revisao) -> unido.put(letra, revisao.traduzido()));
-        Set<EntradaCache> aManter = new LinkedHashSet<>(versaoLida.entradasAproveitadas());
-        aManter.addAll(versaoLida.revisoes());
         gravar(arquivoCache, documento, unido, proveniencia, "karaoke-parcial", copiaJaFeita, versaoLida,
-            List.copyOf(aManter));
+            aproveitadasERevisoes(versaoLida));
     }
 }

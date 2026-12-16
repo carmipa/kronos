@@ -770,8 +770,11 @@ public class TraduzirKaraokeUseCase {
             // Cache ANTES da legenda (a 2.1 fez a mesma troca em ea4c57ff): se a gravação do .ass
             // falhar — arquivo travado pelo player, disco cheio —, o trabalho do LLM fica guardado e
             // a próxima execução não paga de novo.
-            copiaDoCache = cacheDoArquivo.salvar(arquivoCache, documento, traducoes, proveniencia,
-                copiaDaGeracao.get(), versaoLida.get());
+            copiaDoCache = plano.dicionarioRespondeu()
+                ? cacheDoArquivo.salvar(arquivoCache, documento, traducoes, proveniencia, copiaDaGeracao.get(),
+                    versaoLida.get())
+                : cacheDoArquivo.salvarSemDescartar(arquivoCache, documento, traducoes, proveniencia,
+                    copiaDaGeracao.get(), versaoLida.get());
             escritor.escrever(destino, new DocumentoLegenda(
                 documento.cabecalho(), eventosFinais, documento.quebraDeLinha(), documento.comBom()));
             nomeDestino = destino.toString();
@@ -818,6 +821,14 @@ public class TraduzirKaraokeUseCase {
                     entradasCacheDescartadas++;
                 }
             }
+        }
+        if (entradasCacheDescartadas > 0 && !plano.dicionarioRespondeu()) {
+            String mantidas = "o dicionário não respondeu, e sem ele não dá para dizer que uma linha deixou de ser "
+                + "letra a traduzir: " + entradasCacheDescartadas + " entrada(s) do cache sem uso nesta execução "
+                + "foram mantidas. Confira se o hunspell está instalado e rode de novo.";
+            logStream.publicarLog(CANAL_LOG, "   [CACHE] " + mantidas);
+            avisos.add(mantidas);
+            entradasCacheDescartadas = 0;
         }
         if (entradasCacheDescartadas > 0) {
             logStream.publicarLog(CANAL_LOG, String.format(Locale.ROOT,
