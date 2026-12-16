@@ -1,0 +1,295 @@
+package org.traducao.projeto.cachetraducao.infrastructure;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Stream;
+
+/**
+ * PROPÓSITO DE NEGÓCIO: acha o registro da publicação que gerou a legenda que está na pasta. É contra ele que a publicação
+ * separa o que uma pessoa corrigiu do que o programa tinha escrito. O da própria pasta nem sempre serve: a tradução sem lore
+ * pode ter gravado ali depois, a pasta das legendas pode ter mudado de lugar, e a obra, de nome.
+ *
+ * <p>Mora junto do cache porque os registros ficam ao lado dele, e porque mais de uma etapa precisa saber contra o que comparar
+ * a legenda. O endereço de um registro só é decidido aqui.
+ *
+ * <h2>Invariantes do domínio</h2>
+ * <ul>
+ *   <li>Não grava registro nenhum: quem publica a legenda grava o dela. Daqui sai só o endereço, e a pasta escrita ao lado
+ *       ({@link #anotarPasta}).</li>
+ *   <li>Vale o registro mais parecido com a legenda, com oito falas iguais em dez ou mais; no empate, o da pasta. Nenhum
+ *       chegando lá, vale o que valia antes: o da pasta ou, sem ele, o antigo, que é só pelo nome do arquivo.</li>
+ *   <li>Registro mais velho que o da pasta não concorre, nem o antigo quando a pasta tem o seu: a legenda foi gravada ali
+ *       depois deles. Sem isso, devolver a uma fala o texto de antes faria o registro velho parecer o certo.</li>
+ *   <li>O nome do arquivo é sempre o mesmo, e a busca não sai da pasta dos caches.</li>
+ * </ul>
+ *
+ * <h2>Comportamento em caso de falha</h2>
+ * A procura não lança: registro ou pasta que não abre fica fora da escolha, com a causa no log.
+ */
+public final class RegistrosDaPublicacao {
+
+    private static final Logger log = LoggerFactory.getLogger(RegistrosDaPublicacao.class);
+
+    /** A pasta, dentro da do cache, em que ficam os registros. */
+    private static final String PASTA = ".publicado";
+
+    /** O arquivo que diz, ao lado dos registros, de que pasta de saída eles são. */
+    private static final String ORIGEM = "ORIGEM.txt";
+
+    /** O que vem antes da pasta de saída em {@link #ORIGEM}. */
+    private static final String ANTES_DA_PASTA = "pasta de saida desta base: ";
+
+    /** Parte das falas que precisa ser igual. No acervo, a legenda menos parecida com o próprio registro tem 98%. */
+    private static final double PARTE_IGUAL = 0.80;
+
+    private final Function<Path, ? extends Collection<String>> falasDe;
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: recebe quem lê as falas de uma legenda.
+     * <p>INVARIANTES DO DOMÍNIO: a mesma leitura serve para a legenda e para o registro, que têm o mesmo formato.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não valida o argumento.
+     */
+    public RegistrosDaPublicacao(Function<Path, ? extends Collection<String>> falasDe) {
+        this.falasDe = falasDe;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: endereço da base da mescla de três vias PARA ESTA PASTA DE SAÍDA
+     * (INV-MESCLA-001). A base era só {@code .publicado/<nome>}: duas pastas de saída para a
+     * mesma entrada (a padrão e uma escolhida na tela, ou o reuso entre modelos) dividiam a base, e
+     * a correção da 2.3 publicada numa virava "correção feita no arquivo" na outra — nunca chegava
+     * lá, e o console dizia "mantida" (auditoria de 28/10/2026).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a pasta vira um identificador estável (SHA-256 do caminho absoluto
+     * normalizado, em minúsculas porque o Windows não distingue caixa); o caminho legível fica em
+     * {@link #ORIGEM} ao lado, para quem abrir a pasta.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; sem pasta-mãe, usa a raiz {@code .publicado}.
+     */
+    public static Path basePorPastaDeSaida(Path arquivoCache, Path arquivoSaida) {
+        Path pasta = arquivoSaida.toAbsolutePath().normalize().getParent();
+        Path publicado = arquivoCache.getParent().resolve(PASTA);
+        if (pasta == null) {
+            return publicado.resolve(arquivoSaida.getFileName().toString());
+        }
+        return publicado.resolve(ProvenienciaCache.hashDe(pasta.toString().toLowerCase(Locale.ROOT)).substring(0, 12))
+            .resolve(arquivoSaida.getFileName().toString());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: escreve, ao lado do registro, de que pasta de saída ele é. Serve a quem abre a pasta dos caches e a
+     * {@link #emOutrasPastas}, porque o endereço do registro não dá para ler.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: uma vez por pasta; a que já foi escrita fica como está. O registro antigo, que serve a toda
+     * pasta, não tem o que anotar.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: disco que recusa a gravação propaga a {@link IOException}.
+     */
+    public static void anotarPasta(Path registro, Path legenda) throws IOException {
+        Path origem = registro.resolveSibling(ORIGEM);
+        if (!registro.getParent().endsWith(PASTA) && !Files.exists(origem)) {
+            Files.writeString(origem, ANTES_DA_PASTA + legenda.toAbsolutePath().normalize().getParent()
+                + System.lineSeparator(), StandardCharsets.UTF_8);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o registro da publicação que gerou esta legenda.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: os da classe. Com a legenda igual ao registro da pasta, que é o comum, nenhum outro é
+     * aberto.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem registro que sirva, devolve {@code null}; legenda que não existe ou não abre
+     * fica com o da pasta ou com o antigo.
+     */
+    public Path queGerou(Path arquivoCache, Path legenda) {
+        Path daPasta = basePorPastaDeSaida(arquivoCache, legenda);
+        Path porNome = arquivoCache.resolveSibling(PASTA).resolve(legenda.getFileName().toString());
+        Path escolhido = Files.isRegularFile(daPasta) ? daPasta : Files.isRegularFile(porNome) ? porNome : null;
+        Set<String> falas = falasOuVazio(legenda);
+        if (falas.isEmpty()) {
+            return escolhido;
+        }
+        double maior = escolhido == null ? 0 : parteIgual(falas, escolhido);
+        if (maior == 1) {
+            return escolhido;
+        }
+        for (Path outro : outros(arquivoCache, legenda, daPasta)) {
+            double parte = parteIgual(falas, outro);
+            if (parte >= PARTE_IGUAL && parte > maior) {
+                maior = parte;
+                escolhido = outro;
+            }
+        }
+        if (escolhido != null && !escolhido.equals(daPasta) && !escolhido.equals(porNome)) {
+            log.info("[ MESCLA ] {}: quem gerou a legenda desta pasta foi a publicação registrada em {}",
+                legenda.getFileName(), escolhido);
+        }
+        return escolhido;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as legendas com estes nomes que o programa gravou em outras pastas de saída, cada uma com o seu
+     * registro, para a publicação dizer o que alguém corrigiu lá.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: uma legenda por pasta, a última gravada nela. A legenda que não está mais lá não conta, nem a
+     * da tradução sem lore para a com lore, e vice-versa: são duas traduções, e não duas cópias da mesma.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: registro sem a pasta escrita ao lado, como o antigo, fica de fora; não lança.
+     *
+     * @param destino a legenda que acabou de ser gravada; a pasta dela fica de fora
+     * @return o registro de cada legenda achada
+     */
+    public Map<Path, Path> emOutrasPastas(Path arquivoCache, Path destino, List<String> nomes) {
+        String estaPasta = basePorPastaDeSaida(arquivoCache, destino).getParent().getFileName().toString();
+        Map<String, Path> maisNovo = new LinkedHashMap<>();
+        for (String nome : nomes) {
+            for (Path registro : deTodasAsObras(arquivoCache, nome)) {
+                String pasta = registro.getParent().getFileName().toString();
+                if (!pasta.equals(estaPasta) && semLore(registro.getParent().getParent()) == semLore(arquivoCache)) {
+                    maisNovo.merge(pasta, registro, (a, b) -> dataDe(b).compareTo(dataDe(a)) > 0 ? b : a);
+                }
+            }
+        }
+        Map<Path, Path> achadas = new LinkedHashMap<>();
+        for (Path registro : maisNovo.values()) {
+            try {
+                Path legenda = Path.of(Files.readString(registro.resolveSibling(ORIGEM)).strip()
+                    .substring(ANTES_DA_PASTA.length())).resolve(registro.getFileName());
+                if (Files.isRegularFile(legenda)) {
+                    achadas.put(legenda, registro);
+                }
+            } catch (RuntimeException | IOException naoDeu) {
+                log.debug("Não sei de que pasta é o registro {}: {}", registro, naoDeu.getMessage());
+            }
+        }
+        return achadas;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: os registros que concorrem com o da pasta.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: com o da pasta, só os de outras pastas e caches que não são mais velhos que ele; sem ele,
+     * todos, inclusive os antigos. Os mais novos primeiro: no empate entre eles, a legenda veio da última publicação.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private List<Path> outros(Path arquivoCache, Path legenda, Path daPasta) {
+        boolean temODaPasta = Files.isRegularFile(daPasta);
+        FileTime dataDaPasta = dataDe(daPasta);
+        return deTodasAsObras(arquivoCache, legenda.getFileName().toString()).stream()
+            .filter(registro -> !registro.equals(daPasta))
+            .filter(registro -> !temODaPasta || dataDe(registro).compareTo(dataDaPasta) >= 0
+                && !registro.getParent().getFileName().toString().equals(PASTA))
+            .sorted(Comparator.comparing(RegistrosDaPublicacao::dataDe).reversed())
+            .toList();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: todos os registros com este nome de arquivo: os da obra, os da tradução sem lore dela e os das
+     * outras obras, porque a pasta da obra pode ter mudado de nome.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: olha só {@code cache/<obra>/.publicado} e {@code cache/<obra>/sem_lore/.publicado}, sem
+     * descer mais.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não abre interrompe a busca, e vale o que já foi achado; não lança.
+     */
+    private static List<Path> deTodasAsObras(Path arquivoCache, String nome) {
+        Path cache = arquivoCache.toAbsolutePath().normalize();
+        Path obra = semLore(cache) ? cache.getParent().getParent() : cache.getParent();
+        List<Path> achados = new ArrayList<>();
+        try {
+            for (Path pasta : dentroDe(obra.getParent())) {
+                for (Path registros : List.of(pasta.resolve(PASTA),
+                        pasta.resolve(ProvenienciaCache.SUBPASTA_SEM_LORE).resolve(PASTA))) {
+                    if (Files.isDirectory(registros)) {
+                        Stream.concat(Stream.of(registros), dentroDe(registros).stream())
+                            .map(onde -> onde.resolve(nome)).filter(Files::isRegularFile).forEach(achados::add);
+                    }
+                }
+            }
+        } catch (IOException | UncheckedIOException naoAbriu) {
+            log.warn("Não consegui procurar o registro de {} em todas as obras: {}", nome, naoAbriu.getMessage());
+        }
+        return achados;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se este arquivo é da tradução sem lore, que tem a sua subpasta.
+     * <p>INVARIANTES DO DOMÍNIO: olha a pasta em que ele está: serve para o cache e para a pasta dos registros.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private static boolean semLore(Path noCache) {
+        return noCache.getParent().endsWith(ProvenienciaCache.SUBPASTA_SEM_LORE);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o que há dentro de uma pasta, sempre na mesma ordem.
+     * <p>INVARIANTES DO DOMÍNIO: não desce às pastas de dentro.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não existe ou não abre lança.
+     */
+    private static List<Path> dentroDe(Path pasta) throws IOException {
+        try (Stream<Path> dentro = Files.list(pasta)) {
+            return dentro.sorted().toList();
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: que parte das falas é igual na legenda e no registro.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a fala repetida conta uma vez, e a conta é sobre o lado que tem mais falas. Uma fala
+     * incluída ou apagada pesa só por ela, e não desencontra as outras.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: registro que não abre não tem nada igual; não lança.
+     */
+    private double parteIgual(Set<String> falas, Path registro) {
+        Set<String> doRegistro = falasOuVazio(registro);
+        long iguais = doRegistro.stream().filter(falas::contains).count();
+        return (double) iguais / Math.max(falas.size(), doRegistro.size());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as falas de um arquivo, para comparar.
+     * <p>INVARIANTES DO DOMÍNIO: cada texto uma vez.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo que não existe ou não abre devolve vazio, com a causa no log.
+     */
+    private Set<String> falasOuVazio(Path arquivo) {
+        try {
+            return new HashSet<>(falasDe.apply(arquivo));
+        } catch (RuntimeException naoAbriu) {
+            log.debug("{} fora da escolha do registro: {}", arquivo, naoAbriu.getMessage());
+            return Set.of();
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quando o registro foi gravado.
+     * <p>INVARIANTES DO DOMÍNIO: é a data da última publicação, porque todo registro é gravado de novo a cada uma.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo sem data legível vale como o mais velho de todos; não lança.
+     */
+    private static FileTime dataDe(Path registro) {
+        try {
+            return Files.getLastModifiedTime(registro);
+        } catch (IOException naoDeu) {
+            return FileTime.fromMillis(0);
+        }
+    }
+}

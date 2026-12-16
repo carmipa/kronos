@@ -2,6 +2,7 @@ package org.traducao.projeto.traducao.application;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
+import org.traducao.projeto.cachetraducao.infrastructure.RegistrosDaPublicacao;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
@@ -232,7 +233,7 @@ final class PublicacaoDeTeste implements AutoCloseable {
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
      */
     Path registro(String nome) {
-        return PublicadorLegendaMescla.basePorPastaDeSaida(cache, saida.resolve(nome));
+        return RegistrosDaPublicacao.basePorPastaDeSaida(cache, saida.resolve(nome));
     }
 
     /**

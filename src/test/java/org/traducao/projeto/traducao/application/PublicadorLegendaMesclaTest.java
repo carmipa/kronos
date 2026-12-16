@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
+import org.traducao.projeto.cachetraducao.infrastructure.RegistrosDaPublicacao;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
@@ -97,7 +98,7 @@ class PublicadorLegendaMesclaTest {
 
         assertNull(r.backup(), "nada a substituir na primeira vez");
         assertTrue(Files.exists(destino));
-        Path base = PublicadorLegendaMescla.basePorPastaDeSaida(cache, destino);
+        Path base = RegistrosDaPublicacao.basePorPastaDeSaida(cache, destino);
         assertTrue(Files.isRegularFile(base), "a base mora em .publicado/<pasta>/: " + base);
         assertTrue(Files.readString(base.getParent().resolve("ORIGEM.txt"), StandardCharsets.UTF_8)
             .contains(destino.getParent().toString()), "ORIGEM.txt diz qual pasta e");

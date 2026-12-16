@@ -195,7 +195,8 @@ public class ConferenciaDoCacheDaObra {
     private void contarAsQueSeraoTrocadas(Map<Path, Path> semCache, List<String> avisos) {
         long trocadas = semCache.entrySet().stream().filter(par -> {
             Path saida = saidas.resolverSaidaFinal(par.getKey(), pastas.diretorioSaida());
-            return Files.exists(saida) && !PublicadorLegendaMescla.temRegistro(par.getValue(), saida);
+            return Files.exists(saida)
+                && !PublicadorLegendaMescla.temRegistro(par.getValue(), saida, falas::daLegenda);
         }).count();
         if (trocadas > 0) {
             avisos.add(trocadas + " legenda(s) em português já estão em " + pastas.diretorioSaida() + ", sem cache em "

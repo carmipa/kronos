@@ -9,6 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
+import org.traducao.projeto.cachetraducao.infrastructure.RegistrosDaPublicacao;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaSrt;
 import org.traducao.projeto.traducao.domain.ports.FalasOriginaisPort;
@@ -231,10 +232,36 @@ public class ConferenciaDoCacheDaObraTest {
         assertEquals(1, conferencia.conferir(List.of(legenda), OBRA, false).size(), "sem cache e sem registro");
         assertEquals(List.of(), conferencia.conferir(List.of(legenda), OBRA, true), "refazer foi pedido");
 
-        Path registro = PublicadorLegendaMescla.basePorPastaDeSaida(raiz.resolve("cache/Nome Novo/ep01.cache.json"), publicada);
+        Path registro = RegistrosDaPublicacao.basePorPastaDeSaida(raiz.resolve("cache/Nome Novo/ep01.cache.json"), publicada);
         Files.createDirectories(registro.getParent());
         Files.writeString(registro, "registro");
         assertEquals(List.of(), conferencia.conferir(List.of(legenda), OBRA, false), "com o registro");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a pasta da obra mudou de nome com as legendas dentro. A publicação reconhece cada uma pelo
+     * registro que ficou no cache antigo e mantém o que foi corrigido nela: não há troca a avisar.
+     * <p>INVARIANTES DO DOMÍNIO: vale para {@code .ass} e {@code .srt}, e o aviso do cache em outra pasta continua saindo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aviso de troca que não vai acontecer, ou a troca calada da legenda que o registro
+     * não reconhece, reprova.
+     */
+    @Test
+    void legendaReconhecidaPeloRegistroDaPastaAntigaNaoEContadaComoTroca() throws Exception {
+        List<Path> lote = List.of(legenda("ep01.ass", 0, 12), legenda("ep02.srt", 100, 12), legenda("ep03.ass", 200, 12));
+        Path registros = Files.createDirectories(raiz.resolve("cache/Nome Antigo/.publicado/0123456789ab"));
+        for (Path legenda : lote) {
+            String nome = legenda.getFileName().toString();
+            Path publicada = saida.resolve(nome.replace(".", "_PT-BR."));
+            Files.copy(legenda, publicada);
+            Files.copy(nome.startsWith("ep03") ? lote.getFirst() : legenda, registros.resolve(publicada.getFileName()));
+            cache("Nome Antigo/" + nome.substring(0, 4), 100 * (nome.charAt(3) - '1'), 12);
+        }
+
+        List<String> avisos = conferencia.conferir(lote, OBRA, false);
+
+        assertEquals(2, avisos.size(), avisos::toString);
+        assertTrue(avisos.get(0).startsWith("[ ATENÇÃO ] 3 de 3 legenda(s) sem cache"), avisos::toString);
+        assertTrue(avisos.get(1).startsWith("[ ATENÇÃO ] 1 legenda(s) em português já estão em "), avisos::toString);
     }
 
     /**

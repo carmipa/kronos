@@ -2,7 +2,7 @@ package org.traducao.projeto.traducao.application;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
+import org.traducao.projeto.cachetraducao.infrastructure.RegistrosDaPublicacao;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -46,7 +47,8 @@ import java.util.stream.Stream;
  *
  * <h2>Invariantes do domínio</h2>
  * <ul>
- *   <li>A base é a última geração publicada NAQUELA pasta de saída (INV-MESCLA-001).</li>
+ *   <li>A base é a última geração publicada NAQUELA pasta de saída (INV-MESCLA-001). Quando a legenda que está lá saiu
+ *       de outra publicação, é a dela ({@link RegistrosDaPublicacao}).</li>
  *   <li>A conta de quem mudou o quê é da {@link MesclaDeTresVias}; aqui ficam o disco, as cópias e a tela.</li>
  *   <li>Toda substituição é precedida de backup; falha no backup aborta a publicação.</li>
  *   <li>Conteúdo idêntico não é regravado; o carimbo do cabeçalho é sempre o da execução.</li>
@@ -72,6 +74,7 @@ final class PublicadorLegendaMescla {
     private final ConsoleUILogger uiLogger;
     private final PoliticaBackupTraducao politicaBackup;
     private final ResolvedorSaidaLegenda saidas = new ResolvedorSaidaLegenda();
+    private final RegistrosDaPublicacao registros;
 
     PublicadorLegendaMescla(LeitorLegendaAss leitor, LeitorLegendaSrt leitorSrt, EscritorLegendaAss escritor,
             EscritorLegendaSrt escritorSrt, ConsoleUILogger uiLogger, PoliticaBackupTraducao politicaBackup) {
@@ -81,6 +84,9 @@ final class PublicadorLegendaMescla {
         this.escritorSrt = escritorSrt;
         this.uiLogger = uiLogger;
         this.politicaBackup = politicaBackup;
+        this.registros = new RegistrosDaPublicacao(arquivo -> ler(arquivo,
+            saidas.extensaoLegenda(arquivo.getFileName().toString()).equals(".srt")).eventos().stream()
+            .map(EventoLegenda::texto).toList());
     }
 
     private void escreverLegenda(Path destino, DocumentoLegenda documento, boolean ehSrt) {
@@ -185,7 +191,7 @@ final class PublicadorLegendaMescla {
      */
     ResultadoPublicacao publicar(Path destino, DocumentoLegenda gerado, boolean ehSrt, boolean substituicaoPedida,
             List<String> avisos, Path arquivoCache, Map<Integer, OrigemDaFala> origens) {
-        Path base = basePorPastaDeSaida(arquivoCache, destino);
+        Path base = RegistrosDaPublicacao.basePorPastaDeSaida(arquivoCache, destino);
         boolean jaHaviaFinal = Files.exists(destino);
         DaParcial parcial = compararComAParcial(destino, gerado, ehSrt, arquivoCache);
         Set<Integer> preservadas = new LinkedHashSet<>();
@@ -201,7 +207,7 @@ final class PublicadorLegendaMescla {
         MesclaDeTresVias.Resultado daFinal = null;
         if (jaHaviaFinal) {
             // Refazendo tudo, a comparação só conta o que fica na cópia. Se não der para comparar, a cópia está lá.
-            daFinal = mesclar(destino, novo, ehSrt, registroDe(arquivoCache, destino),
+            daFinal = mesclar(destino, novo, ehSrt, registros.queGerou(arquivoCache, destino),
                 substituicaoPedida ? motivo -> { } : uiLogger::log);
             if (daFinal != null && !substituicaoPedida) {
                 novo = daFinal.documento();
@@ -219,6 +225,9 @@ final class PublicadorLegendaMescla {
         }
         registrarBase(base, gerado, conflitos, ehSrt, destino);
         contarDaParcial(destino, parcial, daFinal, jaHaviaFinal, substituicaoPedida, avisos, origens);
+        if (!jaHaviaFinal) {
+            avisarDoQueFicouEmOutraPasta(destino, novo, ehSrt, arquivoCache, avisos);
+        }
         return new ResultadoPublicacao(backup, preservadas, ehSrt ? Map.of() : lugaresDe(novo));
     }
 
@@ -258,9 +267,9 @@ final class PublicadorLegendaMescla {
         if (!Files.isRegularFile(parcial)) {
             return DaParcial.NADA;
         }
-        Path registro = registroDe(arquivoCache, parcial);
+        Path registro = registros.queGerou(arquivoCache, parcial);
         try {
-            if (!foiAUltimaPublicada(parcial, registro, destino, registroDe(arquivoCache, destino))) {
+            if (!foiAUltimaPublicada(parcial, registro, destino, registros.queGerou(arquivoCache, destino))) {
                 return DaParcial.NADA;
             }
             if (registro == null) {
@@ -356,6 +365,50 @@ final class PublicadorLegendaMescla {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a legenda saiu numa pasta nova, e em outra pasta há a mesma legenda com correções de uma pessoa.
+     * Elas não vêm junto, porque cada pasta tem a sua versão; a tela diz quantas são e onde estão.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só lê a outra pasta. Conta a fala mudada lá que difere da que saiu aqui. É a mesma legenda
+     * quando o programa gravou lá o número de falas daqui; e, se as falas e os tempos são outros, nenhuma é contada. O
+     * cabeçalho só é dito quando foi a única coisa mudada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: legenda ou registro que não abre não gera aviso, com a causa no log: nada se
+     * perdeu, e a legenda daqui já está gravada.
+     *
+     * @param publicado o que ficou gravado em {@code destino}
+     */
+    private void avisarDoQueFicouEmOutraPasta(Path destino, DocumentoLegenda publicado, boolean ehSrt, Path arquivoCache,
+            List<String> avisos) {
+        List<String> nomes = List.of(destino.getFileName().toString(),
+            saidas.resolverParcial(destino).getFileName().toString());
+        registros.emOutrasPastas(arquivoCache, destino, nomes).forEach((legenda, registro) -> {
+            try {
+                DocumentoLegenda la = ler(legenda, ehSrt);
+                DocumentoLegenda geradaLa = ler(registro, ehSrt);
+                var mescla = MesclaDeTresVias.mesclar(la, geradaLa, Map.of(), publicado).orElse(null);
+                String aqui = null;
+                if (mescla == null) {
+                    aqui = falas(geradaLa) != falas(publicado) ? null
+                        : "teve falas incluídas ou apagadas, e isso NÃO veio para cá.";
+                } else if (!mescla.comAlgoDaLegenda().isEmpty()) {
+                    aqui = "tem " + mescla.comAlgoDaLegenda().size() + " fala(s) mudada(s) direto nela, que o cache não tem e"
+                        + " que NÃO vieram para cá." + mescla.mantidas().stream().findFirst().map(fala -> " Ex.: "
+                            + exemplo(textoDe(mescla.documento(), fala), textoDe(publicado, fala), "lá", "aqui")).orElse("");
+                } else if (mescla.cabecalhoMantido()) {
+                    aqui = "tem o cabeçalho mudado (estilos ou fonte), e ele NÃO veio para cá.";
+                }
+                if (aqui != null) {
+                    pedirAtencao(destino.getFileName() + " foi gravada numa pasta nova. Em " + legenda.getParent()
+                        + ", a mesma legenda " + aqui, avisos);
+                }
+            } catch (RuntimeException naoDeu) {
+                log.info("[ MESCLA ] não comparei {} com a legenda de {}: {}", destino.getFileName(), legenda,
+                    TextoEmUmaLinha.semControles(naoDeu.getMessage()));
+            }
+        });
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: as falas que a pessoa mudou na parcial e também na final, e em que a da final prevaleceu.
      *
      * <p>INVARIANTES DO DOMÍNIO: conta quando as duas mudaram o texto, ou quando as duas mudaram o tempo, o estilo ou a
@@ -400,8 +453,27 @@ final class PublicadorLegendaMescla {
      * <p>COMPORTAMENTO EM CASO DE FALHA: linha sem texto aparece vazia.
      */
     private static String exemplo(MesclaDeTresVias.Conflito conflito, String deUm, String doOutro) {
-        return TextoEmUmaLinha.semControles(deUm + ": \"" + recortar(conflito.daLegenda().texto()) + "\" | "
-            + doOutro + ": \"" + recortar(conflito.gerada().texto()) + "\"");
+        return exemplo(conflito.daLegenda().texto(), conflito.gerada().texto(), deUm, doOutro);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o mesmo, para dois textos quaisquer.
+     * <p>INVARIANTES DO DOMÍNIO: cada texto com até 60 caracteres, numa linha só.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto nulo aparece vazio.
+     */
+    private static String exemplo(String umTexto, String outroTexto, String deUm, String doOutro) {
+        return TextoEmUmaLinha.semControles(
+            deUm + ": \"" + recortar(umTexto) + "\" | " + doOutro + ": \"" + recortar(outroTexto) + "\"");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o texto da fala que tem este índice.
+     * <p>INVARIANTES DO DOMÍNIO: procura pelo índice, e não pela posição.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: índice que não há devolve vazio.
+     */
+    private static String textoDe(DocumentoLegenda documento, int fala) {
+        return documento.eventos().stream().filter(evento -> evento.indice() == fala).map(EventoLegenda::texto).findFirst()
+            .orElse("");
     }
 
     /**
@@ -622,52 +694,12 @@ final class PublicadorLegendaMescla {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: endereço da base da mescla de três vias PARA ESTA PASTA DE SAÍDA
-     * (INV-MESCLA-001). A base era só {@code .publicado/<nome>}: duas pastas de saída para a
-     * mesma entrada (a padrão e uma escolhida na tela, ou o reuso entre modelos) dividiam a base, e
-     * a correção da 2.3 publicada numa virava "correção feita no arquivo" na outra — nunca chegava
-     * lá, e o console dizia "mantida" (auditoria de 28/10/2026).
-     *
-     * <p>INVARIANTES DO DOMÍNIO: a pasta vira um identificador estável (SHA-256 do caminho absoluto
-     * normalizado, em minúsculas porque o Windows não distingue caixa); o caminho legível fica em
-     * {@code ORIGEM.txt} ao lado, para quem abrir a pasta.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; sem pasta-mãe, usa a raiz {@code .publicado}.
-     */
-    static Path basePorPastaDeSaida(Path arquivoCache, Path arquivoSaida) {
-        Path pasta = arquivoSaida.toAbsolutePath().normalize().getParent();
-        Path publicado = arquivoCache.getParent().resolve(".publicado");
-        if (pasta == null) {
-            return publicado.resolve(arquivoSaida.getFileName().toString());
-        }
-        return publicado.resolve(ProvenienciaCache.hashDe(pasta.toString().toLowerCase(java.util.Locale.ROOT)).substring(0, 12))
-            .resolve(arquivoSaida.getFileName().toString());
-    }
-
-    /**
      * PROPÓSITO DE NEGÓCIO: diz se o que foi corrigido nesta legenda tem como ser mantido na próxima publicação.
      * <p>INVARIANTES DO DOMÍNIO: usa o mesmo registro que a publicação usaria.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; legenda que {@code falasDe} não abre fica com o registro da pasta.
      */
-    static boolean temRegistro(Path arquivoCache, Path arquivoSaida) {
-        return registroDe(arquivoCache, arquivoSaida) != null;
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: acha o registro do que o programa gerou na última publicação deste arquivo.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: vale o da pasta de saída; sem ele, o antigo, que era só pelo nome do arquivo
-     * (antes de 28/10/2026). O antigo não é apagado: serve a toda pasta que ainda não tem o seu.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: sem nenhum dos dois, devolve {@code null}.
-     */
-    private static Path registroDe(Path arquivoCache, Path arquivoSaida) {
-        Path daPasta = basePorPastaDeSaida(arquivoCache, arquivoSaida);
-        if (Files.isRegularFile(daPasta)) {
-            return daPasta;
-        }
-        Path porNome = arquivoCache.getParent().resolve(".publicado").resolve(arquivoSaida.getFileName().toString());
-        return Files.isRegularFile(porNome) ? porNome : null;
+    static boolean temRegistro(Path arquivoCache, Path legenda, Function<Path, ? extends Collection<String>> falasDe) {
+        return new RegistrosDaPublicacao(falasDe).queGerou(arquivoCache, legenda) != null;
     }
 
     /**
@@ -735,12 +767,7 @@ final class PublicadorLegendaMescla {
                     .map(conflito -> conflito.gerada().indice() + "\t" + conflito.textoDeAntes()).toList());
             }
             escreverLegenda(base, gerado, ehSrt);
-            Path origem = base.getParent().resolve("ORIGEM.txt");
-            if (!base.getParent().getFileName().toString().equals(".publicado") && !Files.exists(origem)) {
-                Files.writeString(origem, "pasta de saida desta base: "
-                    + destino.toAbsolutePath().normalize().getParent() + System.lineSeparator(),
-                    java.nio.charset.StandardCharsets.UTF_8);
-            }
+            RegistrosDaPublicacao.anotarPasta(base, destino);
         } catch (RuntimeException | java.io.IOException naoDeu) {
             String causa = TextoEmUmaLinha.semControles(naoDeu.getMessage());
             log.warn("Registro da publicação {} não gravado: {}", base, causa);

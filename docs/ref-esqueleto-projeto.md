@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **549** |
-| classes em `src/test` | **569** |
+| classes em `src/main` | **550** |
+| classes em `src/test` | **571** |
 
 ---
 
@@ -41,7 +41,7 @@ graph TB
     G3["<b>Karaokê</b><br/>traducaoKaraoke (34)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
-    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (8)<br/>legenda (17)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (19)"]:::peer
+    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (9)<br/>legenda (17)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (19)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (40)"]:::base
     G0 --> PEERS
     G1 --> PEERS
@@ -775,7 +775,7 @@ vitrine/
 Superfície pública **congelada por tipo exato**: cada peer tem o próprio
 `Fronteira<Peer>ArchTest`, e um tipo novo cruzando a fronteira reprova o build.
 
-#### `cachetraducao` — 8 classes
+#### `cachetraducao` — 9 classes
 
 ```text
 cachetraducao/
@@ -788,7 +788,8 @@ cachetraducao/
 └── infrastructure/
     ├── CacheManutencaoService.java
     ├── CacheTraducaoService.java
-    └── GravacaoSeguraCache.java
+    ├── GravacaoSeguraCache.java
+    └── RegistrosDaPublicacao.java
 ```
 
 #### `legenda` — 17 classes
@@ -969,7 +970,7 @@ core/
 
 ---
 
-## Testes — 569 classes
+## Testes — 571 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1092,7 +1093,7 @@ auditoria/
 └── OndeOAchatamentoValeriaIT.java
 ```
 
-#### `cachetraducao` — 17 classes
+#### `cachetraducao` — 18 classes
 
 ```text
 cachetraducao/
@@ -1115,6 +1116,7 @@ cachetraducao/
     ├── GravacaoSoDaAutoriaTest.java
     ├── InstrucaoDoConflito.java
     ├── ManutencaoCacheEscopoPorObraTest.java
+    ├── RegistrosDaPublicacaoTest.java
     └── RevisaoNoCacheTest.java
 ```
 
@@ -1633,7 +1635,7 @@ telemetria/
 └── TelemetriaServiceRevisaoLoreTest.java
 ```
 
-#### `traducao` — 82 classes
+#### `traducao` — 83 classes
 
 ```text
 traducao/
@@ -1673,6 +1675,7 @@ traducao/
 │   ├── ProcessarEpisodioUseCaseRecusaDoLlmTest.java
 │   ├── ProvenienciaNuncaGravaCurrentTest.java
 │   ├── PublicacaoDeTeste.java
+│   ├── PublicacaoQueGerouALegendaTest.java
 │   ├── PublicadorLegendaMesclaTest.java
 │   ├── RecuperarPendenciaFallbackServiceTest.java
 │   ├── RegistroDaPublicacaoTest.java

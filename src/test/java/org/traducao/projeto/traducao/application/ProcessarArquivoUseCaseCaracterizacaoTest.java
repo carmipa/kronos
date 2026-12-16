@@ -1,5 +1,6 @@
 package org.traducao.projeto.traducao.application;
 
+import org.traducao.projeto.cachetraducao.infrastructure.RegistrosDaPublicacao;
 import org.traducao.projeto.qualidadeTraducao.application.ReparadorMarcadoresLlm;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -1832,7 +1833,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     void traducaoSemLoreNaoDespejaCacheNemBaseDaTraducaoComLore() throws Exception {
         Path entrada = escreverAss("ep.ass", "Hello there", "Where is Captain Bright?");
         Path cacheComLore = raiz.resolve("cache").resolve("AnimeTeste").resolve("ep.cache.json");
-        Path baseComLore = PublicadorLegendaMescla.basePorPastaDeSaida(cacheComLore, raiz.resolve("saida").resolve("ep_PT-BR.ass"));
+        Path baseComLore = RegistrosDaPublicacao.basePorPastaDeSaida(cacheComLore, raiz.resolve("saida").resolve("ep_PT-BR.ass"));
 
         montar(new FakeLlmPort()).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
         String cacheEditado = Files.readString(cacheComLore, StandardCharsets.UTF_8)
@@ -1871,7 +1872,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     void traducaoSemLoreFrancesNaoDespejaCacheNemBaseDaTraducaoComLore() throws Exception {
         Path entrada = escreverAss("ep.ass", "Bonjour", "Où est le capitaine Bright ?");
         Path cacheComLore = raiz.resolve("cache").resolve("AnimeTeste").resolve("ep.cache.json");
-        Path baseComLore = PublicadorLegendaMescla.basePorPastaDeSaida(cacheComLore, raiz.resolve("saida").resolve("ep_PT-BR.ass"));
+        Path baseComLore = RegistrosDaPublicacao.basePorPastaDeSaida(cacheComLore, raiz.resolve("saida").resolve("ep_PT-BR.ass"));
 
         montar(new FakeLlmPort()).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
         byte[] cacheAntes = Files.readAllBytes(cacheComLore);

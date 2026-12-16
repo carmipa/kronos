@@ -286,9 +286,11 @@ class TextoCitadoNumaLinhaSoTest {
         Path cache = raiz.resolve("cache");
         publicador.publicar(destino, documentoDeUmaFala("Oi."), false, false, new ArrayList<>(),
             cache.resolve("Obra").resolve("ep.cache.json"), Map.of());
+        Files.writeString(destino, Files.readString(destino, StandardCharsets.UTF_8).replace(",Oi.", ",Outra fala."),
+            StandardCharsets.UTF_8);
         List<String> avisos = new ArrayList<>();
 
-        // Outra pasta de cache: sem a base da publicação anterior, a legenda é substituída com aviso.
+        // Outra pasta de cache, e nenhum registro parecido com a legenda: ela é substituída com aviso.
         publicador.publicar(destino, documentoDeUmaFala(comTabulacao), false, false, avisos,
             cache.resolve("OutraObra").resolve("ep.cache.json"), Map.of());
 

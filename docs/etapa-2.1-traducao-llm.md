@@ -19,6 +19,7 @@ O núcleo do pipeline: traduz cada fala de uma legenda `.ass`/`.ssa`/`.srt` do i
 | `ProcessarArquivoUseCase` (fatia `traducao`, `application`) | Orquestra um arquivo: guarda obra×contexto, lê a legenda, consulta o cache, manda as pendências ao `TradutorLotesService`, aplica as pós-transformações e o portão, publica (mescla de três vias) e grava o cache |
 | `GuardaContextoObraTraducao` (`traducao/application`) | Portão de entrada: bloqueia o arquivo cuja pasta é reconhecida como de **outra** obra (ou de várias) — antes de ler a legenda, chamar o LLM ou gravar qualquer coisa |
 | `ResolvedorCacheTraducao` (`traducao/application`) | Endereço do cache do episódio e carimbo de proveniência, a partir do contexto congelado do job |
+| `RegistrosDaPublicacao` (peer **`cachetraducao`**) | Acha o registro da publicação que gerou a legenda da pasta, [mesmo quando ela veio de outra](#a-legenda-veio-de-outra-publicação) |
 | `ConferenciaDoCacheDaObra` (`traducao/application`) | Antes do primeiro arquivo do lote, avisa que o cache destas legendas está em outra pasta, porque [a pasta da obra mudou de nome](#a-pasta-da-obra-mudou-de-nome) |
 | `AvaliadorTraducaoCache` (`traducao/application`) | Decide se uma entrada de cache pode ser reaproveitada (ou reparada sem chamar o modelo) e se o resultado final é tradução válida |
 | `TradutorLotesService` (`traducao/application`) | Mascara as tags, monta os lotes (inclusive o agrupamento de frase partida) e restaura as tags na resposta |
@@ -263,13 +264,13 @@ modelo, sem as revisões que você fez nele. Desde 16/12/2026 a tela avisa antes
 | Você quer | O que fazer |
 |---|---|
 | aproveitar o que já existe | **Sair** antes de o primeiro arquivo terminar, e devolver à pasta da obra o nome do aviso: o cache, as suas revisões e as correções feitas na legenda voltam a valer |
-| traduzir tudo de novo com o nome novo | nada: a tradução segue sozinha, o cache antigo não é apagado e cada legenda trocada tem cópia |
-| voltar atrás com arquivos já traduzidos | devolver o nome antigo, pôr de volta na pasta de saída as legendas da cópia (a linha `[ BACKUP ]` diz onde) e tirar dela as que não tinham cópia |
+| traduzir tudo de novo com o nome novo | nada: a tradução segue sozinha, o cache antigo não é apagado, cada legenda trocada tem cópia, e o que você corrigiu direto na legenda [fica](#a-legenda-veio-de-outra-publicação) |
+| voltar atrás com arquivos já traduzidos | devolver o nome antigo e traduzir de novo: o texto volta a ser o do cache antigo, e o que você corrigiu na legenda nesse meio-tempo fica |
 
 O KRONOS só avisa: não usa, não copia e não muda o cache da outra pasta. Ele reconhece o episódio pelo nome do arquivo e pelas
 falas em inglês, com pelo menos dez iguais e oito em cada dez do cache antigo; `01.ass` de outra obra não conta. Se o cache do mesmo
-episódio está em mais de uma pasta, vem primeiro a que tem mais legendas deste lote. O segundo aviso sai quando não há registro do
-que o KRONOS publicou ali, e por isso ele não tem como saber o que alguém corrigiu naquelas legendas.
+episódio está em mais de uma pasta, vem primeiro a que tem mais legendas deste lote. O segundo aviso sai quando nenhum registro
+do que o KRONOS publicou se parece com aquelas legendas, e por isso ele não tem como saber o que alguém corrigiu nelas.
 
 ---
 
@@ -279,8 +280,8 @@ que o KRONOS publicou ali, e por isso ele não tem como saber o que alguém corr
   registro do que o cache gerou na publicação anterior **naquela pasta de saída**
   (`cache/<obra>/.publicado/<12 primeiros caracteres do SHA-256 da pasta>/`, com um `ORIGEM.txt`
   dizendo qual pasta é — desde 28/10/2026; antes a base era só pelo nome do arquivo, e publicar o
-  mesmo episódio em duas pastas fazia uma usar a base da outra; a base antiga por nome continua
-  valendo para a pasta que ainda não tem a sua):
+  mesmo episódio em duas pastas fazia uma usar a base da outra; a legenda que saiu de outra publicação
+  é comparada [com a que a gerou](#a-legenda-veio-de-outra-publicação)):
   linha que o arquivo não mudou recebe a do cache (é assim que a correção da
   [2.3](etapa-2.3-correcao-revisao.md) chega); linha **corrigida direto no `.ass`** (Revisão de
   Lore, Concordância, edição manual) e não mudada no cache é **mantida**; mudou dos dois lados é
@@ -323,8 +324,8 @@ que o KRONOS publicou ali, e por isso ele não tem como saber o que alguém corr
   Se não der para saber o que mudou nela (sem o registro, arquivo que não abre, fala incluída ou
   apagada), nada é trazido e um `[ ATENÇÃO ]` diz o motivo e o caminho, para você conferir. Com **refazer
   tudo**, nada é trazido, e a tela conta quantas falas mudadas ficaram só na parcial.
-- **Sem o registro** (legendas publicadas antes de 25/09/2026, ou fala incluída ou apagada no
-  arquivo), não dá para separar os dois casos: a reexecução publica a versão do cache, com backup
+- **Sem o registro** (legendas publicadas antes de 25/09/2026, nenhum registro parecido, ou fala incluída
+  ou apagada no arquivo), não dá para separar os dois casos: a reexecução publica a versão do cache, com backup
   obrigatório e `[ ATENÇÃO ]` explicando os dois cenários.
 - **Parar:** "Sair" e queda do LM Studio no meio salvam no cache o que já foi traduzido; a próxima
   execução recomeça de onde parou. Só processo morto à força perde o episódio em curso. A parada
@@ -388,6 +389,32 @@ que o KRONOS publicou ali, e por isso ele não tem como saber o que alguém corr
   última tentativa a fala é aceita como veio (`[ ALTERNATIVA ]`) — nunca vira inglês. No cache, a
   entrada assim volta ao modelo a cada execução. Medido: o aya mantém o "(a)" em boa parte das
   falas, e dizer a ele o motivo da recusa não ajudou.
+
+### A legenda veio de outra publicação
+
+Desde 16/12/2026. A legenda que está na pasta pode não ter saído da última publicação registrada para ela: a
+[2.2](etapa-2.2-traducao-sem-lore.md) gravou na pasta da 2.1, a pasta das legendas mudou de lugar, ou a obra mudou de
+nome. Comparada com o registro errado, a tradução sem lore parecia correção sua e ficava para sempre; sem registro, a sua
+correção ia só para a cópia.
+
+Agora a legenda é comparada com o registro mais parecido com ela, entre os que têm o mesmo nome de arquivo:
+
+| Situação | Contra o que ela é comparada |
+|---|---|
+| um registro tem oito falas iguais em cada dez, ou mais | o mais parecido; no empate, o da própria pasta |
+| o registro parecido é mais velho que o da pasta | o da pasta: a legenda foi gravada ali depois dele |
+| nenhum chega a oito em dez | o da pasta ou, se ela não tem, o antigo, que é só pelo nome do arquivo; sem nenhum dos dois, vale o [sem o registro](#reexecução-parada-e-causa-das-pendências-auditoria-de-25092026): troca com cópia e aviso |
+
+**Gravou numa pasta nova e havia correção na antiga?** Cada pasta tem a sua versão, e o que você mudou direto na legenda da
+outra não vem junto. A tela diz quantas falas são, onde estão, e mostra uma. A tradução com lore e a sem lore são duas
+traduções, e uma não avisa da outra:
+
+```text
+[ ATENÇÃO ] ep05_PT-BR.ass foi gravada numa pasta nova. Em D:/animes/Obra/traducao_ptbr, a mesma legenda tem 3 fala(s) mudada(s) direto nela, que o cache não tem e que NÃO vieram para cá. Ex.: lá: "Recuem!" | aqui: "Retirada!"
+```
+
+Para trazê-las, corrija essas falas no cache, pela [2.3](etapa-2.3-correcao-revisao.md), e traduza de novo: a correção feita
+no cache vale para toda pasta.
 
 ### O resumo da publicação
 

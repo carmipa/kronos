@@ -342,9 +342,15 @@ class FronteiraTraducaoArchTest {
      * {@code RevisoesDoCache} põe a revisão no lugar dela, {@code EntradasDeAntes} a deixa fora do que
      * conta e troca, para não haver dois avisos da mesma fala, e a conferência do arquivo gravado, em
      * {@code ProcessarArquivoUseCase}, não a julga pela régua da tradução automática.
+     *
+     * <p><b>Homologação de {@code RegistrosDaPublicacao}:</b> o registro do que o programa publicou fica ao lado do cache, e
+     * diz o endereço dele e qual deles gerou a legenda que está na pasta. Mora no peer porque quem trabalha na legenda pronta
+     * precisa da mesma resposta, e uma segunda conta do endereço faria uma etapa tomar por correção o que a outra escreveu.
+     * Na fatia, só {@code PublicadorLegendaMescla} o usa.
      */
     private static final Set<String> CACHE_TRADUCAO_TIPOS_CONGELADOS = Set.of(
         RAIZ + ".cachetraducao.infrastructure.CacheTraducaoService",
+        RAIZ + ".cachetraducao.infrastructure.RegistrosDaPublicacao",
         RAIZ + ".cachetraducao.domain.AutoriaDaFala",
         RAIZ + ".cachetraducao.domain.EntradaCache",
         RAIZ + ".cachetraducao.domain.ProvenienciaCache"
@@ -643,6 +649,10 @@ class FronteiraTraducaoArchTest {
      * bytecode nessa data: tirar qualquer uma delas exige porta nova, que é trabalho próprio e não
      * cabe numa catraca. A regra impede a PRÓXIMA — aresta nova reprova listando qual entrou, e
      * aresta que sumiu também reprova, para a lista descer junto.
+     *
+     * <p>Entrou depois, em 16/12/2026, {@code PublicadorLegendaMescla -> RegistrosDaPublicacao}. O código já era da
+     * publicação e saiu dela para o peer do cache, para que outra etapa ache o registro pela mesma conta. Uma porta na
+     * {@code traducao} não serviria: a outra etapa não pode depender desta fatia.
      */
     private static final Set<String> APLICACAO_PARA_INFRAESTRUTURA_CONGELADAS = Set.of(
         "org.traducao.projeto.traducao.application.GuardaContextoObraTraducao -> org.traducao.projeto.lore.infrastructure.GerenciadorContexto",
@@ -654,6 +664,7 @@ class FronteiraTraducaoArchTest {
         "org.traducao.projeto.traducao.application.ProcessarArquivoUseCase -> org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss",
         "org.traducao.projeto.traducao.application.ProcessarArquivoUseCase -> org.traducao.projeto.legenda.infrastructure.LeitorLegendaSrt",
         "org.traducao.projeto.traducao.application.ProcessarArquivoUseCase -> org.traducao.projeto.traducao.infrastructure.config.TradutorProperties",
+        "org.traducao.projeto.traducao.application.PublicadorLegendaMescla -> org.traducao.projeto.cachetraducao.infrastructure.RegistrosDaPublicacao",
         "org.traducao.projeto.traducao.application.PublicadorLegendaMescla -> org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss",
         "org.traducao.projeto.traducao.application.PublicadorLegendaMescla -> org.traducao.projeto.legenda.infrastructure.EscritorLegendaSrt",
         "org.traducao.projeto.traducao.application.PublicadorLegendaMescla -> org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss",
@@ -665,7 +676,7 @@ class FronteiraTraducaoArchTest {
     );
 
     @Test
-    @DisplayName("traducao.application -> infrastructure: só as arestas da linha de base de 28/10/2026 (catraca por identidade)")
+    @DisplayName("traducao.application -> infrastructure: só as arestas da lista (catraca por identidade)")
     void aplicacaoParaInfraestruturaCongelada() {
         Set<String> arestas = new TreeSet<>();
         for (JavaClass classe : classesProducao) {

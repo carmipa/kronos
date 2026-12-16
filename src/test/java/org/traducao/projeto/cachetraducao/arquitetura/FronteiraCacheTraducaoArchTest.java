@@ -50,6 +50,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       porta única de gravação (backup antes da troca, releitura e manifesto) que os dois serviços
  *       usam. Ela é colaboradora INTERNA — package-private, nunca API do peer: outra fatia que
  *       precise gravar cache passa pelos serviços. Se ela virar pública, o teste reprova.</li>
+ *   <li>Desde dezembro de 2026, {@code infrastructure} tem também {@code RegistrosDaPublicacao}: o endereço do registro que a
+ *       publicação guarda ao lado do cache, e a escolha de qual deles gerou a legenda que está na pasta. É pública porque a
+ *       Tradução Local e quem trabalha na legenda pronta precisam da mesma resposta, e uma fatia não pode pedi-la à outra.
+ *       Não lê nem grava cache: quem chama entrega a leitura da legenda.</li>
  *   <li>Nenhum fluxo de produção grava cache sem dizer que versão leu: as gravações sem essa informação
  *       existem só para compatibilidade e substituiriam uma correção feita no meio da execução.</li>
  * </ul>
@@ -139,7 +143,7 @@ class FronteiraCacheTraducaoArchTest {
     }
 
     @Test
-    @DisplayName("cachetraducao mantém 3 records, a regra de autoria e a lista das falas revisadas em domain, 2 serviços e a porta interna de gravação em infrastructure")
+    @DisplayName("cachetraducao mantém 3 records, a regra de autoria e a lista das falas revisadas em domain, 2 serviços, a porta interna de gravação e os registros da publicação em infrastructure")
     void cacheMantemEstruturaHomologada() {
         TreeSet<String> domain = new TreeSet<>();
         TreeSet<String> infra = new TreeSet<>();
@@ -167,9 +171,9 @@ class FronteiraCacheTraducaoArchTest {
                 + "tradução, e a lista das falas revisadas, com que as telas que trabalham na legenda pronta "
                 + "reconhecem a revisão. Encontrado: " + domain);
         assertTrue(infra.equals(new TreeSet<>(List.of(
-                "CacheManutencaoService", "CacheTraducaoService", "GravacaoSeguraCache"))),
-            () -> "cachetraducao.infrastructure deve conter exatamente os 2 serviços e a porta interna de "
-                + "gravação. Encontrado: " + infra);
+                "CacheManutencaoService", "CacheTraducaoService", "GravacaoSeguraCache", "RegistrosDaPublicacao"))),
+            () -> "cachetraducao.infrastructure deve conter exatamente os 2 serviços, a porta interna de "
+                + "gravação e os registros da publicação. Encontrado: " + infra);
         assertTrue(portaPublica.isEmpty(),
             () -> "GravacaoSeguraCache é colaboradora interna dos serviços de cache e não pode ser pública: "
                 + "outra fatia que grave cache sem passar pelos serviços escapa das regras deles.");
