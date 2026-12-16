@@ -2,6 +2,8 @@ package org.traducao.projeto.traducao.application;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -126,5 +128,64 @@ class DetectorIdiomaFonteServiceTest {
     @Test
     void portuguesSoPorDiacriticosContinuaReconhecido() {
         assertTrue(detector.jaNoIdiomaAlvo("Café quente só amanhã cedo.", PT));
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("contração inglesa ao lado de palavra que também é portuguesa: é inglês, vai ao modelo")
+    @ValueSource(strings = {
+        "Nada. Couldn't really tell.",
+        "Nada. Couldn’t really tell.",
+        "Nada.\\NCouldn't really tell.",
+        "Nada I'll regret.",
+        "Nada I've lost.",
+        "Nada I'd regret."
+    })
+    void contracaoInglesaMandaTraduzir(String fala) {
+        assertFalse(detector.jaNoIdiomaAlvo(fala, PT));
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("espanhol e italiano têm acentos e palavras iguais às do português: vão ao modelo")
+    @ValueSource(strings = {
+        "Los músicos son mágicos.\\NEs lo que yo siempre dije.",
+        "¡Nada cambió, capitán!",
+        "Nada más, capitán?\\N¿Nada más?",
+        "La canción también es mágica.",
+        "Mi corazón está contigo, usted lo sabe.",
+        "Perché la città brucia?",
+        "La città che amavo sarà perduta."
+    })
+    void espanholEItalianoMandamTraduzir(String fala) {
+        assertFalse(detector.jaNoIdiomaAlvo(fala, PT));
+    }
+
+    /** "Nada" também é palavra espanhola: sozinha, a fala passaria por português. */
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("palavra que só existe em espanhol ou italiano basta para mandar a fala ao modelo")
+    @ValueSource(strings = {"yo", "usted", "ustedes", "nosotros", "muy", "hay", "pero", "siempre", "también", "ahora",
+        "aquí", "allí", "así", "entonces", "gracias", "estoy", "están", "soy", "eres", "son", "tengo", "tiene", "tienes",
+        "quiero", "quieres", "puedo", "puede", "puedes", "hacer", "hombre", "mujer", "años", "qué", "quién", "dónde",
+        "cuándo", "algo más", "perché", "grazie", "questo", "questa", "della", "dello", "degli", "molto", "adesso", "anche",
+        "che", "gli", "già", "TAMBIÉN"})
+    void palavraSoEspanholaOuItalianaMandaTraduzir(String palavra) {
+        assertTrue(detector.jaNoIdiomaAlvo("Nada, nada.", PT));
+        assertFalse(detector.jaNoIdiomaAlvo("Nada " + palavra + " nada.", PT));
+        assertFalse(detector.jaNoIdiomaAlvo("Nada,\\N" + palavra + " nada.", PT));
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("contra-caso: português com nome estrangeiro, apóstrofo ou pronome parecido continua reconhecido")
+    @ValueSource(strings = {
+        "Não vou levá-los até El Goléa.",
+        "Está em Los Angeles, não está?",
+        "Há algo mais aqui.",
+        "As pessoas más já foram embora.",
+        "Você é o Che, não é?",
+        "O Son Goku não está aqui.",
+        "Não vi o Edison aqui.",
+        "Não é no Joe's, é aqui."
+    })
+    void portuguesParecidoContinuaReconhecido(String fala) {
+        assertTrue(detector.jaNoIdiomaAlvo(fala, PT));
     }
 }

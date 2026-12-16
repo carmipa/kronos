@@ -18,7 +18,8 @@ import java.util.regex.Pattern;
  *       {@code false} (nunca pula a tradução).</li>
  *   <li>Viés de segurança: exige EVIDÊNCIA de português (stopword-PT inexistente em inglês,
  *       ou ≥2 diacríticos com ao menos um em palavra de inicial minúscula) E AUSÊNCIA de
- *       sinal de inglês (lista ampliada de function words + apóstrofo tipográfico normalizado).
+ *       sinal de inglês (lista ampliada de function words, contração e apóstrofo tipográfico
+ *       normalizado), de francês, de espanhol e de italiano.
  *       Uma linha inglesa nunca é classificada como já-no-alvo — deixar inglês sem traduzir é o
  *       erro a evitar; reenviar um PT já pronto ao LLM (custo de eco) é o tradeoff aceito.</li>
  *   <li>Linhas muito curtas são ambíguas e nunca são puladas.</li>
@@ -57,6 +58,22 @@ public class DetectorIdiomaFonteService {
         // lista, e "protégé" dá os dois acentos em palavra minúscula que o ramo de diacríticos
         // aceita. Publicada em inglês sem virar pendência. "had" não existe em português.
         + "|had)"
+        + FronteiraTermoAss.FIM);
+
+    // Contração inglesa, seja qual for a palavra antes dela. "Nada. Couldn't really tell." (DanMachi)
+    // não tem nenhuma palavra da lista acima, "nada" é português, e a fala ficava em inglês.
+    private static final Pattern CONTRACAO_INGLESA = Pattern.compile(
+        "(?i)\\p{L}(?:n't|'(?:ll|ve|d))" + FronteiraTermoAss.FIM);
+
+    // Espanhol e italiano dividem com o português os acentos e parte das palavras: "Los músicos son
+    // mágicos." tem os dois acentos que o ramo de diacríticos pede, e a fala ficava em espanhol.
+    // Só entra palavra que o português não tem. "los", "el" e "del" ficam de fora
+    // ("levá-los", "El Goléa"), e "son" e "che" só valem em minúsculas (Son Goku, Che).
+    private static final Pattern SINAL_ESPANHOL_OU_ITALIANO = Pattern.compile(
+        "[¿¡]|(?iu)" + FronteiraTermoAss.INICIO + "(yo|usted|ustedes|nosotros|muy|hay|pero|siempre|también|ahora"
+        + "|aquí|allí|así|entonces|gracias|estoy|están|soy|eres|(?-i:son)|tengo|tiene|tienes|quiero|quieres"
+        + "|puedo|puede|puedes|hacer|hombre|mujer|años|qué|quién|dónde|cuándo|algo\\s+más"
+        + "|perché|grazie|questo|questa|della|dello|degli|molto|adesso|anche|(?-i:che)|gli|già)"
         + FronteiraTermoAss.FIM);
 
     // Stopwords FRANCESAS sem colisão com português — presença ⇒ NÃO é português (manda traduzir).
@@ -129,7 +146,7 @@ public class DetectorIdiomaFonteService {
      * ser mantida sem passar pelo LLM.
      *
      * <p>INVARIANTES DO DOMÍNIO: só decide {@code true} com evidência de PT e sem sinal de
-     * inglês; alvo não-PT, texto nulo ou linha curta ⇒ {@code false}. O apóstrofo tipográfico
+     * outro idioma (inglês, francês, espanhol, italiano); alvo não-PT, texto nulo ou linha curta ⇒ {@code false}. O apóstrofo tipográfico
      * (’) é normalizado para reto antes da checagem, para as contrações inglesas
      * ("don't"/"can't") não escaparem. O ramo por diacríticos exige que ao menos um acento
      * esteja numa palavra de inicial minúscula (palavra comum PT), pois nomes próprios
@@ -153,7 +170,10 @@ public class DetectorIdiomaFonteService {
         if (limpo.length() < MIN_CARACTERES) {
             return false;
         }
-        if (SINAL_INGLES.matcher(limpo).find()) {
+        if (SINAL_INGLES.matcher(limpo).find() || CONTRACAO_INGLESA.matcher(limpo).find()) {
+            return false;
+        }
+        if (SINAL_ESPANHOL_OU_ITALIANO.matcher(limpo).find()) {
             return false;
         }
         // ANTES do sinal português, e a ordem é o conserto: "Nous rentrons à la base" casa "à" na
