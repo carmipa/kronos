@@ -7,16 +7,15 @@ import org.slf4j.LoggerFactory;
 import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
+import org.traducao.projeto.core.io.MotivoDaFalha;
 import org.traducao.projeto.core.util.ArquivoAtomicoUtil;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.FileAlreadyExistsException;
-import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
@@ -713,25 +712,9 @@ final class GravacaoSeguraCache {
                 return lerSeExistir(arquivo);
             });
         } catch (IOException e) {
-            throw new IOException("(" + motivoDoSistema(e) + ")" + (tentativas.get() > 1
+            throw new IOException("(" + MotivoDaFalha.doSistema(e) + ")" + (tentativas.get() > 1
                 ? ", mesmo depois de " + tentativas.get() + " tentativas" : ""), e);
         }
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: por que o sistema recusou o arquivo, sem repetir o caminho — a mensagem
-     * de {@link AccessDeniedException}, por exemplo, é só o caminho e não diz nada.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: nunca devolve vazio nem nulo.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: sem motivo conhecido, devolve o nome do erro.
-     */
-    private static String motivoDoSistema(Throwable e) {
-        String motivo = e instanceof FileSystemException f ? f.getReason() : e.getMessage();
-        if (motivo != null && !motivo.isBlank()) {
-            return motivo.strip();
-        }
-        return e instanceof AccessDeniedException ? "acesso negado" : e.getClass().getSimpleName();
     }
 
     /**
@@ -970,7 +953,7 @@ final class GravacaoSeguraCache {
         Path guardado = guardarAoLado(arquivo, novos, temporario, agora, recusas, MARCA_CONFLITO);
         Throwable[] causas = recusas.getSuppressed();
         CacheEmConflito conflito = new CacheEmConflito(arquivo, versaoLida.existia(), encontrado, guardado,
-            guardado == null ? motivoDoSistema(causas[causas.length - 1]) : null);
+            guardado == null ? MotivoDaFalha.doSistema(causas[causas.length - 1]) : null);
         for (Throwable causa : causas) {
             conflito.addSuppressed(causa);
         }

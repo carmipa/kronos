@@ -1493,7 +1493,7 @@
                 <!-- 4.2 PAINEL DE CORREÇÃO DE KARAOKÊ -->
                 <div class="panel" id="panel-cura">
                     <div class="glass-card">
-                        <h2 data-tooltip="Devolve à legenda PT-BR as tags, os tempos e a estrutura da original, que nunca é alterada. O traduzido é regravado no lugar, sem cópia de backup."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">music_note</span> Correção de Karaoke</h2>
+                        <h2 data-tooltip="Devolve à legenda PT-BR as tags perdidas e a letra japonesa da original, que nunca é alterada. Grava o traduzido no lugar, depois de guardar uma cópia."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">music_note</span> Correção de Karaoke</h2>
                         <p class="card-desc">Usa a legenda original como referência imutável e altera apenas a legenda
                             traduzida. Preserva estrutura, tempos e tags ASS; com contexto selecionado, também corrige
                             falas suspeitas via LLM local.</p>
@@ -1559,7 +1559,7 @@
                             <h3 data-tooltip="Quadro explicativo das duas camadas: o conserto estrutural, que sempre roda e não usa LLM, e a correção pelo LLM, que só liga se você escolher a obra.">O que a correção faz</h3>
                             <span class="op-caixa-etiqueta">compara com a original</span>
                         </div>
-                        <p class="op-caixa-desc">Põe o <code>.ass</code> original ao lado do traduzido e devolve ao traduzido a <strong>estrutura, os tempos, os estilos e as tags</strong> da original. <strong>A original nunca é reescrita</strong> — ela é só a referência.</p>
+                        <p class="op-caixa-desc">Põe o <code>.ass</code> original ao lado do traduzido e devolve ao traduzido as <strong>tags que se perderam e a letra japonesa estragada</strong>. <strong>A original nunca é reescrita</strong> — ela é só a referência.</p>
                         <ol class="op-lista">
                             <li class="op-linha">
                                 <span class="op-marca"><span class="material-symbols-outlined">rule</span></span>
@@ -1567,7 +1567,7 @@
                                     <span class="op-titulo">Correção estrutural — sem LLM, sem internet</span>
                                     <span class="op-desc">É determinística: compara evento a evento e conserta o que se desalinhou. <strong>Sem obra escolhida, é só isto que roda</strong>, e é o caminho seguro.</span>
                                     <span class="op-selos">
-                                        <span class="op-selo op-selo-escreve">grava o traduzido no lugar, sem backup</span>
+                                        <span class="op-selo op-selo-escreve">grava o traduzido no lugar, com cópia antes</span>
                                         <span class="op-selo op-selo-seguro">não usa LLM</span>
                                     </span>
                                 </div>
@@ -1578,7 +1578,7 @@
                                     <span class="op-titulo">Correção por LLM — só quando você escolhe a obra</span>
                                     <span class="op-desc">Com a obra informada, as falas que <em>ainda</em> parecem quebradas depois do conserto estrutural podem ir ao modelo local. É camada extra e opcional, não o motor.</span>
                                     <span class="op-selos">
-                                        <span class="op-selo op-selo-escreve">grava o traduzido no lugar, sem backup</span>
+                                        <span class="op-selo op-selo-escreve">grava o traduzido no lugar, com cópia antes</span>
                                         <span class="op-selo op-selo-llm">LM Studio local</span>
                                         <span class="op-selo op-selo-rede">precisa do LM Studio no ar</span>
                                     </span>

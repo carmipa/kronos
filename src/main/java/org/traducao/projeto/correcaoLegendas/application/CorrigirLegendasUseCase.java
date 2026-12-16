@@ -13,6 +13,7 @@ import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaExceptio
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
+import org.traducao.projeto.legenda.infrastructure.CopiaDaLegenda;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
@@ -113,6 +114,7 @@ public class CorrigirLegendasUseCase {
         int[] semPar = {0};
         int[] traducaoAusente = {0};
         List<String> erros = new ArrayList<>();
+        CopiaDaLegenda copias = CopiaDaLegenda.daRodada("correcao-legendas", "correcao");
 
         try (Stream<Path> stream = Files.walk(pastaOriginal)) {
             // Ignora os próprios arquivos traduzidos (*_PT-BR.ass): quando a
@@ -139,7 +141,7 @@ public class CorrigirLegendasUseCase {
                         AnsiCores.YELLOW);
                     break;
                 }
-                corrigirArquivo(arqOriginal, pastaTraduzida, indiceTraduzidas, llmHabilitado, inicio, eventos,
+                corrigirArquivo(arqOriginal, pastaTraduzida, indiceTraduzidas, copias, llmHabilitado, inicio, eventos,
                     curados, falasCuradas, corrigidosLlm, semAlteracao, semPar, traducaoAusente, erros);
             }
         } catch (IOException e) {
@@ -190,10 +192,22 @@ public class CorrigirLegendasUseCase {
         return true;
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: corrige uma legenda traduzida pela original dela: devolve a marcação
+     * perdida, restaura a letra japonesa e, com obra escolhida, refaz a fala que não passa na validação.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a original nunca é gravada; contagem de eventos diferente não é
+     * corrigida por posição; fala vazia fica como está; a traduzida só é regravada quando muda, e só
+     * depois de guardada a cópia de como ela estava.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança; o problema sai na tela, entra em {@code erros} e
+     * a legenda fica como estava.
+     */
     private void corrigirArquivo(
         Path arqOriginal,
         Path pastaTraduzida,
         Map<String, List<Path>> indiceTraduzidas,
+        CopiaDaLegenda copias,
         boolean llmHabilitado,
         Instant inicio,
         List<LogEventoCorrecaoLegendas> eventos,
@@ -367,6 +381,9 @@ public class CorrigirLegendasUseCase {
                     docTraduzido.quebraDeLinha(),
                     docTraduzido.comBom()
                 );
+                if (!guardarCopia(copias, arqTraduzido, pastaTraduzida, eventos, erros)) {
+                    return;
+                }
                 escritor.escrever(arqTraduzido, documentoCurado);
                 curados[0]++;
                 falasCuradas[0] += linhasCuradas;
@@ -385,6 +402,30 @@ public class CorrigirLegendasUseCase {
             log.error(msg, e);
             out(eventos, "ERROR", arqTraduzido.getFileName().toString(), "[Erro] " + msg, AnsiCores.RED);
             erros.add(msg);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda a legenda como está antes de a tela gravar por cima, e mostra onde.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: {@code true} só com a cópia feita e conferida; o caminho sai inteiro,
+     * numa linha só dele, para poder ser copiado da tela.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve {@code false}, diz o motivo na tela e conta o arquivo
+     * como erro; quem chama não grava a legenda.
+     */
+    private boolean guardarCopia(CopiaDaLegenda copias, Path arqTraduzido, Path pastaTraduzida,
+                                 List<LogEventoCorrecaoLegendas> eventos, List<String> erros) {
+        String nome = arqTraduzido.getFileName().toString();
+        try {
+            out(eventos, "INFO", nome, "  Cópia anterior: " + copias.guardar(arqTraduzido, pastaTraduzida), AnsiCores.DIM);
+            return true;
+        } catch (IOException e) {
+            String msg = nome + ": a cópia de segurança não pôde ser feita (" + e.getMessage()
+                + "). A legenda não foi gravada.";
+            erros.add(msg);
+            out(eventos, "ERROR", nome, "  [Erro] " + msg, AnsiCores.RED);
+            return false;
         }
     }
 

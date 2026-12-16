@@ -28,6 +28,7 @@ Quando um contexto e informado, o modulo tambem pode acionar o LLM local para co
 | Classe | Papel |
 |--------|-------|
 | `CorrigirLegendasUseCase` (`correcaoLegendas`) | Orquestra localizacao de pares, validacao de eventos, sanitizacao estrutural, correcao LLM opcional, logs e telemetria |
+| `CopiaDaLegenda` (`legenda`) | Guarda a legenda como estava antes de a tela gravar por cima |
 | `SanitizadorTagsService` | Restaura tags ASS da original na traducao e remove/escapa marcacoes invalidas |
 | `CorretorTraducaoLlmService` | Camada opcional: corrige via LLM falas que ainda parecem quebradas |
 | `ResultadoCorrecaoLegendas` | Record de retorno da operacao |
@@ -48,9 +49,10 @@ graph TD
     D -->|Nao| E["Pula arquivo com aviso"]
     D -->|Sim| F["Sanitizador estrutural"]
     F --> G{"Contexto informado?"}
-    G -->|Nao| H["Grava traducao corrigida"]
+    G -->|Nao| K["Guarda a copia da legenda como estava"]
+    K --> H["Grava traducao corrigida"]
     G -->|Sim| I["Valida fala e chama LLM se necessario"]
-    I --> H
+    I --> K
     H --> J["Relatorio JSON + Telemetria"]
 ```
 
@@ -90,6 +92,21 @@ Regras principais:
 4. Chaves invalidas que carregam texto, como `{pensamento}`, nao sao tratadas como tag ASS valida; o texto interno e preservado como conteudo seguro.
 5. Espaco em branco apos `}` **nao** e removido de forma global — falas de karaoke (OP/ED) usam tags validas no meio da linha, uma por silaba/palavra (ex.: `{\k50}Ka {\k30}ra`), e uma limpeza global de espaco pos-`}` gruda as palavras entre si. Apenas o prefixo (inicio da linha) e normalizado.
 6. Se a original tem fala real (`isDialogo` + texto nao vazio) mas a traducao pareada chegou vazia, o arquivo **nao** e "corrigido" com um texto em branco — o evento e mantido como esta, contado a parte (`traducaoAusente`) e reportado como pendencia de revisao manual, em vez de mascarar uma falha de traducao anterior como sucesso.
+
+---
+
+## Cópia antes de gravar
+
+A tela grava por cima da legenda traduzida. Antes da gravação, a legenda como estava é copiada para a pasta do programa, e o caminho inteiro da cópia sai na tela:
+
+```text
+backups/correcao-legendas/correcao_yyyyMMdd_HHmmss/<subpasta>/<arquivo>.ass
+```
+
+- Há uma pasta por rodada, com as mesmas subpastas da pasta traduzida.
+- Os bytes da cópia são conferidos com os da legenda. Se a cópia não puder ser feita (disco cheio, pasta sem permissão), a legenda **não** é gravada: a tela mostra o motivo e conta o arquivo como erro.
+- Legenda que não muda não é regravada e não gera cópia.
+- Para voltar atrás, copie o arquivo da pasta de cópias para o lugar da legenda. As cópias não são apagadas pelo programa.
 
 ---
 
@@ -150,7 +167,7 @@ Respostas (as duas rotas):
 ## Decisoes importantes
 
 - A original e somente leitura.
-- A traducao e o unico arquivo gravado.
+- A traducao e o unico arquivo gravado, e só depois de guardada a cópia de como ela estava.
 - A revisao de lore continua em modulo separado (`revisaoLore`).
 - Este modulo e pos-processamento/refinamento estrutural da legenda pronta.
 - Telemetria e relatorio JSON sao parte obrigatoria da operacao.
