@@ -54,6 +54,7 @@ class DicionarioNaoAcentuaTermoDeLoreTest {
             "fatidico", Set.of("fatídico"),
             "Aida", Set.of("Aída"),
             "Virus", Set.of("Vírus"),
+            "VIRUS", Set.of("VÍRUS"),
             "virus", Set.of("vírus"));
 
         @Override
@@ -141,6 +142,28 @@ class DicionarioNaoAcentuaTermoDeLoreTest {
             corretor.corrigir("O virus se espalhou pela cidade.", guiltyCrown),
             "a peca do termo vale com a caixa do termo: sem isso, a lore do Guilty Crown "
                 + "desligaria o acento do substantivo \"vírus\" na obra inteira");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o nome da lore e a palavra comum de mesmas letras na MESMA fala. A palavra comum era
+     * corrigida, e a troca, que não olha a caixa, levava o nome junto.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a ordem das duas na fala não importa; em maiúsculas, sem ser a grafia do termo,
+     * continua corrigida.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nome acentuado ou palavra comum sem acento reprova.
+     */
+    @Test
+    @DisplayName("o nome e a palavra comum na mesma fala: só a comum ganha acento")
+    void nomeEPalavraComumNaMesmaFala() {
+        Set<String> guiltyCrown = Set.of("Apocalypse Virus");
+
+        assertEquals("O Apocalypse Virus é um vírus.",
+            corretor.corrigir("O Apocalypse Virus é um virus.", guiltyCrown));
+        assertEquals("Um vírus, {\\i1}o Apocalypse\\NVirus{\\i0}. VÍRUS!",
+            corretor.corrigir("Um virus, {\\i1}o Apocalypse\\NVirus{\\i0}. VIRUS!", guiltyCrown));
+        assertEquals("O Vírus é um vírus.", corretor.corrigir("O Virus é um virus.", Set.of()),
+            "CONTROLE: sem o termo na lore, as duas são corrigidas");
     }
 
     @Test

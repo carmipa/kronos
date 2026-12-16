@@ -168,27 +168,41 @@ public final class CorretorAcentoPorDicionario {
      * <p>COMPORTAMENTO EM CASO DE FALHA: mapa vazio devolve o texto inalterado.
      */
     public static String aplicar(String texto, Map<String, String> correcoes) {
+        return aplicar(texto, correcoes, Set.of());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mesma troca quando o texto tem a palavra em mais de uma caixa. Em
+     * {@code "O Apocalypse Virus é um virus"}, com o nome na lore, só a segunda vira {@code "vírus"}.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a grafia que tem correção própria recebe a dela, e a que está em
+     * {@code intactas} fica; a correção de outra caixa só serve a quem não está em nenhum dos dois.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conjunto vazio troca todas; mapa vazio devolve o texto inalterado.
+     */
+    static String aplicar(String texto, Map<String, String> correcoes, Set<String> intactas) {
         if (texto == null || correcoes == null || correcoes.isEmpty()) {
             return texto;
         }
-        return SoTextoVisivel.aplicar(texto, visivel -> trocarPalavras(visivel, correcoes));
+        return SoTextoVisivel.aplicar(texto, visivel -> trocarPalavras(visivel, correcoes, intactas));
     }
 
     /**
      * PROPÓSITO DE NEGÓCIO: troca cada palavra do mapa pela forma acentuada.
      *
-     * <p>INVARIANTES DO DOMÍNIO: recebe o texto com as marcações já protegidas.
+     * <p>INVARIANTES DO DOMÍNIO: recebe o texto com as marcações já protegidas; as intactas ficam.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: palavra ausente não muda nada; nunca lança.
      */
-    private static String trocarPalavras(String texto, Map<String, String> correcoes) {
+    private static String trocarPalavras(String texto, Map<String, String> correcoes, Set<String> intactas) {
         String resultado = texto;
         for (var e : correcoes.entrySet()) {
             Pattern p = Pattern.compile(
                 FronteiraTermoAss.INICIO + "(" + Pattern.quote(e.getKey()) + ")" + FronteiraTermoAss.FIM,
                 Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
             resultado = p.matcher(resultado).replaceAll(
-                r -> Matcher.quoteReplacement(comCaixaDe(r.group(1), e.getValue())));
+                r -> Matcher.quoteReplacement(intactas.contains(r.group(1))
+                    ? r.group(1) : comCaixaDe(r.group(1), correcoes.getOrDefault(r.group(1), e.getValue()))));
         }
         return resultado;
     }

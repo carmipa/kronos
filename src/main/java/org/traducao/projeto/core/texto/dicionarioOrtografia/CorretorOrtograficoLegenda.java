@@ -325,6 +325,7 @@ public class CorretorOrtograficoLegenda {
         }
         try {
             Set<String> candidatas = CorretorAcentoPorDicionario.candidatas(texto);
+            Set<String> intactas = candidatas;
             if (intocaveis != null && !intocaveis.isEmpty()) {
                 Set<String> pecas = palavrasDeTermoComposto(intocaveis);
                 Set<String> semLore = new java.util.LinkedHashSet<>();
@@ -354,7 +355,10 @@ public class CorretorOrtograficoLegenda {
                 return texto;
             }
             corrigidas.addAndGet(acentos.size());
-            return CorretorAcentoPorDicionario.aplicar(texto, acentos);
+            // A troca não olha a caixa, e cada grafia já tem a própria resposta: o "Virus" da lore fica
+            // quando o "virus" comum da mesma fala é corrigido.
+            intactas.removeAll(acentos.keySet());
+            return CorretorAcentoPorDicionario.aplicar(texto, acentos, intactas);
         } catch (RuntimeException e) {
             log.debug("Correção ortográfica ignorada nesta fala: {}", e.getMessage());
             return texto;
