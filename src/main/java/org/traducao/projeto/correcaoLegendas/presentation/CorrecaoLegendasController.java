@@ -7,13 +7,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.traducao.projeto.correcaoLegendas.application.CorrigirLegendasUseCase;
 import org.traducao.projeto.core.execucao.FilaExecucaoPipeline;
+import org.traducao.projeto.core.io.GuardaCaminhoEntrada;
 import org.traducao.projeto.core.util.DuracaoUtil;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Map;
 
 @RestController
@@ -26,14 +26,14 @@ public class CorrecaoLegendasController {
     private final GerenciadorContexto gerenciadorContexto;
     private final LogStreamService logStreamService;
     private final FilaExecucaoPipeline filaExecucao;
-    private final org.traducao.projeto.core.io.GuardaCaminhoEntrada guardaCaminho;
+    private final GuardaCaminhoEntrada guardaCaminho;
 
     public CorrecaoLegendasController(
         CorrigirLegendasUseCase corrigirLegendasUseCase,
         GerenciadorContexto gerenciadorContexto,
         LogStreamService logStreamService,
         FilaExecucaoPipeline filaExecucao,
-        org.traducao.projeto.core.io.GuardaCaminhoEntrada guardaCaminho
+        GuardaCaminhoEntrada guardaCaminho
     ) {
         this.corrigirLegendasUseCase = corrigirLegendasUseCase;
         this.gerenciadorContexto = gerenciadorContexto;
@@ -52,6 +52,16 @@ public class CorrecaoLegendasController {
         return executarCorrecaoLegendas(payload);
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: confere o pedido da tela 4.2 e põe a correção na fila, para a pessoa
+     * acompanhar pelo console.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a pasta que a correção abre é a mesma que a porta conferiu, sem as
+     * aspas que o Explorer põe ao copiar o caminho. Uma operação por vez.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta ausente, obra desconhecida ou fila ocupada voltam com o
+     * motivo, sem rodar nada; falha durante a correção sai no console.
+     */
     private ResponseEntity<Map<String, Object>> executarCorrecaoLegendas(Map<String, String> payload) {
         String diretorioOriginal = payload.get("diretorioOriginal");
         String diretorioTraduzido = payload.get("diretorioTraduzido");
@@ -85,8 +95,8 @@ public class CorrecaoLegendasController {
         Path pastaOriginal;
         Path pastaTraduzida;
         try {
-            pastaOriginal = Paths.get(diretorioOriginal.trim());
-            pastaTraduzida = Paths.get(diretorioTraduzido.trim());
+            pastaOriginal = GuardaCaminhoEntrada.caminhoDaInterface(diretorioOriginal);
+            pastaTraduzida = GuardaCaminhoEntrada.caminhoDaInterface(diretorioTraduzido);
         } catch (InvalidPathException e) {
             return ResponseEntity.badRequest().body(Map.of("erro", "Caminho de pasta inválido: " + e.getMessage()));
         }

@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **540** |
-| classes em `src/test` | **549** |
+| classes em `src/main` | **541** |
+| classes em `src/test` | **551** |
 
 ---
 
@@ -36,7 +36,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (14)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (60)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (34)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
@@ -377,7 +377,7 @@ raspagemCorrecao/
 └── CorretorRaspagemCLI.java
 ```
 
-#### `correcaoLegendas` — 14 classes
+#### `correcaoLegendas` — 15 classes
 
 ```text
 correcaoLegendas/
@@ -386,6 +386,7 @@ correcaoLegendas/
 │   ├── CorrigirLegendasUseCase.java
 │   ├── LetraTraduzida.java
 │   ├── MarcacaoDaFala.java
+│   ├── PareadorDeLegendas.java
 │   └── SanitizadorTagsService.java
 ├── domain/
 │   ├── ports/
@@ -960,7 +961,7 @@ core/
 
 ---
 
-## Testes — 549 classes
+## Testes — 551 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1170,16 +1171,19 @@ core/
     └── ModoVitrineCamada2Test.java
 ```
 
-#### `correcaoLegendas` — 5 classes
+#### `correcaoLegendas` — 7 classes
 
 ```text
 correcaoLegendas/
-└── application/
-    ├── CenaDaCorrecao.java
-    ├── CopiaAntesDeGravarTest.java
-    ├── CorrigirLegendasUseCaseTest.java
-    ├── LetraTraduzidaNaCorrecaoTest.java
-    └── MarcacaoNaCorrecaoTest.java
+├── application/
+│   ├── CenaDaCorrecao.java
+│   ├── CopiaAntesDeGravarTest.java
+│   ├── CorrigirLegendasUseCaseTest.java
+│   ├── LetraTraduzidaNaCorrecaoTest.java
+│   ├── MarcacaoNaCorrecaoTest.java
+│   └── ParesDaCorrecaoTest.java
+└── presentation/
+    └── CaminhoDaTelaNaCorrecaoTest.java
 ```
 
 #### `legenda` — 17 classes

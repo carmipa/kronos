@@ -29,12 +29,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Stream;
 
 @Service
 public class CorrigirLegendasUseCase {
@@ -86,6 +83,16 @@ public class CorrigirLegendasUseCase {
         return corrigirPasta(pastaBase, pastaBase, contextoId);
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: corrige as legendas traduzidas de uma pasta pelas originais de outra, e
+     * deixa na tela, no relatório e na telemetria o que aconteceu com cada uma.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só a traduzida é gravada, e só a que tem uma original certa; o botão
+     * Parar vale entre um arquivo e outro. Sem obra escolhida, nenhuma fala vai ao modelo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança: pasta ausente, par duvidoso e arquivo com erro
+     * saem na tela e no resultado, e as outras legendas seguem.
+     */
     public ResultadoCorrecaoLegendas corrigirPasta(Path pastaOriginal, Path pastaTraduzida, String contextoId) {
         Instant inicio = Instant.now();
         List<LogEventoCorrecaoLegendas> eventos = new ArrayList<>();
@@ -118,23 +125,8 @@ public class CorrigirLegendasUseCase {
         List<String> erros = new ArrayList<>();
         CopiaDaLegenda copias = CopiaDaLegenda.daRodada("correcao-legendas", "correcao");
 
-        try (Stream<Path> stream = Files.walk(pastaOriginal)) {
-            // Ignora os próprios arquivos traduzidos (*_PT-BR.ass): quando a
-            // pasta original é a mesma da traduzida, tratá-los como "originais"
-            // fazia cada um procurar um par *_PT-BR_PT-BR.ass inexistente e
-            // inflar o contador "sem par" com ruído.
-            List<Path> originais = stream.filter(Files::isRegularFile)
-                    .filter(p -> p.toString().toLowerCase().endsWith(".ass"))
-                    .filter(p -> !ehLegendaTraduzida(p))
-                    .toList();
-
-            // Os originais são varridos recursivamente; o par traduzido também
-            // precisa ser procurado em subpastas (ex.: Season 04\legendas_eng
-            // vs Season 04\legendas_ptbr) — resolver só contra a raiz da pasta
-            // traduzida dava "sem par" em acervos organizados por subpasta.
-            Map<String, List<Path>> indiceTraduzidas = indexarLegendasTraduzidas(pastaTraduzida);
-
-            for (Path arqOriginal : originais) {
+        try {
+            for (PareadorDeLegendas.Par par : PareadorDeLegendas.parear(pastaOriginal, pastaTraduzida)) {
                 // Parada cooperativa (botão "Parar" da UI): arquivos já
                 // corrigidos ficaram salvos; os restantes não são tocados.
                 if (Thread.currentThread().isInterrupted()) {
@@ -143,7 +135,13 @@ public class CorrigirLegendasUseCase {
                         AnsiCores.YELLOW);
                     break;
                 }
-                corrigirArquivo(arqOriginal, pastaTraduzida, indiceTraduzidas, copias, llmHabilitado, inicio, eventos,
+                if (par.traduzida() == null) {
+                    semPar[0] += par.originais().size();
+                    out(eventos, "WARN", par.originais().getFirst().getFileName().toString(),
+                        "  [Pulado] " + par.aviso(), AnsiCores.YELLOW);
+                    continue;
+                }
+                corrigirArquivo(par.originais().getFirst(), par.traduzida(), pastaTraduzida, copias, llmHabilitado, eventos,
                     curados, falasCuradas, corrigidosLlm, semAlteracao, semPar, traducaoAusente, erros);
             }
         } catch (IOException e) {
@@ -169,11 +167,6 @@ public class CorrigirLegendasUseCase {
         log.info("Correcao de legendas finalizada em {}: {} arquivo(s) curado(s) ({} fala(s)), {} corrigida(s) via LLM, {} sem alteração, {} sem par traduzido, {} fala(s) sem traducao, {} erro(s)",
             pastaOriginal.getFileName(), curados[0], falasCuradas[0], corrigidosLlm[0], semAlteracao[0], semPar[0], traducaoAusente[0], erros.size());
         return resultado;
-    }
-
-    private boolean ehLegendaTraduzida(Path arquivo) {
-        String nome = arquivo.getFileName().toString().toLowerCase();
-        return nome.contains("_pt-br") || nome.contains("_ptbr");
     }
 
     /**
@@ -208,11 +201,10 @@ public class CorrigirLegendasUseCase {
      */
     private void corrigirArquivo(
         Path arqOriginal,
+        Path arqTraduzido,
         Path pastaTraduzida,
-        Map<String, List<Path>> indiceTraduzidas,
         CopiaDaLegenda copias,
         boolean llmHabilitado,
-        Instant inicio,
         List<LogEventoCorrecaoLegendas> eventos,
         int[] curados,
         int[] falasCuradas,
@@ -223,15 +215,8 @@ public class CorrigirLegendasUseCase {
         List<String> erros
     ) {
         String nomeOriginal = arqOriginal.getFileName().toString();
-        Path arqTraduzido = localizarArquivoTraduzido(arqOriginal, pastaTraduzida, indiceTraduzidas);
-
-        if (!Files.exists(arqTraduzido)) {
-            semPar[0]++;
-            out(eventos, "WARN", nomeOriginal, "Sem legenda traduzida pareada para " + nomeOriginal, AnsiCores.YELLOW);
-            return;
-        }
-        // Segunda camada do invariante "a original nunca é gravada": mesmo que o pareamento mude e
-        // volte a devolver a própria original, ela não chega ao escritor.
+        // O nome separa a original da traduzida, mas um link com nome de traduzida leva ao arquivo da
+        // original, que nunca é gravada.
         if (mesmoArquivo(arqTraduzido, arqOriginal)) {
             semPar[0]++;
             out(eventos, "WARN", nomeOriginal, "Par recusado: o arquivo traduzido encontrado e' a propria "
@@ -420,6 +405,26 @@ public class CorrigirLegendasUseCase {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: diz se dois caminhos apontam para o MESMO arquivo, para que a legenda
+     * original — referência imutável — nunca seja tomada como o arquivo traduzido a gravar.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: usa a identidade do sistema de arquivos ({@code isSameFile}),
+     * que resolve maiúsculas no Windows, links e caminhos relativos.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: se a identidade não puder ser lida, compara os caminhos
+     * absolutos normalizados sem diferenciar maiúsculas — e na dúvida trata como o mesmo arquivo
+     * só quando o caminho coincide, nunca por semelhança de nome.
+     */
+    private static boolean mesmoArquivo(Path a, Path b) {
+        try {
+            return Files.isSameFile(a, b);
+        } catch (IOException e) {
+            return a.toAbsolutePath().normalize().toString()
+                .equalsIgnoreCase(b.toAbsolutePath().normalize().toString());
+        }
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: guarda a legenda como está antes de a tela gravar por cima, e mostra onde.
      *
      * <p>INVARIANTES DO DOMÍNIO: {@code true} só com a cópia feita e conferida; o caminho sai inteiro,
@@ -480,95 +485,6 @@ public class CorrigirLegendasUseCase {
             return true;
         }
         return false;
-    }
-
-    private Path localizarArquivoTraduzido(
-        Path arqOriginal, Path pastaTraduzida, Map<String, List<Path>> indiceTraduzidas
-    ) {
-        String nomeOriginal = arqOriginal.getFileName().toString();
-        String nomeBase = nomeOriginal.substring(0, nomeOriginal.lastIndexOf("."));
-        Set<String> candidatos = new LinkedHashSet<>();
-
-        candidatos.add(nomeBase + "_PT-BR.ass");
-        candidatos.add(nomeBase + "_PTBR.ass");
-        candidatos.add(nomeBase.replace("_ENG", "_PT-BR") + ".ass");
-        candidatos.add(nomeBase.replace("_ENG", "_PTBR") + ".ass");
-        candidatos.add(nomeBase.replace("_EN", "_PT-BR") + ".ass");
-        candidatos.add(nomeBase.replace("_EN", "_PTBR") + ".ass");
-        candidatos.add(nomeBase.replace("_eng", "_PT-BR") + ".ass");
-        candidatos.add(nomeBase.replace("_eng", "_PTBR") + ".ass");
-        candidatos.add(nomeBase.replace("_en", "_PT-BR") + ".ass");
-        candidatos.add(nomeBase.replace("_en", "_PTBR") + ".ass");
-
-        for (String candidato : candidatos) {
-            // Um replace que não muda nada ("_ENG" em "Ep01_eng") devolve o PRÓPRIO nome da original,
-            // e o passo "ao lado" o encontrava: a original era pareada consigo mesma e regravada
-            // (auditoria de 08/10/2026, achado K1). Candidato igual à original nunca é par.
-            if (candidato.equalsIgnoreCase(nomeOriginal)) {
-                continue;
-            }
-            // 1. Ao lado do próprio original (pastas mistas EN+PT).
-            Path aoLado = arqOriginal.resolveSibling(candidato);
-            if (Files.exists(aoLado) && !mesmoArquivo(aoLado, arqOriginal)) {
-                return aoLado;
-            }
-            // 2. Raiz da pasta traduzida (layout plano, comportamento original).
-            Path naRaiz = pastaTraduzida.resolve(candidato);
-            if (Files.exists(naRaiz) && !mesmoArquivo(naRaiz, arqOriginal)) {
-                return naRaiz;
-            }
-            // 3. Qualquer subpasta da pasta traduzida, via índice pré-computado.
-            List<Path> nomeIgual = indiceTraduzidas.get(candidato.toLowerCase());
-            if (nomeIgual != null) {
-                for (Path p : nomeIgual) {
-                    if (!mesmoArquivo(p, arqOriginal)) {
-                        return p;
-                    }
-                }
-            }
-        }
-
-        return pastaTraduzida.resolve(nomeBase + "_PT-BR.ass");
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: diz se dois caminhos apontam para o MESMO arquivo, para que a legenda
-     * original — referência imutável — nunca seja tomada como o arquivo traduzido a gravar.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: usa a identidade do sistema de arquivos ({@code isSameFile}),
-     * que resolve maiúsculas no Windows, links e caminhos relativos.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: se a identidade não puder ser lida, compara os caminhos
-     * absolutos normalizados sem diferenciar maiúsculas — e na dúvida trata como o mesmo arquivo
-     * só quando o caminho coincide, nunca por semelhança de nome.
-     */
-    private static boolean mesmoArquivo(Path a, Path b) {
-        try {
-            return Files.isSameFile(a, b);
-        } catch (IOException e) {
-            return a.toAbsolutePath().normalize().toString()
-                .equalsIgnoreCase(b.toAbsolutePath().normalize().toString());
-        }
-    }
-
-    /**
-     * Indexa (nome de arquivo em minúsculas -> caminhos) todas as legendas
-     * traduzidas sob a pasta, para o pareamento funcionar em acervos
-     * organizados por subpasta sem varrer o disco a cada original.
-     */
-    private Map<String, List<Path>> indexarLegendasTraduzidas(Path pastaTraduzida) {
-        Map<String, List<Path>> indice = new HashMap<>();
-        try (Stream<Path> stream = Files.walk(pastaTraduzida)) {
-            stream.filter(Files::isRegularFile)
-                .filter(p -> p.toString().toLowerCase().endsWith(".ass"))
-                .filter(this::ehLegendaTraduzida)
-                .forEach(p -> indice
-                    .computeIfAbsent(p.getFileName().toString().toLowerCase(), k -> new ArrayList<>())
-                    .add(p));
-        } catch (IOException e) {
-            log.warn("Falha ao indexar legendas traduzidas em {}: {}", pastaTraduzida, e.getMessage());
-        }
-        return indice;
     }
 
     private ResultadoCorrecaoLegendas registrarTelemetria(

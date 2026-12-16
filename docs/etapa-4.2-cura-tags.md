@@ -28,6 +28,7 @@ Quando um contexto e informado, o modulo tambem pode acionar o LLM local para co
 | Classe | Papel |
 |--------|-------|
 | `CorrigirLegendasUseCase` (`correcaoLegendas`) | Orquestra localizacao de pares, validacao de eventos, sanitizacao estrutural, correcao LLM opcional, logs e telemetria |
+| `PareadorDeLegendas` | Diz qual traduzida é de qual original, ou por que nenhuma foi escolhida |
 | `CopiaDaLegenda` (`legenda`) | Guarda a legenda como estava antes de a tela gravar por cima |
 | `SanitizadorTagsService` | Restaura tags ASS da original na traducao e remove/escapa marcacoes invalidas |
 | `LetraTraduzida` | Separa a letra traduzida pela 4.1 da letra japonesa estragada |
@@ -62,25 +63,32 @@ graph TD
 
 ## Pareamento de arquivos
 
-O corretor procura pares sem usar fuzzy perigoso. Padroes aceitos:
+A tela recebe duas pastas e procura, para cada original, a traduzida com o nome que a Tradução Local (2.1) dá:
 
 ```text
-original.ass              -> original_PT-BR.ass
-original.ass              -> original_PTBR.ass
-nome_ENG.ass              -> nome_PT-BR.ass
-nome_ENG.ass              -> nome_PTBR.ass
-nome_EN.ass               -> nome_PT-BR.ass
-nome_EN.ass               -> nome_PTBR.ass
+nome_ENG.ass  -> nome_PT-BR.ass   (ou nome_PTBR.ass)
+nome_EN.ass   -> nome_PT-BR.ass   (ou nome_PTBR.ass)
+nome.ass      -> nome_PT-BR.ass   (ou nome_PTBR.ass)
 ```
 
-Essa regra foi adicionada apos os relatorios mostrarem que arquivos de `86` vinham como:
+A traduzida sai sempre de dentro da pasta traduzida escolhida, nesta ordem:
 
-```text
-[DB]86_..._PTBR_ENG.ass
-[DB]86_..._PTBR_PT-BR.ass
-```
+1. **No lugar da original**: ao lado dela, ou na mesma subpasta (`S1/ep01_ENG.ass` com `S1/ep01_PT-BR.ass`).
+2. **Em qualquer outra subpasta**, só quando há uma com aquele nome e ela não é de outra original.
 
-Antes, estes pares eram marcados como `semPar`.
+Quando há dúvida, nada é gravado e a tela diz o que fazer:
+
+| Situação | O que a tela mostra |
+|----------|---------------------|
+| duas traduzidas com o mesmo nome (a nova e a antiga, por exemplo) | `[Pulado] ep01_ENG.ass: há 2 legendas traduzidas com esse nome (antiga/..., nova/...). Nenhuma foi mexida. Deixe só uma ou escolha a pasta exata.` |
+| só existe a versão incompleta, `_PT-BR.parcial.ass` | `[Pulado] ep01_ENG.ass: a tradução ainda está incompleta (.parcial). Termine na 2.1 ou na 2.3.` |
+| duas originais da mesma traduzida (`ep01.ass` e `ep01_ENG.ass`) | `[Pulado] ep01.ass e ep01_ENG.ass são originais da mesma ep01_PT-BR.ass. Deixe só uma delas na pasta.` |
+| nenhuma traduzida com aquele nome | `[Pulado] ep01_ENG.ass: não há legenda traduzida com esse nome na pasta traduzida.` |
+
+- Com a incompleta ao lado da final, só a final é corrigida: é ela que vai para o vídeo.
+- As cópias que outras telas guardam em `backup_...` não contam.
+- Há vídeo com `PTBR` no próprio nome (`[DB]86_..._PTBR_ENG.ass`). Vale a marca do fim: essa é a original, e o par dela é `[DB]86_..._PTBR_PT-BR.ass`.
+- O caminho copiado do Explorer, com aspas, é aceito nos dois campos.
 
 ---
 
