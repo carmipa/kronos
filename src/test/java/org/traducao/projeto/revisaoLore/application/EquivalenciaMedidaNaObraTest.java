@@ -41,6 +41,10 @@ class EquivalenciaMedidaNaObraTest {
         gundam_00 | The Twin Drive System. | Sistema Twin Drive.
         gundam_00 | Team Trinity. | Equipe Trinity.
         gundam_00 | The same as Second Lieutenant Peries. | Igual à Segundo-Tenente Peries.
+        sidonia_movie | " Large Gauna Cluster" | Grande Aglomerado Gauna
+        sidonia_movie | " Hybrid Kanata " | "Híbrida Kanata"
+        sidonia_movie | " Heigus Particle Signal " | Sinal de Partícula Heigus
+        gundam_0083 | The Cima Fleet?! | A Frota Cima?!
         """)
     void traducaoCertaNaoEAcusada(String obra, String ingles, String portugues) {
         assertEquals(List.of(), auditar(obra, ingles, portugues).motivos(), obra + " | " + ingles);
@@ -50,6 +54,8 @@ class EquivalenciaMedidaNaObraTest {
     @DisplayName("outro nome no lugar continua acusado")
     @CsvSource(delimiter = '|', quoteCharacter = '\u0060', textBlock = """
         gundam_00 | Team Trinity. | Equipe Ptolemy.
+        gundam_0083 | The Cima Fleet?! | A Frota Delaz?!
+        sidonia_movie | Hybrid Kanata | Híbrida Tsumugi
         gundam_zeta | Yes, Commodore Blex! | Sim, Comodoro Bright!
         gundam_zeta | Okay, commencing Operation Apollo! | Tudo bem, iniciando a operação!
         gundam_zz | So, this is the Rommel Corps. | Então, este é o Corpo Azul.

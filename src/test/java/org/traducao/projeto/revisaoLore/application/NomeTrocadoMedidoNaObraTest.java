@@ -24,6 +24,10 @@ class NomeTrocadoMedidoNaObraTest {
     @ParameterizedTest(name = "{0}: {1}")
     @DisplayName("a troca medida é consertada")
     @CsvSource(delimiter = '|', quoteCharacter = '\u0060', textBlock = """
+        guilty_crown | He was a professor at the old Tennozu College. | Ele era professor no antigo colégio Tennouzu. | Ele era professor no antigo colégio Tennozu.
+        gundam_0083 | And then we will fight side\\Nby side, as we did at Solomon. | E então lutaremos lado a\\Nlado, como fizemos em Salomão. | E então lutaremos lado a\\Nlado, como fizemos em Solomon.
+        sidonia_movie | Please, protect Sidonia! | Por favor, proteja Sidônia! | Por favor, proteja Sidonia!
+        sidonia | Please, protect Sidonia! | Por favor, proteja Sidônia! | Por favor, proteja Sidonia!
         gundam_00 | Protect Ptolemy! | Protejam a Ptolemaios! | Protejam a Ptolemy!
         gundam_00 | Transmission from Ptolemy!\\NTransmission from Ptolemy! | Transmissão do Ptolemaios!\\NTransmissão do Ptolemaios! | Transmissão do Ptolemy!\\NTransmissão do Ptolemy!
         gundam_zeta | Rosammy! A mobile suit battle is no game! | Rosamia! Uma batalha de Mobile Suits não é brincadeira! | Rosammy! Uma batalha de Mobile Suits não é brincadeira!
@@ -62,6 +66,7 @@ class NomeTrocadoMedidoNaObraTest {
     @ParameterizedTest(name = "{0}: {1}")
     @DisplayName("o nome certo da obra não é trocado por outro")
     @CsvSource(delimiter = '|', quoteCharacter = '\u0060', textBlock = """
+        gundam_0083 | ...the Nightmare of Solomon,\\NGato from the One Year War! | ...o Nightmare of Solomon, Gato, da Guerra de Um Ano!
         gundam_00 | This ship is the Ptolemaios. | Esta nave é a Ptolemaios.
         gundam_zeta | Rosamia! | Rosamia!
         gundam_zeta | I'm Rosamia! Not Rosammy! | Eu sou Rosamia! Não Rosammy!

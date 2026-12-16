@@ -131,6 +131,7 @@ INSERT INTO correcao_terminologia VALUES ('gundam_0083', 'Sabre de Feixe', 'Beam
 INSERT INTO correcao_terminologia VALUES ('gundam_0083', 'Sabre de Luz', 'Beam Saber');
 INSERT INTO correcao_terminologia VALUES ('gundam_0083', 'Sabre de Raio', 'Beam Saber');
 INSERT INTO correcao_terminologia VALUES ('gundam_0083', 'Sabres de Luz', 'Beam Sabers');
+INSERT INTO correcao_terminologia VALUES ('gundam_0083', 'Salomão', 'Solomon');  -- [16/12] 5 fala(s) do acervo com "Solomon" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('gundam_0083', 'Sistema Solar II', 'Solar System II');
 INSERT INTO correcao_terminologia VALUES ('gundam_0083', 'Suit Móvel', 'Mobile Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_0083', 'Suits Móveis', 'Mobile Suits');
@@ -308,6 +309,7 @@ Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 -- acusacao e NAO escreve legenda — e o oposto de correcoesTerminologia.
 INSERT INTO equivalencia_aceita VALUES ('gundam_0083', 'axis', 0, 'eixo');
 INSERT INTO equivalencia_aceita VALUES ('gundam_0083', 'axis', 1, 'eixo');
+INSERT INTO equivalencia_aceita VALUES ('gundam_0083', 'cima fleet', 0, 'frota cima');  -- [16/12] 7 fala(s) certas acusadas sem isto
 INSERT INTO equivalencia_aceita VALUES ('gundam_0083', 'federation forces', 0, 'forças da federação');
 INSERT INTO equivalencia_aceita VALUES ('gundam_0083', 'federation forces', 1, 'forças da federação');
 INSERT INTO equivalencia_aceita VALUES ('gundam_0083', 'federation forces', 2, 'forças federais');

@@ -96,6 +96,7 @@ INSERT INTO correcao_terminologia VALUES ('guilty_crown', 'Ressonancia Genomica'
 INSERT INTO correcao_terminologia VALUES ('guilty_crown', 'Ressonância Genômica', 'Genomic Resonance');
 INSERT INTO correcao_terminologia VALUES ('guilty_crown', 'Segunda Mao', 'Second Hand');
 INSERT INTO correcao_terminologia VALUES ('guilty_crown', 'Segunda Mão', 'Second Hand');
+INSERT INTO correcao_terminologia VALUES ('guilty_crown', 'Tennouzu', 'Tennozu');  -- [16/12] 6 fala(s) do acervo com "Tennozu" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('guilty_crown', 'Vazio', 'Void');
 INSERT INTO correcao_terminologia VALUES ('guilty_crown', 'Vazios', 'Voids');
 INSERT INTO correcao_terminologia VALUES ('guilty_crown', 'Virus do Apocalipse', 'Apocalypse Virus');

@@ -37,6 +37,7 @@ INSERT INTO par_inconfundivel VALUES ('sidonia_movie', 0, 'Kanata', 'Tsumugi');
 INSERT INTO par_inconfundivel VALUES ('sidonia_movie', 1, 'Mizuki', 'Tsumugi');
 INSERT INTO par_inconfundivel VALUES ('sidonia_movie', 2, 'Toutarou', 'Tsumugi');
 INSERT INTO par_inconfundivel VALUES ('sidonia_movie', 3, 'Kabi', 'Kabizashi');
+INSERT INTO correcao_terminologia VALUES ('sidonia_movie', 'Sidônia', 'Sidonia');  -- [16/12] 8 fala(s) do acervo com "Sidonia" no inglês saíram assim
 INSERT INTO lore_traducao VALUES ('sidonia_movie', 'Knights of Sidonia: Love Woven in the Stars (Filme)', 1,
 'Você é um tradutor especializado em legendas de anime, traduzindo do inglês para português do Brasil.
 Contexto ativo da obra: Knights of Sidonia: Love Woven in the Stars (Filme).
@@ -153,3 +154,6 @@ Regras:
 
 Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 ');
+INSERT INTO equivalencia_aceita VALUES ('sidonia_movie', 'heigus particle signal', 0, 'sinal de partícula heigus');  -- [16/12] 6 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('sidonia_movie', 'hybrid kanata', 0, 'híbrida kanata');  -- [16/12] 6 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('sidonia_movie', 'large gauna cluster', 0, 'grande aglomerado gauna');  -- [16/12] 36 fala(s) certas acusadas sem isto

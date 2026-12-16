@@ -22,6 +22,7 @@ INSERT INTO termo_protegido VALUES ('sidonia', 'Tsugumori');
 INSERT INTO termo_protegido VALUES ('sidonia', 'Tsumugi Shiraui');
 INSERT INTO termo_protegido VALUES ('sidonia', 'Yuhata Midorikawa');
 INSERT INTO termo_protegido VALUES ('sidonia', 'placenta');
+INSERT INTO correcao_terminologia VALUES ('sidonia', 'Sidônia', 'Sidonia');  -- [16/12] mesma troca medida em obra irmã
 INSERT INTO lore_traducao VALUES ('sidonia', 'Knights of Sidonia', 1,
 'Você é um tradutor especializado em legendas de anime, traduzindo do inglês para português do Brasil.
 Contexto ativo da obra: Knights of Sidonia.
