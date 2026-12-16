@@ -83,7 +83,7 @@ do código.
 
 Contado em **16/12/2026** nas anotações `@Test` de cada classe: **49 guardas · 203 testes**
 (39 `Catraca*Test` com 138, 10 `Fronteira*` com 65). A suíte completa de 16/12/2026 rodou
-**4.372 testes, 0 falhas, 75 pulados** (os pulados são medições condicionadas: acervo ausente nesta
+**4.685 testes, 0 falhas, 75 pulados** (os pulados são medições condicionadas: acervo ausente nesta
 máquina ou LM Studio sem modelo carregado).
 
 ### Fronteiras — congelam *quem pode importar quem* (10 guardas, 65 testes)
