@@ -20,7 +20,8 @@ public final class DicionarioDeIdiomas extends CorretorOrtograficoLegenda {
 
     /** Só o inglês reconhece. */
     public final Set<String> inglesas = new HashSet<>(List.of("You", "trembled", "before", "Take", "take", "home",
-        "tonight", "Dreamer", "Paradise", "Energy", "yo", "so", "m", "l"));
+        "tonight", "Dreamer", "Paradise", "Energy", "yo", "so", "m", "l",
+        "We're", "sinking", "into", "sea"));
     /** O português também aceita, inclusive estas do romaji e do inglês. */
     public final Set<String> portuguesas = new HashSet<>(List.of("me", "a", "ai", "suru", "anata", "ni", "sou", "no"));
     public boolean instalado = true;

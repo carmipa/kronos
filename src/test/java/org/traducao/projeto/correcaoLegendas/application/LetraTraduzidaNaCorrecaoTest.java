@@ -85,6 +85,9 @@ class LetraTraduzidaNaCorrecaoTest {
         uma palavra só, trocada no lugar¦Song JP¦Dreamer...¦Sonhador...
         uma palavra só, que soa como romaji¦Song JP¦Paradise...¦Paraíso...
         com marcação e duas linhas, trocado no lugar¦Song JP¦{\\fad(200,200)}Take me\\Nhome¦{\\fad(200,200)}Me leve\\Npara casa
+        romaji em cima e inglês embaixo, em outra cor¦00 OP¦unmei sae nomikomare\\N{\\c&H00FF00&}We're sinking into a sea¦unmei sae nomikomare\\N{\\c&H00FF00&}Estamos afundando em um mar
+        o mesmo, com a tradução quebrada em duas linhas e sem a cor¦00 OP¦kimi no koe\\N{\\c&H00FF00&}Take me home¦kimi no koe\\NMe leve\\Npara casa
+        kanji em cima e inglês embaixo, em outra cor¦Song JP¦吾らの歌\\N{\\c&H00FF00&}Take me home¦吾らの歌\\N{\\c&H00FF00&}Me leve para casa
         """)
     void letraTraduzidaFica(String caso, String estilo, String original, String traduzida) throws IOException {
         assertEquals(traduzida, corrigida(estilo, original, traduzida), caso);
@@ -113,6 +116,11 @@ class LetraTraduzidaNaCorrecaoTest {
         desenho¦Song JP¦{\\p1}m 0 0 l 10 10¦{\\p1}m 0 0
         letra em inglês apagada, no estilo do japonês¦Song JP¦Take me home¦{\\an8}
         letra em inglês apagada, em estilo que se declara inglês¦Song ENG¦Take me home¦{\\an8}
+        romaji de cima alterado, com o inglês traduzido embaixo¦00 OP¦kimi no koe\\N{\\c&H00FF00&}Take me home¦kimi no voz\\N{\\c&H00FF00&}Me leve para casa
+        linha em inglês apagada, debaixo do romaji¦00 OP¦kimi no koe\\N{\\c&H00FF00&}Take me home¦kimi no koe\\N{\\c&H00FF00&}
+        dois versos em romaji, o de baixo em outro tamanho¦Song JP¦kimi no koe\\N{\\fs40}sora no mukou¦kimi no koe\\N{\\fs40}além do céu
+        dois versos em kanji, o de baixo em outro tamanho¦Song JP¦吾らの歌\\N{\\fs40}夢の中¦吾らの歌\\N{\\fs40}dentro do sonho
+        romaji e inglês sem nada que separe as duas línguas¦Song JP¦kimi no koe\\NTake me home¦kimi no koe\\NMe leve para casa
         """)
     void letraJaponesaVolta(String caso, String estilo, String original, String traduzida) throws IOException {
         assertEquals(original, corrigida(estilo, original, traduzida), caso);
@@ -146,7 +154,7 @@ class LetraTraduzidaNaCorrecaoTest {
      * PROPÓSITO DE NEGÓCIO: sem o dicionário não dá para saber se a letra diferente foi traduzida ou
      * estragada. O japonês que se reconhece sozinho volta; o resto fica.
      * <p>INVARIANTES DO DOMÍNIO: kana, kanji e letra quase toda em sílabas japonesas não dependem do
-     * dicionário.
+     * dicionário. Quando só a linha de baixo mudou, ela pode ser inglês de palavras curtas, e depende.
      * <p>COMPORTAMENTO EM CASO DE FALHA: tradução perdida, ou japonês claro que não volta, reprova.
      */
     @ParameterizedTest(name = "{0}")
@@ -157,6 +165,10 @@ class LetraTraduzidaNaCorrecaoTest {
         inglês trocado no lugar¦Song JP¦You trembled before me¦Você tremeu diante de mim¦fica
         romaji com palavra inglesa no meio¦Song JP¦mugen no Energy yobisamasu¦Desperta a energia infinita¦fica
         original em cima, português embaixo¦Song JP¦Take me home¦Take me home\\NMe leve para casa¦fica
+        romaji em cima e inglês embaixo, em outra cor¦00 OP¦kimi no koe\\N{\\c&H00FF00&}You trembled before me¦kimi no koe\\N{\\c&H00FF00&}Você tremeu diante de mim¦fica
+        kanji em cima e inglês embaixo, em outra cor¦Song JP¦吾らの歌\\N{\\c&H00FF00&}Take me home¦吾らの歌\\N{\\c&H00FF00&}Me leve para casa¦fica
+        dois versos em romaji, o de baixo em outro tamanho¦Song JP¦kimi no koe\\N{\\fs40}sora no mukou¦kimi no koe\\N{\\fs40}além do céu¦fica
+        dois versos em kanji, o de baixo em outro tamanho¦Song JP¦吾らの歌\\N{\\fs40}夢の中¦吾らの歌\\N{\\fs40}dentro do sonho¦volta
         """)
     void semDicionario(String caso, String estilo, String original, String traduzida, String destino) throws IOException {
         cena.dicionario.instalado = false;

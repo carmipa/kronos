@@ -1,9 +1,11 @@
 package org.traducao.projeto.core.texto.dicionarioOrtografia;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -26,6 +28,21 @@ public final class IdiomaDaLetra {
      * aceita todas menos "yo". O verso de uma palavra ("Dreamer...") passa por serem todas só inglesas.
      */
     private static final int MINIMO_PALAVRAS_INGLESAS = 2;
+
+    /**
+     * Palavras gramaticais de inglês que não colidem com romaji nem com PT-BR.
+     * Uma camada de TRADUÇÃO em inglês sempre carrega várias delas; a letra
+     * japonesa com inglês misturado usa palavras de conteúdo (heart, fly,
+     * dream), quase nunca a gramática ("the", "of", "with"...).
+     */
+    public static final Set<String> GRAMATICA_INGLESA = Set.of(
+        "the", "you", "your", "yours", "my", "mine", "we", "our", "ours", "it", "its",
+        "is", "are", "was", "were", "be", "been", "being", "this", "that", "these", "those",
+        "of", "and", "but", "or", "if", "in", "on", "at", "for", "with", "from", "by",
+        "will", "would", "can", "could", "should", "shall", "must", "not", "don", "won",
+        "what", "when", "where", "who", "whom", "how", "why", "all", "every", "never",
+        "always", "there", "here", "have", "has", "had", "get", "got", "let", "just",
+        "still", "only", "even", "into", "through", "without");
 
     private final Map<String, VeredictoPalavra> veredictos;
     private final Set<String> semResposta;
@@ -105,6 +122,49 @@ public final class IdiomaDaLetra {
             }
         }
         return soIngles > 0 && (soIngles >= MINIMO_PALAVRAS_INGLESAS || soIngles == palavras.size());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a letra é inglesa, mesmo com um nome próprio ou uma palavra inventada no meio?
+     *
+     * <p>INVARIANTES DO DOMÍNIO: menos da metade das palavras é desconhecida, e há prova de inglês: uma palavra de
+     * gramática, ou ao menos uma em cada três conhecidas que só o inglês reconhece. O português aceita muita
+     * palavra inglesa ("as", "time", "me"), então a conta é em proporção.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: letra sem palavras, ou sem resposta, devolve {@code false}.
+     */
+    public boolean quaseTodaInglesa(Collection<String> palavras) {
+        long soIngles = palavras.stream().filter(p -> veredictos.get(p) == VeredictoPalavra.RESIDUO_INGLES).count();
+        long deFora = palavras.stream().filter(this::deFora).count();
+        return todaInglesa(palavras) || deFora * 2 < palavras.size()
+            && (temGramaticaInglesa(palavras) || soIngles * 3 >= palavras.size() - deFora);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: há na letra uma palavra que nem o português nem o inglês conhecem? No romaji quase
+     * sempre há.
+     * <p>INVARIANTES DO DOMÍNIO: basta uma.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem a resposta do dicionário toda palavra é desconhecida.
+     */
+    public boolean temPalavraDeFora(Collection<String> palavras) {
+        return palavras.stream().anyMatch(this::deFora);
+    }
+
+    private boolean deFora(String palavra) {
+        VeredictoPalavra v = veredictos.get(palavra);
+        return v != VeredictoPalavra.RESIDUO_INGLES && v != VeredictoPalavra.PORTUGUES_OK
+            && v != VeredictoPalavra.ACENTO_FALTANDO;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: há na letra uma palavra da gramática inglesa ({@code the}, {@code you}, {@code with})?
+     * <p>INVARIANTES DO DOMÍNIO: a contração conta pelos pedaços ({@code We're}, {@code it'll}), e a caixa não
+     * importa; não depende do dicionário.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: letra sem palavras devolve {@code false}.
+     */
+    public static boolean temGramaticaInglesa(Collection<String> palavras) {
+        return palavras.stream().flatMap(p -> Arrays.stream(p.toLowerCase(Locale.ROOT).split("['’]")))
+            .anyMatch(GRAMATICA_INGLESA::contains);
     }
 
     /**

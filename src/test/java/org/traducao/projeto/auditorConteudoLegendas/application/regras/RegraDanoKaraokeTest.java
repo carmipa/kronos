@@ -137,6 +137,7 @@ class RegraDanoKaraokeTest {
         tradução mais longa que a original, embaixo dela¦Take me home¦Take me home\\NMe leve de volta para a casa
         só o português, no lugar da original¦Take me home¦Me leve para casa
         uma palavra só¦Dreamer...¦Sonhador...
+        romaji em cima e inglês embaixo, em outra cor¦unmei sae nomikomare\\N{\\c&H00FF00&}We're sinking into a sea¦unmei sae nomikomare\\N{\\c&H00FF00&}Estamos afundando em um mar
         """)
     void letraInglesaTraduzidaNaoEDano(String caso, String original, String traduzida) throws IOException {
         assertEquals(List.of(), auditada("Song JP", original, traduzida), caso);
@@ -154,6 +155,7 @@ class RegraDanoKaraokeTest {
         romaji¦kimi no koe¦Sua voz
         romaji com palavra inglesa no meio¦mugen no Energy yobisamasu¦Desperta a energia infinita
         kanji¦吾らの歌¦Nossa canção
+        romaji de cima alterado, com o inglês traduzido embaixo¦kimi no koe\\N{\\c&H00FF00&}Take me home¦sua voz\\N{\\c&H00FF00&}Me leve para casa
         """)
     void letraJaponesaEstragadaEDano(String caso, String original, String traduzida) throws IOException {
         List<AnomaliaConteudo> anomalias = auditada("Song JP", original, traduzida);
@@ -182,6 +184,8 @@ class RegraDanoKaraokeTest {
         assertTrue(duvida.getFirst().descricao().startsWith("NÃO VERIFICADO: "), duvida.getFirst().descricao());
         assertEquals(AnomaliaConteudo.TipoSeveridade.CRITICAL,
             auditada("Song JP", "吾らの歌", "Nossa canção").getFirst().severidade());
+        assertEquals(AnomaliaConteudo.TipoSeveridade.WARNING, auditada("Song JP", "吾らの歌\\N{\\c&H00FF00&}Take me home",
+            "吾らの歌\\N{\\c&H00FF00&}Me leve para casa").getFirst().severidade());
     }
 
     /**

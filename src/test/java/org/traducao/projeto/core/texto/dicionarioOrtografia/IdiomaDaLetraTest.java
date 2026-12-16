@@ -49,6 +49,61 @@ class IdiomaDaLetraTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a letra inglesa com um nome no meio ainda é inglesa; a portuguesa com uma palavra
+     * estrangeira e a japonesa, não.
+     * <p>INVARIANTES DO DOMÍNIO: menos da metade desconhecida, e uma palavra de gramática, ou uma em cada três
+     * só inglesa. A contração conta pelos pedaços.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: letra do lado errado reprova.
+     */
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("quase toda inglesa, ou não")
+    @CsvSource(delimiter = '¦', textBlock = """
+        Take me home¦true¦false
+        me Dreamer a¦true¦false
+        me ai Dreamer a¦false¦false
+        Take Setsuna home¦true¦true
+        Take Setsuna Seiei¦false¦true
+        me a ai suru no Take home¦true¦false
+        me a Dreamer Setsuna¦true¦true
+        me With a¦true¦true
+        me ai suru we'll a¦true¦true
+        ai suru anata ni sou¦false¦false
+        kimi no koe¦false¦true
+        ...¦false¦false
+        """)
+    void quaseTodaInglesa(String letra, boolean esperado, boolean comPalavraDeFora) {
+        List<String> palavras = CorretorOrtograficoLegenda.palavrasDe(letra);
+
+        IdiomaDaLetra idioma = IdiomaDaLetra.consultar(new DicionarioDeIdiomas(), palavras);
+
+        assertEquals(esperado, idioma.quaseTodaInglesa(palavras));
+        assertEquals(comPalavraDeFora, idioma.temPalavraDeFora(palavras));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a palavra portuguesa a que só falta o acento é conhecida.
+     * <p>INVARIANTES DO DOMÍNIO: não conta como palavra de fora.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: palavra portuguesa tomada por japonesa reprova.
+     */
+    @Test
+    @DisplayName("palavra sem o acento não é de fora")
+    void palavraSemAcentoNaoEhDeFora() {
+        CorretorOrtograficoLegenda semAcento = new CorretorOrtograficoLegenda() {
+            @Override
+            public Map<String, VeredictoPalavra> classificarPalavras(Collection<String> palavras) {
+                return Map.of("voce", VeredictoPalavra.ACENTO_FALTANDO);
+            }
+
+            @Override
+            public boolean inglesDisponivel() {
+                return true;
+            }
+        };
+
+        assertFalse(IdiomaDaLetra.consultar(semAcento, List.of("voce")).temPalavraDeFora(List.of("voce")));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: as maneiras de o dicionário faltar.
      * <p>INVARIANTES DO DOMÍNIO: sem o inglês, a letra que o português reconheceu inteira foi respondida,
      * porque o inglês não seria perguntado; a outra não foi. Nenhuma sai como inglesa.
@@ -66,6 +121,8 @@ class IdiomaDaLetraTest {
             IdiomaDaLetra idioma = IdiomaDaLetra.consultar(falta, List.of("Take", "home", "me", "a"));
             assertFalse(idioma.respondeu(inglesa));
             assertFalse(idioma.todaInglesa(inglesa));
+            assertFalse(idioma.quaseTodaInglesa(inglesa));
+            assertFalse(idioma.quaseTodaInglesa(portuguesa));
             assertEquals(falta instanceof SoPortugues, idioma.respondeu(portuguesa));
             assertEquals(Map.of(), idioma.veredictos());
         }

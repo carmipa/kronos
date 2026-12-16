@@ -1,6 +1,7 @@
 package org.traducao.projeto.traducaoKaraoke.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import org.traducao.projeto.core.texto.dicionarioOrtografia.IdiomaDaLetra;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.legenda.domain.PadraoEstiloMusical;
 import org.traducao.projeto.traducaoKaraoke.domain.ClasseLinhaKaraoke;
@@ -55,20 +56,7 @@ public class ClassificadorLetraKaraokeService {
     private static final Pattern ESTILO_PAPEL_DE_CAMADA_PATTERN = Pattern.compile(
         "(?i)(?<!\\p{L})(english|eng|romaji|roma|rom|kanji|lyrics?)(?!\\p{L})");
 
-    /**
-     * Palavras gramaticais de inglês que não colidem com romaji nem com PT-BR.
-     * Uma camada de TRADUÇÃO em inglês sempre carrega várias delas; a letra
-     * japonesa com inglês misturado usa palavras de conteúdo (heart, fly,
-     * dream), quase nunca a gramática ("the", "of", "with"...).
-     */
-    private static final Set<String> INGLES_FORTE = Set.of(
-        "the", "you", "your", "yours", "my", "mine", "we", "our", "ours", "it", "its",
-        "is", "are", "was", "were", "be", "been", "being", "this", "that", "these", "those",
-        "of", "and", "but", "or", "if", "in", "on", "at", "for", "with", "from", "by",
-        "will", "would", "can", "could", "should", "shall", "must", "not", "don", "won",
-        "what", "when", "where", "who", "whom", "how", "why", "all", "every", "never",
-        "always", "there", "here", "have", "has", "had", "get", "got", "let", "just",
-        "still", "only", "even", "into", "through", "without");
+    private static final Set<String> INGLES_FORTE = IdiomaDaLetra.GRAMATICA_INGLESA;
 
     /**
      * Partículas e palavras japonesas romanizadas inequívocas (não são palavras

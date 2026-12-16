@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -19,9 +20,10 @@ import java.util.regex.Pattern;
  * home"): sem esta pergunta, a 4.2 devolvia ao inglês o que a 4.1 acabara de traduzir, e a 1.4 acusava dano.
  *
  * <p>INVARIANTES DO DOMÍNIO: reconhece as formas que a 4.1 grava: a original em cima com o português embaixo; a
- * linha de estilo que se declara a camada em inglês; e a letra toda inglesa, pela mesma régua da 4.1
- * ({@link IdiomaDaLetra}). Escrita japonesa na original vence as três últimas. O dicionário é perguntado uma vez
- * por legenda, e só quando há letra em dúvida.
+ * linha de estilo que se declara a camada em inglês; a letra toda inglesa, pela mesma régua da 4.1
+ * ({@link IdiomaDaLetra}); e o verso com o japonês em cima, em que só o inglês de baixo mudou
+ * ({@link VersoBilingue}). Escrita japonesa na original só deixa passar a primeira e a última. O dicionário é
+ * perguntado uma vez por legenda, e só quando há letra em dúvida.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: sem o dicionário, o japonês que se reconhece sozinho continua protegido e
  * a letra em dúvida sai como não verificada, para quem chama dizer isso; não lança.
@@ -105,9 +107,12 @@ public class LetraTraduzidaService {
         }
         IdiomaDaLetra idioma = IdiomaDaLetra.consultar(dicionario, palavras);
         duvidas.forEach((letra, dela) -> {
-            if (idioma.todaInglesa(dela)) {
+            Optional<VersoBilingue> soEmbaixo = versoQueSoMudouEmbaixo(letra);
+            if (idioma.todaInglesa(dela)
+                || soEmbaixo.filter(verso -> verso.temInglesEmbaixo(detector, idioma)).isPresent()) {
                 destinos.put(letra, Destino.TRADUZIDA);
-            } else if (idioma.respondeu(dela) || detector.proporcaoRomaji(letra.original()) >= ROMAJI_CLARO) {
+            } else if (idioma.respondeu(dela)
+                || soEmbaixo.isEmpty() && detector.proporcaoRomaji(letra.original()) >= ROMAJI_CLARO) {
                 destinos.put(letra, Destino.ESTRAGADA);
             }
         });
@@ -119,7 +124,8 @@ public class LetraTraduzidaService {
      *
      * <p>INVARIANTES DO DOMÍNIO: letra apagada nunca é tradução. A original tem de estar inteira na primeira
      * linha, e a de baixo tem de ter texto: romaji com palavra trocada, ou com texto colado na mesma linha, não
-     * é tradução. Desenho, escrita japonesa e sílaba solta do romaji não dependem do dicionário.
+     * é tradução. Desenho, escrita japonesa e sílaba solta do romaji não dependem do dicionário; a linha de
+     * baixo que mudou sozinha depende, porque pode ser o inglês do fansub ou o segundo verso em romaji.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: o que a linha não responde sai como não verificado.
      */
@@ -131,8 +137,22 @@ public class LetraTraduzidaService {
             || temOriginalEmCima(letra.original(), letra.traduzida())) {
             return Destino.TRADUZIDA;
         }
-        return detector.temEscritaJaponesa(letra.original()) || DESENHO.matcher(letra.original()).find()
-            || ehSilabaSolta(letra.original()) ? Destino.ESTRAGADA : Destino.NAO_VERIFICADA;
+        return versoQueSoMudouEmbaixo(letra).isEmpty() && (detector.temEscritaJaponesa(letra.original())
+            || DESENHO.matcher(letra.original()).find() || ehSilabaSolta(letra.original()))
+            ? Destino.ESTRAGADA : Destino.NAO_VERIFICADA;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o verso de duas línguas em que a letra japonesa de cima ficou e só a linha de baixo
+     * mudou, que é o que a Tradução de Karaokê faz com ele.
+     * <p>INVARIANTES DO DOMÍNIO: escrita japonesa na linha de baixo nunca foi a tradução do fansub.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: letra de outra forma, japonês alterado ou linha de baixo apagada
+     * devolvem vazio.
+     */
+    private Optional<VersoBilingue> versoQueSoMudouEmbaixo(Letra letra) {
+        return VersoBilingue.abrir(letra.original())
+            .filter(verso -> !detector.temEscritaJaponesa(verso.baixo()))
+            .filter(verso -> verso.baixoEm(letra.traduzida()).isPresent());
     }
 
     /**

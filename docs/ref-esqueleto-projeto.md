@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **569** |
-| classes em `src/test` | **590** |
+| classes em `src/main` | **570** |
+| classes em `src/test` | **591** |
 
 ---
 
@@ -41,7 +41,7 @@ graph TB
     G3["<b>Karaokê</b><br/>traducaoKaraoke (34)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
-    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (17)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (20)"]:::peer
+    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (18)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (20)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (40)"]:::base
     G0 --> PEERS
     G1 --> PEERS
@@ -810,14 +810,15 @@ cachetraducao/
     └── TextosDoRegistro.java
 ```
 
-#### `legenda` — 17 classes
+#### `legenda` — 18 classes
 
 ```text
 legenda/
 ├── application/
 │   ├── DetectorEfeitoKaraokeService.java
 │   ├── LetraTraduzidaService.java
-│   └── ProtecaoCamadasMusicaisService.java
+│   ├── ProtecaoCamadasMusicaisService.java
+│   └── VersoBilingue.java
 ├── domain/
 │   ├── ArquivoLegendaException.java
 │   ├── CarimboCabecalhoLegenda.java
@@ -989,7 +990,7 @@ core/
 
 ---
 
-## Testes — 590 classes
+## Testes — 591 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1225,7 +1226,7 @@ correcaoLegendas/
     └── CaminhoDaTelaNaCorrecaoTest.java
 ```
 
-#### `legenda` — 17 classes
+#### `legenda` — 18 classes
 
 ```text
 legenda/
@@ -1234,7 +1235,8 @@ legenda/
 │   ├── DetectorEfeitoKaraokeServiceTest.java
 │   ├── EstiloMusicalDoAcervoTest.java
 │   ├── PadraoMusicaAmploNaoCapturaDialogoTest.java
-│   └── ProtecaoCamadasMusicaisServiceTest.java
+│   ├── ProtecaoCamadasMusicaisServiceTest.java
+│   └── VersoBilingueTest.java
 ├── arquitetura/
 │   └── FronteiraLegendaArchTest.java
 ├── domain/
