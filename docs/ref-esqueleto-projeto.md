@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **538** |
-| classes em `src/test` | **547** |
+| classes em `src/main` | **539** |
+| classes em `src/test` | **548** |
 
 ---
 
@@ -36,7 +36,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (13)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (60)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (34)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
@@ -377,13 +377,14 @@ raspagemCorrecao/
 └── CorretorRaspagemCLI.java
 ```
 
-#### `correcaoLegendas` — 12 classes
+#### `correcaoLegendas` — 13 classes
 
 ```text
 correcaoLegendas/
 ├── application/
 │   ├── CorretorTraducaoLlmService.java
 │   ├── CorrigirLegendasUseCase.java
+│   ├── MarcacaoDaFala.java
 │   └── SanitizadorTagsService.java
 ├── domain/
 │   ├── ports/
@@ -958,7 +959,7 @@ core/
 
 ---
 
-## Testes — 547 classes
+## Testes — 548 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1168,14 +1169,15 @@ core/
     └── ModoVitrineCamada2Test.java
 ```
 
-#### `correcaoLegendas` — 3 classes
+#### `correcaoLegendas` — 4 classes
 
 ```text
 correcaoLegendas/
 └── application/
     ├── CenaDaCorrecao.java
     ├── CopiaAntesDeGravarTest.java
-    └── CorrigirLegendasUseCaseTest.java
+    ├── CorrigirLegendasUseCaseTest.java
+    └── MarcacaoNaCorrecaoTest.java
 ```
 
 #### `legenda` — 17 classes

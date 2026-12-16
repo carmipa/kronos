@@ -282,7 +282,8 @@ public class CorrigirLegendasUseCase {
                         continue;
                     }
 
-                    String textoCurado = sanitizador.curarTags(textoOriginal, textoPtBrAntigo);
+                    String textoCurado = sanitizador.curarTags(textoOriginal, textoPtBrAntigo,
+                        ehMusica(evtOriginal.estilo(), textoOriginal));
                     boolean corrigidoPorLlm = false;
 
                     // Karaokê protegido (japonês/romaji): a referência original é
@@ -427,6 +428,19 @@ public class CorrigirLegendasUseCase {
             out(eventos, "ERROR", nome, "  [Erro] " + msg, AnsiCores.RED);
             return false;
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a linha é letra de música, onde a marca a mais foi posta pela
+     * Tradução de Karaokê e não inventada pelo modelo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só o estilo declarado ou a marca de tempo por sílaba contam; placa
+     * com efeito não é música.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem estilo e sem marca de tempo, não é música.
+     */
+    private boolean ehMusica(String estilo, String textoOriginal) {
+        return politicaEstiloMusical.estiloIgnorado(estilo) || detectorKaraoke.temTagKaraoke(textoOriginal);
     }
 
     private boolean deveIgnorarCuraLlm(EventoLegenda evento, String texto) {

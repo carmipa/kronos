@@ -5,6 +5,14 @@ import org.springframework.stereotype.Service;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * PROPÓSITO DE NEGÓCIO: conserta a marcação da legenda traduzida pela da original, sem tocar no texto
+ * que se lê.
+ *
+ * <p>INVARIANTES DO DOMÍNIO: sem estado; a regra do que volta e do que fica é de {@link MarcacaoDaFala}.
+ *
+ * <p>COMPORTAMENTO EM CASO DE FALHA: entrada nula volta nula; nenhum método lança.
+ */
 @Service
 public class SanitizadorTagsService {
 
@@ -16,35 +24,35 @@ public class SanitizadorTagsService {
     // Tags de timing de karaoke ASS: \k, \K, \kf, \ko seguidas de duração (centissegundos).
     private static final Pattern TAG_KARAOKE_PATTERN = Pattern.compile("\\\\[kK][fo]?\\d");
 
+    private final MarcacaoDaFala marcacao = new MarcacaoDaFala();
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: devolve à fala de diálogo a marcação que a tradução perdeu.
+     * <p>INVARIANTES DO DOMÍNIO: os de {@link #curarTags(String, String, boolean)}, sem a folga da música.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lado nulo devolve a traduzida como veio.
+     */
     public String curarTags(String originalEn, String traduzidoPt) {
+        return curarTags(originalEn, traduzidoPt, false);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: devolve à fala traduzida a marcação da original que se perdeu na tradução
+     * (posição, cor, efeito), tira a que o modelo inventou e desfaz dois estragos antigos: o marcador
+     * de karaokê {@code {=3}} virado {@code \N=3} e o pensamento entre chaves, que some da tela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a regra da marcação é a de {@link MarcacaoDaFala}: o itálico e o
+     * recuo invisível que o programa tira não voltam, e em {@code musica} a marca a mais fica. O
+     * espaço no meio da fala não é mexido: no karaokê há uma marca por sílaba, e juntar os pedaços
+     * gruda as palavras.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lado nulo devolve a traduzida como veio; nunca lança.
+     */
+    public String curarTags(String originalEn, String traduzidoPt, boolean musica) {
         if (originalEn == null || traduzidoPt == null) {
             return traduzidoPt;
         }
-
-        String resultado = traduzidoPt;
-
-        // Legado: LLM (ou versões antigas deste código) corrompiam a tag do Kara Templater
-        // "{=X}" para "\N=X".
-        resultado = resultado.replaceAll("\\\\N=(\\d+)\\{", "{=$1}{");
-        resultado = resultado.replaceAll("\\\\N=(\\d+)", "{=$1}");
-
-        // Formatação de tela (pos, cor, an8 etc.) sempre fica no prefixo {...} do início da linha.
-        // Forçamos a tradução a ter exatamente o mesmo prefixo do original — inclusive quando o
-        // original não tem prefixo nenhum, caso em que qualquer {...} que apareça na tradução é
-        // alucinação do LLM e precisa ser descartado, não preservado.
-        String prefixoOriginal = extrairPrefixo(originalEn);
-        String textoTraduzidoSemPrefixo = removerPrefixo(resultado);
-        resultado = prefixoOriginal + textoTraduzidoSemPrefixo;
-
-        resultado = escaparChavesInvalidas(resultado, originalEn);
-
-        // Nao remover espaco em branco apos "}" aqui: falas de karaoke (OP/ED) tem
-        // tags validas no meio da linha, uma por silaba/palavra (ex.: "{\k50}Ka {\k30}ra"),
-        // e um regex global de limpeza de espaco pos-"}" gruda as palavras entre si.
-        // O prefixo (unica parte onde sobrava espaco) ja sai sem espaco por causa do
-        // trim() em removerPrefixo(...) acima.
-
-        return resultado;
+        String semEstrago = traduzidoPt.replaceAll("\\\\N=(\\d+)", "{=$1}");
+        return escaparChavesInvalidas(marcacao.ajustar(originalEn, semEstrago, musica), originalEn);
     }
 
     /**
@@ -94,60 +102,5 @@ public class SanitizadorTagsService {
             contagem++;
         }
         return contagem;
-    }
-
-    private String extrairPrefixo(String texto) {
-        StringBuilder prefixo = new StringBuilder();
-        int pos = 0;
-
-        while (pos < texto.length()) {
-            if (Character.isWhitespace(texto.charAt(pos))) {
-                pos++;
-                continue;
-            }
-
-            if (texto.charAt(pos) == '{') {
-                int fechamento = texto.indexOf('}', pos);
-                if (fechamento != -1 && ehTagAssValida(texto, pos, fechamento)) {
-                    prefixo.append(texto.substring(pos, fechamento + 1));
-                    pos = fechamento + 1;
-                } else {
-                    break;
-                }
-            } else {
-                break;
-            }
-        }
-        return prefixo.toString();
-    }
-
-    private String removerPrefixo(String texto) {
-        int pos = 0;
-        while (pos < texto.length()) {
-            if (Character.isWhitespace(texto.charAt(pos))) {
-                pos++;
-                continue;
-            }
-            
-            if (texto.charAt(pos) == '{') {
-                int fechamento = texto.indexOf('}', pos);
-                if (fechamento != -1 && ehTagAssValida(texto, pos, fechamento)) {
-                    pos = fechamento + 1;
-                } else {
-                    break;
-                }
-            } else {
-                break;
-            }
-        }
-        return texto.substring(pos).trim();
-    }
-
-    private boolean ehTagAssValida(String texto, int abertura, int fechamento) {
-        if (fechamento <= abertura + 1) {
-            return false;
-        }
-        char primeiroConteudo = texto.charAt(abertura + 1);
-        return primeiroConteudo == '\\' || primeiroConteudo == '=' || primeiroConteudo == '*';
     }
 }

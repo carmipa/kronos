@@ -30,6 +30,7 @@ Quando um contexto e informado, o modulo tambem pode acionar o LLM local para co
 | `CorrigirLegendasUseCase` (`correcaoLegendas`) | Orquestra localizacao de pares, validacao de eventos, sanitizacao estrutural, correcao LLM opcional, logs e telemetria |
 | `CopiaDaLegenda` (`legenda`) | Guarda a legenda como estava antes de a tela gravar por cima |
 | `SanitizadorTagsService` | Restaura tags ASS da original na traducao e remove/escapa marcacoes invalidas |
+| `MarcacaoDaFala` | Decide que marcação se perdeu e tem de voltar, e qual fica |
 | `CorretorTraducaoLlmService` | Camada opcional: corrige via LLM falas que ainda parecem quebradas |
 | `ResultadoCorrecaoLegendas` | Record de retorno da operacao |
 | `CorrecaoLegendasRelatorioJson` | Relatorio JSON completo da sessao |
@@ -86,12 +87,26 @@ Antes, estes pares eram marcados como `semPar`.
 
 Regras principais:
 
-1. Prefixos ASS validos no inicio da fala (`{\...}` ou `{=...}`) sao restaurados a partir da original.
-2. Prefixos ASS alucinados pela traducao sao removidos/substituidos pelo prefixo da original.
+1. A marcação que vem antes do texto visível (`{\...}`, `{=...}` ou `{*...}`) é comparada com a da original. O que falta na tradução volta; o que foi trocado volta ao valor da original.
+2. Marcação inventada pela tradução sai do diálogo, mesmo quando a original já tem outra marca.
 3. Corrupcoes legadas `\N=X` sao revertidas para `{=X}`.
 4. Chaves invalidas que carregam texto, como `{pensamento}`, nao sao tratadas como tag ASS valida; o texto interno e preservado como conteudo seguro.
-5. Espaco em branco apos `}` **nao** e removido de forma global — falas de karaoke (OP/ED) usam tags validas no meio da linha, uma por silaba/palavra (ex.: `{\k50}Ka {\k30}ra`), e uma limpeza global de espaco pos-`}` gruda as palavras entre si. Apenas o prefixo (inicio da linha) e normalizado.
+5. Espaco em branco apos `}` **nao** e removido — falas de karaoke (OP/ED) usam tags validas no meio da linha, uma por silaba/palavra (ex.: `{\k50}Ka {\k30}ra`), e uma limpeza de espaco pos-`}` gruda as palavras entre si.
 6. Se a original tem fala real (`isDialogo` + texto nao vazio) mas a traducao pareada chegou vazia, o arquivo **nao** e "corrigido" com um texto em branco — o evento e mantido como esta, contado a parte (`traducaoAusente`) e reportado como pendencia de revisao manual, em vez de mascarar uma falha de traducao anterior como sucesso.
+
+O que **não** é perda, e por isso fica como está:
+
+| Caso | Original | Tradução |
+|------|----------|----------|
+| itálico, que o programa tira de propósito | `{\i1}He can` | `Ele pode` |
+| recuo invisível, que o programa tira antes de traduzir | `{\fscx60\alpha&HFF&}...{\r}Bell` | `Bell` |
+| marca levada para o meio da frase | `{\pos(1,1)}MC:` | `MC: {\pos(1,1)}` |
+| as mesmas marcas em outra ordem, ou com espaço | `{\fad(1,1)}{\an8}Hi` | `{\an8\fad(1,1)} Oi` |
+| contorno que a Tradução de Karaokê (4.1) pôs na letra | `{\fad(1,1)}Beyond` | `{\fad(1,1)\bord2}Além` |
+
+A marca a mais só fica quando a linha é música: o estilo está na lista de estilos de música ou a fala tem marca de tempo por sílaba (`\k`). `{\i0}` no começo da original não é itálico tirado: ele mantém o texto reto num estilo itálico, e volta quando se perde.
+
+Se a letra também perdeu uma marca da original, a perdida volta e a que o programa pôs continua: original `{\fad(1,1)\pos(5,5)}Beyond`, tradução `{\fad(1,1)\bord2}Além`, resultado `{\fad(1,1)\pos(5,5)}{\bord2}Além`. A marca trocada não fica dos dois jeitos: `{\pos(2,2)}` no lugar de `{\pos(1,1)}` volta a ser só `{\pos(1,1)}`.
 
 ---
 
