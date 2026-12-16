@@ -25,6 +25,7 @@ O problema central que o módulo resolve: **cantores japoneses misturam inglês 
 |--------|-------|
 | `ClassificadorLetraKaraokeService` (`application`) | O coração do módulo: decide por linha se é letra original (preservar), tradução em inglês (traduzir), já PT-BR ou efeito KFX |
 | `TraduzirKaraokeUseCase` (`application`) | Orquestra: classifica, consulta cache, chama o LLM linha a linha, grava a saída |
+| `VersosBilingues` (`application`) | Acha os versos com o romaji em cima e o inglês embaixo, e diz o que fazer com a linha de baixo |
 | `LetrasRevisadas` (`application`) | Que texto cada letra recebe das correções que uma pessoa fez no cache, e os avisos sobre elas |
 | `ClasseLinhaKaraoke` (`domain`) | Enum das 5 classes de linha |
 | `ResultadoTraducaoKaraoke` (`domain`) | Métricas por arquivo (preservadas, traduzidas, cache, sem tradução); traduzidas e cache seguem a origem da letra |
@@ -79,6 +80,49 @@ Duas exceções, de 12/10/2026, mantêm o inglês **intacto** em cima e deixam s
 |---|---|
 | a **tradução do fansub** está no mesmo momento (as duas pontas dentro da folga de camada) | a linha original em inglês fica intacta |
 | inglês cantado **na camada do romaji** (mesmo estilo e altura de `\pos`) com a tradução em **outra camada** no mesmo momento | volta a `ORIGINAL_JAPONES` |
+
+### Romaji em cima e inglês embaixo, na mesma linha da legenda (desde 16/12/2026)
+
+Em alguns fansubs, como o do Gundam 00, o evento traz as duas línguas: o romaji, a quebra, uma cor e a tradução
+em inglês. A 4.1 troca só a linha de baixo:
+
+```text
+antes:  unmei sae nomikomare\N{\c&H00FF00&}We're sinking into a sea
+depois: unmei sae nomikomare\N{\c&H00FF00&}Estamos afundando em um mar
+```
+
+Antes, a linha inteira ia ao modelo e saía com quatro linhas na tela, ou ficava em inglês por causa das partículas
+do romaji. Agora só o inglês vai ao modelo; o romaji sai igual, com a marcação dele. O cache guarda a linha inteira,
+como sempre, e a letra que você corrigir nele sai como você escreveu.
+
+O que separa esta forma do verso comum quebrado em dois é a marcação no começo da linha de baixo. O dicionário diz
+em que língua está cada linha, e o cache da mesma legenda vence o dicionário:
+
+| A linha de baixo | O que a 4.1 faz |
+|---|---|
+| está em inglês | traduz, ou usa o que está no cache |
+| é a que esta tela publicou, pelo cache | fica como está, com `[MÚSICA-PT] já traduzida` |
+| tem três ou mais palavras, todas portuguesas, ou acento do português | fica como está, com aviso para conferir, e conta como sem tradução, porque só o cache confirma |
+| não dá para saber (duas palavras, ou um nome no meio do português) | fica como está, com aviso, e conta como sem tradução |
+| parece esta forma, mas o dicionário não respondeu | fica como está, com um aviso por arquivo, e conta como sem tradução |
+| é japonês também | nada muda: é um verso só, quebrado em dois |
+
+A resposta do modelo igual ao inglês, ou com menos de 40% do tamanho dele, não entra na legenda nem no cache: a
+linha fica em inglês, e o aviso diz por quê.
+
+**O que aparece no console:**
+
+```text
+   [MÚSICA-EN] a traduzir, ou a aproveitar do cache, só a linha em inglês: We're sinking into a sea | o romaji fica: unmei sae nomikomare
+   [LLM] We're sinking into a sea  =>  Estamos afundando em um mar | romaji mantido
+   [AVISO] A linha de baixo desta letra parece já estar em português e ficou como estava. Confira: se for inglês, ela não foi traduzida: Estamos afundando em um mar
+   [AVISO] Não deu para saber se a linha de baixo desta letra está em inglês, e ela ficou como estava, sem tradução. Confira: Por favor
+   [AVISO] A linha em inglês desta letra ficou sem tradução, porque a resposta do modelo veio igual ao inglês: Countless waves
+   [AVISO] O dicionário não respondeu. 18 linha(s) que parecem ter romaji em cima e inglês embaixo ficaram como estavam. Rode de novo com o dicionário no ar.
+```
+
+**Qual saída usar nestas obras:** a do Passo 1. Ela já tem uma linha por frase, com a cor e o efeito de aparecer e
+sumir do fansub. O Passo 2 tira toda a marcação, e as duas línguas ficariam da mesma cor.
 
 ---
 

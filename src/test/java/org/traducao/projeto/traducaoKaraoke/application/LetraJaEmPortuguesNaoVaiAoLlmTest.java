@@ -48,6 +48,8 @@ class LetraJaEmPortuguesNaoVaiAoLlmTest {
                 + "Do a sun ai suru anata ni sou I").split(" ")) {
                 tabela.put(p, VeredictoPalavra.PORTUGUES_OK);
             }
+            // O pt_BR aceita toda palavra com apóstrofo.
+            tabela.put("It's", VeredictoPalavra.PORTUGUES_OK);
             tabela.put("tolas", VeredictoPalavra.PORTUGUES_OK);
             tabela.put("criaturas", VeredictoPalavra.PORTUGUES_OK);
             tabela.put("tornem-se", VeredictoPalavra.PORTUGUES_OK);
@@ -93,14 +95,16 @@ class LetraJaEmPortuguesNaoVaiAoLlmTest {
             "...tornem-se criaturas tolas.",
             "Do you feel alone",
             "I see the sun",
-            "ai suru anata ni sou");
+            "ai suru anata ni sou",
+            "It's a sun");
         DocumentoLegenda doc = documento(pasta, textos);
 
         PlanoDeClassificacao plano = PlanoDeClassificacao.montar(doc, classificador, new Dicionarios());
 
         List<ClasseLinhaKaraoke> esperado = List.of(
             ClasseLinhaKaraoke.JA_PORTUGUES, ClasseLinhaKaraoke.JA_PORTUGUES, ClasseLinhaKaraoke.JA_PORTUGUES,
-            ClasseLinhaKaraoke.TRADUZIVEL_INGLES, ClasseLinhaKaraoke.TRADUZIVEL_INGLES, ClasseLinhaKaraoke.TRADUZIVEL_INGLES);
+            ClasseLinhaKaraoke.TRADUZIVEL_INGLES, ClasseLinhaKaraoke.TRADUZIVEL_INGLES, ClasseLinhaKaraoke.TRADUZIVEL_INGLES,
+            ClasseLinhaKaraoke.TRADUZIVEL_INGLES);
         for (int i = 0; i < textos.size(); i++) {
             assertEquals(esperado.get(i), plano.classeNaPosicao(i), "linha: " + textos.get(i));
         }

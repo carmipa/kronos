@@ -25,11 +25,33 @@ public final class VersoBilingue {
     private static final String QUEBRA = "\\N";
     private static final Pattern DESENHO = Pattern.compile("\\\\p[1-9]");
 
-    /** A partir daqui, com uma palavra que nem o português nem o inglês conhecem, a linha é romaji. */
-    private static final int ROMAJI_COM_PALAVRA_DE_FORA = 50;
+    /** A partir daqui, com uma palavra que nem o português nem o inglês conhecem, a linha de cima é romaji. */
+    private static final int ROMAJI_NA_LINHA_DE_CIMA = 50;
 
     /** A partir daqui a palavra desconhecida da linha de baixo é japonesa, e não um nome no meio do inglês. */
     private static final int ROMAJI_NA_LINHA_DE_BAIXO = 70;
+
+    /** Com duas palavras o dicionário se engana: o português aceita {@code Nice machine} e {@code Bingo, eh} inteiras. */
+    private static final int MINIMO_PARA_SER_PORTUGUES = 3;
+
+    private static final String TROCA_DE_FONTE = "\\{(?:\\\\(?:fn[^\\\\}]*|fs[\\d.]+|[bi]\\d+))+}";
+    /** A fonte trocada só para a pontuação que a da música não desenha, e a volta. */
+    private static final Pattern PONTUACAO_EM_OUTRA_FONTE = Pattern.compile(
+        TROCA_DE_FONTE + "(\\s*\\p{P}[\\p{P}\\s]*)(?:" + TROCA_DE_FONTE + "|$)");
+
+    /** O que é a linha de baixo, para quem vai traduzi-la. */
+    public enum LinhaDeBaixo {
+        /** A tradução em inglês do fansub. */
+        INGLES,
+        /** Todas as palavras são do português, e são ao menos três. */
+        PORTUGUES,
+        /** É a tradução da linha de cima, mas não dá para dizer em que língua está. */
+        SEM_CERTEZA,
+        /** Parece este verso, mas o dicionário não respondeu. */
+        SEM_DICIONARIO,
+        /** Outro verso em japonês, ou a linha de cima não é japonesa. */
+        NAO_E_TRADUCAO
+    }
 
     private final String cima;
     private final String baixo;
@@ -81,24 +103,60 @@ public final class VersoBilingue {
     /**
      * PROPÓSITO DE NEGÓCIO: o verso é japonês em cima e inglês embaixo?
      *
-     * <p>INVARIANTES DO DOMÍNIO: em cima, escrita japonesa, ou romaji que o dicionário não toma por inglês. Como
-     * o português e o inglês aceitam muita sílaba japonesa, romaji é a linha toda em sílabas, ou a que tem metade
-     * delas e uma palavra que nenhum dos dois conhece. Embaixo, inglês, mesmo com um nome próprio no meio.
+     * <p>INVARIANTES DO DOMÍNIO: a resposta é a de {@link #linhaDeBaixo}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem a resposta do dicionário devolve {@code false}.
      */
     public boolean temInglesEmbaixo(DetectorEfeitoKaraokeService detector, IdiomaDaLetra idioma) {
-        List<String> palavras = palavrasDe(baixo);
-        return temJaponesEmCima(detector, idioma) && !detector.temEscritaJaponesa(baixo)
-            && idioma.quaseTodaInglesa(palavras)
-            && !(idioma.temPalavraDeFora(palavras) && detector.proporcaoRomaji(baixo) >= ROMAJI_NA_LINHA_DE_BAIXO);
+        return linhaDeBaixo(detector, idioma) == LinhaDeBaixo.INGLES;
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: em que língua está a linha de baixo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: em cima, escrita japonesa, ou romaji que o dicionário não toma por inglês. Como
+     * o português e o inglês aceitam muita sílaba japonesa, romaji é a linha toda em sílabas, ou a que tem metade
+     * delas e uma palavra que nenhum dos dois conhece. Embaixo, o inglês pode ter um nome próprio no meio; o
+     * português, não: com uma palavra de fora, ou com menos de três, ele vira dúvida, porque deixar inglês na
+     * tela como se estivesse traduzido é o erro que ninguém vê.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem a resposta do dicionário, o que parece romaji em cima sai como
+     * {@link LinhaDeBaixo#SEM_DICIONARIO}.
+     */
+    public LinhaDeBaixo linhaDeBaixo(DetectorEfeitoKaraokeService detector, IdiomaDaLetra idioma) {
+        List<String> palavras = palavrasDe(baixo);
+        if (palavras.isEmpty() || detector.temEscritaJaponesa(baixo)) {
+            return LinhaDeBaixo.NAO_E_TRADUCAO;
+        }
+        if (idioma.veredictos().isEmpty() || !idioma.respondeu(palavras())) {
+            return detector.temEscritaJaponesa(cima) || detector.proporcaoRomaji(cima) >= ROMAJI_NA_LINHA_DE_CIMA
+                ? LinhaDeBaixo.SEM_DICIONARIO : LinhaDeBaixo.NAO_E_TRADUCAO;
+        }
+        if (!temJaponesEmCima(detector, idioma)) {
+            return LinhaDeBaixo.NAO_E_TRADUCAO;
+        }
+        int romaji = detector.proporcaoRomaji(baixo);
+        boolean outroVersoEmRomaji = idioma.temPalavraDeFora(palavras) && romaji >= ROMAJI_NA_LINHA_DE_BAIXO;
+        if (idioma.quaseTodaInglesa(palavras) && !outroVersoEmRomaji) {
+            return LinhaDeBaixo.INGLES;
+        }
+        if (outroVersoEmRomaji || romaji == 100) {
+            return LinhaDeBaixo.NAO_E_TRADUCAO;
+        }
+        return palavras.size() >= MINIMO_PARA_SER_PORTUGUES && idioma.todaPortuguesa(palavras)
+            ? LinhaDeBaixo.PORTUGUES : LinhaDeBaixo.SEM_CERTEZA;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a linha de cima é a letra cantada em japonês?
+     * <p>INVARIANTES DO DOMÍNIO: a que o dicionário dá como toda inglesa não é, mesmo em sílabas.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: na dúvida devolve {@code false}, e o evento segue inteiro.
+     */
     private boolean temJaponesEmCima(DetectorEfeitoKaraokeService detector, IdiomaDaLetra idioma) {
         List<String> palavras = palavrasDe(cima);
         int romaji = detector.proporcaoRomaji(cima);
         return detector.temEscritaJaponesa(cima) || !idioma.todaInglesa(palavras)
-            && (romaji == 100 || romaji >= ROMAJI_COM_PALAVRA_DE_FORA && idioma.temPalavraDeFora(palavras));
+            && (romaji == 100 || romaji >= ROMAJI_NA_LINHA_DE_CIMA && idioma.temPalavraDeFora(palavras));
     }
 
     /**
@@ -108,6 +166,49 @@ public final class VersoBilingue {
      */
     public String baixo() {
         return baixo;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a linha de cima, que fica como está.
+     * <p>INVARIANTES DO DOMÍNIO: sai com a marcação dela.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
+     */
+    public String cima() {
+        return cima;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a linha de baixo pronta para a tradução. Em {@code Let{\fnWoodland}'{\fnVTKS}s throw}
+     * o fansub trocou a fonte só do apóstrofo; na frase traduzida a troca cairia no meio de uma palavra.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: sai só a troca de fonte que veste pontuação, e o espaço dobrado que ela deixou;
+     * cor e movimento ficam.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem troca nenhuma devolve a linha como está.
+     */
+    public String baixoParaTraduzir() {
+        String semTroca = PONTUACAO_EM_OUTRA_FONTE.matcher(baixo).replaceAll("$1");
+        return semTroca.equals(baixo) ? baixo : semTroca.replaceAll(" {2,}", " ").strip();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o verso com outra linha de baixo.
+     * <p>INVARIANTES DO DOMÍNIO: a linha de cima sai como entrou.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
+     */
+    public String comBaixo(String outraLinha) {
+        return cima + QUEBRA + outraLinha;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as palavras das duas linhas, para a consulta única ao dicionário.
+     * <p>INVARIANTES DO DOMÍNIO: a divisão em palavras é a do dono do dicionário.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
+     */
+    public List<String> palavras() {
+        List<String> todas = new ArrayList<>(palavrasDe(cima));
+        todas.addAll(palavrasDe(baixo));
+        return todas;
     }
 
     /**
@@ -132,11 +233,20 @@ public final class VersoBilingue {
         return dentro ? List.of() : posicoes;
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: as palavras de uma linha, para o dicionário.
+     * <p>INVARIANTES DO DOMÍNIO: a marcação e as quebras não entram.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha sem palavras devolve lista vazia.
+     */
     private static List<String> palavrasDe(String linha) {
         return CorretorOrtograficoLegenda.palavrasDe(visivel(linha));
     }
 
-    /** O que se lê na tela, sem a marcação e com um espaço no lugar das quebras. */
+    /**
+     * PROPÓSITO DE NEGÓCIO: o que se lê na tela.
+     * <p>INVARIANTES DO DOMÍNIO: sai sem a marcação, e com um espaço no lugar das quebras.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha só com marcação devolve vazio.
+     */
     private static String visivel(String linha) {
         return linha.replaceAll("\\{[^}]*}", "").replaceAll("(?:\\\\[Nnh]|\\s)+", " ").strip();
     }

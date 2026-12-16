@@ -428,11 +428,12 @@ public class ClassificadorLetraKaraokeService {
     }
 
     /**
-     * Palavra de gramática inglesa ({@code the}, {@code you}, {@code with}...)? Pergunta única desta
-     * fatia — o plano consulta aqui, não copia a lista.
+     * PROPÓSITO DE NEGÓCIO: o detector que esta classe usa, para o verso de duas línguas ser medido pela mesma régua.
+     * <p>INVARIANTES DO DOMÍNIO: é o mesmo objeto, e não guarda estado.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
      */
-    static boolean ehInglesGramatical(String palavra) {
-        return palavra != null && INGLES_FORTE.contains(normalizar(palavra));
+    DetectorEfeitoKaraokeService detector() {
+        return detector;
     }
 
     /**

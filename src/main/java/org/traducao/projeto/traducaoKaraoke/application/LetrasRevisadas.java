@@ -3,6 +3,7 @@ package org.traducao.projeto.traducaoKaraoke.application;
 import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.core.texto.TextoSemTags;
+import org.traducao.projeto.legenda.application.VersoBilingue;
 import org.traducao.projeto.traducaoKaraoke.domain.GradienteKaraoke;
 import org.traducao.projeto.traducaoKaraoke.domain.TagsNoMeioDaLetra;
 import org.traducao.projeto.traducaoKaraoke.domain.VersosDaLetra;
@@ -207,14 +208,29 @@ final class LetrasRevisadas {
                 && gravadas.containsKey(letra.original())
                 && !semTags(letra.traduzido()).equals(semTags(gravadas.get(letra.original()))))
             .map(letra -> "a letra " + citar(letra.traduzido()) + ", que estava no cache, "
-                + (gravadas.get(letra.original()).equals(
-                        VersosDaLetra.comQuebraNoLugarDaBarra(letra.original(), letra.traduzido()))
-                    ? "tinha uma barra no lugar da quebra de verso, e a barra virou quebra"
-                    : "deu lugar à de outra camada da mesma música: " + citar(gravadas.get(letra.original())))
+                + porQueMudou(letra, gravadas.get(letra.original()))
                 + ". Original: "
                 + citar(letra.original()) + ". O cache não registra quem escreveu a antiga. Se era correção sua, "
                 + "ponha-a de volta no cache com \"origem\" : \"REVISAO_HUMANA\". Ela está na cópia: "
                 + CacheDoArquivo.paraTela(copia)).distinct().toList(), tela, manifesto);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o motivo da troca, para o aviso dizer o que aconteceu com aquela letra.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a barra só vira quebra quando os versos são os mesmos; o verso de duas línguas só é
+     * refeito quando a tradução antiga não serve para ele; o resto veio de outra camada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só formata.
+     */
+    private static String porQueMudou(EntradaCache antiga, String nova) {
+        if (nova.equals(VersosDaLetra.comQuebraNoLugarDaBarra(antiga.original(), antiga.traduzido()))) {
+            return "tinha uma barra no lugar da quebra de verso, e a barra virou quebra";
+        }
+        return VersoBilingue.abrir(antiga.original())
+                .filter(verso -> VersosBilingues.traducaoGuardada(verso, antiga.traduzido()).isEmpty()).isPresent()
+            ? "mudou o romaji ou deixou o inglês, e a linha de baixo foi traduzida de novo: " + citar(nova)
+            : "deu lugar à de outra camada da mesma música: " + citar(nova);
     }
 
     /**

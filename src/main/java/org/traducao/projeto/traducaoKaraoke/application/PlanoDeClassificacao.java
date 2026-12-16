@@ -81,6 +81,8 @@ public final class PlanoDeClassificacao {
     private final Map<Integer, List<Integer>> silabasPorFrase;
     /** Posições traduzíveis com a letra original acesa em SÍLABAS no meio delas (ver {@link #originalEmSilabas}). */
     private final Set<Integer> comOriginalEmSilabas;
+    /** Posição do verso de duas línguas → o verso e o que fazer com a linha de baixo. */
+    private final Map<Integer, VersosBilingues.Achado> versos;
     /** Se toda pergunta feita ao dicionário para classificar este arquivo teve resposta. */
     private final boolean dicionarioRespondeu;
 
@@ -96,11 +98,13 @@ public final class PlanoDeClassificacao {
                                  List<long[]> janelasComOriginalPreservada,
                                  Map<Integer, List<Integer>> silabasPorFrase,
                                  Set<Integer> comOriginalEmSilabas,
+                                 Map<Integer, VersosBilingues.Achado> versos,
                                  boolean dicionarioRespondeu) {
         this.classePorPosicao = List.copyOf(classePorPosicao);
         this.janelasComOriginalPreservada = List.copyOf(janelasComOriginalPreservada);
         this.silabasPorFrase = Map.copyOf(silabasPorFrase);
         this.comOriginalEmSilabas = Set.copyOf(comOriginalEmSilabas);
+        this.versos = Map.copyOf(versos);
         this.dicionarioRespondeu = dicionarioRespondeu;
     }
 
@@ -153,8 +157,27 @@ public final class PlanoDeClassificacao {
     public static PlanoDeClassificacao montar(DocumentoLegenda documento,
                                               ClassificadorLetraKaraokeService classificador,
                                               org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda corretor) {
+        return montar(documento, classificador, corretor, LetrasDoCache.VAZIO);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o mesmo plano, agora separando as duas linhas do verso que traz o romaji em cima e o
+     * inglês do fansub embaixo ({@link VersosBilingues}). Inteiro, ele ia ao modelo com o romaji junto, ou ficava
+     * em inglês por causa das partículas japonesas.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o verso a traduzir e o que ficou em dúvida são {@code TRADUZIVEL_INGLES}; o que
+     * o cache confirma como publicado é {@code JA_PORTUGUES}. As outras perguntas do plano não veem nenhum deles, mas a
+     * linha de cima conta como a letra original na tela para as linhas vizinhas.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem o dicionário o verso que o cache não conhece fica em dúvida, e a
+     * pergunta sem resposta impede a limpeza do cache.
+     *
+     * @param cache o que o cache desta legenda já sabe das letras dela
+     */
+    static PlanoDeClassificacao montar(DocumentoLegenda documento, ClassificadorLetraKaraokeService classificador,
+                                       CorretorOrtograficoLegenda corretor, LetrasDoCache cache) {
         if (documento == null || documento.eventos() == null) {
-            return new PlanoDeClassificacao(List.of(), List.of(), Map.of(), Set.of(), true);
+            return new PlanoDeClassificacao(List.of(), List.of(), Map.of(), Set.of(), Map.of(), true);
         }
         List<EventoLegenda> eventos = documento.eventos();
 
@@ -214,7 +237,15 @@ public final class PlanoDeClassificacao {
                     silabas.contains(i))));
         }
 
-        AtomicBoolean semResposta = new AtomicBoolean();
+        Map<Integer, VersosBilingues.Achado> versos =
+            VersosBilingues.reconhecer(eventos, classes, classificador, corretor, cache);
+        versos.forEach((i, achado) -> {
+            classes.set(i, ClasseLinhaKaraoke.JA_PORTUGUES);
+            janelasComRomaji.add(new long[] {inicioCs(eventos.get(i)), fimCs(eventos.get(i)), i});
+        });
+
+        AtomicBoolean semResposta = new AtomicBoolean(versos.values().stream()
+            .anyMatch(achado -> achado.destino() == VersosBilingues.Destino.SEM_DICIONARIO));
         Set<Integer> todaInglesa = new HashSet<>(originaisTodaInglesas(eventos, classes, silabas, corretor, semResposta));
         todaInglesa.removeAll(comTraducaoDoFansubNoMesmoMomento(eventos, classes, todaInglesa));
         if (!todaInglesa.isEmpty()) {
@@ -230,8 +261,11 @@ public final class PlanoDeClassificacao {
             classes.set(i, ClasseLinhaKaraoke.ORIGINAL_JAPONES);
             janelasComRomaji.add(new long[] {inicioCs(eventos.get(i)), fimCs(eventos.get(i)), i});
         }
-        return new PlanoDeClassificacao(classes, janelasComRomaji, silabasPorFrase,
-            originalEmSilabas(eventos, classes, silabasPorFrase, classificador), !semResposta.get());
+        Set<Integer> comOriginalEmSilabas = originalEmSilabas(eventos, classes, silabasPorFrase, classificador);
+        versos.forEach((i, achado) -> classes.set(i, achado.destino() == VersosBilingues.Destino.PUBLICADO
+            ? ClasseLinhaKaraoke.JA_PORTUGUES : ClasseLinhaKaraoke.TRADUZIVEL_INGLES));
+        return new PlanoDeClassificacao(classes, janelasComRomaji, silabasPorFrase, comOriginalEmSilabas, versos,
+            !semResposta.get());
     }
 
     /**
@@ -527,9 +561,6 @@ public final class PlanoDeClassificacao {
     private static final java.util.regex.Pattern ESTILO_DE_CREDITOS =
         java.util.regex.Pattern.compile("(?i)(?<!\\p{L})(credits?|cr[eé]ditos?|staff)(?!\\p{L})");
 
-    /** Mínimo de palavras para reconhecer letra já em português pelo dicionário. */
-    static final int MINIMO_PALAVRAS_PORTUGUESAS = 2;
-
     /**
      * PROPÓSITO DE NEGÓCIO: as linhas TRADUZÍVEIS que já estão em português, reconhecidas pelos
      * dicionários — para não irem ao LLM como se fossem inglês. F91, auditoria de 28/10/2026: num
@@ -537,12 +568,10 @@ public final class PlanoDeClassificacao {
      * "aos lembranças", "um milagre" => "uma bênção"), gravadas no cache como inglês. O classificador
      * só reconhece português por acento ou por duas palavras de uma lista de 26.
      *
-     * <p>INVARIANTES DO DOMÍNIO: exige as quatro marcas juntas — ao menos
-     * {@link #MINIMO_PALAVRAS_PORTUGUESAS} palavras; TODAS reconhecidas pelo português (ou com acento
-     * faltando); NENHUMA de gramática inglesa (o pt_BR aceita "I", "a", "time", "sun" — medido em
-     * 24/09/2026); e ao menos UMA que não é silabável em romaji (o pt_BR aceita "ai suru anata ni
-     * sou" inteiro). As linhas que a regra F8 acabou de converter não entram. Sem corretor, ou com o
-     * inglês fora do ar, nada muda: "nenhuma palavra inglesa" sem o dicionário inglês não prova nada.
+     * <p>INVARIANTES DO DOMÍNIO: a letra é toda portuguesa ({@link IdiomaDaLetra#todaPortuguesa}) e tem ao menos
+     * UMA palavra que não é silabável em romaji (o pt_BR aceita "ai suru anata ni sou" inteiro). As linhas que a
+     * regra F8 acabou de converter não entram. Sem corretor, ou com o inglês fora do ar, nada muda: "nenhuma
+     * palavra inglesa" sem o dicionário inglês não prova nada.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: erro na consulta devolve conjunto vazio — o plano fica
      * como era —, e a pergunta sem resposta fica anotada em {@code semResposta}.
@@ -559,8 +588,8 @@ public final class PlanoDeClassificacao {
             }
             List<String> palavras = org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda
                 .palavrasDe(visivelDe(eventos.get(i)));
-            if (palavras.size() < MINIMO_PALAVRAS_PORTUGUESAS
-                || palavras.stream().anyMatch(ClassificadorLetraKaraokeService::ehInglesGramatical)
+            if (palavras.size() < IdiomaDaLetra.MINIMO_PALAVRAS_PORTUGUESAS
+                || IdiomaDaLetra.temGramaticaInglesa(palavras)
                 || palavras.stream().allMatch(ClassificadorLetraKaraokeService::ehSilabavelEmRomaji)) {
                 continue;
             }
@@ -570,22 +599,9 @@ public final class PlanoDeClassificacao {
         if (candidatas.isEmpty()) {
             return Set.of();
         }
-        var veredicto = consultar(corretor, todasAsPalavras, semResposta).veredictos();
-        if (veredicto.isEmpty()) {
-            return Set.of();
-        }
-        Set<Integer> jaPortuguesas = new HashSet<>();
-        for (java.util.Map.Entry<Integer, List<String>> c : candidatas.entrySet()) {
-            boolean todasPortuguesas = c.getValue().stream().allMatch(p -> {
-                var v = veredicto.get(p);
-                return v == org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra.PORTUGUES_OK
-                    || v == org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra.ACENTO_FALTANDO;
-            });
-            if (todasPortuguesas) {
-                jaPortuguesas.add(c.getKey());
-            }
-        }
-        return jaPortuguesas;
+        IdiomaDaLetra idioma = consultar(corretor, todasAsPalavras, semResposta);
+        candidatas.values().removeIf(palavras -> !idioma.todaPortuguesa(palavras));
+        return candidatas.keySet();
     }
 
     /**
@@ -705,6 +721,15 @@ public final class PlanoDeClassificacao {
      */
     public boolean temOriginalEmSilabasNaPosicao(int posicao) {
         return comOriginalEmSilabas.contains(posicao);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o verso de duas línguas desta posição, com o que fazer com a linha de baixo.
+     * <p>INVARIANTES DO DOMÍNIO: resposta por posição, como o resto do plano.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha que não é verso de duas línguas devolve {@code null}.
+     */
+    VersosBilingues.Achado versoNaPosicao(int posicao) {
+        return versos.get(posicao);
     }
 
     /** Quantos eventos o plano decidiu — para o resumo por arquivo. */

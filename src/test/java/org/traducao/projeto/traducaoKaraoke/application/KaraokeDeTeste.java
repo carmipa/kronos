@@ -63,6 +63,7 @@ final class KaraokeDeTeste {
     /** Único por montagem: as cópias do cache vão para fora da pasta do teste, separadas só pelo nome do arquivo. */
     final String episodio = "Ep-" + UUID.randomUUID();
     Path entrada;
+    private final List<String> estilos = new ArrayList<>();
     final List<String> tela = new ArrayList<>();
     final Modelo modelo = new Modelo();
     final Dicionario dicionario = new Dicionario();
@@ -231,7 +232,9 @@ final class KaraokeDeTeste {
      * <p>COMPORTAMENTO EM CASO DE FALHA: erro de gravação propaga {@link IOException}.
      */
     void legenda(String... linhas) throws IOException {
-        List<String> conteudo = new ArrayList<>(List.of("[Script Info]", "Title: Teste", "", "[Events]",
+        List<String> conteudo = new ArrayList<>(List.of("[Script Info]", "Title: Teste", ""));
+        conteudo.addAll(estilos);
+        conteudo.addAll(List.of("[Events]",
             "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"));
         for (String linha : linhas) {
             String[] campos = linha.split(",", 4);
@@ -244,6 +247,22 @@ final class KaraokeDeTeste {
         }
         Files.writeString(entrada.resolve(episodio + ".ass"), String.join("\r\n", conteudo) + "\r\n",
             StandardCharsets.UTF_8);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: põe estilos no cabeçalho da próxima legenda, para os testes de fonte.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: cada estilo é {@code nome,fonte,tamanho}. Sem esta chamada a legenda não tem
+     * estilos, e nenhuma fonte é conferida.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    void estilos(String... nomeFonteTamanho) {
+        estilos.addAll(List.of("[V4+ Styles]", "Format: Name, Fontname, Fontsize"));
+        for (String estilo : nomeFonteTamanho) {
+            estilos.add("Style: " + estilo);
+        }
+        estilos.add("");
     }
 
     Path arquivoDoCache() {

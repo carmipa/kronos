@@ -8,7 +8,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.DicionarioDeIdiomas;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.IdiomaDaLetra;
+import org.traducao.projeto.legenda.application.VersoBilingue.LinhaDeBaixo;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -121,5 +123,123 @@ class VersoBilingueTest {
 
         assertEquals(esperado, VersoBilingue.abrir(cima + "\\N{\\c&H00FF00&}" + baixo).orElseThrow()
             .temInglesEmbaixo(new DetectorEfeitoKaraokeService(), idioma));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o que não é inglês se separa em três: já está em português, não dá para saber, ou não é
+     * a tradução da linha de cima.
+     * <p>INVARIANTES DO DOMÍNIO: português só com três palavras, todas dele. Com menos, ou com um nome no meio, é
+     * dúvida: o dicionário português aceita muita palavra inglesa.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: inglês dado como português, ou romaji dado como tradução, reprova.
+     */
+    @ParameterizedTest(name = "{0}¦{1}")
+    @DisplayName("o que é a linha de baixo")
+    @CsvSource(delimiter = '¦', textBlock = """
+        kimi no koe¦Take me home¦INGLES
+        kimi no koe¦Me leve agora¦PORTUGUES
+        吾らの歌¦Me leve agora¦PORTUGUES
+        kimi no koe¦Leve agora¦SEM_CERTEZA
+        kimi no koe¦I'll leve agora¦INGLES
+        kimi no koe¦Setsuna leve agora¦SEM_CERTEZA
+        kimi no koe¦Leve agora Dreamer leve¦SEM_CERTEZA
+        kimi no koe¦ai suru anata ni sou¦NAO_E_TRADUCAO
+        kimi no koe¦sora no mukou¦NAO_E_TRADUCAO
+        kimi no koe¦leve Setsuna kaze no¦NAO_E_TRADUCAO
+        Leve agora me leve¦Me leve agora¦NAO_E_TRADUCAO
+        kimi no koe¦12, 34!¦NAO_E_TRADUCAO
+        """)
+    void oQueEhALinhaDeBaixo(String cima, String baixo, LinhaDeBaixo esperado) {
+        DicionarioDeIdiomas dicionario = new DicionarioDeIdiomas();
+        dicionario.portuguesas.addAll(List.of("Me", "Leve", "leve", "agora", "I'll"));
+
+        assertEquals(esperado, linhaDeBaixo(dicionario, cima, baixo));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: sem o dicionário o verso não some da conta: quem chama avisa que ele ficou como estava.
+     * <p>INVARIANTES DO DOMÍNIO: só o que parece japonês em cima é dado como verso sem resposta; a letra de uma
+     * língua só continua sendo tratada como antes.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: falta de resposta calada, ou letra comum acusada, reprova.
+     */
+    @ParameterizedTest(name = "{0}¦{1}")
+    @DisplayName("sem o dicionário")
+    @CsvSource(delimiter = '¦', textBlock = """
+        kimi no koe¦Take me home¦SEM_DICIONARIO
+        kimi no Dreamer trembled¦Take me home¦SEM_DICIONARIO
+        吾らの歌¦Take me home¦SEM_DICIONARIO
+        Take off my dress¦You trembled before me¦NAO_E_TRADUCAO
+        kimi no koe¦吾らの歌¦NAO_E_TRADUCAO
+        """)
+    void semODicionario(String cima, String baixo, LinhaDeBaixo esperado) {
+        DicionarioDeIdiomas ausente = new DicionarioDeIdiomas();
+        ausente.instalado = false;
+
+        assertEquals(esperado, linhaDeBaixo(ausente, cima, baixo));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o dicionário que respondeu só uma parte não respondeu.
+     * <p>INVARIANTES DO DOMÍNIO: vale para uma palavra sem resposta, e para o inglês fora do ar com a letra toda
+     * aceita pelo português.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: dúvida dada como resposta reprova.
+     */
+    @Test
+    @DisplayName("o dicionário respondeu pela metade")
+    void oDicionarioRespondeuPelaMetade() {
+        DicionarioDeIdiomas semUmaPalavra = new DicionarioDeIdiomas();
+        semUmaPalavra.semResposta.add("home");
+        DicionarioDeIdiomas semIngles = new DicionarioDeIdiomas();
+        semIngles.comIngles = false;
+
+        assertEquals(LinhaDeBaixo.SEM_DICIONARIO, linhaDeBaixo(semUmaPalavra, "kimi no koe", "Take me home"));
+        assertEquals(LinhaDeBaixo.SEM_DICIONARIO, linhaDeBaixo(semIngles, "ai suru anata", "me a me a"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: pergunta em que língua está a linha de baixo.
+     * <p>INVARIANTES DO DOMÍNIO: o dicionário é consultado com as palavras das duas linhas, como no programa.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto de outra forma reprova o teste.
+     */
+    private static LinhaDeBaixo linhaDeBaixo(DicionarioDeIdiomas dicionario, String cima, String baixo) {
+        VersoBilingue verso = VersoBilingue.abrir(cima + "\\N{\\c&H00FF00&}" + baixo).orElseThrow();
+        return verso.linhaDeBaixo(new DetectorEfeitoKaraokeService(), IdiomaDaLetra.consultar(dicionario,
+            verso.palavras()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a frase vai inteira ao modelo, sem a troca de fonte que vestia só a pontuação.
+     * <p>INVARIANTES DO DOMÍNIO: sai só a troca de fonte, tamanho, negrito e itálico em volta de pontuação. A que
+     * veste palavra, e a marcação de cor, de largura ou de movimento, ficam.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: marcação perdida, ou frase cortada, reprova.
+     */
+    @ParameterizedTest
+    @DisplayName("a linha de baixo pronta para traduzir")
+    @CsvSource(delimiter = '¦', textBlock = """
+        {\\c&H00FF00&}Let{\\fnWoodland\\fs53\\b1}'{\\b0\\fnVTKS\\fs82}s throw¦{\\c&H00FF00&}Let's throw
+        {\\c&H00FF00&}Away{\\fnWoodland}, {\\fnVTKS} our pride¦{\\c&H00FF00&}Away, our pride
+        {\\c&H00FF00&}Our pride{\\fnWoodland}...¦{\\c&H00FF00&}Our pride...
+        {\\c&H00FF00&}Our  pride¦{\\c&H00FF00&}Our  pride
+        {\\c&H00FF00&}Our {\\fnArial}own{\\fnVTKS} pride¦{\\c&H00FF00&}Our {\\fnArial}own{\\fnVTKS} pride
+        {\\c&H00FF00&}Away{\\c&HFF&}, {\\c&H00FF00&}our pride¦{\\c&H00FF00&}Away{\\c&HFF&}, {\\c&H00FF00&}our pride
+        {\\c&H00FF00&}Away{\\fscx50}, {\\fscx100}our pride¦{\\c&H00FF00&}Away{\\fscx50}, {\\fscx100}our pride
+        """)
+    void aLinhaDeBaixoProntaParaTraduzir(String baixo, String esperada) {
+        assertEquals(esperada, VersoBilingue.abrir("kimi no koe\\N" + baixo).orElseThrow().baixoParaTraduzir());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tradução volta para o lugar do inglês.
+     * <p>INVARIANTES DO DOMÍNIO: a linha de cima sai com a marcação e os espaços que tinha; as palavras das duas
+     * linhas vão juntas à consulta.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha de cima alterada reprova.
+     */
+    @Test
+    @DisplayName("o verso com outra linha de baixo")
+    void oVersoComOutraLinhaDeBaixo() {
+        VersoBilingue verso = VersoBilingue.abrir("{\\fad(200,0)}kimi no koe \\N{\\i1}Take me").orElseThrow();
+
+        assertEquals("{\\fad(200,0)}kimi no koe \\N{\\i1}Me leve", verso.comBaixo("{\\i1}Me leve"));
+        assertEquals("{\\fad(200,0)}kimi no koe ", verso.cima());
+        assertEquals(List.of("kimi", "no", "koe", "Take", "me"), verso.palavras());
     }
 }

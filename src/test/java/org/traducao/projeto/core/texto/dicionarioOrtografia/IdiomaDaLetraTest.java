@@ -52,7 +52,7 @@ class IdiomaDaLetraTest {
      * PROPÓSITO DE NEGÓCIO: a letra inglesa com um nome no meio ainda é inglesa; a portuguesa com uma palavra
      * estrangeira e a japonesa, não.
      * <p>INVARIANTES DO DOMÍNIO: menos da metade desconhecida, e uma palavra de gramática, ou uma em cada três
-     * só inglesa. A contração conta pelos pedaços.
+     * só inglesa. A contração conta como gramática; a palavra japonesa com apóstrofo, não.
      * <p>COMPORTAMENTO EM CASO DE FALHA: letra do lado errado reprova.
      */
     @ParameterizedTest(name = "{0}")
@@ -67,6 +67,7 @@ class IdiomaDaLetraTest {
         me a Dreamer Setsuna¦true¦true
         me With a¦true¦true
         me ai suru we'll a¦true¦true
+        me ai suru kin'iro a¦false¦true
         ai suru anata ni sou¦false¦false
         kimi no koe¦false¦true
         ...¦false¦false
@@ -81,6 +82,36 @@ class IdiomaDaLetraTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a letra que já está em português não volta ao modelo como se fosse inglês.
+     * <p>INVARIANTES DO DOMÍNIO: todas as palavras são do português, com ou sem o acento. O dicionário português
+     * aceita {@code in} e toda contração inglesa; a gramática inglesa é que as separa.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: letra do lado errado reprova.
+     */
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("toda portuguesa, ou não")
+    @CsvSource(delimiter = '¦', textBlock = """
+        me leve agora¦true
+        voce me leve¦true
+        gota d'água¦true
+        agora¦false
+        me leve Dreamer¦false
+        me leve Setsuna¦false
+        me leve in a¦false
+        me leve IT a¦false
+        I'll leve a¦false
+        heart's agora¦false
+        ...¦false
+        """)
+    void todaPortuguesa(String letra, boolean esperado) {
+        List<String> palavras = CorretorOrtograficoLegenda.palavrasDe(letra);
+        DicionarioDeIdiomas dicionario = new DicionarioDeIdiomas();
+        dicionario.portuguesas.addAll(List.of("leve", "agora", "gota", "d'água", "in", "IT", "I'll", "heart's"));
+        dicionario.semAcento.add("voce");
+
+        assertEquals(esperado, IdiomaDaLetra.consultar(dicionario, palavras).todaPortuguesa(palavras));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: a palavra portuguesa a que só falta o acento é conhecida.
      * <p>INVARIANTES DO DOMÍNIO: não conta como palavra de fora.
      * <p>COMPORTAMENTO EM CASO DE FALHA: palavra portuguesa tomada por japonesa reprova.
@@ -88,19 +119,10 @@ class IdiomaDaLetraTest {
     @Test
     @DisplayName("palavra sem o acento não é de fora")
     void palavraSemAcentoNaoEhDeFora() {
-        CorretorOrtograficoLegenda semAcento = new CorretorOrtograficoLegenda() {
-            @Override
-            public Map<String, VeredictoPalavra> classificarPalavras(Collection<String> palavras) {
-                return Map.of("voce", VeredictoPalavra.ACENTO_FALTANDO);
-            }
+        DicionarioDeIdiomas dicionario = new DicionarioDeIdiomas();
+        dicionario.semAcento.add("voce");
 
-            @Override
-            public boolean inglesDisponivel() {
-                return true;
-            }
-        };
-
-        assertFalse(IdiomaDaLetra.consultar(semAcento, List.of("voce")).temPalavraDeFora(List.of("voce")));
+        assertFalse(IdiomaDaLetra.consultar(dicionario, List.of("voce")).temPalavraDeFora(List.of("voce")));
     }
 
     /**
@@ -123,6 +145,7 @@ class IdiomaDaLetraTest {
             assertFalse(idioma.todaInglesa(inglesa));
             assertFalse(idioma.quaseTodaInglesa(inglesa));
             assertFalse(idioma.quaseTodaInglesa(portuguesa));
+            assertFalse(idioma.todaPortuguesa(portuguesa));
             assertEquals(falta instanceof SoPortugues, idioma.respondeu(portuguesa));
             assertEquals(Map.of(), idioma.veredictos());
         }

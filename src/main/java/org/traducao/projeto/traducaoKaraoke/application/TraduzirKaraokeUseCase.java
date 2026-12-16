@@ -13,6 +13,7 @@ import org.traducao.projeto.llm.domain.StatusLlm;
 import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
 import org.traducao.projeto.qualidadeTraducao.domain.MarcadorPerdidoException;
+import org.traducao.projeto.legenda.application.VersoBilingue;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.llm.domain.LlmPort;
@@ -539,7 +540,9 @@ public class TraduzirKaraokeUseCase {
         // 3,95 milhões de classificações onde 1,98 milhão basta. E o ganho maior nem é esse:
         // mexer no critério de música deixou de exigir tocar num método que também grava cache e
         // escreve arquivo. Ver PlanoDeClassificacao, inclusive quanto à ORDEM dos dois passes.
-        PlanoDeClassificacao plano = PlanoDeClassificacao.montar(documento, classificador, corretorOrtografico);
+        List<EntradaCache> revisoes = versaoLida.get() == null ? List.of() : versaoLida.get().revisoes();
+        PlanoDeClassificacao plano = PlanoDeClassificacao.montar(documento, classificador, corretorOrtografico,
+            new LetrasDoCache(cacheCompleto, revisoes));
         // A leitura das fontes do vídeo é PREGUIÇOSA: só acontece se alguma linha portuguesa
         // estiver numa fonte diferente da do diálogo. Vídeo de 500 MB, segundos de mkvextract.
         TipografiaDaLetraPortuguesa tipografia = TipografiaDaLetraPortuguesa.doArquivo(
@@ -551,21 +554,23 @@ public class TraduzirKaraokeUseCase {
         int inglesNaoEmpilhado = 0;
         // Linha portuguesa vestida, por posição — para a fonte do diálogo valer para a MÚSICA inteira
         // depois do laço (decisão de Paulo, 28/10/2026), inclusive nas linhas que vieram antes.
-        Map<Integer, String> vestidoPorPosicao = new java.util.LinkedHashMap<>();
+        Map<Integer, LinhaVestida> vestidoPorPosicao = new java.util.LinkedHashMap<>();
+        // Versos com romaji em cima que ficaram como estavam porque o dicionário não respondeu.
+        int semDicionario = 0;
         // Linhas em que o inglês NÃO empilhou porque a obra e o estilo estão na lista da camada única
         // que é tradução do fansub (decisão de Paulo, 28/10/2026).
         int soPortuguesPelaLista = 0;
 
         List<EventoLegenda> eventos = documento.eventos();
         // A letra que uma pessoa revisou no cache vence tudo o que vem abaixo. A simulação não lê o cache.
-        LetrasRevisadas revisadas = LetrasRevisadas.nasLinhas(
-            versaoLida.get() == null ? List.of() : versaoLida.get().revisoes(),
+        LetrasRevisadas revisadas = LetrasRevisadas.nasLinhas(revisoes,
             java.util.stream.IntStream.range(0, eventos.size())
                 .filter(i -> plano.classeNaPosicao(i) == ClasseLinhaKaraoke.TRADUZIVEL_INGLES)
                 .mapToObj(i -> eventos.get(i).texto()).toList());
         for (int posicao = 0; posicao < eventos.size(); posicao++) {
             EventoLegenda evento = eventos.get(posicao);
             ClasseLinhaKaraoke classe = plano.classeNaPosicao(posicao);
+            VersosBilingues.Achado achado = plano.versoNaPosicao(posicao);
 
             switch (classe) {
                 case FORA_DE_MUSICA -> eventosFinais.add(evento);
@@ -587,7 +592,25 @@ public class TraduzirKaraokeUseCase {
                     paraTraduzir++;
                     String original = evento.texto();
                     LetrasRevisadas.Letra revisada = revisadas.para(original);
-                    String traduzido = revisada != null ? revisada.texto() : traducoes.get(original);
+                    if (achado != null && achado.destino() != VersosBilingues.Destino.TRADUZIR) {
+                        eventosFinais.add(evento);
+                        semTraducao += gravar ? 1 : 0;
+                        if (achado.destino() == VersosBilingues.Destino.SEM_DICIONARIO) {
+                            semDicionario++;
+                        } else {
+                            avisarUmaVez((achado.destino() == VersosBilingues.Destino.PARECE_PORTUGUES
+                                ? "A linha de baixo desta letra parece já estar em português e ficou como estava. Confira: "
+                                    + "se for inglês, ela não foi traduzida: "
+                                : "Não deu para saber se a linha de baixo desta letra está em inglês, e ela ficou como "
+                                    + "estava, sem tradução. Confira: ") + RegistroDaExecucao.visivelResumido(achado.verso().baixo()), avisos);
+                        }
+                        continue;
+                    }
+                    // Do verso de duas línguas só a linha de baixo é buscada, traduzida, corrigida e vestida. O cache
+                    // guarda o evento inteiro, e por isso a revisão de uma pessoa serve sem mudar o formato dele.
+                    VersoBilingue verso = achado == null ? null : achado.verso();
+                    String letra = verso == null ? original : verso.baixoParaTraduzir();
+                    String traduzido = revisada != null ? revisada.texto() : soALetra(verso, traducoes.get(original));
                     boolean veioDoCache = revisada != null || originaisDoCache.contains(original);
                     boolean deOutraCamada = false;
 
@@ -595,7 +618,7 @@ public class TraduzirKaraokeUseCase {
                     // com a tag DESTA camada. Evita a segunda chamada ao LLM e, sobretudo, evita
                     // que duas camadas simultâneas mostrem textos diferentes na tela.
                     if (traduzido == null) {
-                        Optional<TextoSemTags> molde = TextoSemTags.decompor(original);
+                        Optional<TextoSemTags> molde = TextoSemTags.decompor(letra);
                         if (molde.isPresent()) {
                             String jaTraduzido = traducaoPorTextoVisivel.get(molde.get().textoLimpo());
                             if (jaTraduzido != null) {
@@ -610,7 +633,7 @@ public class TraduzirKaraokeUseCase {
                     }
 
                     if (traduzido == null) {
-                        String cacheado = cacheExistente.get(original);
+                        String cacheado = soALetra(verso, cacheExistente.get(original));
                         if (cacheado != null && !cacheado.isBlank()) {
                             traduzido = cacheado;
                             veioDoCache = true;
@@ -621,7 +644,7 @@ public class TraduzirKaraokeUseCase {
                             }
                             try {
                                 traduzido = tradutorDeLetra.traduzirViaLlm(
-                                    original, avisos, sequencialLote, contextoJob.promptSistema());
+                                    letra, avisos, sequencialLote, contextoJob.promptSistema());
                             } catch (ServidorLlmIndisponivelException e) {
                                 // O que já veio do LLM neste arquivo não se perde: vai ao cache antes
                                 // de a execução parar, e a próxima recomeça dali. Se guardar falhar,
@@ -640,8 +663,15 @@ public class TraduzirKaraokeUseCase {
                                 throw interrompido(nome, arquivoCache, documento, traducoes, cacheCompleto,
                                     proveniencia, copiaDaGeracao.get(), versaoLida.get());
                             }
-                            String suspeita = suspeitasDoCache.get(original);
-                            boolean curta = VersosDaLetra.suspeitaDeVersoPerdido(original, traduzido);
+                            Optional<String> recusa = verso == null || traduzido == null ? Optional.empty()
+                                : VersosBilingues.recusa(letra, traduzido);
+                            if (recusa.isPresent()) {
+                                avisarUmaVez("A linha em inglês desta letra ficou sem tradução, porque a resposta do "
+                                    + "modelo " + recusa.get() + ": " + RegistroDaExecucao.visivelResumido(letra), avisos);
+                                traduzido = null;
+                            }
+                            String suspeita = soALetra(verso, suspeitasDoCache.get(original));
+                            boolean curta = VersosDaLetra.suspeitaDeVersoPerdido(letra, traduzido);
                             if (curta) {
                                 String aviso = "A resposta juntou os versos e ficou curta, e refazer verso a verso não "
                                     + "deu certo; confira se falta um verso: "
@@ -675,8 +705,10 @@ public class TraduzirKaraokeUseCase {
                         if (gravar) {
                             semTraducao++;
                         } else {
-                            logStream.publicarLog(CANAL_LOG, "   [MÚSICA-EN] a traduzir, ou a aproveitar do cache: "
-                                + RegistroDaExecucao.resumidoParaTela(original));
+                            logStream.publicarLog(CANAL_LOG, "   [MÚSICA-EN] a traduzir, ou a aproveitar do cache"
+                                + (verso == null ? ": " : ", só a linha em inglês: ")
+                                + RegistroDaExecucao.resumidoParaTela(letra) + (verso == null ? ""
+                                    : " | o romaji fica: " + RegistroDaExecucao.resumidoParaTela(verso.cima())));
                         }
                         continue;
                     }
@@ -687,7 +719,8 @@ public class TraduzirKaraokeUseCase {
                     //
                     // Medido no Unicorn em 13/08: 88 ocorrencias de acento faltando em 372 linhas ja
                     // traduzidas (ED - EN com 11, ED2 com 77) — 'tras', 'mascara', 'nao', 'voce'.
-                    traducoes.put(original, traduzido);
+                    traducoes.put(original,
+                        verso == null || revisada != null ? traduzido : verso.comBaixo(traduzido));
                     if (veioDoCache) {
                         originaisDoCache.add(original);
                     }
@@ -695,7 +728,7 @@ public class TraduzirKaraokeUseCase {
                     // reaproveite em vez de gastar outra chamada e divergir. A revisada fica de fora: quem a
                     // leva às outras camadas é LetrasRevisadas, que não espalha a que tem engano de digitação.
                     if (revisada == null) {
-                        String visivel = TextoSemTags.decompor(original).map(TextoSemTags::textoLimpo).orElse(original);
+                        String visivel = TextoSemTags.decompor(letra).map(TextoSemTags::textoLimpo).orElse(letra);
                         Optional<TextoSemTags> semTags = TextoSemTags.decompor(traduzido);
                         if (semTags.isPresent()
                                 && traducaoPorTextoVisivel.putIfAbsent(visivel, semTags.get().textoLimpo()) == null
@@ -713,22 +746,26 @@ public class TraduzirKaraokeUseCase {
                         acentosRepostos++;
                     }
                     if (revisada == null) {
-                        traduzidasNoArquivo.putIfAbsent(original, comAcento);
+                        traduzidasNoArquivo.putIfAbsent(letra, comAcento);
                     }
                     boolean kfxSoPortugues = !plano.silabasDaFrase(posicao).isEmpty();
                     if (!kfxSoPortugues && plano.temOriginalEmSilabasNaPosicao(posicao)
                         && !plano.temOriginalPreservadaNoInstante(evento)) {
                         inglesNaoEmpilhado++;
                     }
-                    String vestido = tipografia.vestir(evento, comAcento, kfxSoPortugues);
-                    vestidoPorPosicao.put(posicao, vestido);
                     boolean traducaoDoFansub = camadaUnicaEhTraducaoDoFansub(contextoJob, evento.estilo());
                     if (traducaoDoFansub && !kfxSoPortugues && !plano.temOriginalPreservadaNoInstante(evento)
                             && !plano.temOriginalEmSilabasNaPosicao(posicao)) {
                         soPortuguesPelaLista++;
                     }
-                    eventosFinais.add(evento.comTexto(traducaoDoFansub ? vestido
-                        : montador.comOriginalPreservada(evento, vestido, plano, posicao)));
+                    int daVez = posicao;
+                    LinhaVestida linha = verso != null
+                        ? LinhaVestida.doVerso(verso, comAcento, revisada != null)
+                        : new LinhaVestida(comAcento, traducaoDoFansub ? vestida -> vestida
+                            : vestida -> montador.comOriginalPreservada(evento, vestida, plano, daVez));
+                    linha = linha.com(tipografia.vestir(evento, linha.texto(), kfxSoPortugues));
+                    vestidoPorPosicao.put(posicao, linha);
+                    eventosFinais.add(evento.comTexto(linha.noEvento()));
                     if (kfxSoPortugues) {
                         frasesKfxSoPortugues.add(posicao);
                         logStream.publicarLog(CANAL_LOG, "   [KFX → SÓ PT] "
@@ -751,8 +788,9 @@ public class TraduzirKaraokeUseCase {
                         if (!deOutraCamada) {
                             logStream.publicarLog(CANAL_LOG, veioDoCache
                                 ? "   [CACHE] reaproveitada: " + RegistroDaExecucao.resumidoParaTela(traduzido)
-                                : "   [LLM] " + RegistroDaExecucao.resumidoParaTela(original)
-                                    + "  =>  " + RegistroDaExecucao.resumidoParaTela(traduzido));
+                                : "   [LLM] " + RegistroDaExecucao.resumidoParaTela(letra)
+                                    + "  =>  " + RegistroDaExecucao.resumidoParaTela(traduzido)
+                                    + (verso == null ? "" : " | romaji mantido"));
                         }
                     }
                 }
@@ -768,15 +806,14 @@ public class TraduzirKaraokeUseCase {
         // outra precisou, ganha a mesma troca (decisão de Paulo, 28/10/2026 — linha a linha, o ED do
         // Guilty Crown 02-22 saía metade em Arial e metade na fonte estilizada).
         if (eventosFinais.size() == eventos.size()) {
-            for (Map.Entry<Integer, String> v : vestidoPorPosicao.entrySet()) {
+            for (Map.Entry<Integer, LinhaVestida> v : vestidoPorPosicao.entrySet()) {
                 EventoLegenda evento = eventos.get(v.getKey());
                 if (!tipografia.musicaPrecisouDaFonteDoDialogo(evento.estilo())) {
                     continue;
                 }
-                String uniforme = tipografia.comFonteDoDialogo(evento, v.getValue());
-                if (!uniforme.equals(v.getValue())) {
-                    eventosFinais.set(v.getKey(), evento.comTexto(camadaUnicaEhTraducaoDoFansub(contextoJob, evento.estilo())
-                        ? uniforme : montador.comOriginalPreservada(evento, uniforme, plano, v.getKey())));
+                String uniforme = tipografia.comFonteDoDialogo(evento, v.getValue().texto());
+                if (!uniforme.equals(v.getValue().texto())) {
+                    eventosFinais.set(v.getKey(), evento.comTexto(v.getValue().com(uniforme).noEvento()));
                 }
             }
         }
@@ -796,6 +833,11 @@ public class TraduzirKaraokeUseCase {
         } else if (!frasesKfxSoPortugues.isEmpty()) {
             avisos.add("Efeito palavra a palavra NAO silenciado: a lista de saida perdeu o alinhamento "
                 + "com o documento (" + eventosFinais.size() + " x " + eventos.size() + ")");
+        }
+
+        if (semDicionario > 0) {
+            avisarUmaVez("O dicionário não respondeu. " + semDicionario + " linha(s) que parecem ter romaji em cima e "
+                + "inglês embaixo ficaram como estavam. Rode de novo com o dicionário no ar.", avisos);
         }
 
         // PALAVRA INVENTADA PELO MODELO ("Açãoaria", "Anjel", "desfezera"): vai ao manifesto e ao
@@ -897,6 +939,28 @@ public class TraduzirKaraokeUseCase {
             paraTraduzir, doCache, traduzidas, semTraducao, acentosRepostos,
             entradasCacheDescartadas, frasesKfxSoPortugues.size(), silabasSilenciadas,
             tipografia.linhasComFonteDoDialogo(), estadoFontes, List.copyOf(avisos));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a parte traduzida de um texto que o cache guarda inteiro.
+     * <p>INVARIANTES DO DOMÍNIO: fora do verso de duas línguas é o próprio texto.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto ausente, ou que não serve para o verso, devolve {@code null}, e a
+     * letra é traduzida de novo.
+     */
+    private static String soALetra(VersoBilingue verso, String guardado) {
+        return verso == null ? guardado : VersosBilingues.traducaoGuardada(verso, guardado).orElse(null);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: avisa na tela e no manifesto sobre uma letra, que a música repete muitas vezes.
+     * <p>INVARIANTES DO DOMÍNIO: o mesmo aviso sai uma vez por arquivo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
+     */
+    private void avisarUmaVez(String aviso, List<String> avisos) {
+        if (!avisos.contains(aviso)) {
+            avisos.add(aviso);
+            logStream.publicarLog(CANAL_LOG, "   [AVISO] " + TextoEmUmaLinha.semControles(aviso));
+        }
     }
 
     /**

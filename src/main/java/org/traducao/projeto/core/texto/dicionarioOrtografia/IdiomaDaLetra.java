@@ -1,6 +1,5 @@
 package org.traducao.projeto.core.texto.dicionarioOrtografia;
 
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -8,6 +7,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * PROPÓSITO DE NEGÓCIO: responde se uma letra de música é toda em inglês, pelos dicionários. É a régua que a
@@ -43,6 +43,12 @@ public final class IdiomaDaLetra {
         "what", "when", "where", "who", "whom", "how", "why", "all", "every", "never",
         "always", "there", "here", "have", "has", "had", "get", "got", "let", "just",
         "still", "only", "even", "into", "through", "without");
+
+    /** O dicionário português aceita toda palavra com apóstrofo; a que termina assim só existe em inglês. */
+    private static final Pattern CONTRACAO_INGLESA = Pattern.compile("(?i).+'(?:m|s|t|d|ll|re|ve)");
+
+    /** Com uma palavra só não dá para dizer que a letra é portuguesa: o português aceita muita palavra inglesa. */
+    public static final int MINIMO_PALAVRAS_PORTUGUESAS = 2;
 
     private final Map<String, VeredictoPalavra> veredictos;
     private final Set<String> semResposta;
@@ -141,6 +147,21 @@ public final class IdiomaDaLetra {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a letra é toda em português?
+     *
+     * <p>INVARIANTES DO DOMÍNIO: ao menos {@link #MINIMO_PALAVRAS_PORTUGUESAS} palavras, todas do português, e
+     * nenhuma de gramática inglesa. Não separa o romaji, que o português aceita inteiro em "ai suru anata ni sou":
+     * essa pergunta é de quem chama.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem a resposta do dicionário devolve {@code false}.
+     */
+    public boolean todaPortuguesa(Collection<String> palavras) {
+        return palavras.size() >= MINIMO_PALAVRAS_PORTUGUESAS && !temGramaticaInglesa(palavras)
+            && palavras.stream().map(veredictos::get)
+                .allMatch(v -> v == VeredictoPalavra.PORTUGUES_OK || v == VeredictoPalavra.ACENTO_FALTANDO);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: há na letra uma palavra que nem o português nem o inglês conhecem? No romaji quase
      * sempre há.
      * <p>INVARIANTES DO DOMÍNIO: basta uma.
@@ -158,13 +179,13 @@ public final class IdiomaDaLetra {
 
     /**
      * PROPÓSITO DE NEGÓCIO: há na letra uma palavra da gramática inglesa ({@code the}, {@code you}, {@code with})?
-     * <p>INVARIANTES DO DOMÍNIO: a contração conta pelos pedaços ({@code We're}, {@code it'll}), e a caixa não
+     * <p>INVARIANTES DO DOMÍNIO: a contração e o possessivo contam ({@code We're}, {@code heart's}), e a caixa não
      * importa; não depende do dicionário.
      * <p>COMPORTAMENTO EM CASO DE FALHA: letra sem palavras devolve {@code false}.
      */
     public static boolean temGramaticaInglesa(Collection<String> palavras) {
-        return palavras.stream().flatMap(p -> Arrays.stream(p.toLowerCase(Locale.ROOT).split("['’]")))
-            .anyMatch(GRAMATICA_INGLESA::contains);
+        return palavras.stream().anyMatch(palavra -> GRAMATICA_INGLESA.contains(palavra.toLowerCase(Locale.ROOT))
+            || CONTRACAO_INGLESA.matcher(palavra).matches());
     }
 
     /**

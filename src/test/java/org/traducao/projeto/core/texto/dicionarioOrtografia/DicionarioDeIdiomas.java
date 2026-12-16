@@ -24,7 +24,12 @@ public final class DicionarioDeIdiomas extends CorretorOrtograficoLegenda {
         "We're", "sinking", "into", "sea"));
     /** O português também aceita, inclusive estas do romaji e do inglês. */
     public final Set<String> portuguesas = new HashSet<>(List.of("me", "a", "ai", "suru", "anata", "ni", "sou", "no"));
+    /** O português reconheceria com o acento. */
+    public final Set<String> semAcento = new HashSet<>();
+    /** A consulta destas não volta. */
+    public final Set<String> semResposta = new HashSet<>();
     public boolean instalado = true;
+    public boolean comIngles = true;
     /** Quantas vezes perguntaram: cada pergunta sobe os processos do hunspell. */
     public int perguntas;
 
@@ -37,19 +42,20 @@ public final class DicionarioDeIdiomas extends CorretorOrtograficoLegenda {
     public Map<String, VeredictoPalavra> classificarPalavras(Collection<String> palavras) {
         perguntas++;
         Map<String, VeredictoPalavra> veredictos = new HashMap<>();
-        palavras.forEach(p -> veredictos.put(p, !instalado ? VeredictoPalavra.NAO_VERIFICADO
+        palavras.forEach(p -> veredictos.put(p, !instalado || semResposta.contains(p) ? VeredictoPalavra.NAO_VERIFICADO
             : inglesas.contains(p) ? VeredictoPalavra.RESIDUO_INGLES
+            : semAcento.contains(p) ? VeredictoPalavra.ACENTO_FALTANDO
             : portuguesas.contains(p) ? VeredictoPalavra.PORTUGUES_OK : VeredictoPalavra.DESCONHECIDA));
         return veredictos;
     }
 
     /**
      * PROPÓSITO DE NEGÓCIO: diz se o inglês respondeu.
-     * <p>INVARIANTES DO DOMÍNIO: segue {@link #instalado}.
+     * <p>INVARIANTES DO DOMÍNIO: segue {@link #instalado} e {@link #comIngles}.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
      */
     @Override
     public boolean inglesDisponivel() {
-        return instalado;
+        return instalado && comIngles;
     }
 }
