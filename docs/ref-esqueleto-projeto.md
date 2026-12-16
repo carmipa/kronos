@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **543** |
-| classes em `src/test` | **558** |
+| classes em `src/main` | **544** |
+| classes em `src/test` | **561** |
 
 ---
 
@@ -36,13 +36,13 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (16)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (60)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (34)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
-    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (8)<br/>legenda (16)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (19)"]:::peer
-    BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (39)"]:::base
+    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (8)<br/>legenda (17)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (19)"]:::peer
+    BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (40)"]:::base
     G0 --> PEERS
     G1 --> PEERS
     G2 --> PEERS
@@ -377,14 +377,13 @@ raspagemCorrecao/
 └── CorretorRaspagemCLI.java
 ```
 
-#### `correcaoLegendas` — 16 classes
+#### `correcaoLegendas` — 15 classes
 
 ```text
 correcaoLegendas/
 ├── application/
 │   ├── CorretorTraducaoLlmService.java
 │   ├── CorrigirLegendasUseCase.java
-│   ├── LetraTraduzida.java
 │   ├── MarcacaoDaFala.java
 │   ├── PareadorDeLegendas.java
 │   ├── PlacarDaCorrecao.java
@@ -787,12 +786,13 @@ cachetraducao/
     └── GravacaoSeguraCache.java
 ```
 
-#### `legenda` — 16 classes
+#### `legenda` — 17 classes
 
 ```text
 legenda/
 ├── application/
 │   ├── DetectorEfeitoKaraokeService.java
+│   ├── LetraTraduzidaService.java
 │   └── ProtecaoCamadasMusicaisService.java
 ├── domain/
 │   ├── ArquivoLegendaException.java
@@ -902,7 +902,7 @@ config/
 └── ModoExecucaoStartup.java
 ```
 
-#### `core` — 39 classes
+#### `core` — 40 classes
 
 ```text
 core/
@@ -941,6 +941,7 @@ core/
 │   │   ├── CorretorOrtograficoLegenda.java
 │   │   ├── DicionarioOrtograficoPort.java
 │   │   ├── HunspellDicionarioAdapter.java
+│   │   ├── IdiomaDaLetra.java
 │   │   └── VeredictoPalavra.java
 │   ├── gramatica/
 │   │   ├── AchadoGramatical.java
@@ -963,7 +964,7 @@ core/
 
 ---
 
-## Testes — 558 classes
+## Testes — 561 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1119,7 +1120,7 @@ config/
 └── ModoExecucaoDispatcherTest.java
 ```
 
-#### `core` — 41 classes
+#### `core` — 43 classes
 
 ```text
 core/
@@ -1147,10 +1148,12 @@ core/
 │   │   ├── CorretorOrtograficoDeTeste.java
 │   │   ├── CorretorOrtograficoLegendaMemoriaTest.java
 │   │   ├── CorretorPropriedadesTest.java
+│   │   ├── DicionarioDeIdiomas.java
 │   │   ├── DicionarioNaoAcentuaTermoDeLoreTest.java
 │   │   ├── EspanholVazadoTest.java
 │   │   ├── FrancesNaoEhNomeProprioTest.java
 │   │   ├── HunspellDicionarioAdapterTest.java
+│   │   ├── IdiomaDaLetraTest.java
 │   │   ├── MedicaoReparoDeDiacriticoIT.java
 │   │   ├── MedicaoSugestaoParaPalavraQuebradaIT.java
 │   │   ├── PalavraDeTresLetrasTest.java
@@ -1729,7 +1732,7 @@ traducaoCorrige/
 └── RegistrarRevisoesCLITest.java
 ```
 
-#### `traducaoKaraoke` — 39 classes
+#### `traducaoKaraoke` — 40 classes
 
 ```text
 traducaoKaraoke/
@@ -1750,6 +1753,7 @@ traducaoKaraoke/
 │   ├── LetraJaEmPortuguesNaoVaiAoLlmTest.java
 │   ├── LetraRevisadaNaTraducaoDeKaraokeTest.java
 │   ├── LocalizadorDoVideoDeOrigemTest.java
+│   ├── MesmaReguaDaLetraInglesaTest.java
 │   ├── PalavrasForaDoDicionarioTest.java
 │   ├── PlanoDeClassificacaoTest.java
 │   ├── PreservacaoCamadaUnicaTest.java

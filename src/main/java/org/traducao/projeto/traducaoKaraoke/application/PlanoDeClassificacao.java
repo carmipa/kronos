@@ -1,7 +1,7 @@
 package org.traducao.projeto.traducaoKaraoke.application;
 
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
-import org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra;
+import org.traducao.projeto.core.texto.dicionarioOrtografia.IdiomaDaLetra;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.traducaoKaraoke.domain.ClasseLinhaKaraoke;
@@ -133,7 +133,7 @@ public final class PlanoDeClassificacao {
      * watching you as you were watching the sun rise."). Linha que MISTURA as duas línguas
      * ("Kagayaku my history", "Stay together sono toki") continua intacta.
      *
-     * <h2>"Todo inglês", medido com os três dicionários</h2>
+     * <h2>"Todo inglês", medido com os três dicionários ({@link IdiomaDaLetra})</h2>
      * Toda palavra reconhecida pelo português ou pelo inglês E (ao menos DUAS que só o inglês
      * reconhece, OU todas elas só-inglesas — o verso de uma palavra "Dreamer...", "One,": 5 de 21
      * linhas de uma palavra no acervo, todas inglês). O rótulo ROMAJI não serve de prova: o {@code ja_ROMAJI} deixa {@code wa},
@@ -460,9 +460,6 @@ public final class PlanoDeClassificacao {
         return m.find() ? ev.estilo().trim().toLowerCase(Locale.ROOT) + "|" + m.group(1) : null;
     }
 
-    /** Mínimo de palavras que SÓ o inglês reconhece — ver o Javadoc de {@link #montar(DocumentoLegenda, ClassificadorLetraKaraokeService, org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda)}. */
-    static final int MINIMO_PALAVRAS_INGLESAS = 2;
-
     /**
      * PROPÓSITO DE NEGÓCIO: as posições das linhas ORIGINAL cujo texto é todo inglês (regra de
      * Paulo de 24/09/2026), decididas pelos dicionários numa consulta em LOTE por arquivo.
@@ -498,64 +495,32 @@ public final class PlanoDeClassificacao {
         if (candidatas.isEmpty()) {
             return Set.of();
         }
-        var veredicto = consultar(corretor, todasAsPalavras, semResposta);
-        if (veredicto.isEmpty()) {
-            return Set.of();
-        }
+        IdiomaDaLetra idioma = consultar(corretor, todasAsPalavras, semResposta);
         Set<Integer> todaInglesa = new HashSet<>();
-        for (java.util.Map.Entry<Integer, List<String>> c : candidatas.entrySet()) {
-            int soIngles = 0;
-            boolean tudoReconhecido = true;
-            for (String p : c.getValue()) {
-                var v = veredicto.get(p);
-                if (v == org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra.RESIDUO_INGLES) {
-                    soIngles++;
-                } else if (v != org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra.PORTUGUES_OK
-                    && v != org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra.ACENTO_FALTANDO) {
-                    tudoReconhecido = false; // desconhecida/romaji/outro idioma: pode ser japonês
-                    break;
-                }
+        candidatas.forEach((posicao, palavras) -> {
+            if (idioma.todaInglesa(palavras)) {
+                todaInglesa.add(posicao);
             }
-            // ">= 2 so-inglesas" OU "TODAS so-inglesas": a segunda cobre o verso de uma palavra
-            // ("Dreamer...", "Evergreen...", "One,") — medido no acervo: 5 de 21 linhas de uma
-            // palavra, todas ingles; romaji isolado sai DESCONHECIDA e nunca chega aqui.
-            if (tudoReconhecido && (soIngles >= MINIMO_PALAVRAS_INGLESAS || soIngles == c.getValue().size())) {
-                todaInglesa.add(c.getKey());
-            }
-        }
+        });
         return todaInglesa;
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: a pergunta ao dicionário, num lugar só, anotando quando ela ficou sem resposta: a
-     * classe que sai daí não serve para tirar tradução do cache.
+     * PROPÓSITO DE NEGÓCIO: a pergunta ao dicionário ({@link IdiomaDaLetra}), anotando quando ela ficou sem
+     * resposta: a classe que sai daí não serve para tirar tradução do cache.
      *
-     * <p>INVARIANTES DO DOMÍNIO: só devolve o veredicto quando o inglês está no ar. Ficou sem resposta a palavra
-     * que o português não verificou e, sem o inglês, a que o português não reconheceu: com todas reconhecidas, o
-     * inglês nem é consultado.
+     * <p>INVARIANTES DO DOMÍNIO: uma palavra sem resposta basta para a anotação.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: corretor ausente, erro ou inglês fora do ar devolvem mapa vazio; não
-     * lança.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: corretor ausente, erro ou inglês fora do ar não dão veredicto nenhum;
+     * não lança.
      */
-    private static Map<String, VeredictoPalavra> consultar(CorretorOrtograficoLegenda corretor,
-            Set<String> palavras, AtomicBoolean semResposta) {
-        Map<String, VeredictoPalavra> veredicto = new HashMap<>();
-        try {
-            if (corretor != null) {
-                veredicto.putAll(corretor.classificarPalavras(palavras));
-            }
-        } catch (RuntimeException e) {
-            veredicto.clear();
+    private static IdiomaDaLetra consultar(CorretorOrtograficoLegenda corretor, Set<String> palavras,
+            AtomicBoolean semResposta) {
+        IdiomaDaLetra idioma = IdiomaDaLetra.consultar(corretor, palavras);
+        if (!idioma.respondeu(palavras)) {
+            semResposta.set(true);
         }
-        boolean comIngles = corretor != null && corretor.inglesDisponivel();
-        for (String palavra : palavras) {
-            VeredictoPalavra v = veredicto.getOrDefault(palavra, VeredictoPalavra.NAO_VERIFICADO);
-            if (v == VeredictoPalavra.NAO_VERIFICADO || !comIngles && v != VeredictoPalavra.PORTUGUES_OK
-                    && v != VeredictoPalavra.ACENTO_FALTANDO && v != VeredictoPalavra.JAPONES) {
-                semResposta.set(true);
-            }
-        }
-        return comIngles ? veredicto : Map.of();
+        return idioma;
     }
 
     /** Estilo de créditos da música (não é camada de letra). */
@@ -605,7 +570,7 @@ public final class PlanoDeClassificacao {
         if (candidatas.isEmpty()) {
             return Set.of();
         }
-        var veredicto = consultar(corretor, todasAsPalavras, semResposta);
+        var veredicto = consultar(corretor, todasAsPalavras, semResposta).veredictos();
         if (veredicto.isEmpty()) {
             return Set.of();
         }

@@ -68,7 +68,7 @@ flowchart TB
 ### Inglês cantado na camada original (desde 24/09/2026)
 
 Depois do classificador, o plano do arquivo (`PlanoDeClassificacao`) revê as linhas ORIGINAL: a
-que tem o texto **todo em inglês** (conferido nos dicionários) passa a `TRADUZIVEL_INGLES`. Sem
+que tem o texto **todo em inglês** (conferido nos dicionários, por `IdiomaDaLetra`) passa a `TRADUZIVEL_INGLES`. Sem
 original preservado no instante, ela é a letra cantada e **empilha `inglês\Nportuguês`**; com romaji
 irmão, é a tradução do fansub posta no estilo JP e é trocada no lugar. Linha que **mistura** as duas
 línguas (*"Kagayaku my history"*) continua intacta, e sem o dicionário inglês nada muda.

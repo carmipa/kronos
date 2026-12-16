@@ -2,11 +2,13 @@ package org.traducao.projeto.correcaoLegendas.application;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.core.texto.dicionarioOrtografia.DicionarioDeIdiomas;
 import org.traducao.projeto.correcaoLegendas.domain.CorrecaoLegendasRelatorioJson;
 import org.traducao.projeto.correcaoLegendas.domain.ports.RelatorioCorrecaoLegendasPort;
 import org.traducao.projeto.correcaoLegendas.domain.ResumoOperacaoCorrecaoLegendas;
 import org.traducao.projeto.correcaoLegendas.domain.ports.TelemetriaCorrecaoLegendasPort;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
+import org.traducao.projeto.legenda.application.LetraTraduzidaService;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
 import org.traducao.projeto.lore.domain.ProvedorContexto;
 import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
@@ -55,7 +57,8 @@ class CorrigirLegendasUseCaseTest {
             new DetectorEfeitoKaraokeService(),
             new PoliticaEstiloMusical(List.of("Song JP")),
             new MascaradorTags(),
-            new ProtecaoLegendaAssService()
+            new ProtecaoLegendaAssService(),
+            new LetraTraduzidaService(new DetectorEfeitoKaraokeService(), new DicionarioDeIdiomas())
         );
 
         useCase.corrigirPasta(tempDir, tempDir, "teste");
@@ -94,7 +97,8 @@ class CorrigirLegendasUseCaseTest {
             new DetectorEfeitoKaraokeService(),
             new PoliticaEstiloMusical(List.of("Song JP")),
             new MascaradorTags(),
-            new ProtecaoLegendaAssService()
+            new ProtecaoLegendaAssService(),
+            new LetraTraduzidaService(new DetectorEfeitoKaraokeService(), new DicionarioDeIdiomas())
         );
 
         useCase.corrigirPasta(tempDir, tempDir, "teste");
@@ -159,7 +163,8 @@ class CorrigirLegendasUseCaseTest {
             new DetectorEfeitoKaraokeService(),
             new PoliticaEstiloMusical(List.of("Song JP")),
             new MascaradorTags(),
-            new ProtecaoLegendaAssService()
+            new ProtecaoLegendaAssService(),
+            new LetraTraduzidaService(new DetectorEfeitoKaraokeService(), new DicionarioDeIdiomas())
         );
     }
 

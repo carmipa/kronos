@@ -12,7 +12,8 @@ import java.util.List;
  * essa frase que a pessoa lê para saber se pode seguir.
  *
  * <p>INVARIANTES DO DOMÍNIO: toda legenda cai em uma conta só: corrigida, sem alteração, pulada, com
- * erro ou não verificada. Verde é só para a rodada que viu tudo e não teve pulada nem erro.
+ * erro ou não verificada. Verde é só para a rodada que viu tudo, com as letras verificadas, e não teve
+ * pulada nem erro.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: não lê o disco e não lança.
  */
@@ -25,6 +26,7 @@ final class PlacarDaCorrecao {
     int falasCorrigidas;
     int falasDoModelo;
     int falasSemTraducao;
+    int letrasNaoVerificadas;
     final List<String> erros = new ArrayList<>();
 
     /**
@@ -49,8 +51,8 @@ final class PlacarDaCorrecao {
      * PROPÓSITO DE NEGÓCIO: as linhas com que a tela termina.
      *
      * <p>INVARIANTES DO DOMÍNIO: sem legenda original, diz que nada foi verificado, e não que está tudo
-     * certo; a causa mais comum é ter trocado as duas pastas. Com erro é vermelho; com pulada, ou parada
-     * antes do fim, é amarelo.
+     * certo; a causa mais comum é ter trocado as duas pastas. Com erro é vermelho; com pulada, letra que o
+     * dicionário não pôde verificar, ou parada antes do fim, é amarelo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: erro antes da primeira legenda sai como erro, e não como pasta
      * vazia.
@@ -69,7 +71,7 @@ final class PlacarDaCorrecao {
         List<Linha> linhas = new ArrayList<>();
         if (!erros.isEmpty()) {
             linhas.add(new Linha("ERROR", contas, AnsiCores.RED));
-        } else if (parada || puladas > 0) {
+        } else if (parada || puladas > 0 || letrasNaoVerificadas > 0) {
             linhas.add(new Linha("WARN", contas, AnsiCores.YELLOW));
         } else {
             linhas.add(new Linha("INFO", contas, AnsiCores.GREEN));
@@ -82,6 +84,9 @@ final class PlacarDaCorrecao {
         }
         if (falasSemTraducao > 0) {
             linhas.add(new Linha("WARN", "  Falas sem tradução: " + falasSemTraducao + " (ficaram como estavam)", AnsiCores.YELLOW));
+        }
+        if (letrasNaoVerificadas > 0) {
+            linhas.add(new Linha("WARN", "  Letras não verificadas: " + letrasNaoVerificadas + " (ficaram como estavam)", AnsiCores.YELLOW));
         }
         return linhas;
     }

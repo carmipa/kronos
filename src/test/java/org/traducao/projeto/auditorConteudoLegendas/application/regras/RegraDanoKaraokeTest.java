@@ -1,9 +1,14 @@
 package org.traducao.projeto.auditorConteudoLegendas.application.regras;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.traducao.projeto.auditorConteudoLegendas.domain.AnomaliaConteudo;
+import org.traducao.projeto.core.texto.dicionarioOrtografia.DicionarioDeIdiomas;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
+import org.traducao.projeto.legenda.application.LetraTraduzidaService;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 
@@ -20,7 +25,9 @@ class RegraDanoKaraokeTest {
     @TempDir
     Path tempDir;
 
-    private final RegraDanoKaraoke regra = new RegraDanoKaraoke(new DetectorEfeitoKaraokeService());
+    private final DicionarioDeIdiomas dicionario = new DicionarioDeIdiomas();
+    private final RegraDanoKaraoke regra = new RegraDanoKaraoke(new DetectorEfeitoKaraokeService(),
+        new LetraTraduzidaService(new DetectorEfeitoKaraokeService(), dicionario));
     private final LeitorLegendaAss leitor = new LeitorLegendaAss();
 
     @Test
@@ -105,6 +112,94 @@ class RegraDanoKaraokeTest {
 
         assertEquals(1, anomalias.size(), anomalias.toString());
         assertEquals(AnomaliaConteudo.TipoSeveridade.WARNING, anomalias.get(0).severidade());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: audita uma letra só e devolve o que a regra acusou.
+     * <p>INVARIANTES DO DOMÍNIO: a original e a traduzida têm o mesmo estilo e o mesmo tempo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro de escrita reprova.
+     */
+    private List<AnomaliaConteudo> auditada(String estilo, String original, String traduzida) throws IOException {
+        String linha = "Dialogue: 0,0:01:00.00,0:01:03.00," + estilo + ",,0,0,0,,";
+        return regra.auditar(doc("o.ass", linha + original), doc("t.ass", linha + traduzida));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a auditoria acusava como dano grave a letra que a Tradução de Karaokê (4.1)
+     * acabara de traduzir, e mandava rodar a tela que a devolvia ao inglês.
+     * <p>INVARIANTES DO DOMÍNIO: as duas formas em que a 4.1 grava a letra inglesa do estilo do japonês.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: tradução acusada reprova.
+     */
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a letra em inglês que foi traduzida não é dano")
+    @CsvSource(delimiter = '¦', textBlock = """
+        original em cima, português embaixo¦You trembled before me¦You trembled before me\\NVocê tremeu diante de mim
+        tradução mais longa que a original, embaixo dela¦Take me home¦Take me home\\NMe leve de volta para a casa
+        só o português, no lugar da original¦Take me home¦Me leve para casa
+        uma palavra só¦Dreamer...¦Sonhador...
+        """)
+    void letraInglesaTraduzidaNaoEDano(String caso, String original, String traduzida) throws IOException {
+        assertEquals(List.of(), auditada("Song JP", original, traduzida), caso);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a letra japonesa estragada continua acusada, e o conselho diz o que a tela
+     * indicada faz de verdade: devolve o japonês e não mexe na letra em inglês.
+     * <p>INVARIANTES DO DOMÍNIO: palavra inglesa no meio do romaji não o torna inglês.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: dano sem aviso, ou conselho que promete outra coisa, reprova.
+     */
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a letra japonesa estragada continua dano grave")
+    @CsvSource(delimiter = '¦', textBlock = """
+        romaji¦kimi no koe¦Sua voz
+        romaji com palavra inglesa no meio¦mugen no Energy yobisamasu¦Desperta a energia infinita
+        kanji¦吾らの歌¦Nossa canção
+        """)
+    void letraJaponesaEstragadaEDano(String caso, String original, String traduzida) throws IOException {
+        List<AnomaliaConteudo> anomalias = auditada("Song JP", original, traduzida);
+
+        assertEquals(List.of(AnomaliaConteudo.TipoSeveridade.CRITICAL),
+            anomalias.stream().map(AnomaliaConteudo::severidade).toList(), caso);
+        assertTrue(anomalias.getFirst().sugestaoCorrecao().contains("a letra em inglês já traduzida fica como está"),
+            anomalias.getFirst().sugestaoCorrecao());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: sem o dicionário a auditoria não sabe se a letra foi traduzida ou estragada, e
+     * diz isso, em vez de acusar dano ou de calar.
+     * <p>INVARIANTES DO DOMÍNIO: o kanji não depende do dicionário e continua acusado.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: dúvida que sai como dano, ou que não sai, reprova.
+     */
+    @Test
+    @DisplayName("sem o dicionário, a letra em dúvida sai como não verificada")
+    void semDicionarioALetraSaiComoNaoVerificada() throws IOException {
+        dicionario.instalado = false;
+
+        List<AnomaliaConteudo> duvida = auditada("Song JP", "You trembled before me", "Você tremeu diante de mim");
+
+        assertEquals(1, duvida.size());
+        assertEquals(AnomaliaConteudo.TipoSeveridade.WARNING, duvida.getFirst().severidade());
+        assertTrue(duvida.getFirst().descricao().startsWith("NÃO VERIFICADO: "), duvida.getFirst().descricao());
+        assertEquals(AnomaliaConteudo.TipoSeveridade.CRITICAL,
+            auditada("Song JP", "吾らの歌", "Nossa canção").getFirst().severidade());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a letra traduzida sai do dano, não da vigilância: texto inventado pelo modelo
+     * embaixo da original continua acusado, e o conselho aponta onde ele se conserta.
+     * <p>INVARIANTES DO DOMÍNIO: a conta do tamanho olha só a tradução, sem a original de cima.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: invenção sem aviso reprova.
+     */
+    @Test
+    @DisplayName("texto inventado embaixo da letra original continua acusado")
+    void invencaoEmbaixoDaOriginalEAcusada() throws IOException {
+        List<AnomaliaConteudo> anomalias = auditada("Song JP", "Take me home",
+            "Take me home\\NMe leve para casa, meu amor, porque a estrada é longa");
+
+        assertEquals(List.of(AnomaliaConteudo.TipoSeveridade.WARNING),
+            anomalias.stream().map(AnomaliaConteudo::severidade).toList());
+        assertTrue(anomalias.getFirst().sugestaoCorrecao().contains("cache da Tradução de Karaokê (4.1)"),
+            anomalias.getFirst().sugestaoCorrecao());
     }
 
     private DocumentoLegenda doc(String nome, String linhaDialogo) throws IOException {

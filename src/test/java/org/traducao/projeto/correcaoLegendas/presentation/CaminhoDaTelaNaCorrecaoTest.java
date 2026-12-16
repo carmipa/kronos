@@ -8,7 +8,6 @@ import org.traducao.projeto.core.io.GuardaCaminhoEntrada;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
 import org.traducao.projeto.correcaoLegendas.application.CorrigirLegendasUseCase;
 import org.traducao.projeto.correcaoLegendas.domain.ResultadoCorrecaoLegendas;
-import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
 
 import java.io.IOException;
@@ -61,7 +60,7 @@ class CaminhoDaTelaNaCorrecaoTest {
      */
     private static CorrecaoLegendasController tela(List<List<Path>> recebidas) {
         CorrigirLegendasUseCase correcao = new CorrigirLegendasUseCase(
-            null, null, null, null, null, null, null, new DetectorEfeitoKaraokeService(), null, null, null) {
+            null, null, null, null, null, null, null, null, null, null, null, null) {
             @Override
             public ResultadoCorrecaoLegendas corrigirPasta(Path original, Path traduzida, String contextoId) {
                 recebidas.add(List.of(original, traduzida));

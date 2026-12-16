@@ -32,7 +32,7 @@ Em todos os modos roda também a **validação de parsing** do arquivo bruto (`V
 |--------|-------|
 | `AuditorConteudoUseCase` (`application`) | Orquestra as regras sobre cada par original ↔ traduzido e monta o relatório |
 | `RegraIntegridadePareamento` (`application/regras`) | Confere se o par descreve as mesmas falas; com fala a mais/a menos, aponta **onde o par se desfaz** (alinhando pelo tempo) com as duas falas daquele ponto |
-| `RegraDanoKaraoke` (`application/regras`) | Detecta letra de música original (romaji/JP) destruída ou traduzida indevidamente |
+| `RegraDanoKaraoke` (`application/regras`) | Detecta letra de música original (romaji/JP) destruída ou traduzida indevidamente. A letra em inglês que a [4.1](etapa-4.1-traducao-karaoke.md) traduziu não é dano: a régua é a mesma da [4.2](etapa-4.2-cura-tags.md#letra-de-música) |
 | `RegraEfeitoVazado` (`application/regras`) | Tags de efeito ASS vazando como texto visível na tela |
 | `RegraAlucinacaoQuebraLinha` (`application/regras`) | Quebras `\N` inventadas ou removidas pelo LLM |
 | `RegraMetadadosAss` (`application/regras`) | Cabeçalho/metadados `.ass` alterados indevidamente |
@@ -89,7 +89,7 @@ Diferente dos jobs longos, a auditoria responde o relatório **na própria requi
 ## Pontos de atenção
 
 - A auditoria **nunca altera as legendas**; o que ela grava é só o relatório JSON da auditoria, em `relatorios/`, e a telemetria. A correção é feita pelos módulos de [Correção](etapa-2.3-correcao-revisao.md), [Correção de Karaoke](etapa-4.2-cura-tags.md) e [Karaokê](etapa-4.1-traducao-karaoke.md).
-- A `RegraDanoKaraoke` nasceu do caso real do 86 (Eighty-Six): a faixa original havia sido destruída pela tradução automática de romaji — ver [Memória de Decisões da IA](ref-memoria-decisoes-ia.md).
+- A `RegraDanoKaraoke` nasceu do caso real do 86 (Eighty-Six): a faixa original havia sido destruída pela tradução automática de romaji — ver [Memória de Decisões da IA](ref-memoria-decisoes-ia.md). Sem o dicionário (hunspell ausente), a letra que ela não consegue separar sai como `NÃO VERIFICADO`, e não como dano.
 - **Pareamento deslocado.** As regras comparativas pareiam evento a evento **pela posição**. Quando original e traduzido não têm o mesmo número de eventos (fala apagada, inventada, ou Comentário só de um lado), a posição k de um lado deixa de ser a fala k do outro: só a integridade do pareamento roda, ela aponta o ponto em que o par se desfaz, e as demais saem **nomeadas** na anomalia *Regras Comparativas Puladas* — antes elas rodavam e acusavam centenas de falas trocadas que não existiam (auditoria de 08/10/2026).
 - **Nenhuma Fala Auditada** (`ERROR`): o arquivo não tem nenhuma fala `Dialogue` legível. Nada foi auditado, e a falta de outras anomalias **não** quer dizer arquivo limpo.
 - **Formatos Incompatíveis para Comparação** (`CRITICAL`): no modo `AMBAS`, ASS/SSA de um lado e SRT do outro — o índice ASS é posicional e o SRT é o número do bloco, então as regras comparativas são puladas. Use o mesmo formato nos dois lados ou audite cada arquivo no modo de arquivo único.

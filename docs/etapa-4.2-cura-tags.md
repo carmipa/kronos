@@ -31,7 +31,7 @@ Quando um contexto e informado, o modulo tambem pode acionar o LLM local para co
 | `PareadorDeLegendas` | Diz qual traduzida é de qual original, ou por que nenhuma foi escolhida |
 | `CopiaDaLegenda` (`legenda`) | Guarda a legenda como estava antes de a tela gravar por cima |
 | `SanitizadorTagsService` | Restaura tags ASS da original na traducao e remove/escapa marcacoes invalidas |
-| `LetraTraduzida` | Separa a letra traduzida pela 4.1 da letra japonesa estragada |
+| `LetraTraduzidaService` (`legenda`) | Separa a letra traduzida pela 4.1 da letra japonesa estragada; a [Análise de Legenda (1.4)](etapa-1.4-analise-conteudo.md) usa a mesma |
 | `MarcacaoDaFala` | Decide que marcação se perdeu e tem de voltar, e qual fica |
 | `PlacarDaCorrecao` | Conta o que aconteceu com cada legenda e monta a frase final |
 | `CorretorTraducaoLlmService` | Camada opcional: corrige via LLM falas que ainda parecem quebradas |
@@ -127,11 +127,12 @@ A letra japonesa é de quem canta. Quando a tradução troca uma linha em japon�
 A letra que a Tradução de Karaokê (4.1) traduziu **não** é dano, e fica como está:
 
 - a original em cima e o português embaixo, na mesma linha da legenda (`You trembled before me\NVocê tremeu diante de mim`);
-- só o português, quando o estilo se declara a camada em inglês (`Song ENG`, `ED - English`).
+- só o português, quando o estilo se declara a camada em inglês (`Song ENG`, `ED - English`);
+- só o português, em qualquer estilo, quando a letra original é toda em inglês pelos dicionários (`Take me home` em `Song JP`). É a mesma régua com que a 4.1 decide [traduzir essa letra](etapa-4.1-traducao-karaoke.md#inglês-cantado-na-camada-original-desde-24092026).
 
-A tela diz quantas letras ficaram em cada arquivo.
+A letra que mistura as duas línguas (`mugen no Energy yobisamasu`) é japonesa, e volta. Voltam também a letra apagada e a palavra solta de até quatro letras em sílabas japonesas (`yo`, `hi`, `so`): no karaokê desenhado sílaba por sílaba ela é um pedaço do romaji, embora o dicionário inglês a aceite. A tela diz quantas letras ficaram em cada arquivo.
 
-Limite conhecido: a letra em inglês que foi trocada pelo português no lugar, num estilo que não se declara inglês, e cujas palavras soam como romaji, ainda volta ao inglês. A cópia anterior guarda a tradução.
+**Sem o dicionário** (hunspell ausente ou fora do ar) não dá para saber se a letra diferente foi traduzida ou estragada. Volta só o japonês que se reconhece sozinho: kana, kanji, e a letra com 80% ou mais das palavras em sílabas japonesas. Uma letra inglesa toda nessas sílabas, trocada no lugar, volta junto; a cópia anterior guarda a tradução. As outras letras ficam como estavam, a tela mostra `NÃO VERIFICADO: sem o dicionário de inglês, N letra(s) diferente(s) do original ficaram como estavam`, e a rodada termina em amarelo.
 
 ---
 
@@ -156,6 +157,7 @@ backups/correcao-legendas/correcao_yyyyMMdd_HHmmss/<subpasta>/<arquivo>.ass
 |-----|-------|--------|
 | verde | `Correção concluída: 12 corrigido(s), 3 sem alteração, 0 pulado(s), 0 com erro.` | todas as legendas foram vistas, e nenhuma ficou de fora |
 | amarelo | a mesma, com pulado(s) | alguma legenda não foi mexida por falta de certeza; o motivo está na linha `[Pulado]` dela |
+| amarelo | a mesma, com `Letras não verificadas: N (ficaram como estavam)` embaixo | faltou o dicionário de inglês; veja [Letra de música](#letra-de-música) |
 | amarelo | `Correção parada antes do fim: ..., 5 não verificado(s).` | botão Parar; o que já foi corrigido fica gravado |
 | amarelo | `NADA FOI VERIFICADO: nenhuma legenda original em <pasta>. Confira se as pastas não estão trocadas.` | nenhuma original na primeira pasta |
 | vermelho | `Correção concluída com erro: ...` | alguma legenda não pôde ser lida, copiada ou gravada; ela ficou como estava |

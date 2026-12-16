@@ -1,12 +1,14 @@
 package org.traducao.projeto.correcaoLegendas.application;
 
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
+import org.traducao.projeto.core.texto.dicionarioOrtografia.DicionarioDeIdiomas;
 import org.traducao.projeto.correcaoLegendas.domain.CorrecaoLegendasRelatorioJson;
 import org.traducao.projeto.correcaoLegendas.domain.ResultadoCorrecaoLegendas;
 import org.traducao.projeto.correcaoLegendas.domain.ResumoOperacaoCorrecaoLegendas;
 import org.traducao.projeto.correcaoLegendas.domain.ports.RelatorioCorrecaoLegendasPort;
 import org.traducao.projeto.correcaoLegendas.domain.ports.TelemetriaCorrecaoLegendasPort;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
+import org.traducao.projeto.legenda.application.LetraTraduzidaService;
 import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
@@ -30,8 +32,8 @@ import java.util.stream.Stream;
  * grava e o que registra ao alcance das provas.
  *
  * <p>INVARIANTES DO DOMÍNIO: leitor, escritor, corretor de marcação e detector de música são os de
- * produção; só o modelo, o relatório e a telemetria são de mentira. As cópias vão para dentro da
- * pasta do teste, e a base anterior volta no {@link #close}.
+ * produção; só o modelo, o dicionário, o relatório e a telemetria são de mentira. As cópias vão para
+ * dentro da pasta do teste, e a base anterior volta no {@link #close}.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: erro de leitura ou escrita sai como {@link IOException} e reprova.
  */
@@ -40,6 +42,7 @@ final class CenaDaCorrecao implements AutoCloseable {
     final Path original;
     final Path traduzida;
     final Path programa;
+    final DicionarioDeIdiomas dicionario = new DicionarioDeIdiomas();
     final List<ResumoOperacaoCorrecaoLegendas> telemetria = new ArrayList<>();
     final List<CorrecaoLegendasRelatorioJson> relatorios = new ArrayList<>();
     private final String baseAnterior;
@@ -107,7 +110,8 @@ final class CenaDaCorrecao implements AutoCloseable {
                 }
             },
             new DetectorEfeitoKaraokeService(), new PoliticaEstiloMusical(List.of("Song JP", "OPL2")),
-            new MascaradorTags(), new ProtecaoLegendaAssService());
+            new MascaradorTags(), new ProtecaoLegendaAssService(),
+            new LetraTraduzidaService(new DetectorEfeitoKaraokeService(), dicionario));
     }
 
     /**

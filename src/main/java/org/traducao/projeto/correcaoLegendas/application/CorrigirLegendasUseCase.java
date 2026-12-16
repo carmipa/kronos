@@ -18,6 +18,9 @@ import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
+import org.traducao.projeto.legenda.application.LetraTraduzidaService;
+import org.traducao.projeto.legenda.application.LetraTraduzidaService.Destino;
+import org.traducao.projeto.legenda.application.LetraTraduzidaService.Letra;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
 import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
@@ -50,7 +53,7 @@ public class CorrigirLegendasUseCase {
     private final PoliticaEstiloMusical politicaEstiloMusical;
     private final MascaradorTags mascarador;
     private final ProtecaoLegendaAssService protecaoAss;
-    private final LetraTraduzida letraTraduzida;
+    private final LetraTraduzidaService letraTraduzida;
 
     public CorrigirLegendasUseCase(
         LeitorLegendaAss leitor,
@@ -63,7 +66,8 @@ public class CorrigirLegendasUseCase {
         DetectorEfeitoKaraokeService detectorKaraoke,
         PoliticaEstiloMusical politicaEstiloMusical,
         MascaradorTags mascarador,
-        ProtecaoLegendaAssService protecaoAss
+        ProtecaoLegendaAssService protecaoAss,
+        LetraTraduzidaService letraTraduzida
     ) {
         this.leitor = leitor;
         this.escritor = escritor;
@@ -76,7 +80,7 @@ public class CorrigirLegendasUseCase {
         this.politicaEstiloMusical = politicaEstiloMusical;
         this.mascarador = mascarador;
         this.protecaoAss = protecaoAss;
-        this.letraTraduzida = new LetraTraduzida(detectorKaraoke);
+        this.letraTraduzida = letraTraduzida;
     }
 
     public ResultadoCorrecaoLegendas corrigirPasta(Path pastaBase, String contextoId) {
@@ -172,8 +176,9 @@ public class CorrigirLegendasUseCase {
      * não passa na validação.
      *
      * <p>INVARIANTES DO DOMÍNIO: a original nunca é gravada; contagem de eventos diferente não é
-     * corrigida por posição; fala vazia e letra traduzida pela Tradução de Karaokê ficam como estão; a
-     * traduzida só é regravada quando muda, e só depois de guardada a cópia de como ela estava.
+     * corrigida por posição; fala vazia, letra traduzida pela Tradução de Karaokê e letra que o dicionário
+     * não pôde verificar ficam como estão; a traduzida só é regravada quando muda, e só depois de guardada
+     * a cópia de como ela estava.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança; o problema sai na tela, a legenda entra no placar
      * como pulada ou com erro e fica como estava.
@@ -219,6 +224,8 @@ public class CorrigirLegendasUseCase {
             int linhasCuradas = 0;
             int linhasCorrigidasLlm = 0;
             int letrasMantidas = 0;
+            int letrasNaoVerificadas = 0;
+            Map<Letra, Destino> letras = letraTraduzida.julgar(letrasDoPar(docOriginal, docTraduzido));
             List<EventoLegenda> novosEventos = new ArrayList<>(docTraduzido.eventos().size());
             Map<String, String> cacheCorrecaoMasc = new HashMap<>();
 
@@ -252,11 +259,12 @@ public class CorrigirLegendasUseCase {
                     // imutável. Se a tradução alterou a linha (ex.: 86 T1, romaji
                     // com tags leves "traduzido" pelo LLM), restaura a original.
                     // A letra que a Tradução de Karaokê traduziu não é dano, e fica.
-                    boolean letraAlterada = !textoOriginal.equals(textoPtBrAntigo)
-                        && detectorKaraoke.devePreservarKaraokeOriginal(evtOriginal.estilo(), textoOriginal);
-                    if (letraAlterada && letraTraduzida.ficaComoEsta(evtOriginal.estilo(), textoOriginal, textoPtBrAntigo)) {
+                    Destino letra = letras.get(new Letra(evtOriginal.estilo(), textoOriginal, textoPtBrAntigo));
+                    if (letra == Destino.TRADUZIDA) {
                         letrasMantidas++;
-                    } else if (letraAlterada) {
+                    } else if (letra == Destino.NAO_VERIFICADA) {
+                        letrasNaoVerificadas++;
+                    } else if (letra == Destino.ESTRAGADA) {
                         textoCurado = textoOriginal;
                         out(eventos, "INFO", arqTraduzido.getFileName().toString(),
                             "Fala " + (i + 1) + ": karaokê japonês/romaji restaurado da legenda original.",
@@ -345,6 +353,12 @@ public class CorrigirLegendasUseCase {
                 out(eventos, "INFO", arqTraduzido.getFileName().toString(), "  " + arqTraduzido.getFileName() + ": "
                     + letrasMantidas + " letra(s) traduzida(s) pela Tradução de Karaokê (4.1) ficaram como estavam.", AnsiCores.DIM);
             }
+            if (letrasNaoVerificadas > 0) {
+                placar.letrasNaoVerificadas += letrasNaoVerificadas;
+                out(eventos, "WARN", arqTraduzido.getFileName().toString(), "  " + arqTraduzido.getFileName()
+                    + ": NÃO VERIFICADO: sem o dicionário de inglês, " + letrasNaoVerificadas + " letra(s) diferente(s) "
+                    + "do original ficaram como estavam. Confira se o hunspell está instalado e rode de novo.", AnsiCores.YELLOW);
+            }
 
             if (houveModificacao) {
                 DocumentoLegenda documentoCurado = new DocumentoLegenda(
@@ -375,6 +389,27 @@ public class CorrigirLegendasUseCase {
             out(eventos, "ERROR", arqTraduzido.getFileName().toString(), "[Erro] " + msg, AnsiCores.RED);
             placar.erros.add(msg);
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as linhas das duas legendas lado a lado, para as letras serem julgadas de uma vez.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só linha com texto dos dois lados, na mesma posição; quem separa letra de fala
+     * é quem julga.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem linha com texto, devolve lista vazia. Quem chama já conferiu que as
+     * duas têm o mesmo número de eventos.
+     */
+    private static List<Letra> letrasDoPar(DocumentoLegenda original, DocumentoLegenda traduzida) {
+        List<Letra> letras = new ArrayList<>();
+        for (int i = 0; i < original.eventos().size(); i++) {
+            EventoLegenda en = original.eventos().get(i);
+            EventoLegenda pt = traduzida.eventos().get(i);
+            if (en.isDialogo() && pt.isDialogo() && en.temTexto() && pt.temTexto()) {
+                letras.add(new Letra(en.estilo(), en.texto(), pt.texto()));
+            }
+        }
+        return letras;
     }
 
     /**
