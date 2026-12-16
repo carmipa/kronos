@@ -207,11 +207,12 @@ public class ProcessarArquivoUseCase {
         java.util.regex.Pattern.compile("^((?:\\{[^}]*\\})+)([^{]+)$");
 
     /**
-     * Quantos registros de entrada do cache recusada vão ao painel por arquivo. O log da execução
+     * Quantos registros de entrada do cache recusada vão ao painel por arquivo, e quantos de fala do
+     * cache mudada pelos corretores, cada tipo com a sua conta. O log da execução
      * recebe todos; passado o teto, uma linha diz quantos ficaram só nele. O painel guarda as
      * últimas 1000 linhas, e uma recusa em massa empurrava para fora os avisos de outros episódios.
      */
-    static final int MAX_RECUSAS_DO_CACHE_NO_PAINEL = 20;
+    static final int MAX_REGISTROS_DO_CACHE_NO_PAINEL = 20;
 
     /**
      * Quantos caracteres de cada texto citado (detalhe da regra, valor do cache, valor reparado e
@@ -317,6 +318,22 @@ public class ProcessarArquivoUseCase {
                 return OrigemDaFala.GLOSSARIO;
             }
             return OrigemDaFala.MODELO;
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: diz se o texto da fala já estava no cache, e pode ter sido escrito ou
+         * revisado por uma pessoa.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: vale para a entrada usada como estava, para a consertada e para a
+         * que voltou porque a refação não fechou.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: texto desconhecido devolve {@code false}; nunca lança.
+         */
+        boolean veioDoCache(String texto) {
+            return switch (de(texto)) {
+                case ENTRADA_DO_CACHE, CONSERTO_DO_CACHE, RECUO_PARA_O_CACHE -> true;
+                default -> false;
+            };
         }
     }
 
@@ -429,6 +446,62 @@ public class ProcessarArquivoUseCase {
         String linha = ConsoleUILogger.PREFIXO_REGISTRO_DO_CACHE + " " + texto;
         log.info(linha);
         uiLogger.log(linha);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: avisa quando os corretores da 2.1 mudaram uma fala que veio do cache. O
+     * texto novo é gravado na legenda e no próprio cache, por cima do que havia; se aquilo era uma
+     * correção feita à mão, esta linha é o que permite notar e desfazer.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: roda depois de desfeito o que o portão reprovou, e compara o texto do
+     * cache com o que será publicado. Uma linha por fala mudada, na ordem da legenda: todas no log,
+     * com o texto inteiro, e até {@link #MAX_REGISTROS_DO_CACHE_NO_PAINEL} no painel, abreviadas. Só
+     * informa: não é recusa, não entra em 'avisos' e não muda a situação do episódio. O resumo sai
+     * também com zero; sem nenhuma fala do cache, nada é escrito.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala pendente (sem texto) fica fora da conta; evento ausente
+     * vira "evento ?"; nunca lança.
+     */
+    private void registrarAjustesNasFalasDoCache(Path arquivoEntrada, Set<String> originais, OrigensDasFalas origens,
+                                                 Map<String, String> antes, Map<String, String> publicadas,
+                                                 Map<String, EventoLegenda> primeiroEventoPorTexto,
+                                                 Map<String, Integer> ocorrenciasPorTexto) {
+        String arquivo = "ajuste automático em " + arquivoEntrada.getFileName();
+        int conferidas = 0;
+        int mudadas = 0;
+        for (String original : originais) {
+            String doCache = antes.get(original);
+            String publicada = publicadas.get(original);
+            if (!origens.veioDoCache(original) || publicada == null || publicada.isBlank()) {
+                continue;
+            }
+            conferidas++;
+            if (publicada.equals(doCache)) {
+                continue;
+            }
+            EventoLegenda evento = primeiroEventoPorTexto.get(original);
+            java.util.function.Function<java.util.function.UnaryOperator<String>, String> linha = citar ->
+                ConsoleUILogger.PREFIXO_REGISTRO_DO_CACHE + " " + TextoEmUmaLinha.semControles(arquivo + ", evento "
+                    + (evento == null ? "?" : String.valueOf(evento.indice())) + " (" + instanteDe(evento) + "; "
+                    + ocorrenciasPorTexto.getOrDefault(original, 0) + " ocorrência(s)): os corretores mudaram a fala"
+                    + " que veio do cache. Antes: \"" + citar.apply(doCache) + "\". Depois: \"" + citar.apply(publicada)
+                    + "\". Original: \"" + citar.apply(original) + "\"");
+            log.info(linha.apply(java.util.function.UnaryOperator.identity()));
+            if (mudadas++ < MAX_REGISTROS_DO_CACHE_NO_PAINEL) {
+                uiLogger.log(linha.apply(ProcessarArquivoUseCase::abreviarParaOPainel));
+            }
+        }
+        if (conferidas == 0) {
+            return;
+        }
+        String inicio = TextoEmUmaLinha.semControles(arquivo) + ": ";
+        if (mudadas > MAX_REGISTROS_DO_CACHE_NO_PAINEL) {
+            registrarFechamentoDoCache(inicio + "mais " + (mudadas - MAX_REGISTROS_DO_CACHE_NO_PAINEL)
+                + " fala(s) fora do painel, enviada(s) ao log desta execução, em logs/execucoes/"
+                + " (apagado no boot depois de kronos.log.retencao-dias).");
+        }
+        registrarFechamentoDoCache(inicio + mudadas + " fala(s) do cache mudada(s) pelos corretores, de "
+            + conferidas + " conferida(s).");
     }
 
     public ProcessarArquivoUseCase(
@@ -769,7 +842,7 @@ public class ProcessarArquivoUseCase {
                 recusasPorMotivo.merge(veredicto.motivo(), 1, Integer::sum);
                 registrarRecusaDoCache(arquivoEntrada, primeiroEvento, ocorrencias, textoOriginal, cacheado,
                     veredicto, "reparo do cache", "reparada sem chamar o modelo", reparadoDoCache,
-                    recusasRegistradas++ < MAX_RECUSAS_DO_CACHE_NO_PAINEL);
+                    recusasRegistradas++ < MAX_REGISTROS_DO_CACHE_NO_PAINEL);
                 cacheReaproveitavel.put(textoOriginal, reparadoDoCache);
                 reparadasDoCache.add(textoOriginal);
                 cacheReparado++;
@@ -786,7 +859,7 @@ public class ProcessarArquivoUseCase {
                     recusasPorMotivo.merge(veredicto.motivo(), 1, Integer::sum);
                     registrarRecusaDoCache(arquivoEntrada, primeiroEvento, ocorrencias, textoOriginal, cacheado,
                         veredicto, "fonte já no idioma-alvo", "valor do cache descartado e fonte mantida", null,
-                        recusasRegistradas++ < MAX_RECUSAS_DO_CACHE_NO_PAINEL);
+                        recusasRegistradas++ < MAX_REGISTROS_DO_CACHE_NO_PAINEL);
                     cacheDescartadoFonteNoAlvo++;
                 }
                 jaNoIdiomaAlvo.put(textoOriginal, textoOriginal);
@@ -808,7 +881,7 @@ public class ProcessarArquivoUseCase {
                             ? "resolvida pelo glossário, sem chamar o modelo"
                             : recuo ? "vai ao modelo por locutor, e volta o valor do cache se a refação ficar pendente"
                                 : "vai ao modelo", null,
-                        recusasRegistradas++ < MAX_RECUSAS_DO_CACHE_NO_PAINEL);
+                        recusasRegistradas++ < MAX_REGISTROS_DO_CACHE_NO_PAINEL);
                 }
                 if (doGlossario.isPresent()) {
                     resolvidasSemModelo.put(textoOriginal, doGlossario.get());
@@ -822,9 +895,9 @@ public class ProcessarArquivoUseCase {
             // eram iguais no console. Recusa em massa não empurra o painel: passado o teto, uma linha
             // diz quantas ficaram só no log da execução, que recebe todas.
             String nomeDoArquivo = TextoEmUmaLinha.semControles(String.valueOf(arquivoEntrada.getFileName()));
-            if (recusasRegistradas > MAX_RECUSAS_DO_CACHE_NO_PAINEL) {
+            if (recusasRegistradas > MAX_REGISTROS_DO_CACHE_NO_PAINEL) {
                 registrarFechamentoDoCache(nomeDoArquivo + ": mais "
-                    + (recusasRegistradas - MAX_RECUSAS_DO_CACHE_NO_PAINEL)
+                    + (recusasRegistradas - MAX_REGISTROS_DO_CACHE_NO_PAINEL)
                     + " entrada(s) recusada(s) fora do painel, enviada(s) ao log desta execução, em logs/execucoes/"
                     + " (apagado no boot depois de kronos.log.retencao-dias).");
             }
@@ -1338,6 +1411,8 @@ public class ProcessarArquivoUseCase {
         });
         uiLogger.log("[ PORTAO POS-TRANSFORMACAO ] " + desfeitas.size()
             + " fala(s) devolvida(s) à versão aprovada, de " + aprovadasPeloPortao.size() + " conferida(s).");
+        registrarAjustesNasFalasDoCache(arquivoEntrada, textosTraduziveisDistintos, origens, aprovadasPeloPortao,
+            traducoesValidadas, primeiroEventoPorTexto, ocorrenciasPorTexto);
 
         // O DICIONÁRIO DIZ O QUE FEZ, em TRÊS estados — e o terceiro é o que faltava.
         //

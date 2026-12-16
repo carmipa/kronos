@@ -4789,6 +4789,209 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         }
     }
 
+    // ---- Fala do cache mudada pelos corretores ----
+
+    /** Começo da linha de uma fala do cache que os corretores mudaram. */
+    private static final String AJUSTE_DE_FALA = "[ CACHE ] ajuste automático em ep.ass, evento ";
+    /** Começo do resumo e do excedente dos ajustes do arquivo. */
+    private static final String AJUSTES_DO_ARQUIVO = "[ CACHE ] ajuste automático em ep.ass: ";
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quem corrigiu a fala à mão no cache fica sabendo quando um corretor mexeu nela. Antes a
+     * troca era gravada por cima da correção sem nenhuma linha no console.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a linha diz arquivo, evento, instante, o texto do cache, o publicado e o original,
+     * no painel e no log. Não é recusa, não é pendência e não chama o modelo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: campo ausente, ou ajuste contado como recusa ou erro, reprova com o
+     * console inteiro.
+     */
+    @Test
+    void falaDoCacheMudadaPelosCorretoresSaiNoConsoleENoLog() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Nothing here.", "I don't know the way.");
+        semearCacheDeFalas("Nothing here.", "Nada aqui.", "I don't know the way.", "Eu nao conheço o caminho.");
+        LoggerCapturador console = new LoggerCapturador();
+        FakeLlmPort llm = new FakeLlmPort();
+        CapturaDoLogDaExecucao captura = CapturaDoLogDaExecucao.prender();
+        ResultadoTraducaoArquivo r;
+        try {
+            r = montar(llm, console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        } finally {
+            captura.soltar();
+        }
+
+        assertEquals(0, llm.chamadas.get(), "as duas falas vem do cache");
+        assertTrue(Files.readString(r.arquivoSaida(), StandardCharsets.UTF_8).contains("Eu não conheço o caminho."));
+        String linha = AJUSTE_DE_FALA + "1 (0:00:03.00,0:00:04.00; 1 ocorrência(s)): os corretores mudaram a"
+            + " fala que veio do cache. Antes: \"Eu nao conheço o caminho.\". Depois: \"Eu não conheço o caminho.\"."
+            + " Original: \"I don't know the way.\"";
+        String resumo = AJUSTES_DO_ARQUIVO + "1 fala(s) do cache mudada(s) pelos corretores, de 2 conferida(s).";
+        assertEquals(List.of(linha, resumo), ajustes(console), () -> todoOConsole(console));
+        assertTrue(captura.textos().containsAll(List.of(linha, resumo)), () -> "log: " + captura.textos());
+        assertEquals(List.of(), recusas(console), "ajuste nao e recusa");
+        assertEquals(StatusArquivoTraducao.CONCLUIDO, r.status());
+        assertEquals(List.of(), telemetriaCaptor.ultima.errosOcorridos(), "ajuste nao e erro do episodio");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala que o modelo acabou de traduzir também é corrigida, mas não era de ninguém: só a
+     * do cache gera linha. E o resumo sai com zero, para "nada mudou" não parecer "não conferi".
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a fala nova fica fora da conta das conferidas.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha para a fala nova, ou resumo ausente, reprova.
+     */
+    @Test
+    void falaNovaDoModeloNaoGeraLinhaDeAjuste() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Nothing here.", "I don't know the way.");
+        semearCacheDeFalas("Nothing here.", "Nada aqui.");
+        LoggerCapturador console = new LoggerCapturador();
+
+        ResultadoTraducaoArquivo r = montar(
+            FakeLlmPort.comResposta("I don't know the way.", "Eu nao conheço o caminho."), console)
+            .processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertTrue(Files.readString(r.arquivoSaida(), StandardCharsets.UTF_8).contains("Eu não conheço o caminho."));
+        assertEquals(List.of(AJUSTES_DO_ARQUIVO + "0 fala(s) do cache mudada(s) pelos corretores, de 1 conferida(s)."),
+            ajustes(console), () -> todoOConsole(console));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quando a correção reprova no portão e o texto do cache volta, a fala publicada é a do
+     * cache, e dizer que ela mudou seria falso.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a linha compara com o que foi publicado, depois de desfeito o que reprovou.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha de ajuste para a fala desfeita reprova.
+     */
+    @Test
+    void ajusteDesfeitoPeloPortaoNaoEAnunciado() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Legion, retreat!");
+        semearCacheDeUmaFala("Legion, retreat!", "fala traduzida, retreat!");
+        LoggerCapturador console = new LoggerCapturador();
+
+        montar(new FakeLlmPort(), console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertEquals(1, console.mensagens.stream().filter(l -> l.startsWith("[ DESFEITA ]")).count(),
+            () -> "o cenario nao desfez nada. Console:\n" + todoOConsole(console));
+        assertEquals(List.of(AJUSTES_DO_ARQUIVO + "0 fala(s) do cache mudada(s) pelos corretores, de 1 conferida(s)."),
+            ajustes(console), () -> todoOConsole(console));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o caractere invisível ou de controle que veio dentro da fala aparece escrito por
+     * extenso na linha, e não abre linha nova no painel.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: vale para os três textos citados, no painel e no log; a legenda recebe a fala sem
+     * escape. No painel, a fala muito longa sai abreviada; no log, inteira.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: controle cru na linha, escape na legenda ou texto cortado no log reprova.
+     */
+    @Test
+    void textoCitadoNoAjusteSaiNumaLinhaSoEAbreviadoSoNoPainel() throws Exception {
+        String resto = " e mais um passo".repeat(30);
+        String original = "I don't know" + CONTROLE + "the way." + " and one more step".repeat(30);
+        Path entrada = escreverAss("ep.ass", original);
+        semearCacheDeUmaFala(original, "Eu nao conheço" + CONTROLE + "o caminho" + resto + ".");
+        LoggerCapturador console = new LoggerCapturador();
+        CapturaDoLogDaExecucao captura = CapturaDoLogDaExecucao.prender();
+        ResultadoTraducaoArquivo r;
+        try {
+            r = montar(new FakeLlmPort(), console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        } finally {
+            captura.soltar();
+        }
+
+        assertTrue(Files.readString(r.arquivoSaida(), StandardCharsets.UTF_8)
+            .contains("Eu não conheço" + CONTROLE + "o caminho" + resto + "."), "a legenda recebeu o texto escapado");
+        String painel = ajustes(console).getFirst();
+        String log = captura.textos().stream().filter(l -> l.startsWith(AJUSTE_DE_FALA)).findFirst().orElseThrow();
+        for (String linha : List.of(painel, log)) {
+            assertTrue(linha.chars().noneMatch(Character::isISOControl), linha);
+            for (String citado : List.of("Antes: \"Eu nao conheço" + ESCAPE_DO_CONTROLE, "Depois: \"Eu não conheço"
+                    + ESCAPE_DO_CONTROLE, "Original: \"I don't know" + ESCAPE_DO_CONTROLE)) {
+                assertTrue(linha.contains(citado), () -> "falta [" + citado + "] em: " + linha);
+            }
+        }
+        assertTrue(log.contains(resto + ".\""), log);
+        assertFalse(painel.contains(resto), painel);
+        assertTrue(painel.contains("texto inteiro no log da execução"), painel);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: um corretor novo lendo um cache antigo pode mudar centenas de falas. O painel mostra
+     * até 20 por arquivo e diz quantas ficaram só no log, que recebe todas.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: 25 ajustes dão 20 linhas na ordem da legenda, "mais 5" e o resumo com 25; com 20
+     * não há linha de excedente.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha a mais no painel, excedente errado ou ajuste fora do log reprova.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {20, 25})
+    void painelMostraVinteAjustesPorArquivoEOLogRecebeTodos(int quantos) throws Exception {
+        List<String> falas = falasInglesasDistintas(quantos);
+        Path entrada = escreverAss("ep.ass", falas.toArray(String[]::new));
+        semearCacheDeFalas(falas.stream()
+            .flatMap(f -> Stream.of(f, "Nós nao largamos a linha " + f.split(" ")[3] + ".")).toArray(String[]::new));
+        LoggerCapturador console = new LoggerCapturador();
+        CapturaDoLogDaExecucao captura = CapturaDoLogDaExecucao.prender();
+        try {
+            montar(new FakeLlmPort(), console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        } finally {
+            captura.soltar();
+        }
+
+        List<String> esperado = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            esperado.add(AJUSTE_DE_FALA + i + " ");
+        }
+        if (quantos > 20) {
+            esperado.add(AJUSTES_DO_ARQUIVO + "mais " + (quantos - 20) + " fala(s) fora do painel, enviada(s) ao log");
+        }
+        esperado.add(AJUSTES_DO_ARQUIVO + quantos + " fala(s) do cache mudada(s) pelos corretores, de " + quantos);
+        List<String> linhas = ajustes(console);
+        assertEquals(esperado.size(), linhas.size(), () -> todoOConsole(console));
+        for (int i = 0; i < esperado.size(); i++) {
+            assertTrue(linhas.get(i).startsWith(esperado.get(i)), linhas.get(i));
+        }
+        assertEquals(quantos, captura.textos().stream().filter(l -> l.startsWith(AJUSTE_DE_FALA)).count(),
+            "o log da execucao recebe todos os ajustes");
+        assertEquals(List.of(), recusas(console));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz quais falas estavam no cache antes desta execução, e por isso podem ter sido
+     * revisadas por alguém.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a entrada usada como estava, a consertada e a que voltou porque a refação não
+     * fechou; fonte em português, glossário, tradutor de máquina e modelo, não.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o conjunto de falas tomado como do cache.
+     */
+    @Test
+    void falaDoCacheEAUsadaAConsertadaEAQueVoltou() {
+        java.util.Map<String, String> doCache = java.util.Map.of("usada", "t", "consertada", "t");
+        var origens = new ProcessarArquivoUseCase.OrigensDasFalas(java.util.Map.of("fonte", "t"),
+            Set.of("voltou", "maquina"), java.util.Map.of("voltou", "t"), Set.of("consertada"), doCache,
+            java.util.Map.of("glossario", "t"));
+
+        assertEquals(List.of("usada", "consertada", "voltou"),
+            Stream.of("usada", "consertada", "voltou", "fonte", "maquina", "glossario", "modelo")
+                .filter(origens::veioDoCache).toList());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as linhas de ajuste de fala do cache que o operador leu, com o resumo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: na ordem do console; linha de recusa não entra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem nenhuma, devolve lista vazia.
+     */
+    private static List<String> ajustes(LoggerCapturador console) {
+        return console.mensagens.stream().filter(l -> l.startsWith("[ CACHE ] ajuste automático em ")).toList();
+    }
+
     // ---- Parada no meio: o que fica no cache ----
 
     /** Data de um cache antigo; segundo par, para caber também na precisão de dois segundos do FAT32. */
