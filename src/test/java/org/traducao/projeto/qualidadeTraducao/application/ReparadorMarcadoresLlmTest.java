@@ -18,7 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <ul>
  *   <li>Todo texto devolvido pelo reparo passa em {@code marcadoresPreservados}: o reparo
  *       jamais produz algo que a regra estrita reprovaria.</li>
- *   <li>Marcador interno perdido, marcador inventado e duplicação continuam REPROVADOS.</li>
+ *   <li>Marcador interno perdido, marcador inventado e duplicação continuam REPROVADOS, salvo o
+ *       que fica antes do número que fecha a fala ("...? {cor}IV"): ali o lugar é conhecido.</li>
  *   <li>Eco (tentativa idêntica ao original sem os marcadores) é REPROVADO, para não
  *       publicar o inglês como tradução nem roubar o retry.</li>
  * </ul>
@@ -88,6 +89,46 @@ class ReparadorMarcadoresLlmTest {
         assertEquals(Optional.empty(),
             reparador.reparar("Three tanks,[[TAG0]]one directly below.", "Três tanques, um logo abaixo."),
             "sem saber onde a tradução quebraria a linha, repor o \\N seria adivinhação");
+    }
+
+    private static final String TITULO = "[[TAG0]]Is It Wrong to Try to Pick Up Girls in a Dungeon?  [[TAG1]]III";
+
+    @Test
+    @DisplayName("título com o numeral em outra cor: o marcador volta para antes do numeral (DanMachi, 14/12)")
+    void marcadorAntesDoNumeroFinalEhReposto() {
+        String certo = "[[TAG0]]É errado tentar pegar garotas na Masmorra?  [[TAG1]]III";
+        for (String resposta : new String[] {
+                "É errado tentar pegar garotas na Masmorra? III",
+                "[[TAG0]]É errado tentar pegar garotas na Masmorra? III",
+                "[TAG0] É errado tentar pegar garotas na Masmorra? III " }) {
+            Optional<String> reparado = reparador.reparar(TITULO, resposta);
+            assertReparoValido(TITULO, reparado);
+            assertEquals(certo, reparado.get().replace("[[TAG0]] É", "[[TAG0]]É"), resposta);
+        }
+        assertEquals(Optional.of("Parte [[TAG0]]2[[TAG1]]"),
+            reparador.reparar("Part [[TAG0]]2[[TAG1]]", "Parte 2"), "algarismo, com marcador também no fim");
+        assertEquals(Optional.of("Fase [[TAG0]][[TAG1]]10"),
+            reparador.reparar("Stage [[TAG0]][[TAG1]]10", "Fase 10"), "dois marcadores juntos antes do número");
+    }
+
+    @Test
+    @DisplayName("sem o mesmo número no fim, o marcador do meio continua sem lugar conhecido: rejeita")
+    void numeroQueNaoFechaATraducaoEhRejeitado() {
+        for (String resposta : new String[] {
+                "É errado tentar pegar garotas na Masmorra?",
+                "É errado tentar pegar garotas na Masmorra? (Temporada 3)",
+                "É errado tentar pegar garotas na Masmorra? II",
+                "É errado tentar pegar garotas na Masmorra? VIII",
+                "III: É errado tentar pegar garotas na Masmorra?",
+                "[[TAG1]]É errado tentar pegar garotas na Masmorra? III",
+                "[[TAG0]][[TAG0]]É errado tentar pegar garotas na Masmorra? III",
+                "Is It Wrong to Try to Pick Up Girls in a Dungeon? III",
+                "III" }) {
+            assertEquals(Optional.empty(), reparador.reparar(TITULO, resposta), resposta);
+        }
+        assertEquals(Optional.empty(), reparador.reparar("Part [[TAG0]]2", "Parte 12"), "outro número que termina igual");
+        assertEquals(Optional.empty(), reparador.reparar("It [[TAG0]]is [[TAG1]]4", "São 4"), "dois lugares no meio");
+        assertEquals(Optional.empty(), reparador.reparar("Who, [[TAG0]]Amuro", "Quem, Amuro"), "nome não é número");
     }
 
     @Test

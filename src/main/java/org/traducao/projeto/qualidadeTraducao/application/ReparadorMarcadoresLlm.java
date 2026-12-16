@@ -19,12 +19,14 @@ import java.util.regex.Pattern;
  * <p>INVARIANTES DO DOMÍNIO: o reparo nunca enfraquece a guarda — toda candidata é submetida
  * ao MESMO {@link MascaradorTags#marcadoresPreservados} estrito antes de ser devolvida, de
  * modo que o reparador só consegue produzir textos que a regra original já aceitaria. Só
- * duas transformações são permitidas, ambas sem ambiguidade: (a) normalizar variantes
+ * três transformações são permitidas, todas sem ambiguidade: (a) normalizar variantes
  * sintáticas do mesmo marcador ({@code [ TAG0 ]}, {@code [TAG0]}) para a forma canônica;
  * (b) repor marcadores que no original ocupam EXCLUSIVAMENTE as bordas (prefixo e/ou
- * sufixo), preservando ordem e conteúdo. Marcador interno perdido, marcador inventado onde o
- * original não tinha, e duplicação continuam REPROVADOS: a posição de um marcador no meio da
- * frase não é recuperável sem adivinhar onde o tradutor a colocaria.
+ * sufixo), preservando ordem e conteúdo; (c) repor o marcador que fica antes do número que
+ * fecha a fala, quando a tradução fecha com o mesmo número ({@code "...? [[TAG1]]IV"}).
+ * Qualquer outro marcador interno perdido, marcador inventado onde o original não tinha, e
+ * duplicação continuam REPROVADOS: a posição de um marcador no meio da frase não é
+ * recuperável sem adivinhar onde o tradutor a colocaria.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: devolve {@link Optional#empty()} em todo caso não
  * determinístico — incluindo argumento nulo, tentativa em branco e original sem texto visível
@@ -43,6 +45,11 @@ public class ReparadorMarcadoresLlm {
      * índice é preservado, então a normalização não inventa nem move nada.
      */
     private static final Pattern MARCADOR_VARIANTE = Pattern.compile("\\[\\s*\\[?\\s*TAG\\s*(\\d+)\\s*]?\\s*]");
+
+    /** Fala com um só grupo de marcadores no meio, seguido do número (algarismos ou romano) que a fecha. */
+    private static final Pattern NUMERO_FINAL_MARCADO = Pattern.compile(
+        "((?:\\[\\[TAG\\d+]])*)((?:(?!\\[\\[TAG).)+?)(\\s*(?:\\[\\[TAG\\d+]])+\\s*)([IVX]+|\\d+)((?:\\[\\[TAG\\d+]])*)",
+        Pattern.DOTALL);
 
     private final MascaradorTags mascarador;
 
@@ -87,6 +94,11 @@ public class ReparadorMarcadoresLlm {
             return Optional.of(normalizada);
         }
 
+        Optional<String> comNumeroFinal = reporAntesDoNumeroFinal(mascaradoOriginal, normalizada);
+        if (comNumeroFinal.isPresent()) {
+            return comNumeroFinal;
+        }
+
         // Sobrou marcador na tentativa e ainda assim divergente => inventado/duplicado/
         // faltando um de vários. Nada aqui é determinístico: rejeita.
         if (MARCADOR_CANONICO.matcher(normalizada).find()) {
@@ -96,6 +108,39 @@ public class ReparadorMarcadoresLlm {
         // (b) Tentativa sem nenhum marcador: só recuperável se o original os tiver apenas
         // nas bordas, onde a posição é conhecida sem adivinhação.
         return reconstruirBordas(mascaradoOriginal, normalizada);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: aproveita a tradução do título animado que traz o número em outra cor
+     * ({@code "Is It Wrong ... in a Dungeon? {cor}IV"}). O modelo traduz certo e não repete o marcador do
+     * meio: 2.059 quadros da abertura da DanMachi ficaram em inglês assim (14/12/2026).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: um só lugar no meio, e logo depois dele o número que fecha a fala; a
+     * tradução fecha com o MESMO número, como palavra inteira, e o marcador volta para antes dele, com o
+     * espaço do original. Os marcadores das bordas podem ter vindo ou não; qualquer outro na resposta
+     * reprova. O texto traduzido não muda.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: {@link Optional#empty()} quando o número não fecha a tradução,
+     * quando ela é só o número ou quando repete o inglês. Não lança.
+     */
+    private Optional<String> reporAntesDoNumeroFinal(String mascaradoOriginal, String tentativa) {
+        Matcher original = NUMERO_FINAL_MARCADO.matcher(mascaradoOriginal);
+        if (!original.matches()) {
+            return Optional.empty();
+        }
+        String prefixo = original.group(1);
+        String numero = original.group(4);
+        String sufixo = original.group(5);
+        String texto = tentativa.strip();
+        texto = texto.startsWith(prefixo) ? texto.substring(prefixo.length()) : texto;
+        texto = texto.endsWith(sufixo) ? texto.substring(0, texto.length() - sufixo.length()) : texto;
+
+        Matcher fecho = Pattern.compile("(.*\\S)\\s+" + numero, Pattern.DOTALL).matcher(texto.stripTrailing());
+        if (!fecho.matches() || fecho.group(1).strip().equalsIgnoreCase(original.group(2).strip())) {
+            return Optional.empty();
+        }
+        String reposta = prefixo + fecho.group(1) + original.group(3) + numero + sufixo;
+        return mascarador.marcadoresPreservados(mascaradoOriginal, reposta) ? Optional.of(reposta) : Optional.empty();
     }
 
     /**

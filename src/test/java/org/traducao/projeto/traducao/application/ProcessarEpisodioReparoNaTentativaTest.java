@@ -44,6 +44,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @DisplayName("2.1: defeito de par com conserto conhecido sai consertado na tentativa, não em inglês")
 class ProcessarEpisodioReparoNaTentativaTest {
 
+    /** Quadro da abertura da DanMachi como chega ao modelo: a cor do número é o marcador do meio. */
+    private static final String TITULO_COM_NUMERO =
+        "[[TAG0]]Is It Wrong to Try to Pick Up Girls in a Dungeon?  [[TAG1]]IV";
+
     private static final class TelemetriaFake implements TelemetriaTraducaoPort {
         final AtomicInteger rejeitadas = new AtomicInteger();
         final AtomicInteger recuperadas = new AtomicInteger();
@@ -117,6 +121,29 @@ class ProcessarEpisodioReparoNaTentativaTest {
             "sem conserto seguro a fala fica pendente com o original — nunca publicada com o defeito");
         assertEquals(3, llm.chamadas.get(), "o caminho antigo: três temperaturas");
         assertEquals(0, telemetria.recuperadas.get(), "manter o original não é recuperação");
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName("título animado com o número em outra cor: uma chamada, e as duas formatações ficam no lugar")
+    void tituloComNumeroColoridoSaiTraduzido() throws Exception {
+        LlmTeimoso llm = new LlmTeimoso("É errado tentar pegar garotas na Masmorra? IV");
+
+        assertEquals(List.of("[[TAG0]]É errado tentar pegar garotas na Masmorra?  [[TAG1]]IV"),
+            traduzirCom(llm, new TelemetriaFake(), TITULO_COM_NUMERO));
+        assertEquals(1, llm.chamadas.get(), "a resposta certa não é descartada");
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName("contra-caso: título sem o número no fim — não há onde repor a cor, e a resposta segue recusada")
+    void tituloSemONumeroSegueOCaminhoAntigo() throws Exception {
+        String semNumero = "É errado tentar pegar garotas na Masmorra? (quarta temporada)";
+        LlmTeimoso llm = new LlmTeimoso(semNumero);
+        TelemetriaFake telemetria = new TelemetriaFake();
+
+        // Sai a tentativa recusada, sem os marcadores: é a etapa seguinte que a troca pelo inglês, com a causa certa.
+        assertEquals(List.of(semNumero), traduzirCom(llm, telemetria, TITULO_COM_NUMERO));
+        assertEquals(3, llm.chamadas.get(), "três temperaturas");
+        assertEquals(0, telemetria.recuperadas.get());
     }
 
     /** Responde em sequência, uma resposta por chamada, repetindo a última quando acabar. */
