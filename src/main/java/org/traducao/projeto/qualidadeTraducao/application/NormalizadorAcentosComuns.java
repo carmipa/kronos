@@ -1,6 +1,7 @@
 package org.traducao.projeto.qualidadeTraducao.application;
 
 import org.traducao.projeto.core.texto.FronteiraTermoAss;
+import org.traducao.projeto.core.texto.SoTextoVisivel;
 
 import org.springframework.stereotype.Component;
 
@@ -386,7 +387,8 @@ public class NormalizadorAcentosComuns {
      * depois ({@code "Família"}). O corretor ortográfico já recebia os termos; este não.
      *
      * <p>INVARIANTES DO DOMÍNIO: um achado dentro de qualquer ocorrência de termo protegido (com a
-     * fronteira do ASS, sem distinguir caixa) fica como está; o resto segue a regra de sempre.
+     * fronteira do ASS, sem distinguir caixa) fica como está; o que está dentro de {@code {...}}
+     * (fonte, estilo, comentário) também; o resto segue a regra de sempre.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@code intocaveis} nulo vale como vazio; texto
      * {@code null}/vazio devolve a si mesmo.
@@ -395,6 +397,18 @@ public class NormalizadorAcentosComuns {
         if (texto == null || texto.isBlank()) {
             return texto;
         }
+        return SoTextoVisivel.aplicar(texto, visivel -> normalizarVisivel(visivel, intocaveis));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as três regras desta classe, na ordem: lista de palavras, terminação e "quê".
+     *
+     * <p>INVARIANTES DO DOMÍNIO: recebe o texto com as marcações já protegidas; os trechos da lore são
+     * procurados de novo depois da primeira troca, que muda as posições.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem nada a trocar devolve o texto igual; nunca lança.
+     */
+    private static String normalizarVisivel(String texto, Set<String> intocaveis) {
         java.util.List<int[]> protegidos = trechosProtegidos(texto, intocaveis);
         Matcher m = PALAVRA.matcher(texto);
         StringBuilder sb = new StringBuilder(texto.length());
@@ -456,7 +470,7 @@ public class NormalizadorAcentosComuns {
      * ASS), vem logo antes de {@code ?}/{@code !} E é pronome — depois de "o", "por", "para",
      * "pra" ou abrindo a frase; preserva a caixa ("Que?!" vira "Quê?!", "QUE?!" vira "QUÊ?!");
      * "Por que não?", "O que é isso?", "porque?" e a conjunção cortada ("Tenho que!", "foi
-     * que...?!") não mudam.
+     * que...?!") não mudam; nem a pergunta escrita dentro de {@code {...}}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@code null}/vazio volta como veio; texto sem o padrão
      * volta byte a byte igual; nunca lança.
@@ -465,6 +479,18 @@ public class NormalizadorAcentosComuns {
         if (texto == null || texto.isBlank()) {
             return texto;
         }
+        return SoTextoVisivel.aplicar(texto, NormalizadorAcentosComuns::acentuarQueVisivel);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: troca cada {@code que} tônico pela forma com acento.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: recebe o texto com as marcações já protegidas; a marca entre o
+     * {@code que} e a pontuação continua sendo atravessada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto sem o padrão volta igual; nunca lança.
+     */
+    private static String acentuarQueVisivel(String texto) {
         Matcher m = QUE_TONICO.matcher(texto);
         StringBuilder sb = new StringBuilder(texto.length());
         while (m.find()) {

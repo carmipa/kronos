@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **542** |
-| classes em `src/test` | **554** |
+| classes em `src/main` | **543** |
+| classes em `src/test` | **558** |
 
 ---
 
@@ -42,7 +42,7 @@ graph TB
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
     PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (8)<br/>legenda (16)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (19)"]:::peer
-    BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (38)"]:::base
+    BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (39)"]:::base
     G0 --> PEERS
     G1 --> PEERS
     G2 --> PEERS
@@ -902,7 +902,7 @@ config/
 └── ModoExecucaoStartup.java
 ```
 
-#### `core` — 38 classes
+#### `core` — 39 classes
 
 ```text
 core/
@@ -948,6 +948,7 @@ core/
 │   │   └── RevisorGramaticalPort.java
 │   ├── FonteVietnamitaLegada.java
 │   ├── FronteiraTermoAss.java
+│   ├── SoTextoVisivel.java
 │   ├── TextoEmUmaLinha.java
 │   ├── TextoSemTags.java
 │   └── TokenDeControleLlm.java
@@ -962,7 +963,7 @@ core/
 
 ---
 
-## Testes — 554 classes
+## Testes — 558 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1118,7 +1119,7 @@ config/
 └── ModoExecucaoDispatcherTest.java
 ```
 
-#### `core` — 39 classes
+#### `core` — 41 classes
 
 ```text
 core/
@@ -1139,6 +1140,7 @@ core/
 │       └── ConsoleEntradaCaracterizacaoTest.java
 ├── texto/
 │   ├── dicionarioOrtografia/
+│   │   ├── AcentoSoNoTextoVisivelTest.java
 │   │   ├── AquecimentoDoDicionarioTest.java
 │   │   ├── ClassificadorQuatroIdiomasTest.java
 │   │   ├── CorretorNoKaraokePreservaTest.java
@@ -1162,6 +1164,7 @@ core/
 │   ├── FonteVietnamitaLegadaTest.java
 │   ├── FronteiraTermoAssTest.java
 │   ├── SaidaCapturada.java
+│   ├── SoTextoVisivelTest.java
 │   ├── TextoEmUmaLinhaTest.java
 │   ├── TextoSemTagsTest.java
 │   └── TokenDeControleLlmTest.java
@@ -1384,7 +1387,7 @@ novoKaraoke/
     └── DestinoPadraoKaraokeSimplesTest.java
 ```
 
-#### `qualidadeTraducao` — 43 classes
+#### `qualidadeTraducao` — 44 classes
 
 ```text
 qualidadeTraducao/
@@ -1395,6 +1398,7 @@ qualidadeTraducao/
 │   │   ├── MedicaoNomeProprioAcervoIT.java
 │   │   └── PalavrasIntocaveisDaFalaTest.java
 │   ├── AcentoDoFuturoComOriginalTest.java
+│   ├── AcentosComunsSoNoTextoVisivelTest.java
 │   ├── ConectivoDeDiscursoNaoEhLocutorInventadoTest.java
 │   ├── CorretorHomografoComOriginalTest.java
 │   ├── DetectorTraducaoIdenticaServiceTest.java
@@ -1529,7 +1533,7 @@ renomearArquivos/
     └── RenomeadorUseCaseTest.java
 ```
 
-#### `revisaoConcordancia` — 12 classes
+#### `revisaoConcordancia` — 13 classes
 
 ```text
 revisaoConcordancia/
@@ -1543,6 +1547,7 @@ revisaoConcordancia/
 │   ├── CorretorConcordanciaGeneroServiceTest.java
 │   ├── CorretorNaoAcentuaNomeProprioTest.java
 │   ├── DiagnosticoCorretorConcordanciaIT.java
+│   ├── RevisaoSoNoTextoVisivelTest.java
 │   ├── RevisarConcordanciaUseCaseTest.java
 │   └── TelemetriaDaCadeiaDeCorretoresTest.java
 └── presentation/

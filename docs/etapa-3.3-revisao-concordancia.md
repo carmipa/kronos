@@ -23,6 +23,13 @@ sem acento o POS tagger não analisa a frase; depois de `há`, analisa). Fala qu
 mudando é contada e vai ao log. O banner final mostra a contagem **"Por corretor"** e as
 **"Guardas do dicionário"**.
 
+Os cinco só mexem no texto que aparece na tela. O que está dentro de `{...}` na legenda (nome de fonte,
+nome de estilo, posição, comentário de quem a fez) volta igual: `{So e isso}So e isso` vira
+`{So e isso}Só e isso`, e `{\fnNao Sera}` continua como está. Antes, a palavra de dentro também era
+corrigida; uma fonte com o nome mudado não seria mais achada pelo player. O cuidado mora em cada
+corretor (`core.texto.SoTextoVisivel`), então vale também para a 2.1, que usa a mesma lista de acentos e
+o mesmo dicionário.
+
 ```
 "o menina"      → "a menina"          determinante × substantivo
 "uma menino"    → "um menino"
@@ -257,22 +264,22 @@ paralelo com tradução ou revisão.
 ## A fatia por dentro
 
 ```
-revisaoConcordancia/                                         9 classes · 2.878 linhas
+revisaoConcordancia/                                         9 classes · 2.975 linhas
 ├── application/
-│   ├── CorretorCaractereForaDoPortuguesService.java  233 l  elo 1: caractere fora do português
-│   ├── CorretorConcordanciaGeneroService.java        659 l  elo 2: gênero (determinístico)
+│   ├── CorretorCaractereForaDoPortuguesService.java  245 l  elo 1: caractere fora do português
+│   ├── CorretorConcordanciaGeneroService.java        670 l  elo 2: gênero (determinístico)
 │   ├── CorretorAcentoQueColideComVerboService.java   346 l  elo 3: acento por POS tagger
-│   ├── CorretorAcentoPorPadraoService.java           343 l  elo 4: acento por padrão
+│   ├── CorretorAcentoPorPadraoService.java           356 l  elo 4: acento por padrão
 │   ├── CorretorAcentoDeDicionarioNaFalaService.java  309 l  elo 5: acento por dicionário
-│   └── RevisarConcordanciaUseCase.java               630 l  varredura, veto, cadeia, backup, relatório
+│   └── RevisarConcordanciaUseCase.java               661 l  varredura, veto, cadeia, backup, relatório
 ├── domain/
 │   ├── ContagemCorretor.java                          88 l  placar de cada elo
-│   └── ResultadoConcordancia.java                     79 l  value object do desfecho
+│   └── ResultadoConcordancia.java                     87 l  value object do desfecho
 └── presentation/
-    └── RevisaoConcordanciaController.java            191 l  POST + fila + console
+    └── RevisaoConcordanciaController.java            213 l  POST + fila + console
 ```
 
-**INBOUND 0** — nenhuma outra fatia a consome. **OUTBOUND 18 tipos** — `core` (10), os peers
+**INBOUND 0** — nenhuma outra fatia a consome. **OUTBOUND 20 tipos** — `core` (12), os peers
 `legenda` (5) e `qualidadeTraducao` (1, `NormalizadorAcentosComuns`), e `telemetria` (2).
 **Zero aresta fatia → fatia.**
 

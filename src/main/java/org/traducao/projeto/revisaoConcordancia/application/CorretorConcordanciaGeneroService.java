@@ -1,6 +1,7 @@
 package org.traducao.projeto.revisaoConcordancia.application;
 
 import org.traducao.projeto.core.texto.FronteiraTermoAss;
+import org.traducao.projeto.core.texto.SoTextoVisivel;
 
 import org.springframework.stereotype.Service;
 
@@ -302,13 +303,24 @@ public class CorretorConcordanciaGeneroService {
 
     /**
      * PROPÓSITO DE NEGÓCIO: devolve a fala com os erros de gênero inequívocos corrigidos.
-     * <p>INVARIANTES DO DOMÍNIO: só troca artigo/adjetivo de gênero conhecido; preserva a caixa.
+     * <p>INVARIANTES DO DOMÍNIO: só troca artigo/adjetivo de gênero conhecido; preserva a caixa; o que
+     * está dentro de {@code {...}} (fonte, estilo, comentário) volta igual.
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem erro corrigível devolve {@link Optional#empty()}.
      */
     public Optional<String> corrigir(String pt) {
         if (pt == null || pt.isBlank()) {
             return Optional.empty();
         }
+        String r = SoTextoVisivel.aplicar(pt, this::corrigirVisivel);
+        return r.equals(pt) ? Optional.empty() : Optional.of(r);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as regras de gênero, uma depois da outra.
+     * <p>INVARIANTES DO DOMÍNIO: recebe o texto com as marcações já protegidas.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem erro corrigível devolve o texto igual; nunca lança.
+     */
+    private String corrigirVisivel(String pt) {
         String r = pt;
         // O conjunto passado é o do gênero do determinante ANTES do flip: se ele vier logo depois
         // de outro determinante desse mesmo gênero, trocá-lo sozinho deixaria o de trás discordando.
@@ -319,8 +331,7 @@ public class CorretorConcordanciaGeneroService {
         r = flipTerceiroGrupo(r, ELA_COM_ADJ_MASC, FLIP_ADJ_M2F);
         r = flipTerceiroGrupo(r, ELE_COM_ADJ_FEM, FLIP_ADJ_F2M);
         r = corrigirExpressaoIdiomatica(r);
-        r = ajustarPossessivosDeParentesco(r);
-        return r.equals(pt) ? Optional.empty() : Optional.of(r);
+        return ajustarPossessivosDeParentesco(r);
     }
 
     /**

@@ -2,6 +2,7 @@ package org.traducao.projeto.revisaoConcordancia.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.traducao.projeto.core.texto.FronteiraTermoAss;
+import org.traducao.projeto.core.texto.SoTextoVisivel;
 import org.traducao.projeto.qualidadeTraducao.application.NormalizadorAcentosComuns;
 
 import java.util.List;
@@ -272,7 +273,8 @@ public class CorretorAcentoPorPadraoService {
      * PROPÓSITO DE NEGÓCIO: devolve a fala com os acentos inequívocos repostos, ou vazio.
      *
      * <p>INVARIANTES DO DOMÍNIO: aplica de trás para frente, para que a primeira troca não
-     * desloque a posição das seguintes; preserva a caixa e tudo o que não casou.
+     * desloque a posição das seguintes; preserva a caixa e tudo o que não casou; o que está dentro
+     * de {@code {...}} (fonte, estilo, comentário) volta igual e não serve de prova de português.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@link Optional#empty()} para nulo, branco ou sem
      * casamento. Nunca lança.
@@ -281,6 +283,18 @@ public class CorretorAcentoPorPadraoService {
         if (texto == null || texto.isBlank()) {
             return Optional.empty();
         }
+        String atual = SoTextoVisivel.aplicar(texto, CorretorAcentoPorPadraoService::aplicarRegras);
+        return atual.equals(texto) ? Optional.empty() : Optional.of(atual);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as regras de acento desta classe, uma depois da outra, e a do "quê".
+     *
+     * <p>INVARIANTES DO DOMÍNIO: recebe o texto com as marcações já protegidas.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem casamento devolve o texto igual; nunca lança.
+     */
+    private static String aplicarRegras(String texto) {
         String atual = texto;
         for (Regra regra : REGRAS) {
             atual = aplicar(atual, regra);
@@ -288,8 +302,7 @@ public class CorretorAcentoPorPadraoService {
         // O "que" tônico antes de ?/! tem dono no peer de qualidade (a 2.1 o aplica na fala nova);
         // aqui a mesma regra alcança o acervo já gravado — 579 "O que?!" e 128 "Por que?" medidos
         // em 08/10/2026 que nenhum elo tocava. Chamada, não cópia.
-        atual = NormalizadorAcentosComuns.acentuarQueTonico(atual);
-        return atual.equals(texto) ? Optional.empty() : Optional.of(atual);
+        return NormalizadorAcentosComuns.acentuarQueTonico(atual);
     }
 
     private static String aplicar(String texto, Regra regra) {

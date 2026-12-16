@@ -2,6 +2,7 @@ package org.traducao.projeto.revisaoConcordancia.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.traducao.projeto.core.texto.FronteiraTermoAss;
+import org.traducao.projeto.core.texto.SoTextoVisivel;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra;
 
@@ -99,8 +100,8 @@ public class CorretorCaractereForaDoPortuguesService {
      * PROPÓSITO DE NEGÓCIO: devolve a fala sem os caracteres que não são do português, ou vazio se
      * não havia nenhum.
      *
-     * <p>INVARIANTES DO DOMÍNIO: tags e quebras {@code \\N} voltam byte a byte; o macron dentro de
-     * tag não é tocado; troca de macron exige aval do dicionário.
+     * <p>INVARIANTES DO DOMÍNIO: quebras {@code \\N} e tudo o que está dentro de {@code {...}} (fonte,
+     * estilo, comentário) voltam byte a byte; troca de macron exige aval do dicionário.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@link Optional#empty()} para texto nulo, em branco ou
      * já limpo. Nunca lança.
@@ -109,12 +110,23 @@ public class CorretorCaractereForaDoPortuguesService {
         if (texto == null || texto.isBlank()) {
             return Optional.empty();
         }
-        String novo = INVISIVEL.matcher(texto).replaceAll("");
-        if (CorretorAcentoPorPadraoService.FALA_E_PORTUGUESA.matcher(novo).find()) {
-            novo = ABERTURA_ESPANHOLA.matcher(novo).replaceAll("");
-        }
-        novo = trocarMacronAprovado(novo);
+        String novo = trocarMacronAprovado(
+            SoTextoVisivel.aplicar(texto, CorretorCaractereForaDoPortuguesService::semInvisivelNemAberturaEspanhola));
         return novo.equals(texto) ? Optional.empty() : Optional.of(novo);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: apaga o caractere invisível e a pontuação de abertura do espanhol.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: recebe o texto com as marcações já protegidas; a pontuação só sai de
+     * fala provadamente portuguesa.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem nada a apagar devolve o texto igual; nunca lança.
+     */
+    private static String semInvisivelNemAberturaEspanhola(String texto) {
+        String novo = INVISIVEL.matcher(texto).replaceAll("");
+        return CorretorAcentoPorPadraoService.FALA_E_PORTUGUESA.matcher(novo).find()
+            ? ABERTURA_ESPANHOLA.matcher(novo).replaceAll("") : novo;
     }
 
     /** Diz se o dicionário está de pé — para o relatório separar "limpo" de "não verifiquei". */

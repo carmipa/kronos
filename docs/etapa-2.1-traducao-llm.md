@@ -311,7 +311,9 @@ Para não passar por isso: feche o episódio no editor antes de mandar traduzir,
   "famílias". O limite: nome que o português escreve com acento, como "Austrália", fica sem ele se o
   modelo copiar a forma inglesa. Um termo não casa a partir do `N` da quebra `\N`
   ("informação\Nao controle" não vira "\Não controle"), e o homógrafo lê como coordenador o "and"
-  colado na quebra `\N` do inglês. A linha `[ ORTOGRAFIA ]` sai sempre, com um de três estados:
+  colado na quebra `\N` do inglês. A lista de acentos e o dicionário só mexem no texto que aparece na
+  tela: nome de fonte, nome de estilo e comentário, que ficam dentro de `{...}`, voltam iguais. A linha
+  `[ ORTOGRAFIA ]` sai sempre, com um de três estados:
   dicionário indisponível, 0 fala corrigida ou N falas corrigidas.
 - **Homógrafo (`e`/`é`, `esta`/`está`):** o dicionário não acusa "Ele e o piloto", porque "e" existe.
   Quem responde é o inglês. O `e` vira `é` quando o inglês não tem `and`, vírgula nem outro sinal de

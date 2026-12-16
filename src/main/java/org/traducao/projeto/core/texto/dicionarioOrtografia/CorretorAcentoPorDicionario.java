@@ -1,6 +1,7 @@
 package org.traducao.projeto.core.texto.dicionarioOrtografia;
 
 import org.traducao.projeto.core.texto.FronteiraTermoAss;
+import org.traducao.projeto.core.texto.SoTextoVisivel;
 
 import java.text.Normalizer;
 import java.util.LinkedHashMap;
@@ -159,7 +160,7 @@ public final class CorretorAcentoPorDicionario {
      * PROPÓSITO DE NEGÓCIO: aplica no texto as correções já julgadas seguras.
      *
      * <p>INVARIANTES DO DOMÍNIO: usa a fronteira do ASS, então {@code \N} colado não esconde a
-     * palavra; preserva a caixa do original; não entra em tag.
+     * palavra; preserva a caixa do original; a mesma palavra dentro de {@code {...}} não muda.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: mapa vazio devolve o texto inalterado.
      */
@@ -167,6 +168,17 @@ public final class CorretorAcentoPorDicionario {
         if (texto == null || correcoes == null || correcoes.isEmpty()) {
             return texto;
         }
+        return SoTextoVisivel.aplicar(texto, visivel -> trocarPalavras(visivel, correcoes));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: troca cada palavra do mapa pela forma acentuada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: recebe o texto com as marcações já protegidas.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: palavra ausente não muda nada; nunca lança.
+     */
+    private static String trocarPalavras(String texto, Map<String, String> correcoes) {
         String resultado = texto;
         for (var e : correcoes.entrySet()) {
             Pattern p = Pattern.compile(
