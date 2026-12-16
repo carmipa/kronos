@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * PROPÓSITO DE NEGÓCIO: fixa o contrato do {@link EnforcadorTermosLore} — restaurar a
@@ -160,6 +161,138 @@ class EnforcadorTermosLoreTest {
             "It is the Void!{the Void}", "É o Vazio!{o Vazio}", Map.of("Vazio", "Void"));
         assertEquals("É o Void!{o Vazio}", comComentario.texto());
         assertEquals(Map.of("Void", 1), comComentario.restauracoesPorTermo());
+    }
+
+    private static final Map<String, String> ZETA =
+        org.traducao.projeto.lore.LoreDeTeste.terminologia("gundam_zeta");
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala que já está certa não é estragada pela palavra comum igual ao nome mal
+     * traduzido. "Fa, abra fogo!" virava "Fa, abra Fa!", porque o nome escrito certo não era descontado.
+     * <p>INVARIANTES DO DOMÍNIO: com o termo certo tantas vezes quantas o inglês o diz, nada é trocado; a fala
+     * errada é corrigida uma vez, e a segunda passada devolve o mesmo texto.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: palavra comum trocada pelo nome reprova.
+     */
+    @Test
+    @DisplayName("o termo que já está certo desconta do teto: a palavra comum fica, também na segunda passada")
+    void termoJaCertoDescontaDoTeto() {
+        String[][] falas = {
+            {"Fa, open fire!", "Fa, abra fogo!", "Fa, abra fogo!"},
+            {"Fa, open fire!", "Fogo, abra fogo!", "Fa, abra fogo!"},
+            {"Quattro, there are four enemies.", "Quattro, há quatro inimigos.", "Quattro, há quatro inimigos."},
+            {"Quattro! Quattro!", "Quattro! quatro!", "Quattro! Quattro!"}};
+        for (String[] fala : falas) {
+            String umaVez = enforcador.reforcar(fala[0], fala[1], ZETA);
+            assertEquals(fala[2], umaVez);
+            assertEquals(umaVez, enforcador.reforcar(fala[0], umaVez, ZETA), "segunda passada");
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mesma garantia para todos os pares de termo de todas as obras do catálogo.
+     * <p>INVARIANTES DO DOMÍNIO: em cada par, a fala com o termo certo e a palavra comum ao lado não muda; a que só
+     * tem a forma errada passa a ter o termo certo, e a segunda passada com a terminologia inteira da obra não
+     * muda mais nada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lista os primeiros pares que mudam; catálogo vazio também reprova.
+     */
+    @Test
+    @DisplayName("todos os pares do catálogo: reforçar duas vezes dá o mesmo texto")
+    void reforcarDuasVezesDaOMesmoTexto() {
+        java.util.List<String> errados = new java.util.ArrayList<>();
+        int pares = 0;
+        for (var obra : new org.traducao.projeto.lore.infrastructure.CatalogoLoreSqlite().obras()) {
+            Map<String, String> daObra = obra.correcoesTerminologia();
+            for (var par : daObra.entrySet()) {
+                pares++;
+                String ingles = "Look, " + par.getValue() + " is here.";
+                String certa = "Olhe, " + par.getValue() + " e " + par.getKey().toLowerCase(java.util.Locale.ROOT) + ".";
+                String mantida = enforcador.reforcar(ingles, certa, Map.of(par.getKey(), par.getValue()));
+                if (!mantida.equals(certa)) {
+                    errados.add(obra.getId() + ": " + certa + " -> " + mantida);
+                }
+                String errada = "Olhe, " + par.getKey() + " e " + par.getKey().toLowerCase(java.util.Locale.ROOT) + ".";
+                String umaVez = enforcador.reforcar(ingles, errada, daObra);
+                if (!umaVez.contains(par.getValue()) || !umaVez.equals(enforcador.reforcar(ingles, umaVez, daObra))) {
+                    errados.add(obra.getId() + ": " + errada + " -> " + umaVez + " -> "
+                        + enforcador.reforcar(ingles, umaVez, daObra));
+                }
+            }
+        }
+        assertTrue(pares > 2000, "pares examinados: " + pares);
+        assertEquals(java.util.List.of(), errados.stream().limit(12).toList(), errados.size() + " falas erradas em " + pares + " pares");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o console e o registro de falas contam trocas. Pôr "Trans-Am" no lugar de "Trans-Am" não
+     * é troca, e aparecia como ajuste em toda fala que tinha o termo certo.
+     * <p>INVARIANTES DO DOMÍNIO: só a grafia que muda é contada; a forma errada que está dentro do termo certo não é
+     * trocada, e o termo certo que faz parte da forma errada não desconta do teto.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: contagem com o texto igual, ou troca não contada, reprova.
+     */
+    @Test
+    @DisplayName("só conta a troca que muda o texto")
+    void soContaATrocaQueMudaOTexto() {
+        Map<String, String> transAm = Map.of("Trans-AM", "Trans-Am");
+        assertEquals(new EnforcadorTermosLore.Reforco("O Trans-Am!", Map.of()),
+            enforcador.reforcarContando("Trans-Am!", "O Trans-Am!", transAm));
+        assertEquals(new EnforcadorTermosLore.Reforco("O Trans-Am!", Map.of("Trans-Am", 1)),
+            enforcador.reforcarContando("Trans-Am!", "O Trans-AM!", transAm));
+        Map<String, String> suit = Map.of("Suit", "Mobile Suit", "Golems mágicos", "Golems");
+        assertEquals(new EnforcadorTermosLore.Reforco("O Mobile\\NSuit caiu.", Map.of()),
+            enforcador.reforcarContando("The Mobile Suit fell.", "O Mobile\\NSuit caiu.", suit));
+        assertEquals(new EnforcadorTermosLore.Reforco("O Mobile Suit caiu.", Map.of("Mobile Suit", 1)),
+            enforcador.reforcarContando("The Mobile Suit fell.", "O Suit caiu.", suit));
+        assertEquals(new EnforcadorTermosLore.Reforco("os Golems chegaram", Map.of("Golems", 1)),
+            enforcador.reforcarContando("the Golems are here", "os golems mágicos chegaram", suit));
+        assertEquals(new EnforcadorTermosLore.Reforco("os Golems chegaram", Map.of("Golems", 1)),
+            enforcador.reforcarContando("the Golems are here", "os Golems mágicos chegaram", suit));
+        assertEquals(new EnforcadorTermosLore.Reforco("os Golems e os Golems", Map.of("Golems", 2)),
+            enforcador.reforcarContando("the Golems and the Golems", "os Golems mágicos e os golems mágicos", suit));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: às vezes o erro conhecido de um termo é o nome certo de outra coisa da obra. Se a fala em
+     * inglês diz os dois, os dois estão certos: "Londo Bell chegou a Londenion." virava "Londo Bell chegou a Londo
+     * Bell.".
+     * <p>INVARIANTES DO DOMÍNIO: só vale quando o inglês usa a palavra fora do próprio termo, e com a mesma
+     * maiúscula; a fala em que ela é mesmo erro continua corrigida.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: um nome trocado pelo outro, ou erro que ficou, reprova.
+     */
+    @Test
+    @DisplayName("a palavra que o inglês usa como outro nome não é erro de tradução")
+    void outroNomeDaObraNaoETrocado() {
+        Map<String, String> cca = org.traducao.projeto.lore.LoreDeTeste.terminologia("gundam_cca");
+        assertEquals("Londo Bell chegou a Londenion.",
+            enforcador.reforcar("Londo Bell arrived at Londenion.", "Londo Bell chegou a Londenion.", cca));
+        assertEquals("Londo Bell chegou a Londenion.",
+            enforcador.reforcar("Londo Bell arrived at Londenion.", "Londo Bell chegou a Londres.", cca));
+        assertEquals("A Londo Bell chegou.",
+            enforcador.reforcar("Londo Bell arrived.", "A Londenion chegou.", cca), "aqui a palavra e erro");
+        assertEquals("O Axis é só um eixo.",
+            enforcador.reforcar("The Axis is just an eixo.", "O Eixo é só um eixo.", Map.of("Eixo", "Axis")),
+            "a palavra comum do ingles nao e nome");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala que começa com marcação de posição também começa com maiúscula por ser começo de
+     * frase, e isso não prova que a palavra é um nome.
+     * <p>INVARIANTES DO DOMÍNIO: vale para uma ou mais marcações; no meio da frase, com ou sem marcação, a maiúscula
+     * continua sendo prova; o nome mal traduzido no começo continua corrigido.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: "Quatro naves" trocado por "Quattro naves", ou nome que ficou errado,
+     * reprova.
+     */
+    @Test
+    @DisplayName("marcação no começo não esconde que a frase está começando")
+    void marcacaoNoComecoNaoEscondeOComecoDaFrase() {
+        assertEquals("{\\an8}Quatro naves, Quattro!",
+            enforcador.reforcar("{\\an8}Four ships, Quattro!", "{\\an8}Quatro naves, Quattro!", ZETA));
+        assertEquals("{\\an8}{\\i1}Quatro naves, Quattro!",
+            enforcador.reforcar("{\\an8}{\\i1}Four ships, Quattro!", "{\\an8}{\\i1}Quatro naves, Quattro!", ZETA));
+        assertEquals("{\\an8}Quattro Bajeena! Lançando!",
+            enforcador.reforcar("{\\an8}Quattro Bajeena! Launching!", "{\\an8}Quatro Bajeena! Lançando!", ZETA));
+        assertEquals("Deter o {\\i1}Axis{\\i0} antes que o {\\i1}Axis{\\i0} caia!",
+            enforcador.reforcar("Stop {\\i1}Axis{\\i0} before it falls!",
+                "Deter o {\\i1}Eixo{\\i0} antes que o {\\i1}Eixo{\\i0} caia!", Map.of("Eixo", "Axis")));
     }
 
     @Test

@@ -4,12 +4,10 @@ import org.traducao.projeto.core.texto.FronteiraTermoAss;
 
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -46,6 +44,10 @@ import java.util.stream.Stream;
  *       Uma auditoria de 2026-07-27 descreveu o teto como se fosse geral e recomendou
  *       "criar um teste" que já existia duas vezes — daí esta nota estar aqui e não só
  *       no método.</li>
+ *   <li>O termo que a fala já tem na grafia certa ocupa um lugar do teto: "Fa, abra fogo!" não vira "Fa, abra
+ *       Fa!", e reforçar duas vezes dá o mesmo texto que reforçar uma.</li>
+ *   <li>A forma-ruim que o inglês também diz, fora do próprio termo, é outro nome da obra e não é trocada:
+ *       "Londo Bell chegou a Londenion." fica como está.</li>
  *   <li>Só a fala conta: o que está entre chaves é marcação de estilo ou comentário do fansub, não
  *       aparece na tela, e não é contado nem trocado em nenhum dos dois sentidos.</li>
  *   <li>Nunca pode deixar a linha PIOR: mapa vazio ou sem casamento devolve o texto
@@ -82,7 +84,7 @@ public class EnforcadorTermosLore {
      *
      * <p>INVARIANTES DO DOMÍNIO: para cada par (forma-ruim → canônico), só substitui se o
      * original contém o canônico e a tradução contém a forma-ruim; substituição por
-     * fronteira de palavra, ignorando caixa.
+     * fronteira de palavra, ignorando caixa; chamar de novo com o resultado devolve o mesmo texto.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@code original}, {@code traduzido} ou {@code correcoes}
      * nulos/vazios devolvem {@code traduzido} inalterado.
@@ -111,8 +113,9 @@ public class EnforcadorTermosLore {
      *
      * <p>INVARIANTES DO DOMÍNIO: o texto devolvido é IDÊNTICO ao de {@link #reforcar}; a contagem
      * é indexada pelo termo CANÔNICO (várias formas-ruim convergem para o mesmo destino) e soma
-     * exatamente as substituições efetivadas — nunca as tentadas. Texto inalterado devolve mapa
-     * vazio, e mapa vazio com texto alterado é impossível por construção.
+     * exatamente as substituições que mudam o texto: pôr "Trans-Am" no lugar de "Trans-Am" não conta.
+     * Texto inalterado devolve mapa vazio, e mapa vazio com texto alterado é impossível por
+     * construção. A forma-ruim que o inglês usa como outro nome não é trocada.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: argumentos nulos/vazios devolvem o traduzido com mapa
      * vazio; não lança.
@@ -143,6 +146,9 @@ public class EnforcadorTermosLore {
             int ocorrenciasCanonico = contarCanonico(falaOriginal, canonico);
             if (ocorrenciasCanonico == 0) {
                 continue; // o original não tinha o termo canônico (grafia exata): não mexe
+            }
+            if (inglesUsaComoOutroNome(falaOriginal, formaRuim, canonico)) {
+                continue; // os dois nomes estão na fala em inglês: nenhum é erro do outro
             }
             // Restaura no MÁXIMO tantas formas-ruim quantas o canônico aparece no original,
             // priorizando as capitalizadas — não corrompe o homógrafo comum minúsculo.
@@ -208,9 +214,7 @@ public class EnforcadorTermosLore {
             if (contarCanonico(falaOriginal, termoEn) == 0) {
                 continue; // o inglês não trazia o termo: não há o que traduzir
             }
-            List<int[]> trechos = padraoFormaRuim(termoEn).matcher(soAFala(resultado)).results()
-                .map(achado -> new int[]{achado.start(), achado.end()}).toList();
-            resultado = trocar(resultado, trechos, formaPt);
+            resultado = trocar(resultado, trechos(padraoFormaRuim(termoEn), soAFala(resultado)), formaPt);
         }
         return resultado;
     }
@@ -301,16 +305,40 @@ public class EnforcadorTermosLore {
         if (termo.isBlank()) {
             return 0;
         }
-        boolean multiPalavra = termo.trim().indexOf(' ') >= 0;
-        int flags = multiPalavra ? (Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE) : 0;
-        Matcher m = Pattern.compile(
-            INICIO_DE_TERMO + FronteiraTermoAss.corpo(termo) + FIM_DE_TERMO, flags)
-            .matcher(texto);
-        int total = 0;
-        while (m.find()) {
-            total++;
-        }
-        return total;
+        return trechos(padraoNoIngles(termo), texto).size();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a fala em inglês usa a forma-ruim como outro nome, ao lado do termo. O erro
+     * conhecido de um termo às vezes é o nome certo de outra coisa: "Londo Bell chegou a Londenion." virava
+     * "Londo Bell chegou a Londo Bell.".
+     * <p>INVARIANTES DO DOMÍNIO: o que está dentro do próprio termo não conta ("Suit" em "Mobile Suit"); a caixa
+     * segue a régua de {@link #padraoNoIngles(String)}, e a palavra comum do inglês não é nome.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem o termo na fala, procura a forma-ruim no texto inteiro; não lança.
+     */
+    private static boolean inglesUsaComoOutroNome(String falaOriginal, String formaRuim, String canonico) {
+        String semOTermo = padraoNoIngles(canonico).matcher(falaOriginal).replaceAll("}");
+        return padraoNoIngles(formaRuim).matcher(semOTermo).find();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o padrão com que um nome é procurado na fala em INGLÊS.
+     * <p>INVARIANTES DO DOMÍNIO: fronteira de palavra; sensível à caixa no nome de uma palavra ("Void" não é
+     * "void") e insensível no composto, que não se confunde com palavra comum.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: termo é escapado; não injeta regex.
+     */
+    private static Pattern padraoNoIngles(String termo) {
+        return termo.trim().indexOf(' ') >= 0
+            ? FronteiraTermoAss.padraoIgnorandoCaixa(termo) : FronteiraTermoAss.padrao(termo);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: os trechos da fala que casam com um padrão.
+     * <p>INVARIANTES DO DOMÍNIO: pares início e fim, em ordem e sem sobreposição.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem casamento, lista vazia; não lança.
+     */
+    private static List<int[]> trechos(Pattern padrao, String fala) {
+        return padrao.matcher(fala).results().map(achado -> new int[]{achado.start(), achado.end()}).toList();
     }
 
     /**
@@ -318,9 +346,11 @@ public class EnforcadorTermosLore {
      * priorizando as capitalizadas (nomes próprios) sobre as minúsculas — assim "Vazio" (Void)
      * é restaurado sem tocar "vazio" (empty) quando o EN traz "Void" apenas uma vez.
      *
-     * <p>INVARIANTES DO DOMÍNIO: no máximo {@code limite} substituições; fronteira de palavra;
-     * o restante do texto, com o que está entre chaves, é preservado verbatim; uma única varredura
-     * da fala; o canônico é inserido literalmente (sem interpretação de regex).
+     * <p>INVARIANTES DO DOMÍNIO: as minúsculas só são trocadas enquanto sobra lugar no {@code limite}, e cada
+     * canônico que a fala já tem na grafia exata ocupa um; a forma-ruim que está dentro de um canônico certo não é
+     * trocada nem contada, e o canônico que está dentro da forma-ruim ("Golems" em "Golems mágicos") não ocupa
+     * lugar, porque sai com ela; fronteira de palavra; o restante do texto, com o que está entre chaves, é
+     * preservado verbatim; o canônico é inserido literalmente (sem interpretação de regex).
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@code limite <= 0} ou ausência de casamento devolve
      * o texto inalterado e quantidade zero.
@@ -332,15 +362,17 @@ public class EnforcadorTermosLore {
         if (limite <= 0) {
             return new Restauracao(texto, 0);
         }
-        Matcher m = formaRuimPat.matcher(soAFala(texto));
-        List<int[]> ocorrencias = new ArrayList<>();
-        while (m.find()) {
-            int prioridade = maiusculaQueSignificaNomeProprio(texto, m.start()) ? 0 : 1;
-            ocorrencias.add(new int[]{m.start(), m.end(), prioridade});
-        }
+        String fala = soAFala(texto);
+        List<int[]> certos = trechos(FronteiraTermoAss.padrao(canonico), fala);
+        List<int[]> ocorrencias = trechos(formaRuimPat, fala).stream()
+            .filter(ruim -> certos.stream().noneMatch(certo -> contem(certo, ruim)))
+            .map(ruim -> new int[]{ruim[0], ruim[1], maiusculaQueSignificaNomeProprio(fala, ruim[0]) ? 0 : 1})
+            .toList();
         if (ocorrencias.isEmpty()) {
             return new Restauracao(texto, 0);
         }
+        int jaCertos = (int) certos.stream()
+            .filter(certo -> ocorrencias.stream().noneMatch(ruim -> contem(ruim, certo))).count();
         // O TETO vale só para as MINÚSCULAS. Ele existe para proteger o homógrafo comum
         // ("vazio"=empty vs "Vazio"=Void), e uma forma-ruim CAPITALIZADA no meio da frase já é um
         // nome próprio — não há homógrafo comum a proteger ali. Limitar as capitalizadas produzia
@@ -350,7 +382,7 @@ public class EnforcadorTermosLore {
         // ocorrência canônica para o detector parar de acusar). Defeito invisível, gravado no .ass
         // e logado em verde.
         List<int[]> capitalizadas = ocorrencias.stream().filter(o -> o[2] == 0).toList();
-        int orcamentoMinusculas = Math.max(0, limite - capitalizadas.size());
+        int orcamentoMinusculas = Math.max(0, limite - jaCertos - capitalizadas.size());
         List<int[]> minusculas = ocorrencias.stream()
             .filter(o -> o[2] == 1)
             .limit(orcamentoMinusculas)
@@ -359,6 +391,15 @@ public class EnforcadorTermosLore {
             .sorted(Comparator.comparingInt(o -> o[0]))
             .toList();
         return new Restauracao(trocar(texto, escolhidas, canonico), escolhidas.size());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se um trecho da fala está inteiro dentro de outro.
+     * <p>INVARIANTES DO DOMÍNIO: trechos iguais contêm um ao outro.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: função pura; não lança.
+     */
+    private static boolean contem(int[] fora, int[] dentro) {
+        return fora[0] <= dentro[0] && dentro[1] <= fora[1];
     }
 
     /**
@@ -373,12 +414,13 @@ public class EnforcadorTermosLore {
      * <p>Sem esta distinção o teto vazava: {@code "Vazio é perigoso. Vazio deve ser destruído."}
      * com {@code Void} uma única vez no inglês restaurava as DUAS, porque as duas estavam
      * capitalizadas por início de frase. O teto existe justamente para não converter o homógrafo
-     * comum, e a abertura de período era a porta que sobrou.
+     * comum, e a abertura de período era a porta que sobrou. A marcação não muda isso:
+     * {@code "{\an8}Quatro naves"} também está abrindo a frase.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: índice fora do texto ou caractere não-letra devolve
      * {@code false} — na dúvida, trata como sem evidência, que é o lado seguro (entra no teto).
      *
-     * @param texto a fala inteira
+     * @param texto a fala inteira, como sai de {@link #soAFala(String)}
      * @param inicio índice onde a ocorrência começa
      * @return {@code true} só quando é maiúscula E não é abertura de período
      */
@@ -389,7 +431,7 @@ public class EnforcadorTermosLore {
         for (int i = inicio - 1; i >= 0; i--) {
             char anterior = texto.charAt(i);
             if (Character.isWhitespace(anterior) || anterior == '"' || anterior == '\''
-                || anterior == '(' || anterior == '-' || anterior == '—') {
+                || anterior == '(' || anterior == '-' || anterior == '—' || anterior == '}') {
                 continue;
             }
             // A quebra do ASS é "\N" — dois caracteres — e também abre linha nova.

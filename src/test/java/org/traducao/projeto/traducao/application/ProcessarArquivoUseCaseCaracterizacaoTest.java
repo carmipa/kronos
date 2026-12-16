@@ -3943,12 +3943,13 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     /**
      * PROPÓSITO DE NEGÓCIO: o reforço da lore age também sobre falas que o modelo não escreveu nesta
      * execução: a entrada do cache (como estava, ou de volta pelo recuo quando a refação por locutor
-     * não fecha) e a fonte já em português. O console dizia "restaurado(s)" para tudo e depois
-     * creditava a "fala(s) desta execução" o valor antigo do recuo e a fonte. Agora conta em três
+     * não fecha) e a do tradutor de máquina. O console dizia "restaurado(s)" para tudo e depois
+     * creditava a "fala(s) desta execução" o valor antigo do recuo e o da máquina. Agora conta em três
      * origens: entrada do cache, saída do modelo nesta execução e outra origem.
-     * <p>INVARIANTES DO DOMÍNIO: a soma por origem é o total; o recuo conta como cache; a fonte já em
-     * português conta como outra origem; nenhuma linha da lore fala em restauração. Linha de outra
-     * etapa (o itálico restaurado em fala-nome) não é desta conta.
+     * <p>INVARIANTES DO DOMÍNIO: a soma por origem é o total; o recuo conta como cache; o tradutor de
+     * máquina conta como outra origem; a fonte já em português, que diz o termo certo e a palavra comum, sai
+     * como está; nenhuma linha da lore fala em restauração. Linha de outra etapa (o itálico restaurado em
+     * fala-nome) não é desta conta.
      * <p>COMPORTAMENTO EM CASO DE FALHA: linha sem a contagem nas três origens, com o texto antigo
      * "desta execução", ou linha da lore que chama o ajuste de restauração, reprova.
      */
@@ -3956,8 +3957,10 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     void reforcoDaLoreContaPorOrigemSemAtribuirAoModelo() throws Exception {
         String doRecuo = "- Why did the Legion dodge?\\N- Yes.";
         String fonteEmPortugues = "Você não vai ver a fala traduzida da Legion agora.";
+        fallbackOnlineAtivo = true;
+        fallbackPort = portaFallback(original -> Optional.of("KEEPME fica com a fala traduzida"));
         Path entrada = escreverAss("ep.ass", "The Legion attacks at dawn", "The Legion holds the line",
-            doRecuo, fonteEmPortugues);
+            doRecuo, fonteEmPortugues, "KEEPME stays with the Legion");
         semearCacheDeFalas("The Legion holds the line", "A fala traduzida segura a linha.",
             doRecuo, "Por que a fala traduzida\\Ndesviou? - Sim.");
         LoggerCapturador console = new LoggerCapturador();
@@ -3967,6 +3970,9 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
         assertTrue(console.mensagens.stream().anyMatch(l -> l.startsWith("[RECUO] ")),
             () -> "o recuo para o cache nao aconteceu. Console:\n" + todoOConsole(console));
+        String legenda = Files.readString(raiz.resolve("saida").resolve("ep_PT-BR.ass"), StandardCharsets.UTF_8);
+        assertTrue(legenda.contains("," + fonteEmPortugues), legenda);
+        assertTrue(legenda.contains(",KEEPME fica com a Legion"), legenda);
         String lore = console.mensagens.stream()
             .filter(l -> l.startsWith("[ LORE ]") && l.contains("pelo reforço do glossário"))
             .findFirst().orElseThrow(() -> new AssertionError(

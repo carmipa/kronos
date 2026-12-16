@@ -275,6 +275,12 @@ Para não passar por isso: feche o episódio no editor antes de mandar traduzir,
   e não é trocado. Antes a troca entrava também no comentário, o portão desfazia a transformação
   inteira, e "Rumo à Dungeon?{Heading to the Dungeon?}" ficava em inglês em vez de "Rumo à
   Masmorra?", com uma linha `[ DESFEITA ]` a cada execução.
+- **O reforço da lore não estraga a fala já certa (16/12/2026):** o termo que a fala já tem na grafia
+  certa ocupa um lugar do limite de trocas, que é o número de vezes que o inglês o diz. Com isso "Fa,
+  abra fogo!" fica como está (virava "Fa, abra Fa!"), e rodar de novo não muda nada. A palavra que o
+  inglês usa como outro nome da obra também fica: "Londo Bell chegou a Londenion." A contagem da linha
+  `[ LORE ]` só inclui troca que muda o texto. Vale igual para o reforço da
+  [2.3](etapa-2.3-correcao-revisao.md#reforço-de-terminologia-ensaio--aplicar).
 - **Dicionário, termos de lore e a quebra `\N`:** o dicionário nunca acentua termo de lore, nem
   palavra de dentro de termo de lore composto — o "Aida" de "Aida Rayhunton" fica sem acento, e
   "o virus" comum continua virando "vírus". Desde 16/12/2026 também não ganham acento, nem pelo
