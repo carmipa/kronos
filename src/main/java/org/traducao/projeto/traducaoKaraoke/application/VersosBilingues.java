@@ -92,8 +92,8 @@ final class VersosBilingues {
         }
         IdiomaDaLetra idioma = IdiomaDaLetra.consultar(corretor, palavras);
         Map<String, Optional<Destino>> porTexto = new HashMap<>();
-        candidatos.forEach((i, verso) -> porTexto.computeIfAbsent(eventos.get(i).estilo() + eventos.get(i).texto(),
-                texto -> julgar(eventos.get(i).estilo(), verso, classificador, idioma, cache))
+        candidatos.forEach((i, verso) -> porTexto.computeIfAbsent(eventos.get(i).texto(),
+                texto -> julgar(verso, classificador, idioma, cache))
             .ifPresent(destino -> achados.put(i, new Achado(verso, destino))));
         return achados;
     }
@@ -102,12 +102,12 @@ final class VersosBilingues {
      * PROPÓSITO DE NEGÓCIO: o que fazer com um verso que o cache não resolveu inteiro.
      *
      * <p>INVARIANTES DO DOMÍNIO: quando o dicionário diz inglês e o acento diz português, é dúvida: errar para
-     * qualquer lado estraga a letra.
+     * qualquer lado estraga a letra. O nome do estilo não entra, porque "OP Romaji" fala da linha de cima.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: verso que não é japonês em cima e tradução embaixo devolve vazio.
      */
-    private static Optional<Destino> julgar(String estilo, VersoBilingue verso,
-            ClassificadorLetraKaraokeService classificador, IdiomaDaLetra idioma, LetrasDoCache cache) {
+    private static Optional<Destino> julgar(VersoBilingue verso, ClassificadorLetraKaraokeService classificador,
+            IdiomaDaLetra idioma, LetrasDoCache cache) {
         LinhaDeBaixo leitura = verso.linhaDeBaixo(classificador.detector(), idioma);
         if (leitura == LinhaDeBaixo.NAO_E_TRADUCAO) {
             return Optional.empty();
@@ -115,7 +115,7 @@ final class VersosBilingues {
         if (cache.conheceComoIngles(verso.baixo())) {
             return Optional.of(Destino.TRADUZIR);
         }
-        boolean temMarcaDePortugues = classificador.classificar(estilo, verso.baixo(), new SinaisDeKaraoke(null, true))
+        boolean temMarcaDePortugues = classificador.classificar(null, verso.baixo(), new SinaisDeKaraoke(null, true))
             == ClasseLinhaKaraoke.JA_PORTUGUES;
         return Optional.of(switch (leitura) {
             case INGLES -> temMarcaDePortugues ? Destino.SEM_CERTEZA : Destino.TRADUZIR;

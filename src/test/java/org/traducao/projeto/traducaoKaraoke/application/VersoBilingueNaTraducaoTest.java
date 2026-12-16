@@ -7,6 +7,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
+import org.traducao.projeto.legenda.domain.EventoLegenda;
+import org.traducao.projeto.traducaoKaraoke.domain.ClasseLinhaKaraoke;
 import org.traducao.projeto.traducaoKaraoke.domain.FontesDoVideo;
 import org.traducao.projeto.traducaoKaraoke.domain.ResultadoTraducaoKaraoke;
 
@@ -15,7 +17,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -648,5 +654,30 @@ class VersoBilingueNaTraducaoTest {
         assertTrue(karaoke.modelo.pedidos.contains("The more you love"));
         assertTrue(Collections.disjoint(karaoke.modelo.pedidos, List.of("Dare mo Inai", "then I can fall")),
             karaoke.modelo.pedidos.toString());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a resposta sobre o verso é a do texto dele, seja qual for o nome do estilo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o estilo "OP Romaji" fala da linha de cima, e não esconde o acento português da de
+     * baixo; e o estilo que termina com o começo da letra de outro não empresta a resposta dela.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o que cada verso recebeu.
+     */
+    @Test
+    void oNomeDoEstiloNaoMudaARespostaDoVerso() {
+        String ingles = "Countless waves beyond them, countless throws beyond them, ";
+        String portugues = "unmei sae nomikomare" + VERDE + "Coração, não";
+        List<EventoLegenda> eventos = Stream.of(List.of("OP", portugues), List.of("OP Romaji", portugues),
+                List.of("OP", ingles + MAR), List.of("OP" + ingles, MAR))
+            .map(e -> new EventoLegenda(0, "Dialogue", e.getFirst(), "", e.getLast())).toList();
+
+        Map<Integer, VersosBilingues.Destino> destinos = new TreeMap<>();
+        VersosBilingues.reconhecer(eventos, Collections.nCopies(4, ClasseLinhaKaraoke.TRADUZIVEL_INGLES),
+            karaoke.useCase.classificador, karaoke.dicionario, LetrasDoCache.VAZIO)
+            .forEach((i, achado) -> destinos.put(i, achado.destino()));
+
+        assertEquals(Map.of(0, VersosBilingues.Destino.PARECE_PORTUGUES, 1, VersosBilingues.Destino.PARECE_PORTUGUES,
+            3, VersosBilingues.Destino.TRADUZIR), destinos);
     }
 }
