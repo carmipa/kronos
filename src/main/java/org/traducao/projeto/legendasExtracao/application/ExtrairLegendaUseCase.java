@@ -3,6 +3,7 @@ package org.traducao.projeto.legendasExtracao.application;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.io.ArquivosDaPasta;
 import org.traducao.projeto.core.io.IntegridadeVideo;
 import org.traducao.projeto.legendasExtracao.application.strategy.ExtratorStrategy;
 import org.traducao.projeto.legendasExtracao.domain.ExtratorException;
@@ -24,7 +25,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Stream;
 
 /**
  * PROPÓSITO DE NEGÓCIO: Orquestra a extração de softsubs de vídeos — recebe um
@@ -405,7 +405,8 @@ public class ExtrairLegendaUseCase {
      * </ul>
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: entrada que não é arquivo nem pasta lança
-     * {@link ExtratorException}; erro de leitura da pasta também. Nenhum arquivo é tocado aqui.
+     * {@link ExtratorException}; erro de leitura da pasta também. Subpasta sem permissão fica de fora com
+     * aviso na tela, e o resto segue. Nenhum arquivo é tocado aqui.
      */
     private VideosDaEntrada encontrarVideos(Path entrada) {
         if (Files.isRegularFile(entrada)) {
@@ -417,12 +418,12 @@ public class ExtrairLegendaUseCase {
         }
 
         List<Path> todos;
-        try (Stream<Path> walk = Files.walk(entrada)) {
-            todos = walk
-                .filter(Files::isRegularFile)
+        try {
+            ArquivosDaPasta achados = ArquivosDaPasta.sob(entrada);
+            achados.aviso().ifPresent(aviso -> System.out.println("   [AVISO] " + aviso));
+            todos = achados.arquivos().stream()
                 .filter(p -> !dentroDePastaDeTrabalho(entrada, p))
                 .filter(p -> resolverAdaptador(p).isPresent())
-                .sorted()
                 .toList();
         } catch (IOException e) {
             throw new ExtratorException("Falha ao ler o diretório " + entrada, e);

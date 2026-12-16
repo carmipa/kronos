@@ -2,6 +2,22 @@ import { logNoConsole, mostrarAlerta } from '../js/app.js';
 
 const PAINEL_HTML = 'trocaTipoLegenda/trocaTipoLegenda.html?v=3.6';
 
+/** A pasta da auditoria que está na tela e quantas legendas ela tem; null sem auditoria válida. */
+let escaneada = null;
+
+/**
+ * PROPÓSITO DE NEGÓCIO: a primeira linha de toda confirmação que grava diz em qual pasta, para ninguém
+ * alterar as legendas de outra obra por causa de um caminho esquecido no campo.
+ *
+ * INVARIANTES DO DOMÍNIO: a contagem só aparece quando é a da pasta mostrada.
+ *
+ * COMPORTAMENTO EM CASO DE FALHA: sem auditoria dessa pasta, sai só o caminho.
+ */
+function linhaDaPasta(pasta) {
+    if (escaneada?.pasta !== pasta) return `Pasta: ${pasta}\n\n`;
+    return `Pasta: ${pasta} (${escaneada.total} legenda${escaneada.total === 1 ? '' : 's'})\n\n`;
+}
+
 function escapeHtml(texto) {
     return String(texto ?? '')
         .replace(/&/g, '&amp;')
@@ -68,7 +84,7 @@ function vincularAbas() {
             const restaurar = visiveisNaAbaFontes;
             visiveisNaAbaFontes = null;
             cardsDaAbaFontes()
-                .filter(card => restaurar.includes(card.id))
+                .filter(card => escaneada && restaurar.includes(card.id))
                 .forEach(card => card.classList.remove('hidden'));
         }
     };
@@ -247,6 +263,7 @@ function vincularEventos() {
             avisoSubpastas.textContent = '';
         }
         ultimoResultadoAuditoria = null;
+        escaneada = null;
         mostrarArquivosOk = false;
         tabelaFontesCorpo.innerHTML = '';
 
@@ -262,6 +279,11 @@ function vincularEventos() {
             if (!res.ok) {
                 throw new Error(data.erro || 'Falha ao realizar auditoria de fontes');
             }
+            if (inputEntrada.value.trim() !== caminho) {
+                logNoConsole('console-troca-tipo-legenda', 'A pasta mudou durante o escaneamento. Escaneie de novo.', 'aviso');
+                return;
+            }
+            escaneada = { pasta: caminho, total: data.totalArquivosAnalisados };
 
             // Exibir a área de resultados
             areaResultado.classList.remove('hidden');
@@ -333,14 +355,22 @@ function vincularEventos() {
         }
     });
 
+    // O que está na tela é a auditoria da pasta escaneada: mudou o campo, ela e os botões saem juntos.
+    inputEntrada.addEventListener('input', () => {
+        if (!escaneada || inputEntrada.value.trim() === escaneada.pasta) return;
+        escaneada = null;
+        areaResultado.classList.add('hidden');
+        cardCorrecao.classList.add('hidden');
+    });
+
     const aplicarTrocaFontes = async (forcarArial) => {
-            const caminho = inputEntrada.value.trim();
-            if (!caminho) return;
+            if (!escaneada) return;
+            const caminho = escaneada.pasta;
             if (forcarArial) {
                 // O texto antigo dizia "somente o cabeçalho" e "não altera as falas": a operação também
                 // troca o \fn de fonte antiga dentro das falas e grava no próprio arquivo.
-                const ok = window.confirm(
-                    'Forçar Arial GRAVA NO PRÓPRIO ARQUIVO cada .ass/.ssa desta pasta (as subpastas não entram).\n\n'
+                const ok = window.confirm(linhaDaPasta(caminho)
+                    + 'Forçar Arial GRAVA NO PRÓPRIO ARQUIVO cada .ass/.ssa desta pasta (as subpastas não entram).\n\n'
                     + 'O Fontname de todos os estilos vira Arial e, nas falas e comentários, o \\fn de fonte '
                     + 'vietnamita antiga vira \\fnArial. Não achata estilos, não remove efeitos e não muda o '
                     + 'texto visível nem os tempos.\n\n'
@@ -351,8 +381,8 @@ function vincularEventos() {
 
             logNoConsole('console-troca-tipo-legenda',
                 forcarArial
-                    ? 'Solicitando normalização manual de fontes para Arial no pipeline...'
-                    : 'Solicitando substituição de fontes em lote no pipeline...',
+                    ? `Solicitando normalização manual de fontes para Arial em: ${caminho}`
+                    : `Solicitando substituição de fontes em lote em: ${caminho}`,
                 'info');
             if (forcarArial && btnForcarArial) btnForcarArial.disabled = true;
             if (!forcarArial && btnAplicar) btnAplicar.disabled = true;
@@ -404,8 +434,8 @@ function vincularEventos() {
                 mostrarAlerta('Informe a pasta com as legendas a serem achatadas!', 'erro');
                 return;
             }
-            const ok = window.confirm(
-                'Achatar estilos decorativos grava os .ass NO LOCAL (com backup automático em backups/).\n\n'
+            const ok = window.confirm(linhaDaPasta(caminho)
+                + 'Achatar estilos decorativos grava os .ass NO LOCAL (com backup automático em backups/).\n\n'
                 + 'Aberturas/encerramentos e placas de fonte diferente do Default viram legenda branca simples '
                 + '(sem posição/fade). Diálogo comum e o Karaokê Simples não são tocados.\n\nContinuar?');
             if (!ok) return;
@@ -440,6 +470,7 @@ function vincularEventos() {
             cardCorrecao.classList.add('hidden');
             tabelaFontesCorpo.innerHTML = '';
             ultimoResultadoAuditoria = null;
+            escaneada = null;
             mostrarArquivosOk = false;
             if (btnToggleOk) {
                 btnToggleOk.classList.add('hidden');

@@ -2,6 +2,7 @@ package org.traducao.projeto.legendasExtracao.application;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.core.io.PastaNegada;
 import org.traducao.projeto.core.io.VideosDeTeste;
 import org.traducao.projeto.legendasExtracao.application.strategy.ExtratorAssStrategy;
 import org.traducao.projeto.legendasExtracao.application.strategy.ExtratorPgsStrategy;
@@ -418,6 +419,26 @@ class ExtrairLegendaUseCaseTest {
         }
         return ouvido.toString(StandardCharsets.UTF_8).lines().filter(l -> !l.startsWith(">>"))
             .map(String::strip).collect(Collectors.joining("\n"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: escolher a raiz de um disco extrai os vídeos dela, e a tela diz qual pasta o
+     * sistema não deixou abrir; antes a extração inteira parava em {@code AccessDeniedException}.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o vídeo ao lado da pasta negada sai como sempre.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o texto da tela.
+     */
+    @Test
+    void subpastaNegadaNaoDerrubaAExtracao(@TempDir Path base) throws IOException {
+        Path negada = Files.createDirectories(base.resolve("videos").resolve("fechada"));
+        RelatorioExtracao[] rel = new RelatorioExtracao[1];
+        try (PastaNegada ignorada = new PastaNegada(negada)) {
+            assertEquals("[AVISO] 1 pasta não abriu e ficou de fora: fechada\n"
+                    + "[OK] Ep01.mkv -> Ep01_Track3.ass (inglês, faixa 3)",
+                tela(base, rel, FormatoLegenda.ASS, faixa(3, "ass", "eng", "")));
+        }
+        assertEquals(1, rel[0].getLegendasExtraidas());
     }
 
     /**

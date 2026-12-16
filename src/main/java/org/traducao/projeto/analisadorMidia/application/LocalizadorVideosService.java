@@ -2,13 +2,12 @@ package org.traducao.projeto.analisadorMidia.application;
 
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.analisadorMidia.domain.AnalisadorException;
+import org.traducao.projeto.core.io.ArquivosDaPasta;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * PROPÓSITO DE NEGÓCIO: localiza os arquivos de vídeo a auditar a partir de uma
@@ -29,6 +28,13 @@ public class LocalizadorVideosService {
         ".mkv", ".mp4", ".avi", ".mov", ".flv", ".wmv", ".webm", ".m4v", ".ts", ".m2ts"
     );
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: os vídeos que a análise vai abrir, a partir de um arquivo ou de uma pasta.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: subpasta sem permissão fica de fora com aviso na tela, e o resto segue.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a própria pasta que não abre lança {@link AnalisadorException}.
+     */
     public List<Path> localizar(Path entrada) {
         if (Files.isRegularFile(entrada)) {
             String nome = entrada.getFileName().toString().toLowerCase();
@@ -40,15 +46,15 @@ public class LocalizadorVideosService {
             return List.of();
         }
 
-        try (Stream<Path> walk = Files.walk(entrada)) {
-            return walk
-                .filter(Files::isRegularFile)
+        try {
+            ArquivosDaPasta achados = ArquivosDaPasta.sob(entrada);
+            achados.aviso().ifPresent(aviso -> System.out.println("   [AVISO] " + aviso));
+            return achados.arquivos().stream()
                 .filter(p -> {
                     String nome = p.getFileName().toString().toLowerCase();
                     return EXTENSOES_VIDEO.stream().anyMatch(nome::endsWith);
                 })
-                .sorted()
-                .collect(Collectors.toList());
+                .toList();
         } catch (IOException e) {
             throw new AnalisadorException("Erro ao escanear diretório de entrada para encontrar vídeos: " + entrada, e);
         }

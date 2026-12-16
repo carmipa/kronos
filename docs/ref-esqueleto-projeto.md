@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **583** |
-| classes em `src/test` | **611** |
+| classes em `src/main` | **584** |
+| classes em `src/test` | **613** |
 
 ---
 
@@ -42,7 +42,7 @@ graph TB
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (9)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
     PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (18)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (20)"]:::peer
-    BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (41)"]:::base
+    BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (42)"]:::base
     G0 --> PEERS
     G1 --> PEERS
     G2 --> PEERS
@@ -940,7 +940,7 @@ config/
 └── ModoExecucaoStartup.java
 ```
 
-#### `core` — 41 classes
+#### `core` — 42 classes
 
 ```text
 core/
@@ -955,6 +955,7 @@ core/
 │   └── http/
 │       └── JsonHttpClient.java
 ├── io/
+│   ├── ArquivosDaPasta.java
 │   ├── DiretorioBaseKronos.java
 │   ├── FaxinaLogExecucao.java
 │   ├── FaxinaLogNoBoot.java
@@ -1003,7 +1004,7 @@ core/
 
 ---
 
-## Testes — 611 classes
+## Testes — 613 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1163,7 +1164,7 @@ config/
 └── ModoExecucaoDispatcherTest.java
 ```
 
-#### `core` — 46 classes
+#### `core` — 47 classes
 
 ```text
 core/
@@ -1172,6 +1173,7 @@ core/
 ├── execucao/
 │   └── FilaExecucaoPipelineTest.java
 ├── io/
+│   ├── ArquivosDaPastaTest.java
 │   ├── DiretorioBaseKronosTest.java
 │   ├── FaxinaLogExecucaoTest.java
 │   ├── GuardaCaminhoEntradaTest.java
@@ -1875,7 +1877,7 @@ traducaoKaraoke/
     └── CaminhoDaTelaNoKaraokeTest.java
 ```
 
-#### `trocaTipoLegenda` — 7 classes
+#### `trocaTipoLegenda` — 8 classes
 
 ```text
 trocaTipoLegenda/
@@ -1887,8 +1889,10 @@ trocaTipoLegenda/
 │   └── TrocaTipoLegendaUseCaseTest.java
 ├── arquitetura/
 │   └── FronteiraTrocaTipoLegendaArchTest.java
-└── infrastructure/
-    └── ClassificadorCamadaMusicalLegendaAdapterTest.java
+├── infrastructure/
+│   └── ClassificadorCamadaMusicalLegendaAdapterTest.java
+└── presentation/
+    └── EscanearFontesTest.java
 ```
 
 #### `vitrine` — 9 classes

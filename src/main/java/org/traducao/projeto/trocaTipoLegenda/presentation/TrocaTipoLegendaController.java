@@ -48,11 +48,29 @@ public class TrocaTipoLegendaController {
         }
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz quais legendas da pasta usam fonte antiga, com a resposta na própria tela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: não espera outra operação terminar. A resposta é síncrona, e atrás de uma
+     * tradução de horas a tela ficava parada sem dizer por quê.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta ausente ou inválida devolve 400 com o motivo; fila ocupada,
+     * 409; erro inesperado, 500.
+     */
     @PostMapping("/troca-legenda/escanear")
     public ResponseEntity<?> escanearFontes(@RequestBody TrocaLegendaRequest req) {
         if (req.diretorioLegendas() == null || req.diretorioLegendas().isBlank()) {
             return ResponseEntity.badRequest().body(Map.of(
                 "erro", "Pasta com as legendas originais/traduzidas não informada."));
+        }
+
+        var recusa = guardaCaminho.conferirDiretorio("Pasta com as legendas", req.diretorioLegendas());
+        if (recusa.isPresent()) {
+            return ResponseEntity.badRequest().body(Map.of("erro", recusa.get().mensagem()));
+        }
+        if (filaExecucao.ocupada()) {
+            return ResponseEntity.status(409).body(Map.of(
+                "erro", "Há outra operação em andamento. Espere ela terminar e escaneie de novo."));
         }
 
         Path diretorio = org.traducao.projeto.core.io.GuardaCaminhoEntrada.caminhoDaInterface(req.diretorioLegendas());
