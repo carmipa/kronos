@@ -298,8 +298,9 @@ public class CorrigirComGoogleUseCase {
      * PROPÓSITO DE NEGÓCIO: finaliza a contingência com métricas confiáveis.
      *
      * <p>INVARIANTES DO DOMÍNIO: status e falhas constam na telemetria e no
-     * relatório; correções contam somente respostas aplicadas; fala revisada
-     * mantida tem total próprio, fora das pendências.
+     * relatório; correções contam somente respostas aplicadas; o que foi detectado e o que
+     * ficou pendente saem com nomes diferentes; fala revisada mantida tem total próprio, fora das
+     * pendências.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: devolve o resultado mesmo se o relatório
      * não puder ser persistido.
@@ -314,7 +315,7 @@ public class CorrigirComGoogleUseCase {
             Status: %s
             Arquivos analisados: %d
             Arquivos alterados: %d
-            Entradas pendentes: %d
+            Entradas detectadas: %d
             Entradas corrigidas: %d
             Entradas pendentes: %d
             Entradas não corrigidas/ignoradas: %d

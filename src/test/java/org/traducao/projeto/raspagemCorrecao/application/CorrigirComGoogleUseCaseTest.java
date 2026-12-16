@@ -60,10 +60,11 @@ class CorrigirComGoogleUseCaseTest {
             new DetectorTraducaoIdenticaService(new LoreAtivaContextoAdapter(contexto, new ContextoCongeladoDaExecucao())), new ValidadorTraducaoService(LoreAtivaFake.vazia()),
             new PoliticaEstiloMusical(List.of("Song JP")), new DetectorEfeitoKaraokeService(), new ProtecaoLegendaAssService());
         CacheManutencaoService cacheService = new CacheServiceTeste(mapper, temp.resolve("backups"));
+        TelemetriaStub telemetria = new TelemetriaStub();
         CorrigirComGoogleUseCase useCase = new CorrigirComGoogleUseCase(
             cacheService, classificador, new ContextoManutencaoCacheService(contexto, new ValidadorCompatibilidadeObraContexto()),
             new ProtetorTermosLoreService(), new GoogleStub(),
-            new AuditoriaStub(), new TelemetriaStub());
+            new AuditoriaStub(), telemetria);
 
         Path cache = temp.resolve("cache");
         Path arquivo = cache.resolve("ep.cache.json");
@@ -80,6 +81,9 @@ class CorrigirComGoogleUseCaseTest {
         assertEquals("danmachi", salvo.path("proveniencia").path("contextoId").asText());
         assertEquals(1, resultado.itensCorrigidos());
         assertEquals("CONCLUIDO", resultado.status());
+        assertEquals(List.of("Entradas detectadas: 1", "Entradas corrigidas: 1", "Entradas pendentes: 0"),
+            telemetria.relatorio.lines().filter(l -> l.matches("Entradas (detectadas|corrigidas|pendentes): .*")).toList(),
+            "cada número do relatório com o nome dele: o que se achou não é o que ficou pendente");
     }
 
     /**
@@ -297,9 +301,13 @@ class CorrigirComGoogleUseCaseTest {
      * a application da correcao roda em teste sem as dependencias externas.
      */
     private static final class TelemetriaStub implements TelemetriaRaspagemCorrecaoPort {
+        private String relatorio = "";
+
         @Override public void registrar(String operacao, String detalhe, String prefixoRelatorio,
                                         Path pastaAlvo, long duracaoMs, int arquivosProcessados,
-                                        int itensDetectados, int itensCorrigidos, String relatorio) { }
+                                        int itensDetectados, int itensCorrigidos, String relatorio) {
+            this.relatorio = relatorio;
+        }
     }
 
     private static final class ContextoTeste implements ProvedorContexto {
