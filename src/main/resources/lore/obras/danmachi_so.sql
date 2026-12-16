@@ -292,3 +292,5 @@ Regras:
 
 Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 ');
+INSERT INTO equivalencia_aceita VALUES ('danmachi_so', 'level', 0, 'nível');  -- [16/12] 54 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('danmachi_so', 'sword princess', 0, 'princesa da espada');  -- [16/12] 25 fala(s) certas acusadas sem isto

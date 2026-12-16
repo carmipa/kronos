@@ -438,10 +438,12 @@ Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 ');
 -- Traducao CORRETA que a tela vinha acusando. Declarar equivalencia CALA a
 -- acusacao e NAO escreve legenda — e o oposto de correcoesTerminologia.
+INSERT INTO equivalencia_aceita VALUES ('gundam_unicorn', 'anaheim electronics industrial college', 0, 'colégio industrial da anaheim electronics');  -- [16/12] 7 fala(s) certas acusadas sem isto
 INSERT INTO equivalencia_aceita VALUES ('gundam_unicorn', 'earth federation forces', 0, 'forças da federação da terra');
 INSERT INTO equivalencia_aceita VALUES ('gundam_unicorn', 'earth federation forces', 1, 'federação da terra');
 INSERT INTO equivalencia_aceita VALUES ('gundam_unicorn', 'foundation', 0, 'fundação');
 INSERT INTO equivalencia_aceita VALUES ('gundam_unicorn', 'foundation', 1, 'fundacao');
+INSERT INTO equivalencia_aceita VALUES ('gundam_unicorn', 'garencieres team', 0, 'equipe garencieres');  -- [16/12] 6 fala(s) certas acusadas sem isto
 INSERT INTO equivalencia_aceita VALUES ('gundam_unicorn', 'laplace box', 0, 'caixa de laplace');
 INSERT INTO equivalencia_aceita VALUES ('gundam_unicorn', 'laplace box', 1, 'caixa de laplace');
 INSERT INTO equivalencia_aceita VALUES ('gundam_unicorn', 'laplace''s box', 0, 'caixa de laplace');

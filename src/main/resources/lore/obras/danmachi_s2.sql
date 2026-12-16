@@ -297,3 +297,4 @@ Regras:
 
 Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 ');
+INSERT INTO equivalencia_aceita VALUES ('danmachi_s2', 'war game', 0, 'jogo de guerra');  -- [16/12] 27 fala(s) certas acusadas sem isto

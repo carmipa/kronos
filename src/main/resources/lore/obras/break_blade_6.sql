@@ -206,3 +206,4 @@ Regras:
 
 Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 ');
+INSERT INTO equivalencia_aceita VALUES ('break_blade_6', 'cleo', 0, 'cléo');  -- [16/12] 5 fala(s) certas acusadas sem isto

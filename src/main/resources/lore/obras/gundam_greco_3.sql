@@ -201,3 +201,7 @@ Regras:
 
 Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 ');
+INSERT INTO equivalencia_aceita VALUES ('gundam_greco_3', 'amerian army', 0, 'exército ameriano');  -- [16/12] 9 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('gundam_greco_3', 'capital army', 0, 'exército da capital');  -- [16/12] 5 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('gundam_greco_3', 'dorette fleet', 0, 'frota dorette');  -- [16/12] 16 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('gundam_greco_3', 'hermes foundation', 0, 'fundação hermes');  -- [16/12] 10 fala(s) certas acusadas sem isto

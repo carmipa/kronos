@@ -196,3 +196,4 @@ Regras:
 
 Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 ');
+INSERT INTO equivalencia_aceita VALUES ('break_blade_5', 'cleo', 0, 'cléo');  -- [16/12] mesma grafia dos outros cinco filmes

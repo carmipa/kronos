@@ -192,3 +192,6 @@ Regras:
 
 Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 ');
+INSERT INTO equivalencia_aceita VALUES ('break_blade_3', 'athens', 0, 'atenas');  -- [16/12] 3 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('break_blade_3', 'black golem', 0, 'golem negro');  -- [16/12] 7 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('break_blade_3', 'cleo', 0, 'cléo');  -- [16/12] 26 fala(s) certas acusadas sem isto

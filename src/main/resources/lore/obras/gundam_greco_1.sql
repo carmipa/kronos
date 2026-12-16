@@ -198,3 +198,5 @@ Regras:
 
 Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 ');
+INSERT INTO equivalencia_aceita VALUES ('gundam_greco_1', 'amerian army', 0, 'exército ameriano');  -- [16/12] 9 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('gundam_greco_1', 'capital army', 0, 'exército da capital');  -- [16/12] 29 fala(s) certas acusadas sem isto

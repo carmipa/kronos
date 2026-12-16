@@ -298,3 +298,5 @@ Regras:
 
 Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 ');
+INSERT INTO equivalencia_aceita VALUES ('danmachi_s4', 'deep floors', 0, 'andares profundos');  -- [16/12] 28 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('danmachi_s4', 'lower floors', 0, 'andares inferiores');  -- [16/12] 9 fala(s) certas acusadas sem isto

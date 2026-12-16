@@ -295,3 +295,6 @@ Regras:
 
 Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 ');
+INSERT INTO equivalencia_aceita VALUES ('danmachi_s5', 'goddess festival', 0, 'festival das deusas');  -- [16/12] 22 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('danmachi_s5', 'goddess freya', 0, 'deusa freya');  -- [16/12] 7 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('danmachi_s5', 'goddess hestia', 0, 'deusa hestia');  -- [16/12] 16 fala(s) certas acusadas sem isto

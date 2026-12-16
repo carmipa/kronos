@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 class CatracaCicatrizNaLoreSqlTest {
 
     /** Os 673 comentários migrados do lore.yaml em 2026-10-09 e os das entradas medidas depois. Só sobe. */
-    private static final int PISO = 845;
+    private static final int PISO = 886;
 
     private static final String MARCA_GERADO = "-- [gerado]";
 

@@ -270,6 +270,9 @@ INSERT INTO equivalencia_aceita VALUES ('eight_six', 'empire', 0, 'imperio');
 INSERT INTO equivalencia_aceita VALUES ('eight_six', 'empire', 1, 'império');
 INSERT INTO equivalencia_aceita VALUES ('eight_six', 'federacy', 0, 'federacao');
 INSERT INTO equivalencia_aceita VALUES ('eight_six', 'federacy', 1, 'federação');
+INSERT INTO equivalencia_aceita VALUES ('eight_six', 'nordlicht squadron', 0, 'esquadrão nordlicht');  -- [16/12] 13 fala(s) certas acusadas sem isto
 INSERT INTO equivalencia_aceita VALUES ('eight_six', 'reaper', 0, 'ceifador');
 INSERT INTO equivalencia_aceita VALUES ('eight_six', 'republic', 0, 'republica');
 INSERT INTO equivalencia_aceita VALUES ('eight_six', 'republic', 1, 'república');
+INSERT INTO equivalencia_aceita VALUES ('eight_six', 'san magnolia', 0, 'san magnólia');  -- [16/12] 16 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('eight_six', 'spearhead squadron', 0, 'esquadrão spearhead');  -- [16/12] 9 fala(s) certas acusadas sem isto

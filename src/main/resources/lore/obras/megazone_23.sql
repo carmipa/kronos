@@ -123,3 +123,4 @@ Regras:
 
 Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 ');
+INSERT INTO equivalencia_aceita VALUES ('megazone_23', 'project heaven', 0, 'projeto heaven');  -- [16/12] 12 fala(s) certas acusadas sem isto
