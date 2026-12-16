@@ -46,6 +46,7 @@ mudando é contada e vai ao log. O banner final mostra a contagem **"Por correto
 | **não toca música nem karaokê** | veto absoluto — ver abaixo |
 | **não abre `.parcial`** | arquivo com pendência de tradução não é entrega |
 | **não toca palavra ambígua** | `guia`, `figura`, `caça`, `soldado` ficam intactas |
+| **não separa a fala revisada à mão** | a tela só lê o português e não sabe quem escreveu a fala; por isso nasce em simulação, mostra antes e depois e guarda cópia |
 
 > Este bloco existe na interface, não só aqui. Uma tela que **reescreve o acervo** tem de dizer o
 > que faz antes de o operador clicar — é o desenho evitando o engano de boa-fé, não documentação
@@ -131,12 +132,20 @@ A mesma da 3.1 e da 3.2 — o operador não deve precisar aprender uma linguagem
 | 🟩 verde | `[Revisado]` | arquivo **escrito**, com a contagem de falas corrigidas |
 | 🟨 amarelo | `[Pendente]` | nada gravado, mas há falas que **mudariam** (simulação) |
 | ⬜ apagado | `[OK]` | o arquivo realmente não tinha nada a corrigir |
-| 🟥 vermelho | `[Erro]` | falha de gravação — e o arquivo **não** foi reescrito |
+| 🟥 vermelho | `[Erro]` | o arquivo não pôde ser lido, copiado ou gravado — e **não** foi reescrito |
 | ⏭️ apagado | `[Ignorado]` | `.parcial` — fora do alcance por decisão, não por falha |
 
 O banner final segue a mesma regra, e o rótulo muda com o modo: em dry-run as falas **mudariam**;
 só em aplicação elas **foram corrigidas**. Abaixo de cada arquivo alterado (ou que seria alterado),
 o console lista **só as falas que mudaram**, no formato `antes -> depois`.
+
+`OK — NADA A CORRIGIR` só aparece quando as legendas foram mesmo olhadas. Os outros finais:
+
+| cor | título do banner | quando |
+|---|---|---|
+| 🟨 amarelo | `[NÃO VERIFICADO]` | a pasta, ou uma subpasta, não pôde ser lida; ou não há legenda pronta nela. O motivo e o caminho aparecem, e nada foi alterado |
+| 🟨 amarelo | `[PARADO — ...]` | botão **Parar**: o arquivo em andamento termina, os seguintes não são abertos, e o banner diz quantos faltaram |
+| 🟥 vermelho | `[COM ERRO — ...]` | algum arquivo deu erro; a linha `Arquivos com erro` diz quantos, e eles ficaram como estavam |
 
 > **Achado do caminho:** as contagens subiam **antes** do backup e da escrita. Uma falha ao criar o
 > backup deixava o arquivo intacto no disco e o banner dizia *"1 fala corrigida"*. As contagens

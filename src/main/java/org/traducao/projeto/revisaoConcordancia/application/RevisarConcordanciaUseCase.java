@@ -3,6 +3,7 @@ package org.traducao.projeto.revisaoConcordancia.application;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.io.MotivoDaFalha;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
@@ -16,6 +17,7 @@ import org.traducao.projeto.telemetria.OperacaoTelemetria;
 import org.traducao.projeto.telemetria.TelemetriaService;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -150,7 +152,9 @@ public class RevisarConcordanciaUseCase {
      * de uma pasta PT-BR.
      * <p>INVARIANTES DO DOMÍNIO: com {@code aplicar=false} nada é gravado; com {@code true} cada
      * arquivo alterado é copiado para backup antes de ser regravado.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta ausente devolve zero; erro por arquivo é pulado.
+     * O botão Parar vale entre um arquivo e outro.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança. Pasta ausente, que não abre ou sem legenda pronta
+     * volta com o motivo em {@code naoVerificado}; arquivo com erro fica como estava e é contado.
      *
      * @param pasta pasta com as legendas PT-BR
      * @param aplicar false = dry-run (só relatório); true = grava com backup
@@ -159,20 +163,22 @@ public class RevisarConcordanciaUseCase {
     public ResultadoConcordancia revisarPasta(Path pasta, boolean aplicar) {
         long inicioMs = System.currentTimeMillis();
         if (pasta == null || !Files.isDirectory(pasta)) {
-            return new ResultadoConcordancia(0, 0, 0, List.of(), aplicar);
+            return semVerificar(pasta, aplicar, "A pasta " + pasta + " não foi encontrada", inicioMs);
         }
         List<Path> arquivos;
         try (Stream<Path> stream = Files.walk(pasta)) {
             arquivos = stream.filter(Files::isRegularFile).filter(this::temExtensaoSuportada).sorted().toList();
-        } catch (IOException e) {
-            log.warn("Falha ao varrer {} para revisão de concordância: {}", pasta, e.getMessage());
-            return new ResultadoConcordancia(0, 0, 0, List.of(), aplicar);
+        } catch (IOException | UncheckedIOException e) {
+            log.warn("Falha ao varrer {} para revisão de concordância", pasta, e);
+            return semVerificar(pasta, aplicar, MotivoDaFalha.aoLerPasta(pasta, e), inicioMs);
         }
 
         int analisados = 0;
         int alterados = 0;
         int falasCorrigidas = 0;
         int foraDoAlcance = 0;
+        int comErro = 0;
+        int naoVerificados = 0;
         // Contados SEPARADO por corretor: um numero so nao diria de onde veio o ganho, e a ordem
         // permanente deste projeto e contador do que agiu E do que se absteve.
         // Os dois contadores legados (ver a NOTA no ResultadoConcordancia): ficam em zero desde
@@ -201,6 +207,10 @@ public class RevisarConcordanciaUseCase {
         List<Path> backups = new ArrayList<>();
 
         for (Path arquivo : arquivos) {
+            if (Thread.currentThread().isInterrupted()) {
+                naoVerificados = arquivos.size() - analisados - foraDoAlcance;
+                break;
+            }
             if (eParcial(arquivo)) {
                 foraDoAlcance++;
                 imprimir(AnsiCores.DIM + "  [Ignorado] " + arquivo.getFileName()
@@ -330,9 +340,10 @@ public class RevisarConcordanciaUseCase {
                     imprimir(AnsiCores.DIM + "      • " + mudanca + AnsiCores.RESET);
                 }
             } catch (IOException | RuntimeException e) {
-                imprimir(AnsiCores.RED + "  [Erro]     " + arquivo.getFileName()
-                    + " — " + e.getMessage() + AnsiCores.RESET);
-                log.warn("Revisão de concordância pulou {} por erro: {}", arquivo, e.getMessage());
+                comErro++;
+                imprimir(AnsiCores.RED + "  [Erro]     " + arquivo.getFileName() + " — "
+                    + TextoEmUmaLinha.semControles(MotivoDaFalha.doSistema(e)) + ". A legenda não foi alterada." + AnsiCores.RESET);
+                log.warn("Revisão de concordância pulou {} por erro", arquivo, e);
             }
         }
         // A disponibilidade do revisor viaja com o resultado porque ZERO correcao de acento tem
@@ -364,18 +375,25 @@ public class RevisarConcordanciaUseCase {
             pasta.getFileName(), analisados, falasCorrigidas,
             porCorretor.stream().map(c -> c.nome() + "=" + c.agiu()).toList());
 
+        // Pasta errada e pasta limpa não podem terminar com o mesmo quadro.
+        String semLegendaPronta = analisados + naoVerificados > 0 ? null
+            : foraDoAlcance > 0 ? "Só há tradução incompleta (.parcial) em " + pasta + ". Termine na 2.1 ou na 2.3"
+            : "Nenhuma legenda .ass ou .ssa em " + pasta;
         ResultadoConcordancia resultado = new ResultadoConcordancia(
             analisados, alterados, falasCorrigidas, List.copyOf(backups), aplicar, foraDoAlcance,
             porGeneroTotal, porAcentoTotal,
             corretorAcento.disponivel(), corretorAcento.motivoDaIndisponibilidade(),
             porCorretor,
-            corretorDicionario.barradasPorMaiuscula(), corretorDicionario.barradasPorIdioma());
+            corretorDicionario.barradasPorMaiuscula(), corretorDicionario.barradasPorIdioma(),
+            comErro, naoVerificados, semLegendaPronta);
         telemetriaService.registrarOperacao(new OperacaoTelemetria(
             "Revisão de Concordância",
             // O DETALHE carrega o placar por corretor ate o CSV. Sem ele, o dataset guarda um
             // total unico e a analise de amanha nao consegue responder de qual elo veio o ganho —
             // que e exatamente a pergunta que se faz quando um corretor novo entra na cadeia.
             "Pasta: " + pasta.getFileName() + (aplicar ? " (aplicado)" : " (simulado)")
+                + (comErro > 0 ? " | com erro=" + comErro : "")
+                + (naoVerificados > 0 ? " | parado, sem verificar=" + naoVerificados : "")
                 + " | " + porCorretor.stream()
                     .map(c -> c.nome() + "=" + (c.disponivel() ? String.valueOf(c.agiu()) : "NV")
                         + (c.falhou() > 0 ? "/" + c.falhou() + "f" : ""))
@@ -386,6 +404,19 @@ public class RevisarConcordanciaUseCase {
             falasCorrigidas,
             Instant.now().toString()));
         return resultado;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: fecha a rodada em que a pasta não pôde ser lida, com o motivo.
+     * <p>INVARIANTES DO DOMÍNIO: a rodada entra na telemetria como as outras, sem o caminho da pasta.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta nula entra sem nome.
+     */
+    private ResultadoConcordancia semVerificar(Path pasta, boolean aplicar, String motivo, long inicioMs) {
+        telemetriaService.registrarOperacao(new OperacaoTelemetria("Revisão de Concordância",
+            "Pasta: " + (pasta == null ? "" : pasta.getFileName()) + (aplicar ? " (aplicado)" : " (simulado)") + " | nada verificado",
+            System.currentTimeMillis() - inicioMs, 0, 0, 0, Instant.now().toString()));
+        return new ResultadoConcordancia(0, 0, 0, List.of(), aplicar, 0, 0, 0,
+            corretorAcento.disponivel(), corretorAcento.motivoDaIndisponibilidade(), List.of(), 0, 0, 0, 0, motivo);
     }
 
     /**

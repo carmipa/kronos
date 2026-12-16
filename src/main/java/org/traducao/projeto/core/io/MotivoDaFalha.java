@@ -5,6 +5,7 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
 import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 
 /**
  * PROPÓSITO DE NEGÓCIO: diz, em palavras, por que o sistema recusou um arquivo ou uma pasta. A
@@ -40,5 +41,19 @@ public final class MotivoDaFalha {
             case NoSuchFileException _ -> "não encontrado";
             default -> e.getClass().getSimpleName();
         };
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a frase da tela para a pasta que não abriu, com o lugar certo: quase sempre é
+     * uma subpasta, e não a que a pessoa escolheu.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: sem ponto final, para quem chama dizer o que aconteceu com os arquivos.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: falha sem o lugar sai com a pasta escolhida.
+     */
+    public static String aoLerPasta(Path escolhida, Throwable falha) {
+        Throwable e = falha instanceof UncheckedIOException u ? u.getCause() : falha;
+        String onde = e instanceof FileSystemException f && f.getFile() != null ? f.getFile() : escolhida.toString();
+        return "A pasta " + onde + " não pôde ser lida: " + doSistema(e);
     }
 }

@@ -28,8 +28,13 @@ import java.util.List;
  * teria a mesma cara quando o texto está limpo e quando o motor não subiu. É a invariante 12 do
  * projeto — saída vazia ambígua é bug —, e o motivo viaja junto para o operador ler na tela.
  *
+ * <p><b>O que ficou de fora também viaja:</b> {@code arquivosComErro} não foram alterados,
+ * {@code arquivosNaoVerificados} ficaram para trás quando a pessoa parou a revisão, e
+ * {@code naoVerificado} diz por que nenhum foi olhado. Sem os três, o quadro final chamaria de "nada a
+ * corrigir" a pasta que não abriu.
+ *
  * <p>COMPORTAMENTO EM CASO DE FALHA: portador de dados puro; a lista recebida é copiada
- * defensivamente para não vazar referência mutável.
+ * defensivamente para não vazar referência mutável. {@code naoVerificado} nulo diz que a pasta foi lida.
  */
 /*
  * NOTA DE 24/08/2026 — `falasPorGenero`, `falasPorAcento`, `revisorGramaticalDisponivel` e
@@ -57,7 +62,10 @@ public record ResultadoConcordancia(
     String motivoRevisorIndisponivel,
     List<ContagemCorretor> porCorretor,
     int barradasPorMaiuscula,
-    int barradasPorIdioma
+    int barradasPorIdioma,
+    int arquivosComErro,
+    int arquivosNaoVerificados,
+    String naoVerificado
 ) {
     /** Compatibilidade com os chamadores que existiam antes do campo "fora do alcance". */
     public ResultadoConcordancia(int arquivosAnalisados, int arquivosAlterados, int falasCorrigidas,
@@ -69,7 +77,7 @@ public record ResultadoConcordancia(
     public ResultadoConcordancia(int arquivosAnalisados, int arquivosAlterados, int falasCorrigidas,
                                  List<Path> backups, boolean aplicado, int arquivosForaDoAlcance) {
         this(arquivosAnalisados, arquivosAlterados, falasCorrigidas, backups, aplicado,
-            arquivosForaDoAlcance, falasCorrigidas, 0, true, null, List.of(), 0, 0);
+            arquivosForaDoAlcance, falasCorrigidas, 0, true, null, List.of(), 0, 0, 0, 0, null);
     }
 
     public ResultadoConcordancia {

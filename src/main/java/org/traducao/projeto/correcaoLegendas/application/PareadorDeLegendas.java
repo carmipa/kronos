@@ -4,7 +4,6 @@ import org.traducao.projeto.core.io.MotivoDaFalha;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -180,9 +179,7 @@ final class PareadorDeLegendas {
             return tudo.filter(p -> nome(p).toLowerCase().endsWith(".ass")).filter(Files::isRegularFile)
                 .sorted(Comparator.comparing(Path::toString)).toList();
         } catch (IOException | UncheckedIOException e) {
-            Throwable causa = e instanceof UncheckedIOException ? e.getCause() : e;
-            String onde = causa instanceof FileSystemException f && f.getFile() != null ? f.getFile() : pasta.toString();
-            throw new IOException("A pasta " + onde + " não pôde ser lida: " + MotivoDaFalha.doSistema(e), e);
+            throw new IOException(MotivoDaFalha.aoLerPasta(pasta, e), e);
         }
     }
 

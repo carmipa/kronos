@@ -108,7 +108,8 @@ public class RevisaoConcordanciaController {
 
     /**
      * PROPÓSITO DE NEGÓCIO: banner de fechamento deixando claro dry-run vs aplicado e as contagens.
-     * <p>INVARIANTES DO DOMÍNIO: sempre imprime arquivos/falas e o modo.
+     * <p>INVARIANTES DO DOMÍNIO: sempre imprime arquivos/falas e o modo. Pasta não verificada, arquivo
+     * com erro e revisão parada nunca saem com o quadro da pasta limpa nem em verde.
      * <p>COMPORTAMENTO EM CASO DE FALHA: só escreve em {@code System.out}; não lança.
      */
     private void imprimirBanner(ResultadoConcordancia r, Path alvo) {
@@ -122,6 +123,14 @@ public class RevisaoConcordanciaController {
         String modo = !houveTrabalho
             ? (r.aplicado() ? "OK — NADA A CORRIGIR" : "OK — NADA A CORRIGIR (dry-run)")
             : (r.aplicado() ? "APLICADO" : "PENDENTE — SIMULADO (dry-run, nada gravado)");
+        if (r.naoVerificado() != null) {
+            cor = AnsiCores.YELLOW;
+            modo = "NÃO VERIFICADO";
+        } else if (r.arquivosComErro() > 0 || r.arquivosNaoVerificados() > 0) {
+            cor = r.arquivosComErro() > 0 ? AnsiCores.RED : AnsiCores.YELLOW;
+            modo = (r.arquivosComErro() > 0 ? "COM ERRO — " : "PARADO — ")
+                + (!houveTrabalho ? "NADA GRAVADO" : r.aplicado() ? "APLICADO" : "SIMULADO (dry-run, nada gravado)");
+        }
         // Em dry-run nenhuma fala foi corrigida: elas MUDARIAM. Chamar as duas coisas pelo mesmo
         // nome é o que faz "arquivo limpo" e "arquivo com 90 pendências" saírem iguais na tela.
         String rotuloFalas = r.aplicado() ? "Falas corrigidas     : " : "Falas que mudariam   : ";
@@ -138,12 +147,25 @@ public class RevisaoConcordanciaController {
         // possivel: o operador acredita que gravou o que mandou simular.
         System.out.println(cor + "  alvo: " + alvo + AnsiCores.RESET);
         System.out.println(cor + LINHA + AnsiCores.RESET);
+        if (r.naoVerificado() != null) {
+            System.out.println(cor + "  " + r.naoVerificado() + ". Nada foi alterado." + AnsiCores.RESET);
+            System.out.println(cor + LINHA + "\n" + AnsiCores.RESET);
+            return;
+        }
         System.out.println(AnsiCores.CYAN + "  • Arquivos revisados   : " + r.arquivosAnalisados() + AnsiCores.RESET);
         // Linha separada, e ela NUNCA some do relatório: somar o que a tela nem abriu ao que ela
         // revisou faria o número parecer prova de cobertura que não houve.
         if (r.arquivosForaDoAlcance() > 0) {
             System.out.println(AnsiCores.DIM + "  • Fora do alcance      : " + r.arquivosForaDoAlcance()
                 + " (.parcial — tradução incompleta)" + AnsiCores.RESET);
+        }
+        if (r.arquivosComErro() > 0) {
+            System.out.println(AnsiCores.RED + "  • Arquivos com erro    : " + r.arquivosComErro()
+                + " (não foram alterados)" + AnsiCores.RESET);
+        }
+        if (r.arquivosNaoVerificados() > 0) {
+            System.out.println(AnsiCores.YELLOW + "  • Não verificados      : " + r.arquivosNaoVerificados()
+                + " (a revisão foi parada)" + AnsiCores.RESET);
         }
         System.out.println(AnsiCores.CYAN + "  • Arquivos alterados   : " + r.arquivosAlterados() + AnsiCores.RESET);
         System.out.println(cor + "  • " + rotuloFalas + r.falasCorrigidas() + AnsiCores.RESET);

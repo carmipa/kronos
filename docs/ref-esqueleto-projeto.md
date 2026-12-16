@@ -27,7 +27,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | peers | **5** |
 | infra transversal | **2** |
 | classes em `src/main` | **542** |
-| classes em `src/test` | **553** |
+| classes em `src/test` | **554** |
 
 ---
 
@@ -962,7 +962,7 @@ core/
 
 ---
 
-## Testes — 553 classes
+## Testes — 554 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1529,22 +1529,24 @@ renomearArquivos/
     └── RenomeadorUseCaseTest.java
 ```
 
-#### `revisaoConcordancia` — 11 classes
+#### `revisaoConcordancia` — 12 classes
 
 ```text
 revisaoConcordancia/
-└── application/
-    ├── CadeiaEidempotenteTest.java
-    ├── ConsoleDaRevisaoConcordanciaTest.java
-    ├── CorretorAcentoDeDicionarioNaFalaServiceTest.java
-    ├── CorretorAcentoPorPadraoServiceTest.java
-    ├── CorretorAcentoQueColideComVerboServiceTest.java
-    ├── CorretorCaractereForaDoPortuguesServiceTest.java
-    ├── CorretorConcordanciaGeneroServiceTest.java
-    ├── CorretorNaoAcentuaNomeProprioTest.java
-    ├── DiagnosticoCorretorConcordanciaIT.java
-    ├── RevisarConcordanciaUseCaseTest.java
-    └── TelemetriaDaCadeiaDeCorretoresTest.java
+├── application/
+│   ├── CadeiaEidempotenteTest.java
+│   ├── ConsoleDaRevisaoConcordanciaTest.java
+│   ├── CorretorAcentoDeDicionarioNaFalaServiceTest.java
+│   ├── CorretorAcentoPorPadraoServiceTest.java
+│   ├── CorretorAcentoQueColideComVerboServiceTest.java
+│   ├── CorretorCaractereForaDoPortuguesServiceTest.java
+│   ├── CorretorConcordanciaGeneroServiceTest.java
+│   ├── CorretorNaoAcentuaNomeProprioTest.java
+│   ├── DiagnosticoCorretorConcordanciaIT.java
+│   ├── RevisarConcordanciaUseCaseTest.java
+│   └── TelemetriaDaCadeiaDeCorretoresTest.java
+└── presentation/
+    └── FimDaRevisaoConcordanciaTest.java
 ```
 
 #### `revisaoLore` — 31 classes

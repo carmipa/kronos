@@ -9,6 +9,7 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
 import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -59,5 +60,20 @@ class MotivoDaFalhaTest {
     @DisplayName("sem motivo nenhum, sai o nome do erro")
     void semMotivoSaiONome() {
         assertEquals("IOException", MotivoDaFalha.doSistema(new IOException()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a pessoa escolheu a pasta da obra, e quem não abre é uma dentro dela.
+     * <p>INVARIANTES DO DOMÍNIO: o lugar é o da falha; sem ele, a pasta escolhida.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a pasta errada na frase reprova.
+     */
+    @Test
+    @DisplayName("a pasta que não abriu é a que aparece na frase")
+    void pastaQueNaoAbriu() {
+        Path obra = Path.of("obra");
+        assertEquals("A pasta obra-extras não pôde ser lida: acesso negado",
+            MotivoDaFalha.aoLerPasta(obra, new UncheckedIOException(new AccessDeniedException("obra-extras"))));
+        assertEquals("A pasta obra não pôde ser lida: disco com defeito",
+            MotivoDaFalha.aoLerPasta(obra, new IOException("disco com defeito")));
     }
 }
