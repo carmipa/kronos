@@ -48,9 +48,12 @@ public record DesfechoKaraoke(
      * verde e cega.
      */
     public enum EstadoDicionario {
-        /** Respondeu ao menos uma vez nesta execução: o número de acentos vale. */
+        /** Respondeu por todas as letras desta execução: o número de acentos vale. */
         DISPONIVEL,
-        /** Foi consultado e não respondeu — hunspell ausente. O número de acentos NÃO vale. */
+        /**
+         * Foi consultado e não respondeu por todas as letras: hunspell ausente, ou fora do ar por um
+         * trecho. O número de acentos NÃO vale; o aviso do arquivo diz quantas ficaram sem conferir.
+         */
         AUSENTE,
         /** Nenhuma linha chegou a precisar de correção; nada foi perguntado. */
         NAO_CONSULTADO

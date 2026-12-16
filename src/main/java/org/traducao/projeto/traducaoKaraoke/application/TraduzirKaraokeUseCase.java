@@ -231,6 +231,7 @@ public class TraduzirKaraokeUseCase {
         SnapshotContexto contextoJob = null;
         ProvenienciaCache proveniencia = null;
         boolean houveLinhaCorrigivel = false;
+        int semConferirAntes = montador.letrasSemConferir();
 
         try {
             List<Path> arquivos = listarLegendas(pastaOrigem);
@@ -332,13 +333,19 @@ public class TraduzirKaraokeUseCase {
             int doCache = resultados.stream().mapToInt(ResultadoTraducaoKaraoke::reaproveitadasCache).sum();
             int preservadas = resultados.stream().mapToInt(ResultadoTraducaoKaraoke::preservadasOriginalJapones).sum();
             int semTraducaoTotal = resultados.stream().mapToInt(ResultadoTraducaoKaraoke::mantidasSemTraducao).sum();
+            int semConferir = gravar ? montador.letrasSemConferir() - semConferirAntes : 0;
 
             logStream.publicarLog(CANAL_LOG, "==============================================================");
             logStream.publicarLog(CANAL_LOG, String.format(Locale.ROOT,
                 "[%s] %s %s: %d arquivo(s), %d falha(s) | letras originais preservadas: %d | traduzíveis: %d (LLM: %d, cache: %d, sem tradução: %d)",
-                rotuloDoBanner(status, resultados.size(), falhas.size(), gravar ? semTraducaoTotal : 0),
+                rotuloDoBanner(status, resultados.size(), falhas.size(),
+                    gravar ? semTraducaoTotal + semConferir : 0),
                 modo, status.name().toLowerCase(Locale.ROOT), resultados.size(), falhas.size(),
                 preservadas, musicas, traduzidas, doCache, semTraducaoTotal));
+            if (semConferir > 0) {
+                logStream.publicarLog(CANAL_LOG, "   [SEM CONFERIR] " + semConferir + " linha(s) com a letra traduzida, mas "
+                    + "sem a conferência de acento: o dicionário não respondeu.");
+            }
             for (FalhaArquivoKaraoke f : falhas) {
                 logStream.publicarLog(CANAL_LOG, "   [FALHOU] " + f.arquivo() + " — " + f.motivo());
             }
@@ -353,7 +360,7 @@ public class TraduzirKaraokeUseCase {
                     pastaOrigem, pastaDestino, resultados, duracaoMs, musicas, traduzidas + doCache,
                     contextoJob, proveniencia,
                     new DesfechoKaraoke(status, motivo, falhas, cacheIgnorado.get(),
-                        estadoDoDicionario(houveLinhaCorrigivel)));
+                        estadoDoDicionario(houveLinhaCorrigivel, semConferir)));
             }
         }
         return resultados;
@@ -364,13 +371,13 @@ public class TraduzirKaraokeUseCase {
      * fazer" não sair como "[SUCESSO]" — o mesmo silêncio ambíguo que o {@link StatusExecucaoKaraoke}
      * existe para evitar, agora no console.
      * <p>INVARIANTES DO DOMÍNIO: SUCESSO só com execução completa, sem falha de arquivo, sem linha
-     * de música deixada no idioma original e com ao menos um arquivo processado; zero arquivos e
-     * zero falhas numa execução completa é NADA A FAZER. Linha sem tradução entra desde 28/10/2026:
-     * antes, a pasta gravada em inglês por falha do LLM fechava com [SUCESSO].
+     * de música deixada no idioma original ou sem a conferência de acento, e com ao menos um arquivo
+     * processado; zero arquivos e zero falhas numa execução completa é NADA A FAZER. Linha sem tradução
+     * entra desde 28/10/2026: antes, a pasta gravada em inglês por falha do LLM fechava com [SUCESSO].
      * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer outro caso é ATENÇÃO; nunca lança.
      */
-    static String rotuloDoBanner(StatusExecucaoKaraoke status, int arquivos, int falhas, int semTraducao) {
-        if (status == StatusExecucaoKaraoke.COMPLETA && falhas == 0 && semTraducao == 0) {
+    static String rotuloDoBanner(StatusExecucaoKaraoke status, int arquivos, int falhas, int linhasPendentes) {
+        if (status == StatusExecucaoKaraoke.COMPLETA && falhas == 0 && linhasPendentes == 0) {
             return arquivos > 0 ? "SUCESSO" : "NADA A FAZER";
         }
         return "ATENÇÃO";
@@ -397,15 +404,16 @@ public class TraduzirKaraokeUseCase {
      * <p>INVARIANTES DO DOMÍNIO: {@code disponivel()} do corretor é {@code false} tanto quando o
      * hunspell falta quanto quando ninguém perguntou nada — fundir os dois faria "0 acento
      * reposto" parecer sempre bom resultado. Por isso só vira AUSENTE/DISPONIVEL quando ALGUMA
-     * linha chegou a passar pelo corretor.
+     * linha chegou a passar pelo corretor. A resposta é da execução inteira: o dicionário que caiu no
+     * meio e voltou deixou letra sem conferir, e conta como AUSENTE.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem corretor injetado, devolve NAO_CONSULTADO.
      */
-    private DesfechoKaraoke.EstadoDicionario estadoDoDicionario(boolean houveLinhaCorrigivel) {
+    private DesfechoKaraoke.EstadoDicionario estadoDoDicionario(boolean houveLinhaCorrigivel, int semConferir) {
         if (!houveLinhaCorrigivel) {
             return DesfechoKaraoke.EstadoDicionario.NAO_CONSULTADO;
         }
-        return montador.dicionarioDisponivel()
+        return montador.dicionarioDisponivel() && semConferir == 0
             ? DesfechoKaraoke.EstadoDicionario.DISPONIVEL
             : DesfechoKaraoke.EstadoDicionario.AUSENTE;
     }
@@ -508,6 +516,7 @@ public class TraduzirKaraokeUseCase {
         // Sem este número, as 5 falas do 86 que saíram com "nao" sem acento em 14/08/2026 só
         // apareceriam para quem lesse o .ass — e apareceram mesmo, semanas depois.
         int acentosRepostos = 0;
+        int semConferirAntes = montador.letrasSemConferir();
         List<String> avisos = new ArrayList<>();
         // Original -> traducao QUE VAI PARA O ARQUIVO (depois do acento), do LLM ou do cache. E
         // sobre ela que a palavra inventada e procurada, depois da ultima transformacao.
@@ -879,6 +888,12 @@ public class TraduzirKaraokeUseCase {
                 + "inglês embaixo ficaram como estavam. Rode de novo com o dicionário no ar.", avisos);
         }
 
+        int semConferir = montador.letrasSemConferir() - semConferirAntes;
+        if (semConferir > 0) {
+            avisarUmaVez(semConferir + " linha(s) com a letra traduzida sem a conferência de acento: o dicionário não "
+                + "respondeu. Rode de novo com o dicionário no ar; a tradução sai do cache.", avisos);
+        }
+
         // PALAVRA INVENTADA PELO MODELO ("Açãoaria", "Anjel", "desfezera"): vai ao manifesto e ao
         // console, e a traducao SEGUE — o ensaio de 09/10/2026 mostrou que refazer nao conserta
         // (1 de 4) e recusar devolveria a letra ao ingles. Ver PalavrasForaDoDicionario.
@@ -936,7 +951,9 @@ public class TraduzirKaraokeUseCase {
             // coisas diferentes e não podem imprimir o mesmo sinal.
             !montador.dicionarioDisponivel()
                 ? acentosRepostos + " (dicionário AUSENTE — NÃO VERIFICADO)"
-                : String.valueOf(acentosRepostos),
+                : semConferir > 0
+                    ? acentosRepostos + " (" + semConferir + " linha(s) SEM CONFERIR)"
+                    : String.valueOf(acentosRepostos),
             foraDoDicionario.verificado()
                 ? String.valueOf(foraDoDicionario.porLetra().size())
                 : "NÃO VERIFICADO",

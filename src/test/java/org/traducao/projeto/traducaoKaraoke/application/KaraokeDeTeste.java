@@ -129,7 +129,7 @@ final class KaraokeDeTeste {
     /**
      * PROPÓSITO DE NEGÓCIO: os dicionários da classificação, sem depender do hunspell da máquina: a palavra de uma
      * linha inglesa da legenda é inglês, as listadas em {@link #romaji} são japonês, as de {@link #inventadas} não
-     * existem e o resto é português.
+     * existem e o resto é português. Letra que traz um texto de {@link #semResposta} fica sem conferência.
      *
      * <p>INVARIANTES DO DOMÍNIO: com {@link #instalado} falso, responde como o dicionário de produção sem o
      * hunspell: nada verificado, e nenhum texto muda.
@@ -140,6 +140,8 @@ final class KaraokeDeTeste {
         final Set<String> inglesas = new HashSet<>();
         final Set<String> romaji = new HashSet<>(Set.of("kimi", "no", "ni"));
         final Set<String> inventadas = new HashSet<>();
+        final Set<String> semResposta = new HashSet<>();
+        private int letrasSemResposta;
         boolean instalado = true;
 
         @Override
@@ -154,7 +156,15 @@ final class KaraokeDeTeste {
 
         @Override
         public String corrigir(String texto) {
+            if (!instalado || semResposta.stream().anyMatch(texto::contains)) {
+                letrasSemResposta++;
+            }
             return texto;
+        }
+
+        @Override
+        public int totalNaoVerificadas() {
+            return letrasSemResposta;
         }
 
         @Override

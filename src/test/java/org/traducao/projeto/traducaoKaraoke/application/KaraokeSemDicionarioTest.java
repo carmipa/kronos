@@ -9,6 +9,7 @@ import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.traducaoKaraoke.domain.ClasseLinhaKaraoke;
+import org.traducao.projeto.traducaoKaraoke.domain.DesfechoKaraoke;
 import org.traducao.projeto.traducaoKaraoke.domain.ResultadoTraducaoKaraoke;
 
 import java.io.IOException;
@@ -23,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.traducao.projeto.traducaoKaraoke.application.KaraokeDeTeste.LORE;
 import static org.traducao.projeto.traducaoKaraoke.application.KaraokeDeTeste.entrada;
+import static org.traducao.projeto.traducaoKaraoke.application.KaraokeDeTeste.revisada;
 
 /**
  * PROPÓSITO DE NEGÓCIO: numa máquina sem o dicionário instalado, a letra inglesa posta no estilo do japonês deixa
@@ -56,6 +58,16 @@ class KaraokeSemDicionarioTest {
 
     private boolean naTela(String trecho) {
         return karaoke.tela.stream().anyMatch(linha -> linha.contains(trecho));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o estado do dicionário que a última execução pôs no manifesto.
+     * <p>INVARIANTES DO DOMÍNIO: é o que o programa mandou gravar, sem interpretação.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: execução que não registrou nada lança exceção, e o teste reprova.
+     */
+    private DesfechoKaraoke.EstadoDicionario dicionarioNoManifesto() {
+        return ((TraduzirKaraokeUseCaseTest.MockPersistencia) karaoke.useCase.registro.persistencia)
+            .desfechoCapturado.get().estadoDicionario();
     }
 
     /**
@@ -120,6 +132,54 @@ class KaraokeSemDicionarioTest {
         karaoke.aplicar(LORE);
 
         assertEquals(List.of("0 " + MUNDO + " => {\\an8}O mundo gira"), karaoke.cacheNoDisco());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o dicionário que falha numa letra e volta na seguinte deixa sinal: a tela diz quantas
+     * linhas saíram sem a conferência de acento, e a execução não fecha com sucesso.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a letra é gravada assim mesmo. Com o dicionário de volta, a mesma pasta fecha com
+     * sucesso, sem aviso e sem pedir nada ao modelo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: letra não conferida calada, ou aviso que não sai mais, reprova.
+     */
+    @Test
+    void aLetraSemConferirEhContadaEAExecucaoSeguinteAConfere() throws IOException {
+        karaoke.dicionario.semResposta.add("O mundo gira");
+
+        ResultadoTraducaoKaraoke resultado = karaoke.aplicar(LORE).getFirst();
+
+        assertEquals(1, resultado.avisos().stream().filter(a -> a.startsWith("1 linha(s) com a letra traduzida sem a "
+            + "conferência de acento")).count(), resultado.avisos().toString());
+        assertTrue(naTela("acento reposto: 0 (1 linha(s) SEM CONFERIR)") && naTela("   [SEM CONFERIR] 1 linha(s)")
+            && naTela("[ATENÇÃO]"), String.join("\n", karaoke.tela));
+        assertTrue(karaoke.legendaPublicada().getLast().endsWith("{\\an8}O mundo gira"));
+        assertEquals(DesfechoKaraoke.EstadoDicionario.AUSENTE, dicionarioNoManifesto());
+
+        karaoke.dicionario.semResposta.clear();
+        assertTrue(karaoke.aplicar(LORE).getFirst().avisos().stream().noneMatch(a -> a.contains("conferência de acento")));
+        assertTrue(naTela("[SUCESSO]") && !naTela("SEM CONFERIR"), String.join("\n", karaoke.tela));
+        assertEquals(DesfechoKaraoke.EstadoDicionario.DISPONIVEL, dicionarioNoManifesto());
+        assertEquals(List.of(), karaoke.modelo.pedidos);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a letra que a pessoa revisou não passa pela conferência de acento, e por isso não conta
+     * como linha sem conferir.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: ela sai como foi escrita, e a execução fecha com sucesso.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aviso que nenhuma nova execução tiraria da tela reprova.
+     */
+    @Test
+    void aLetraRevisadaNaoContaComoSemConferir() throws IOException {
+        karaoke.cache(entrada(0, INGLES_NO_ESTILO_DO_JAPONES, "Arco-íris brilhando para sempre"),
+            revisada(1, MUNDO, "{\\an8}O mundo gira"));
+        karaoke.dicionario.semResposta.add("O mundo gira");
+
+        karaoke.aplicar(LORE);
+
+        assertTrue(naTela("[SUCESSO]") && !naTela("SEM CONFERIR"), String.join("\n", karaoke.tela));
     }
 
     /**

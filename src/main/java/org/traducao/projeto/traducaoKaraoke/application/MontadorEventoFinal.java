@@ -54,6 +54,20 @@ public class MontadorEventoFinal {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: deixa a tradução descobrir quantas letras foram gravadas sem a conferência de
+     * acento: o número sobe de um em um, a cada letra que o dicionário deixou sem resposta.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só cresce, e vale desde que o programa abriu. Quem conta as de um arquivo
+     * compara antes e depois. O dicionário pode cair no meio e voltar, e aí {@link #dicionarioDisponivel()}
+     * diz que está tudo bem.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem o corretor, devolve zero; nunca lança.
+     */
+    public int letrasSemConferir() {
+        return corretorOrtografico == null ? 0 : corretorOrtografico.totalNaoVerificadas();
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: repõe acento na camada portuguesa da letra, em duas redes que se
      * completam — a lista NOMINAL desta fatia e, depois, o dicionário do sistema.
      *
