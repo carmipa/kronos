@@ -8,6 +8,8 @@ import org.traducao.projeto.qualidadeTraducao.application.DetectorTraducaoIdenti
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
+
+import java.util.Optional;
 import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
 
 /**
@@ -95,9 +97,23 @@ public class ClassificadorEntradaCacheService {
      * classificação segura em vez de lançar para o lote inteiro.
      */
     public Classificacao classificar(ObjectNode entrada) {
-        Classificacao conferencia = conferir(entrada);
+        Classificacao conferencia = conferir(entrada, texto(entrada, "traduzido"));
         return conferencia.precisaCorrecao() && revisada(entrada)
             ? new Classificacao(Status.REVISADA, conferencia.motivo()) : conferencia;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: confere a tradução que uma correção automática propõe, antes de ela ser gravada. A que
+     * não passa aqui voltaria a ser acusada na execução seguinte.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a régua é a da tradução já gravada, então nada que o cache aceita é recusado; a
+     * entrada recebida não muda.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve o motivo da recusa; vazio quando a proposta passa.
+     */
+    public Optional<String> recusaDaProposta(ObjectNode entrada, String proposta) {
+        Classificacao conferencia = conferir(entrada, proposta);
+        return conferencia.precisaCorrecao() ? Optional.of(conferencia.motivo()) : Optional.empty();
     }
 
     /**
@@ -115,7 +131,8 @@ public class ClassificadorEntradaCacheService {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: confere o texto da entrada, sem perguntar quem o escreveu.
+     * PROPÓSITO DE NEGÓCIO: confere uma tradução da entrada, a gravada ou a proposta, sem perguntar quem a
+     * escreveu.
      *
      * <p>INVARIANTES DO DOMÍNIO: a ordem das proteções é a descrita em {@link #classificar}; nunca responde
      * {@code REVISADA}; a tradução é julgada com o original ao lado, como na Tradução Local, e a fala que ele
@@ -123,9 +140,8 @@ public class ClassificadorEntradaCacheService {
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: conteúdo inválido vira classificação, não exceção.
      */
-    private Classificacao conferir(ObjectNode entrada) {
+    private Classificacao conferir(ObjectNode entrada, String traduzido) {
         String original = texto(entrada, "original");
-        String traduzido = texto(entrada, "traduzido");
         String estilo = texto(entrada, "estilo");
         if (original == null || original.isBlank()) {
             return new Classificacao(Status.IGNORADA, "Entrada sem texto original");

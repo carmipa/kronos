@@ -261,6 +261,81 @@ class CorrigirComGoogleUseCaseTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a resposta do Google ia para o cache sem conferência. A que sobrava em inglês era
+     * gravada como corrigida e voltava a ser acusada na execução seguinte.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: no arquivo relido, a fala com a resposta reprovada está como antes, conta como
+     * pendente e tem o motivo na tela e na auditoria; a fala seguinte continua a ser corrigida. São aceitas a
+     * resposta curta ("Não."), a que traz o nome da obra de volta e a que é só o nome, igual ao inglês.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: resposta reprovada gravada, resposta certa recusada ou fala seguinte
+     * parada reprova.
+     */
+    @Test
+    void respostaDoGoogleEConferidaAntesDeGravar() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        GerenciadorContexto contexto = new GerenciadorContexto(List.of(new ContextoTeste()));
+        ClassificadorEntradaCacheService classificador = new ClassificadorEntradaCacheService(
+            new DetectorTraducaoIdenticaService(
+                new LoreAtivaContextoAdapter(contexto, new ContextoCongeladoDaExecucao())),
+            new ValidadorTraducaoService(LoreAtivaFake.vazia()), new PoliticaEstiloMusical(List.of("Song JP")),
+            new DetectorEfeitoKaraokeService(), new ProtecaoLegendaAssService());
+        Path cache = Files.createDirectories(temp.resolve("cache-conferido"));
+        Path arquivo = cache.resolve("ep.cache.json");
+        Files.writeString(arquivo, """
+            {"proveniencia":{"schemaVersion":1,"contextoId":"danmachi","contextoHash":"abc","modeloLlm":"gemma",
+               "idiomaOrigem":"en","idiomaDestino":"pt-br"},
+             "entradas":[
+               {"indice":1,"estilo":"Default","original":"I need the key now.","traduzido":"Preciso the key."},
+               {"indice":2,"estilo":"Default","original":"Run away!","traduzido":"","idiomaTraduzido":"en"},
+               {"indice":3,"estilo":"Default","original":"No.","traduzido":""},
+               {"indice":4,"estilo":"Default","original":"Thank you, Bell Cranel.","traduzido":""},
+               {"indice":5,"estilo":"Default","original":"Bell Cranel!","traduzido":""}
+             ]}
+            """);
+        var antes = mapper.readTree(arquivo.toFile()).path("entradas");
+        RecuperacaoExternaPort google = texto -> ResultadoRaspagem.sucesso(switch (texto) {
+            case "I need the key now." -> "Eu preciso the key agora.";
+            case "No." -> "Não.";
+            default -> texto.replace("Thank you", "Obrigado");
+        });
+        List<EntradaAuditoriaCorrecaoCache> auditoria = new java.util.ArrayList<>();
+        CorrigirComGoogleUseCase useCase = new CorrigirComGoogleUseCase(
+            new CacheServiceTeste(mapper, temp.resolve("backups-conferido")), classificador,
+            new ContextoManutencaoCacheService(contexto, new ValidadorCompatibilidadeObraContexto()),
+            new ProtetorTermosLoreService(), google, auditoria::add, new TelemetriaStub());
+
+        java.io.PrintStream original = System.out;
+        java.io.ByteArrayOutputStream saida = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(saida, true, java.nio.charset.StandardCharsets.UTF_8));
+        ResultadoManutencaoCache resultado;
+        try {
+            resultado = useCase.executar(cache, null);
+        } finally {
+            System.setOut(original);
+        }
+
+        String tela = saida.toString(java.nio.charset.StandardCharsets.UTF_8);
+        var depois = mapper.readTree(arquivo.toFile()).path("entradas");
+        assertEquals(antes.get(0), depois.get(0), "resposta com inglês sobrando não entra");
+        assertEquals(antes.get(1), depois.get(1), "resposta igual ao inglês não entra");
+        assertEquals("Não.", depois.get(2).path("traduzido").asText());
+        assertEquals("Obrigado, Bell Cranel.", depois.get(3).path("traduzido").asText());
+        assertEquals("Bell Cranel!", depois.get(4).path("traduzido").asText(), "o nome da obra fica como é");
+        assertEquals(3, resultado.itensCorrigidos(), tela);
+        assertEquals(2, resultado.itensPendentes(), tela);
+        assertEquals("CONCLUIDO_COM_PENDENCIAS", resultado.status());
+        assertTrue(tela.contains("[PENDENTE 1/5] Evento 1 — a resposta do Google não passou na conferência, e a "
+            + "fala ficou como estava. Motivo: Resíduo em inglês (\"the\")"), tela);
+        assertTrue(tela.contains("[PENDENTE 2/5] Evento 2 — a resposta do Google não passou na conferência"), tela);
+        assertEquals(List.of("NAO_CORRIGIDA", "NAO_CORRIGIDA", "CORRIGIDA", "CORRIGIDA", "CORRIGIDA"),
+            auditoria.stream().map(EntradaAuditoriaCorrecaoCache::resultado).toList());
+        assertTrue(auditoria.getFirst().detalhe().startsWith("RESPOSTA_REPROVADA: Resíduo em inglês (\"the\")"),
+            auditoria.getFirst().detalhe());
+        assertEquals("Preciso the key.", auditoria.getFirst().traducaoDepois(), "a auditoria diz o que ficou");
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: contingência falsa, sem rede e sem infraestrutura.
      * <p>INVARIANTES DO DOMÍNIO: implementa a PORTA, não estende o scraper — antes da FASE 2 este
      * dublê precisava herdar de {@code GoogleTranslateScraper} e carregar um {@code ObjectMapper}

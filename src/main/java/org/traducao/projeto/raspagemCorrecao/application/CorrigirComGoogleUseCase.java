@@ -13,6 +13,7 @@ import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
 import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.traducaoCorrige.application.ClassificadorEntradaCacheService;
 import org.traducao.projeto.traducaoCorrige.application.ContextoManutencaoCacheService;
 import org.traducao.projeto.traducaoCorrige.domain.EntradaAuditoriaCorrecaoCache;
@@ -23,6 +24,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Optional;
 
 /**
  * PROPÓSITO DE NEGÓCIO: preenche por contingência online as lacunas e falhas do
@@ -125,7 +127,8 @@ public class CorrigirComGoogleUseCase {
      * correções anteriores quando uma chamada posterior falha ou é cancelada.
      *
      * <p>INVARIANTES DO DOMÍNIO: resposta só substitui a entrada com status
-     * {@code SUCESSO}; idioma de destino é normalizado para pt-br; a mensagem final só cita
+     * {@code SUCESSO} e passa na mesma conferência da tradução gravada; idioma de destino é
+     * normalizado para pt-br; a mensagem final só cita
      * cópia de segurança que existe no disco; a fala revisada que a conferência estranha não vai
      * ao Google, aparece na tela e não conta como pendência.
      *
@@ -191,6 +194,18 @@ public class CorrigirComGoogleUseCase {
                             + AnsiCores.RESET);
                         continue;
                     }
+                    Optional<String> recusa = classificador.recusaDaProposta(entrada, restaurado);
+                    if (recusa.isPresent()) {
+                        c.itensIgnorados++;
+                        c.itensPendentes++;
+                        auditar(arquivo, entrada, prov, contextoId, "NAO_CORRIGIDA", cls.motivo(), antes,
+                            antes, "RESPOSTA_REPROVADA: " + recusa.get());
+                        out(AnsiCores.YELLOW + "[PENDENTE " + atual + "/" + totalCandidatos + "] Evento " + indice
+                            + " — a resposta do Google não passou na conferência, e a fala ficou como estava. Motivo: "
+                            + TextoEmUmaLinha.semControles(recusa.get()) + AnsiCores.RESET);
+                        pausarEntrePedidos(c);
+                        continue;
+                    }
                     CacheManutencaoService.gravarTraducao(entrada, restaurado);
                     entrada.put("idiomaTraduzido", "pt-br");
                     // Cada resposta válida vira checkpoint antes de ser anunciada
@@ -216,12 +231,7 @@ public class CorrigirComGoogleUseCase {
                         + AnsiCores.RESET);
                 }
 
-                try {
-                    Thread.sleep(400);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    c.cancelado = true;
-                }
+                pausarEntrePedidos(c);
             }
             if (alteradas > 0) {
                 out(AnsiCores.GREEN + "[OK] " + arquivo.getFileName() + ": " + alteradas
@@ -235,6 +245,20 @@ public class CorrigirComGoogleUseCase {
             auditoria.registrar(new EntradaAuditoriaCorrecaoCache(
                 Instant.now().toString(), "google", arquivo.toAbsolutePath().toString(), -1, null,
                 contextoFallback, null, null, "FALHA_ARQUIVO", e.getMessage(), null, null, null, e.toString()));
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: espaça os pedidos, para o Google não barrar a correção no meio do arquivo.
+     * <p>INVARIANTES DO DOMÍNIO: todo pedido respondido é seguido da pausa, aproveitada a resposta ou não.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: parada pedida durante a pausa marca a execução como cancelada.
+     */
+    private static void pausarEntrePedidos(Contadores c) {
+        try {
+            Thread.sleep(400);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            c.cancelado = true;
         }
     }
 
