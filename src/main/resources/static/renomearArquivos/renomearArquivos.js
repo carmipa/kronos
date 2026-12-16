@@ -170,7 +170,7 @@ function vincularEventos() {
                     if (dados.mensagem) {
                         const tipo = dados.status === 'FALHOU' || dados.status === 'CONCLUIDO_COM_FALHAS'
                             ? 'erro'
-                            : dados.status === 'CONCLUIDO_COM_PENDENCIAS' ? 'aviso' : 'sucesso';
+                            : dados.status === 'CONCLUIDO' ? 'sucesso' : 'aviso';
                         logNoConsole(consoleId, dados.mensagem, tipo);
                         mostrarAlerta(dados.mensagem, tipo);
                     }

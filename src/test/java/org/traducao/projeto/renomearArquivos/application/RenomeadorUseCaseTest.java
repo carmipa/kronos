@@ -534,7 +534,7 @@ class RenomeadorUseCaseTest {
         Files.createDirectories(manifesto.getParent());
         OperacaoRenomeacao adulterada = new OperacaoRenomeacao(
             "teste", "2026-07-13T00:00:00Z", tempDir.toString(),
-            List.of(new OperacaoRenomeacao.ItemRenomeado("../fora.mkv", "Anime.mkv")));
+            List.of(new OperacaoRenomeacao.ItemRenomeado("../fora.mkv", "Anime.mkv")), List.of());
         renomeadorUseCase.objectMapper.writeValue(manifesto.toFile(), adulterada);
 
         var resultado = renomeadorUseCase.reverterRenomeacao(tempDir);

@@ -58,6 +58,8 @@ public class RenomeadorUseCase {
     private static final Path PASTA_UNDO_PROJETO =
         TelemetriaService.resolverPastaArtefatosOperacionais("renomear-arquivos").resolve("undo");
     private static final String PREFIXO_ARQUIVO_UNDO = "kronos_undo_renomeacao_";
+    private static final String MARCA_PILHA = ".pilha-";
+    private static final String MARCA_AUSENTES = ".ausentes-";
     private static final int TAMANHO_MAXIMO_NOME_PADRAO = 180;
 
     private static final Pattern TEMPORADA_PATTERN = Pattern.compile(
@@ -175,8 +177,9 @@ public class RenomeadorUseCase {
      * <p>INVARIANTES DO DOMÍNIO: o manifesto deve pertencer à mesma pasta; itens
      * já revertidos são reconhecidos; conflitos nunca sobrescrevem originais.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: o manifesto é regravado apenas com os
-     * itens pendentes e só é removido quando todos estiverem resolvidos.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o manifesto só sai do lugar quando todos os
+     * itens estiverem resolvidos; arquivo que sumiu da pasta é deixado para trás no
+     * segundo pedido, com o manifesto guardado.
      */
     public ResultadoRenomeacao reverterRenomeacao(Path pasta) {
         Path pastaSegura = validarPasta(pasta);
@@ -219,7 +222,7 @@ public class RenomeadorUseCase {
             publicarFinal("Renomear Arquivos (aplicação)", inicioMs, "FALHOU", 0, 1);
             return resultado("APLICACAO", "FALHOU", plano, 0, 1, plano.itens().size(), mensagem, List.of());
         }
-        if (!salvarManifesto(pasta, plano.itens())) {
+        if (!salvarManifesto(pasta, plano.itens(), List.of())) {
             desempilharManifestoAnterior(pasta);
             String mensagem = "Aplicação abortada: não foi possível preparar o manifesto de reversão; nenhuma mídia foi alterada.";
             logStream.publicarLog("renomear-arquivos", "[ERRO FATAL] " + mensagem);
@@ -258,7 +261,7 @@ public class RenomeadorUseCase {
         if (aplicados.isEmpty()) {
             apagarManifesto(arquivoUndo);
             desempilharManifestoAnterior(pasta);
-        } else if (!salvarManifesto(pasta, aplicados)) {
+        } else if (!salvarManifesto(pasta, aplicados, List.of())) {
             logStream.publicarLog("renomear-arquivos",
                 "[ATENÇÃO] Não foi possível compactar o manifesto; o plano preventivo completo foi preservado e continua reversível.");
         }
@@ -280,10 +283,13 @@ public class RenomeadorUseCase {
      * pasta sem repetir como erro o que já foi revertido.
      *
      * <p>INVARIANTES DO DOMÍNIO: ambos os lados de cada mapeamento permanecem na
-     * pasta original e um original existente jamais é substituído.
+     * pasta original e um original existente jamais é substituído; arquivo que não
+     * está na pasta só é deixado para trás no segundo pedido, e o manifesto com o
+     * nome original dele é guardado.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: itens ausentes ou em conflito permanecem
-     * no manifesto para nova tentativa; itens resolvidos são removidos dele.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: com item em aberto o manifesto continua
+     * inteiro para nova tentativa; pasta em que nenhum arquivo conhecido está não
+     * muda manifesto nenhum.
      */
     private ResultadoRenomeacao reverterInterno(Path pasta) {
         long inicioMs = System.currentTimeMillis();
@@ -313,8 +319,8 @@ public class RenomeadorUseCase {
                 mensagem, List.of(), "");
         }
 
-        List<OperacaoRenomeacao.ItemRenomeado> pendentes = new ArrayList<>();
         List<OperacaoRenomeacao.ItemRenomeado> revertidos = new ArrayList<>();
+        List<String> ausentes = new ArrayList<>();
         int jaResolvidos = 0;
         int falhas = 0;
         for (int indice = 0; indice < operacao.itens().size(); indice++) {
@@ -333,39 +339,59 @@ public class RenomeadorUseCase {
                 } else if (!existeAtual && existeOriginal) {
                     jaResolvidos++;
                     logStream.publicarLog("renomear-arquivos", "[JÁ REVERTIDO] " + item.nomeOriginal());
-                } else {
+                } else if (existeAtual) {
                     falhas++;
-                    pendentes.add(item);
-                    String motivo = existeAtual ? "o nome atual e o original existem" : "nenhum dos dois arquivos foi encontrado";
-                    logStream.publicarLog("renomear-arquivos", "[PENDENTE] " + item.nomeNovo() + " — " + motivo + ".");
+                    logStream.publicarLog("renomear-arquivos", "[PENDENTE] " + item.nomeNovo()
+                        + " — já existe na pasta um arquivo com o nome original. Tire um dos dois e reverta de novo.");
+                } else {
+                    ausentes.add(item.nomeNovo());
+                    logStream.publicarLog("renomear-arquivos", "[AUSENTE] " + item.nomeNovo()
+                        + " — não está na pasta. O nome original era: " + item.nomeOriginal());
                 }
             } catch (IOException | IllegalArgumentException e) {
                 falhas++;
-                pendentes.add(item);
                 logStream.publicarLog("renomear-arquivos", "[FALHA] " + item.nomeNovo() + " — " + e.getMessage());
             }
         }
 
-        if (pendentes.isEmpty()) {
+        boolean pastaCerta = algumConhecidoNaPasta(pasta, operacao.itens());
+        boolean encerrada = false;
+        String sobreAusentes = "";
+        if (ausentes.isEmpty() && falhas == 0) {
             apagarManifesto(arquivoUndo);
             logStream.publicarLog("renomear-arquivos", "Manifesto removido: todos os itens estão nos nomes originais.");
-            if (desempilharManifestoAnterior(pasta)) {
-                logStream.publicarLog("renomear-arquivos",
-                    "A aplicação anterior a esta volta a poder ser desfeita: desfaça de novo para voltar mais um passo.");
+            encerrada = true;
+        } else if (!pastaCerta) {
+            sobreAusentes = " Nenhum arquivo desta renomeação está na pasta. Se ela mudou de lugar ou a unidade está"
+                + " desligada, ponha no lugar e reverta de novo. Nada foi descartado.";
+        } else if (falhas == 0 && operacao.ausentesAvisados().containsAll(ausentes)) {
+            encerrada = guardarManifestoComAusentes(pasta);
+            sobreAusentes = encerrada
+                ? " Seguiu sem " + quantos(ausentes.size(), "arquivo que não está", "arquivos que não estão")
+                    + " na pasta; o manifesto com os nomes originais continua guardado."
+                : "";
+        } else if (!ausentes.isEmpty()) {
+            sobreAusentes = " " + quantos(ausentes.size(), "arquivo não está", "arquivos não estão") + " mais na pasta."
+                + (falhas > 0 ? "" : " Clique em Reverter de novo para seguir sem " + (ausentes.size() == 1 ? "ele." : "eles."));
+            if (!salvarManifesto(pasta, operacao.itens(), ausentes)) {
+                logStream.publicarLog("renomear-arquivos", "[ATENÇÃO] Falha ao atualizar pendências; o manifesto anterior foi preservado.");
             }
-        } else if (!salvarManifesto(pasta, pendentes)) {
-            logStream.publicarLog("renomear-arquivos", "[ATENÇÃO] Falha ao atualizar pendências; o manifesto anterior foi preservado.");
+        }
+        if (desempilharManifestoAnterior(pasta)) {
+            logStream.publicarLog("renomear-arquivos",
+                "A aplicação anterior a esta volta a poder ser desfeita: desfaça de novo para voltar mais um passo.");
         }
 
-        String status = pendentes.isEmpty() ? "CONCLUIDO" : "CONCLUIDO_COM_PENDENCIAS";
+        int pendentes = encerrada ? 0 : falhas + ausentes.size();
+        String status = encerrada ? "CONCLUIDO" : "CONCLUIDO_COM_PENDENCIAS";
         int concluidos = revertidos.size() + jaResolvidos;
         String mensagem = "Reversão " + status.toLowerCase(Locale.ROOT).replace('_', ' ')
             + ": " + revertidos.size() + " revertido(s), " + jaResolvidos
-            + " já estava(m) original(is), " + pendentes.size() + " pendente(s).";
+            + " já estava(m) original(is), " + pendentes + " pendente(s)." + sobreAusentes;
         PlanoRenomeacao plano = new PlanoRenomeacao(operacao.itens(), operacao.itens().size(), 0, 0, "");
-        registrarTelemetria("Reverter Renomeação", status, inicioMs, plano, concluidos, pendentes.size());
-        publicarFinal("Renomear Arquivos (reversão)", inicioMs, status, concluidos, pendentes.size());
-        return resultado("REVERSAO", status, plano, concluidos, falhas, pendentes.size(), mensagem, revertidos);
+        registrarTelemetria("Reverter Renomeação", status, inicioMs, plano, concluidos, pendentes);
+        publicarFinal("Renomear Arquivos (reversão)", inicioMs, status, concluidos, pendentes);
+        return resultado("REVERSAO", status, plano, concluidos, pendentes, pendentes, mensagem, revertidos);
     }
 
     /**
@@ -680,14 +706,14 @@ public class RenomeadorUseCase {
      * <p>COMPORTAMENTO EM CASO DE FALHA: remove temporário, preserva manifesto
      * anterior quando possível e devolve {@code false}.
      */
-    private boolean salvarManifesto(Path pasta, List<OperacaoRenomeacao.ItemRenomeado> itens) {
+    private boolean salvarManifesto(Path pasta, List<OperacaoRenomeacao.ItemRenomeado> itens, List<String> ausentesAvisados) {
         Path destino = resolverArquivoUndo(pasta);
         Path temporario = null;
         try {
             Files.createDirectories(destino.getParent());
             temporario = Files.createTempFile(destino.getParent(), destino.getFileName().toString(), ".tmp");
             OperacaoRenomeacao operacao = new OperacaoRenomeacao(
-                UUID.randomUUID().toString(), Instant.now().toString(), pasta.toString(), List.copyOf(itens));
+                UUID.randomUUID().toString(), Instant.now().toString(), pasta.toString(), List.copyOf(itens), ausentesAvisados);
             objectMapper.writeValue(temporario.toFile(), operacao);
             ArquivoAtomicoUtil.substituirAtomico(temporario, destino);
             return true;
@@ -767,7 +793,19 @@ public class RenomeadorUseCase {
      * <p>COMPORTAMENTO EM CASO DE FALHA: diretório ausente ou ilegível devolve lista vazia.
      */
     List<Path> pilhaDeManifestos(Path pasta) {
-        String prefixo = PREFIXO_ARQUIVO_UNDO + hashPasta(pasta) + ".pilha-";
+        return manifestosGuardados(pasta, MARCA_PILHA);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: lista os manifestos numerados da pasta: os da pilha de desfazer ou os
+     * guardados por causa de arquivo ausente.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: ordem crescente do número; só os desta pasta.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diretório ausente ou ilegível devolve lista vazia.
+     */
+    private List<Path> manifestosGuardados(Path pasta, String marca) {
+        String prefixo = PREFIXO_ARQUIVO_UNDO + hashPasta(pasta) + marca;
         if (!Files.isDirectory(PASTA_UNDO_PROJETO)) {
             return List.of();
         }
@@ -800,14 +838,11 @@ public class RenomeadorUseCase {
         if (!Files.isRegularFile(vigente)) {
             return true;
         }
-        List<Path> pilha = pilhaDeManifestos(pasta);
-        int proximo = pilha.isEmpty() ? 1 : numeroNaPilha(pilha.get(pilha.size() - 1)) + 1;
-        Path destino = PASTA_UNDO_PROJETO.resolve(
-            PREFIXO_ARQUIVO_UNDO + hashPasta(pasta) + String.format(Locale.ROOT, ".pilha-%04d.json", proximo));
+        Path destino = proximoGuardado(pasta, MARCA_PILHA);
         try {
             Files.move(vigente, destino);
             logStream.publicarLog("renomear-arquivos",
-                "Desfazer da aplicação anterior guardado (" + (pilha.size() + 1) + " na pilha).");
+                "Desfazer da aplicação anterior guardado (" + pilhaDeManifestos(pasta).size() + " na pilha).");
             return true;
         } catch (IOException e) {
             log.error("Falha ao empilhar o manifesto de {} em {}", pasta, destino, e);
@@ -843,9 +878,84 @@ public class RenomeadorUseCase {
         }
     }
 
-    private static int numeroNaPilha(Path arquivo) {
+    /**
+     * PROPÓSITO DE NEGÓCIO: encerra o desfazer de uma aplicação que tem arquivo fora da pasta,
+     * guardando o manifesto inteiro em vez de apagá-lo: é o único lugar com o nome original.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: movimento no mesmo diretório, sem sobrescrever outro guardado.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve {@code false} com o manifesto no lugar, e o
+     * desfazer continua em aberto.
+     */
+    private boolean guardarManifestoComAusentes(Path pasta) {
+        Path destino = proximoGuardado(pasta, MARCA_AUSENTES);
+        try {
+            Files.move(resolverArquivoUndo(pasta), destino);
+            logStream.publicarLog("renomear-arquivos", "Manifesto com os nomes originais guardado em: " + destino);
+            return true;
+        } catch (IOException e) {
+            log.error("Falha ao guardar o manifesto com ausentes em {}", destino, e);
+            logStream.publicarLog("renomear-arquivos", "[ERRO] Não foi possível guardar o manifesto: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a pasta é mesmo a da renomeação, para pasta esvaziada, trocada ou
+     * unidade desligada não passar por "os arquivos sumiram".
+     *
+     * <p>INVARIANTES DO DOMÍNIO: basta um arquivo conhecido, pelo nome original ou pelo novo, desta
+     * aplicação ou da anterior.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: manifesto anterior ilegível não conta; na dúvida devolve
+     * falso, e nada é descartado.
+     */
+    private boolean algumConhecidoNaPasta(Path pasta, List<OperacaoRenomeacao.ItemRenomeado> itens) {
+        List<OperacaoRenomeacao.ItemRenomeado> conhecidos = new ArrayList<>(itens);
+        List<Path> pilha = pilhaDeManifestos(pasta);
+        if (!pilha.isEmpty()) {
+            try {
+                conhecidos.addAll(objectMapper.readValue(pilha.getLast().toFile(), OperacaoRenomeacao.class).itens());
+            } catch (IOException e) {
+                log.warn("Manifesto anterior ilegível em {}: {}", pilha.getLast(), e.getMessage());
+            }
+        }
+        return conhecidos.stream().flatMap(item -> Stream.of(item.nomeOriginal(), item.nomeNovo()))
+            .anyMatch(nome -> Files.exists(resolverDestinoSeguro(pasta, nome)));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: escolhe o nome do próximo manifesto numerado da pasta.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: sempre acima do último; zeros à esquerda, para a ordem do nome ser
+     * a ordem do tempo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem nenhum guardado começa em 1.
+     */
+    private Path proximoGuardado(Path pasta, String marca) {
+        List<Path> guardados = manifestosGuardados(pasta, marca);
+        int proximo = guardados.isEmpty() ? 1 : numeroDoGuardado(guardados.getLast()) + 1;
+        return PASTA_UNDO_PROJETO.resolve(
+            PREFIXO_ARQUIVO_UNDO + hashPasta(pasta) + marca + String.format(Locale.ROOT, "%04d.json", proximo));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: escreve a quantidade com a frase no singular ou no plural.
+     * INVARIANTES DO DOMÍNIO: só 1 fica no singular.
+     * COMPORTAMENTO EM CASO DE FALHA: função pura.
+     */
+    private static String quantos(int quantidade, String um, String varios) {
+        return quantidade + " " + (quantidade == 1 ? um : varios);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: lê o número de um manifesto guardado, para o próximo ficar acima dele.
+     * INVARIANTES DO DOMÍNIO: o número vem depois do último traço do nome.
+     * COMPORTAMENTO EM CASO DE FALHA: nome sem número vale 0.
+     */
+    private static int numeroDoGuardado(Path arquivo) {
         String nome = arquivo.getFileName().toString();
-        String numero = nome.substring(nome.lastIndexOf(".pilha-") + ".pilha-".length(), nome.length() - ".json".length());
+        String numero = nome.substring(nome.lastIndexOf('-') + 1, nome.length() - ".json".length());
         try {
             return Integer.parseInt(numero);
         } catch (NumberFormatException e) {
