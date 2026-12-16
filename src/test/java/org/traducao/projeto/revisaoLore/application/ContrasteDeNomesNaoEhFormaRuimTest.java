@@ -35,8 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <blockquote>"Rosammy e o apelido usado por Kamille para Rosamia. Preserve exatamente Rosammy
  * quando o original usar Rosammy; nao normalize o apelido para Rosamia."</blockquote>
  *
- * Quem escreve na legenda é o mapa, não a prosa. As duas entradas foram removidas — {@code Rosamia}
- * nunca foi forma-ruim de coisa alguma.
+ * Quem escreve na legenda é o mapa, não a prosa. As duas entradas foram removidas em
+ * 27/08/2026. Em 16/12/2026 {@code Rosamia} e {@code Rosammy} voltaram nas duas direções, porque 74 falas traziam
+ * um nome no lugar do outro e o corretor passou a separar esse caso do contraste.
  *
  * <h2>Por que o teste não fica só na Rosamia</h2>
  * Remover a entrada conserta ESTE caso. A guarda conserta a CLASSE, e ela sai do significado do

@@ -151,6 +151,8 @@ INSERT INTO termo_protegido VALUES ('gundam_zeta', 'Karaba');
 INSERT INTO termo_protegido VALUES ('gundam_zeta', 'Katz');
 INSERT INTO termo_protegido VALUES ('gundam_zeta', 'Katz Kobayashi');
 INSERT INTO termo_protegido VALUES ('gundam_zeta', 'Kilimanjaro');
+INSERT INTO termo_protegido VALUES ('gundam_zeta', 'Lady Haman');  -- [16/12] a fala com este nome era tratada como não traduzida
+INSERT INTO termo_protegido VALUES ('gundam_zeta', 'Lady Mineva');  -- [16/12] a fala com este nome era tratada como não traduzida
 INSERT INTO termo_protegido VALUES ('gundam_zeta', 'Lila');
 INSERT INTO termo_protegido VALUES ('gundam_zeta', 'Lila Milla Rira');
 INSERT INTO termo_protegido VALUES ('gundam_zeta', 'Luio');  -- [03/09] usado na legenda, ausente da lore
@@ -342,6 +344,8 @@ INSERT INTO correcao_terminologia VALUES ('gundam_zeta', 'Ramus', 'Ramsus');
 INSERT INTO correcao_terminologia VALUES ('gundam_zeta', 'Rifle de Feixe', 'Beam Rifle');
 INSERT INTO correcao_terminologia VALUES ('gundam_zeta', 'Robô Móvel', 'Mobile Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_zeta', 'Robôs Móveis', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_zeta', 'Rosamia', 'Rosammy');  -- [16/12] 50 fala(s) do acervo com "Rosammy" no inglês saíram assim
+INSERT INTO correcao_terminologia VALUES ('gundam_zeta', 'Rosammy', 'Rosamia');  -- [16/12] 24 fala(s) do acervo com "Rosamia" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('gundam_zeta', 'Roupa Normal', 'Normal Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_zeta', 'Roupas Normais', 'Normal Suits');
 INSERT INTO correcao_terminologia VALUES ('gundam_zeta', 'Sabre de Feixe', 'Beam Saber');
@@ -592,8 +596,12 @@ Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 -- acusacao e NAO escreve legenda — e o oposto de correcoesTerminologia.
 INSERT INTO equivalencia_aceita VALUES ('gundam_zeta', 'a.e.u.g', 0, 'aeug');
 INSERT INTO equivalencia_aceita VALUES ('gundam_zeta', 'a.e.u.g', 1, 'a.e.u.g.');
+INSERT INTO equivalencia_aceita VALUES ('gundam_zeta', 'commodore blex', 0, 'comodoro blex');  -- [16/12] 9 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('gundam_zeta', 'earth federation government', 0, 'governo da federação terrestre');  -- [16/12] 3 fala(s) certas acusadas sem isto
 INSERT INTO equivalencia_aceita VALUES ('gundam_zeta', 'earth sphere', 0, 'esfera terrestre');
 INSERT INTO equivalencia_aceita VALUES ('gundam_zeta', 'earth sphere', 1, 'esfera terrestre');
+INSERT INTO equivalencia_aceita VALUES ('gundam_zeta', 'gundam mk-iis', 0, 'gundams mk-ii');  -- [16/12] 7 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('gundam_zeta', 'operation apollo', 0, 'operação apolo');  -- [16/12] 5 fala(s) certas acusadas sem isto
 INSERT INTO equivalencia_aceita VALUES ('gundam_zeta', 'psyco gundam', 0, 'psycho gundam');
 INSERT INTO equivalencia_aceita VALUES ('gundam_zeta', 'zabi family', 0, 'família zabi');
 INSERT INTO equivalencia_aceita VALUES ('gundam_zeta', 'zabi family', 1, 'familia zabi');

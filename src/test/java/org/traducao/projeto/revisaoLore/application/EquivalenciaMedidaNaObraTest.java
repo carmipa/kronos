@@ -31,6 +31,10 @@ class EquivalenciaMedidaNaObraTest {
         gundam_zz | So this is the Earth Sphere. | Então esta é a Esfera Terrestre.
         gundam_zz | Newtype Corps? | Corpo Newtype?
         gundam_zz | Gather the entire Rommel Corps! | Reúna todo o Corpo Rommel!
+        gundam_zeta | Yes, Commodore Blex! | Sim, Comodoro Blex!
+        gundam_zeta | We have three Gundam Mk-IIs. | Temos três Gundams Mk-II.
+        gundam_zeta | Okay, commencing Operation Apollo! | Tudo bem, iniciando Operação Apolo!
+        gundam_zeta | ...of the Earth Federation Government. | Do governo da Federação Terrestre.
         """)
     void traducaoCertaNaoEAcusada(String obra, String ingles, String portugues) {
         assertEquals(List.of(), auditar(obra, ingles, portugues).motivos(), obra + " | " + ingles);
@@ -39,6 +43,8 @@ class EquivalenciaMedidaNaObraTest {
     @ParameterizedTest(name = "{0}: {1}")
     @DisplayName("outro nome no lugar continua acusado")
     @CsvSource(delimiter = '|', quoteCharacter = '\u0060', textBlock = """
+        gundam_zeta | Yes, Commodore Blex! | Sim, Comodoro Bright!
+        gundam_zeta | Okay, commencing Operation Apollo! | Tudo bem, iniciando a operação!
         gundam_zz | So, this is the Rommel Corps. | Então, este é o Corpo Azul.
         gundam_zz | Newtype Corps? | Corpo de Pilotos?
         """)

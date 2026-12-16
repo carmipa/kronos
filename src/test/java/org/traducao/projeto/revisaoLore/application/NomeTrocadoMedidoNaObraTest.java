@@ -24,6 +24,8 @@ class NomeTrocadoMedidoNaObraTest {
     @ParameterizedTest(name = "{0}: {1}")
     @DisplayName("a troca medida é consertada")
     @CsvSource(delimiter = '|', quoteCharacter = '\u0060', textBlock = """
+        gundam_zeta | Rosammy! A mobile suit battle is no game! | Rosamia! Uma batalha de Mobile Suits não é brincadeira! | Rosammy! Uma batalha de Mobile Suits não é brincadeira!
+        gundam_zeta | Lieutenant Rosamia's\\Nbrainwaves are weakening. | As ondas cerebrais de\\NRosammy estão ficando fracas. | As ondas cerebrais de\\NRosamia estão ficando fracas.
         gundam_zz | An Axis cruiser is docking? | Um cruzador do Neo Zeon está atracando? | Um cruzador do Axis está atracando?
         gundam_zz | Moon Moon's a colony that's been forgotten\\Nby both Axis and the Federation! | Moon Moon é uma colônia esquecida tanto\\Npelo Neo Zeon quanto pela Federação! | Moon Moon é uma colônia esquecida tanto\\Npelo Axis quanto pela Federação!
         gundam_zz | Lady Haman will have no choice. | Haman Karn não terá outra opção. | Lady Haman não terá outra opção.
@@ -58,6 +60,8 @@ class NomeTrocadoMedidoNaObraTest {
     @ParameterizedTest(name = "{0}: {1}")
     @DisplayName("o nome certo da obra não é trocado por outro")
     @CsvSource(delimiter = '|', quoteCharacter = '\u0060', textBlock = """
+        gundam_zeta | Rosamia! | Rosamia!
+        gundam_zeta | I'm Rosamia! Not Rosammy! | Eu sou Rosamia! Não Rosammy!
         gundam_zz | Long live Neo Zeon! | Viva o Neo Zeon!
         gundam_zz | Neo Zeon has left Axis. | O Neo Zeon deixou Axis.
         gundam_zz | It's Haman Karn...! | É Haman Karn!

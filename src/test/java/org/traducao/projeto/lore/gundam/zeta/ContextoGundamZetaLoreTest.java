@@ -57,21 +57,23 @@ class ContextoGundamZetaLoreTest {
 
     @Test
     void corrigeSomenteVariantesMedidasQuandoOCanonicoExistirNoIngles() {
-        var correcoes = org.traducao.projeto.lore.LoreDeTeste.obra("gundam_zeta").correcoesTerminologia();
+        var lore = org.traducao.projeto.lore.LoreDeTeste.obra("gundam_zeta");
+        var correcoes = lore.correcoesTerminologia();
 
         assertTrue("Dogosse Gier".equals(correcoes.get("Dogosse Giar")));
-        // `Rosamia -> Rosammy` SAIU do mapa em 27/08/2026, e esta linha agora exige a AUSENCIA
-        // dela. Os dois nomes sao legitimos: `Rosammy` e o apelido que Kamille usa para
-        // `Rosamia`, e a propria prosa desta lore ja mandava preservar cada um como o original
-        // usa. O mapa dizia o contrario, e quem escreve na legenda e o mapa.
-        //
-        // O prejuizo: o corretor deterministico da 3.2 ia transformar
+        // `Rosammy` e o apelido que Kamille usa para `Rosamia`, e a legenda segue o que o ingles usa.
+        // `Rosamia -> Rosammy` esteve sozinha no mapa ate 27/08/2026 e transformava
         //     EN "I'm Rosamia! Not Rosammy!"  ->  "Eu sou Rosammy! Nao Rosammy!"
-        // A personagem esta insistindo no proprio nome contra o apelido; achatar os dois mata a
-        // cena. Ver ContrasteDeNomesNaoEhFormaRuimTest, que sela a CLASSE do defeito.
-        assertTrue(correcoes.get("Rosamia") == null,
-            "Rosamia voltou ao mapa como forma-ruim de Rosammy: os dois nomes sao legitimos e a "
-                + "fala 'I'm Rosamia! Not Rosammy!' vira 'Eu sou Rosammy! Nao Rosammy!'");
+        // Ela voltou em 16/12/2026 com a direcao contraria ao lado, depois que o corretor passou a
+        // trocar um nome da obra so quando e ele que sobra e o outro que falta: 74 falas do acervo
+        // traziam um no lugar do outro. Uma direcao sem a outra volta a achatar os dois.
+        assertTrue("Rosammy".equals(correcoes.get("Rosamia")) && "Rosamia".equals(correcoes.get("Rosammy")),
+            "Rosamia e Rosammy so entram no mapa nas duas direcoes");
+        assertTrue(lore.termosProtegidos().containsAll(java.util.List.of("Rosamia", "Rosammy")),
+            "sem os dois nomes na lista da obra, o corretor nao sabe que os dois estao certos");
+        var cena = new org.traducao.projeto.qualidadeTraducao.application.EnforcadorTermosLore().reforcar(
+            "I'm Rosamia! Not Rosammy!", "Eu sou Rosamia! Não Rosammy!", correcoes, lore.termosProtegidos());
+        assertTrue("Eu sou Rosamia! Não Rosammy!".equals(cena), cena);
         assertTrue("Qum".equals(correcoes.get("Quem")));
         assertTrue("Manack".equals(correcoes.get("Mancack")));
         assertTrue("Ramsus".equals(correcoes.get("Ramus")));
