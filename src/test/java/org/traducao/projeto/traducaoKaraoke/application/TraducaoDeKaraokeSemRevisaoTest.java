@@ -54,7 +54,7 @@ class TraducaoDeKaraokeSemRevisaoTest {
            [MÚSICA-JP] mantida: kimi no heart ni fly away
            [LLM] You old Earthlings  =>  Vocês, velhos terráqueos
            [CAMADA] mesma letra ja traduzida nesta execucao: Vocês, velhos terráqueos
-           [LLM] You old Earthlings  =>  Vocês, velhos terráqueos
+           [CAMADA] mesma letra ja traduzida nesta execucao: Vocês, velhos terráqueos
            [LLM] Even if the world ends tomorrow  =>  Mesmo que o mundo acabe amanhã
            [LLM] Even if the world ends tomorrow  =>  Mesmo que o mundo acabe amanhã
            [LLM] Hold on to love tonight  =>  Segure o amor esta noite
@@ -66,7 +66,6 @@ class TraducaoDeKaraokeSemRevisaoTest {
            Resumo: 12 evento(s) | KFX preservado: 0 | letra original: 1 | já PT: 0 | traduzível: 10 (LLM 9, cache 0, sem tradução 1) | acento reposto: 1 | fora do dicionário: 0 | KFX só PT: 0 frase(s), 0 palavra(s) do efeito fora da tela | romaji em sílabas: 0 linha(s) sem o inglês | fonte do diálogo: 0 linha(s) (fontes da música: NAO_VERIFICADAS: estilo do dialogo nao identificado)
         [ATENÇÃO] Tradução completa: 1 arquivo(s), 0 falha(s) | letras originais preservadas: 1 | traduzíveis: 10 (LLM: 9, cache: 0, sem tradução: 1)
         PEDIDOS AO MODELO
-        You old Earthlings
         You old Earthlings
         Even if the world ends tomorrow
         Hold on to [[TAG0]]love[[TAG1]] tonight
@@ -170,7 +169,7 @@ class TraducaoDeKaraokeSemRevisaoTest {
                [MÚSICA-JP] mantida: kimi no heart ni fly away
                [CACHE] reaproveitada: Vocês, terráqueos velhos
                [CAMADA] mesma letra ja traduzida nesta execucao: Vocês, terráqueos velhos
-               [LLM] You old Earthlings  =>  Vocês, velhos terráqueos
+               [CAMADA] mesma letra ja traduzida nesta execucao: Vocês, terráqueos velhos
                [LLM] Even if the world ends tomorrow  =>  Mesmo que o mundo acabe amanhã
                [LLM] Even if the world ends tomorrow  =>  Mesmo que o mundo acabe amanhã
                [LLM] Hold on to love tonight  =>  Segure o amor esta noite
@@ -179,11 +178,10 @@ class TraducaoDeKaraokeSemRevisaoTest {
                [AVISO] LLM não traduziu (o modelo recusou a letra) — letra mantida: Nobody answers this one
                [LLM] I will find you in the dark  =>  Vou te achar no escuro
                [GRAVADO] <pasta>/legendas-karaoke-ptbr/Ep01.ass
-               Resumo: 12 evento(s) | KFX preservado: 0 | letra original: 1 | já PT: 0 | traduzível: 10 (LLM 6, cache 3, sem tradução 1) | acento reposto: 1 | fora do dicionário: 0 | KFX só PT: 0 frase(s), 0 palavra(s) do efeito fora da tela | romaji em sílabas: 0 linha(s) sem o inglês | fonte do diálogo: 0 linha(s) (fontes da música: NAO_VERIFICADAS: estilo do dialogo nao identificado)
+               Resumo: 12 evento(s) | KFX preservado: 0 | letra original: 1 | já PT: 0 | traduzível: 10 (LLM 5, cache 4, sem tradução 1) | acento reposto: 1 | fora do dicionário: 0 | KFX só PT: 0 frase(s), 0 palavra(s) do efeito fora da tela | romaji em sílabas: 0 linha(s) sem o inglês | fonte do diálogo: 0 linha(s) (fontes da música: NAO_VERIFICADAS: estilo do dialogo nao identificado)
                [CACHE] 1 entrada(s) do cache não foram usadas nesta execução e saem na regravação (linha que sumiu do arquivo, mudou de classe ou deixou de ser música pelo critério de 19/08/2026). A versão anterior do cache está na cópia: <copia>
-            [ATENÇÃO] Tradução completa: 1 arquivo(s), 0 falha(s) | letras originais preservadas: 1 | traduzíveis: 10 (LLM: 6, cache: 3, sem tradução: 1)
+            [ATENÇÃO] Tradução completa: 1 arquivo(s), 0 falha(s) | letras originais preservadas: 1 | traduzíveis: 10 (LLM: 5, cache: 4, sem tradução: 1)
             PEDIDOS AO MODELO
-            You old Earthlings
             Even if the world ends tomorrow
             Hold on to [[TAG0]]love[[TAG1]] tonight
             Have a little break\\NWe're running through the lights of the city
@@ -192,7 +190,7 @@ class TraducaoDeKaraokeSemRevisaoTest {
             CACHE
             2 {\\fad(100,100)}You old Earthlings => {\\fad(100,100)}Vocês, terráqueos velhos
             3 {\\fad(200,200)}You old Earthlings => {\\fad(200,200)}Vocês, terráqueos velhos
-            4 You old Earthlings => Vocês, velhos terráqueos #b80daaa7fca4
+            4 You old Earthlings => Vocês, terráqueos velhos #9683e0570034
             5 {\\an8}Even if the world ends tomorrow => {\\an8}Mesmo que o mundo acabe amanhã #591b057398ce
             7 Hold on to {\\c&H0000FF&}love{\\c} tonight => Segure o {\\c&H0000FF&}amor{\\c} esta noite #8cebfc7dcb22
             8 {\\an8}Have a little break\\NWe're running through the lights of the city => {\\an8}Faça uma pausa\\NCorremos pelas luzes da cidade #38feebb50f23
@@ -203,7 +201,7 @@ class TraducaoDeKaraokeSemRevisaoTest {
             kimi no heart ni fly away
             {\\fad(100,100)}Vocês, terráqueos velhos
             {\\fad(200,200)}Vocês, terráqueos velhos
-            Vocês, velhos terráqueos
+            Vocês, terráqueos velhos
             {\\an8}Even if the world ends tomorrow\\N{\\an8}Mesmo que o mundo acabe amanhã
             {\\an8}Even if the world ends tomorrow\\N{\\an8}Mesmo que o mundo acabe amanhã
             Hold on to {\\c&H0000FF&}love{\\c} tonight\\NSegure o {\\c&H0000FF&}amor{\\c} esta noite
@@ -250,21 +248,20 @@ class TraducaoDeKaraokeSemRevisaoTest {
                [MÚSICA-JP] mantida: kimi no heart ni fly away
                [CACHE] reaproveitada: Vocês, terráqueos velhos
                [CAMADA] mesma letra ja traduzida nesta execucao: Vocês, terráqueos velhos
-               [LLM] You old Earthlings  =>  Vocês, velhos terráqueos
+               [CAMADA] mesma letra ja traduzida nesta execucao: Vocês, terráqueos velhos
                [LLM] Even if the world ends tomorrow  =>  Mesmo que o mundo acabe amanhã
                [LLM] Even if the world ends tomorrow  =>  Mesmo que o mundo acabe amanhã
                [LLM] Hold on to love tonight  =>  Segure o amor esta noite
             [INTERROMPIDO] Execução cancelada durante Ep01.ass; o arquivo NÃO foi gravado (sairia meio em inglês) e as 5 tradução(ões) já obtidas ficaram no cache.
             [ATENÇÃO] Tradução interrompida: 0 arquivo(s), 0 falha(s) | letras originais preservadas: 0 | traduzíveis: 0 (LLM: 0, cache: 0, sem tradução: 0)
             PEDIDOS AO MODELO
-            You old Earthlings
             Even if the world ends tomorrow
             Hold on to [[TAG0]]love[[TAG1]] tonight
             Have a little break\\NWe're running through the lights of the city
             CACHE
             2 {\\fad(100,100)}You old Earthlings => {\\fad(100,100)}Vocês, terráqueos velhos
             3 {\\fad(200,200)}You old Earthlings => {\\fad(200,200)}Vocês, terráqueos velhos
-            4 You old Earthlings => Vocês, velhos terráqueos #b80daaa7fca4
+            4 You old Earthlings => Vocês, terráqueos velhos #9683e0570034
             5 {\\an8}Even if the world ends tomorrow => {\\an8}Mesmo que o mundo acabe amanhã #591b057398ce
             7 Hold on to {\\c&H0000FF&}love{\\c} tonight => Segure o {\\c&H0000FF&}amor{\\c} esta noite #8cebfc7dcb22
             8 {\\an8}Have a little break\\NWe're running through the lights of the city => {\\an8}Faça uma pausa

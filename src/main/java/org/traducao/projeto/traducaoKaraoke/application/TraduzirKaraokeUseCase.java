@@ -18,6 +18,7 @@ import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.llm.domain.LlmPort;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -273,6 +274,9 @@ public class TraduzirKaraokeUseCase {
             // singleton, então um campo de instância seria compartilhado entre
             // execuções concorrentes (simular fora da fila + aplicar na fila).
             AtomicInteger sequencialLote = new AtomicInteger();
+            // A abertura e o encerramento se repetem em todos os episódios: a letra que uma legenda terminou
+            // serve às outras desta execução, e só desta.
+            LetrasPorTexto daExecucao = new LetrasPorTexto();
             for (Path arquivo : arquivos) {
                 if (Thread.currentThread().isInterrupted()) {
                     status = StatusExecucaoKaraoke.INTERROMPIDA;
@@ -283,7 +287,7 @@ public class TraduzirKaraokeUseCase {
                 try {
                     ResultadoTraducaoKaraoke r = processarArquivo(
                         arquivo, pastaDestino, gravar, sequencialLote, contextoJob, proveniencia,
-                        cacheIgnorado);
+                        cacheIgnorado, daExecucao);
                     resultados.add(r);
                     houveLinhaCorrigivel = houveLinhaCorrigivel
                         || r.traduzidas() + r.reaproveitadasCache() > 0;
@@ -440,7 +444,9 @@ public class TraduzirKaraokeUseCase {
      * <p>INVARIANTES DO DOMÍNIO: o arquivo de entrada nunca é alterado; falas repetidas gastam
      * uma só tradução (dedup por texto original); em dry-run nenhuma linha vai ao LLM e nada é
      * gravado. No resumo, a linha repetida e a de outra camada contam como a letra que as originou:
-     * LLM só quando o modelo a traduziu nesta execução. A letra que uma pessoa revisou no cache vence a camada irmã, o resto do cache e o modelo, e
+     * LLM só quando o modelo a traduziu nesta execução. A letra que outra legenda desta execução já terminou,
+     * em {@code daExecucao}, vem depois do cache desta e antes do modelo, e as desta só entram lá com o cache
+     * gravado. A letra que uma pessoa revisou no cache vence a camada irmã, o resto do cache e o modelo, e
      * nenhum corretor toca nela ({@link LetrasRevisadas}). O {@code sequencialLote} recebido é o contador local da execução, repassado ao
      * LLM para numerar os lotes desta run. Letra de mais de um verso que o modelo devolve curta nunca entra calada: ganha aviso, e não
      * toma o lugar da que estava no cache, mesmo que essa também seja curta.
@@ -460,7 +466,8 @@ public class TraduzirKaraokeUseCase {
                                                        AtomicInteger sequencialLote,
                                                        SnapshotContexto contextoJob,
                                                        ProvenienciaCache proveniencia,
-                                                       java.util.concurrent.atomic.AtomicBoolean cacheIgnorado) {
+                                                       java.util.concurrent.atomic.AtomicBoolean cacheIgnorado,
+                                                       LetrasPorTexto daExecucao) {
         String nome = arquivo.getFileName().toString();
         logStream.publicarLog(CANAL_LOG, "");
         logStream.publicarLog(CANAL_LOG, ">> " + nome);
@@ -519,6 +526,13 @@ public class TraduzirKaraokeUseCase {
         // Só vale quando as tags estão na BORDA (TextoSemTags): com tag no meio a tradução de
         // uma camada não tem onde reencaixar os marcadores da outra.
         Map<String, String> traducaoPorTextoVisivel = new HashMap<>();
+        // As letras desta legenda, com ou sem marcação. Só são buscadas pela que não tem nada no cache, para não
+        // trocar a que cada linha já tem lá.
+        LetrasPorTexto doArquivo = new LetrasPorTexto();
+        LetrasPorTexto doCacheDoArquivo = LetrasPorTexto.doCache(cacheExistente);
+        // O texto das letras que não vão a outra legenda: a que está no cache sem registro de quem a escreveu, que
+        // pode ser correção de uma pessoa, e a que o próprio programa mandou conferir. A revisada nem chega a doArquivo.
+        Set<String> soNestaLegenda = new HashSet<>();
         // As letras que vieram do cache, pelo original e pelo texto visível: a linha repetida e a de outra
         // camada contam como a que as originou. Até 16/12/2026 toda repetição contava como LLM, e o 86 saiu
         // no manifesto com 6.257 "traduzidas" para 175 letras.
@@ -541,6 +555,12 @@ public class TraduzirKaraokeUseCase {
         // mexer no critério de música deixou de exigir tocar num método que também grava cache e
         // escreve arquivo. Ver PlanoDeClassificacao, inclusive quanto à ORDEM dos dois passes.
         List<EntradaCache> revisoes = versaoLida.get() == null ? List.of() : versaoLida.get().revisoes();
+        if (gravar) {
+            versaoLida.get().entradasAproveitadas().stream()
+                .filter(letra -> AutoriaDaFala.de(letra) == AutoriaDaFala.NAO_REGISTRADA).map(EntradaCache::original)
+                .map(original -> VersoBilingue.abrir(original).map(VersoBilingue::baixoParaTraduzir).orElse(original))
+                .forEach(letra -> soNestaLegenda.add(LetrasPorTexto.texto(letra)));
+        }
         PlanoDeClassificacao plano = PlanoDeClassificacao.montar(documento, classificador, corretorOrtografico,
             new LetrasDoCache(cacheCompleto, revisoes));
         // A leitura das fontes do vídeo é PREGUIÇOSA: só acontece se alguma linha portuguesa
@@ -634,9 +654,28 @@ public class TraduzirKaraokeUseCase {
 
                     if (traduzido == null) {
                         String cacheado = soALetra(verso, cacheExistente.get(original));
+                        Optional<LetrasPorTexto.Letra> daLegenda = mesmaLetra(doArquivo, letra, verso);
+                        Optional<LetrasPorTexto.Letra> deOutraLegenda = mesmaLetra(daExecucao, letra, verso);
                         if (cacheado != null && !cacheado.isBlank()) {
                             traduzido = cacheado;
                             veioDoCache = true;
+                        } else if (daLegenda.isPresent()) {
+                            traduzido = daLegenda.get().texto();
+                            veioDoCache = daLegenda.get().doCache();
+                            deOutraCamada = true;
+                            logStream.publicarLog(CANAL_LOG, "   [CAMADA] mesma letra ja traduzida nesta execucao: "
+                                + RegistroDaExecucao.resumidoParaTela(traduzido));
+                        } else if (deOutraLegenda.isPresent()) {
+                            // Se outra linha daqui já tem esta letra no cache, vale a dela: a que veio de fora
+                            // trocaria também a que já está gravada.
+                            Optional<LetrasPorTexto.Letra> guardada = mesmaLetra(doCacheDoArquivo, letra, verso);
+                            traduzido = guardada.orElse(deOutraLegenda.get()).texto();
+                            veioDoCache = guardada.orElse(deOutraLegenda.get()).doCache();
+                            if (guardada.isEmpty()) {
+                                deOutraCamada = true;
+                                logStream.publicarLog(CANAL_LOG, "   [MESMA LETRA] já traduzida em outra legenda desta "
+                                    + "execução: " + RegistroDaExecucao.resumidoParaTela(traduzido));
+                            }
                         } else if (gravar) {
                             if (Thread.currentThread().isInterrupted()) {
                                 throw interrompido(nome, arquivoCache, documento, traducoes, cacheCompleto,
@@ -681,6 +720,7 @@ public class TraduzirKaraokeUseCase {
                                 logStream.publicarLog(CANAL_LOG, "   [AVISO] " + TextoEmUmaLinha.semControles(aviso));
                             }
                             if (curta || (traduzido == null && suspeita != null)) {
+                                soNestaLegenda.add(LetrasPorTexto.texto(letra));
                                 // Curta por curta, fica a que já estava na tela: a nova não provou ser melhor. O que
                                 // ficar aqui vai também para as outras camadas da letra, então a inteira que uma
                                 // delas tem no cache vem primeiro.
@@ -747,6 +787,7 @@ public class TraduzirKaraokeUseCase {
                     }
                     if (revisada == null) {
                         traduzidasNoArquivo.putIfAbsent(letra, comAcento);
+                        doArquivo.guardar(letra, comAcento, veioDoCache);
                     }
                     boolean kfxSoPortugues = !plano.silabasDaFrase(posicao).isEmpty();
                     if (!kfxSoPortugues && plano.temOriginalEmSilabasNaPosicao(posicao)
@@ -784,7 +825,7 @@ public class TraduzirKaraokeUseCase {
                         } else {
                             traduzidas++;
                         }
-                        // A de outra camada já teve a linha [CAMADA].
+                        // A de outra camada já teve a linha [CAMADA], e a de outra legenda, a [MESMA LETRA].
                         if (!deOutraCamada) {
                             logStream.publicarLog(CANAL_LOG, veioDoCache
                                 ? "   [CACHE] reaproveitada: " + RegistroDaExecucao.resumidoParaTela(traduzido)
@@ -870,6 +911,8 @@ public class TraduzirKaraokeUseCase {
                     versaoLida.get())
                 : cacheDoArquivo.salvarSemDescartar(arquivoCache, documento, traducoes, proveniencia,
                     copiaDaGeracao.get(), versaoLida.get());
+            // Só agora as letras desta legenda servem às outras: estão no cache, e recomeçar não as muda.
+            daExecucao.juntar(doArquivo, soNestaLegenda);
             escritor.escrever(destino, new DocumentoLegenda(
                 documento.cabecalho(), eventosFinais, documento.quebraDeLinha(), documento.comBom()));
             nomeDestino = destino.toString();
@@ -949,6 +992,17 @@ public class TraduzirKaraokeUseCase {
      */
     private static String soALetra(VersoBilingue verso, String guardado) {
         return verso == null ? guardado : VersosBilingues.traducaoGuardada(verso, guardado).orElse(null);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tradução que a mesma letra já tem em outra linha.
+     * <p>INVARIANTES DO DOMÍNIO: no verso de duas línguas vale a mesma recusa da resposta do modelo, porque a letra
+     * só em inglês pode ter ficado igual ao original.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: letra desconhecida, ou que não serve para o verso, devolve vazio.
+     */
+    private static Optional<LetrasPorTexto.Letra> mesmaLetra(LetrasPorTexto letras, String letra, VersoBilingue verso) {
+        return letras.para(letra)
+            .filter(achada -> verso == null || VersosBilingues.recusa(letra, achada.texto()).isEmpty());
     }
 
     /**

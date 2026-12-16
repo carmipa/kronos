@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **573** |
-| classes em `src/test` | **593** |
+| classes em `src/main` | **574** |
+| classes em `src/test` | **594** |
 
 ---
 
@@ -38,7 +38,7 @@ graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (88)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
-    G3["<b>Karaokê</b><br/>traducaoKaraoke (37)<br/>novoKaraoke (11)"]:::fatia
+    G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
     PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (18)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (20)"]:::peer
@@ -561,7 +561,7 @@ revisaoConcordancia/
 
 ### Karaokê
 
-#### `traducaoKaraoke` — 37 classes
+#### `traducaoKaraoke` — 38 classes
 
 ```text
 traducaoKaraoke/
@@ -569,6 +569,7 @@ traducaoKaraoke/
 │   ├── CacheDoArquivo.java
 │   ├── ClassificadorLetraKaraokeService.java
 │   ├── LetrasDoCache.java
+│   ├── LetrasPorTexto.java
 │   ├── LetrasRevisadas.java
 │   ├── LinhaVestida.java
 │   ├── LocalizadorDoVideoDeOrigem.java
@@ -993,7 +994,7 @@ core/
 
 ---
 
-## Testes — 593 classes
+## Testes — 594 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1793,7 +1794,7 @@ traducaoCorrige/
 └── RegistrarRevisoesCLITest.java
 ```
 
-#### `traducaoKaraoke` — 42 classes
+#### `traducaoKaraoke` — 43 classes
 
 ```text
 traducaoKaraoke/
@@ -1814,6 +1815,7 @@ traducaoKaraoke/
 │   ├── LetraJaEmPortuguesNaoVaiAoLlmTest.java
 │   ├── LetraRevisadaNaTraducaoDeKaraokeTest.java
 │   ├── LocalizadorDoVideoDeOrigemTest.java
+│   ├── MesmaLetraEmOutroArquivoTest.java
 │   ├── MesmaReguaDaLetraInglesaTest.java
 │   ├── PalavrasForaDoDicionarioTest.java
 │   ├── PlanoDeClassificacaoTest.java

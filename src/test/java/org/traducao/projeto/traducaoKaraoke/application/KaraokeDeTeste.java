@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
@@ -60,8 +61,11 @@ final class KaraokeDeTeste {
         new ObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_NULL);
 
     final Path raiz;
-    /** Único por montagem: as cópias do cache vão para fora da pasta do teste, separadas só pelo nome do arquivo. */
-    final String episodio = "Ep-" + UUID.randomUUID();
+    /**
+     * Único por montagem: as cópias do cache vão para fora da pasta do teste, separadas só pelo nome do arquivo. O
+     * teste com mais de um arquivo troca este nome para escolher de qual deles fala.
+     */
+    String episodio = "Ep-" + UUID.randomUUID();
     Path entrada;
     private final List<String> estilos = new ArrayList<>();
     final List<String> tela = new ArrayList<>();
@@ -72,7 +76,8 @@ final class KaraokeDeTeste {
     /**
      * PROPÓSITO DE NEGÓCIO: modelo de respostas marcadas, que conta as chamadas e pode simular o "Parar".
      *
-     * <p>INVARIANTES DO DOMÍNIO: a mesma letra recebe sempre a mesma resposta.
+     * <p>INVARIANTES DO DOMÍNIO: a mesma letra recebe sempre a mesma resposta, salvo a que o teste põe em
+     * {@link #depois}, que responde outra coisa da segunda vez em diante, como um modelo de verdade.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: letra sem resposta registrada volta como recusa do modelo.
      */
@@ -81,16 +86,20 @@ final class KaraokeDeTeste {
         final List<String> pedidos = new ArrayList<>();
         String nome = "modelo-de-teste";
         String pararEm;
+        final Map<String, String> depois = new HashMap<>();
+        Runnable antesDeResponder = () -> { };
 
         @Override
         public TraducaoLote traduzir(Lote lote) {
             String letra = lote.linhasOriginais().getFirst();
             pedidos.add(letra);
+            antesDeResponder.run();
             if (letra.equals(pararEm)) {
                 Thread.currentThread().interrupt();
                 return new TraducaoLote(lote.idLote(), List.of(), false, "parado");
             }
             String resposta = respostas.get(letra);
+            respostas.computeIfPresent(letra, (pergunta, primeira) -> depois.getOrDefault(pergunta, primeira));
             return resposta == null
                 ? new TraducaoLote(lote.idLote(), List.of(), false, "o modelo recusou a letra", List.of(), true)
                 : new TraducaoLote(lote.idLote(), List.of(resposta), true, null);
@@ -288,6 +297,12 @@ final class KaraokeDeTeste {
 
     static EntradaCache entrada(int indice, String original, String traduzido) {
         return new EntradaCache(indice, "OP - English", original, traduzido, "en", "pt-br");
+    }
+
+    /** A entrada que o programa gravou, com o registro de que ninguém mexeu nela depois. */
+    static EntradaCache doPrograma(int indice, String original, String traduzido) {
+        return new EntradaCache(indice, "OP - English", original, traduzido, "en", "pt-br", null,
+            AutoriaDaFala.impressaoDe(original, traduzido));
     }
 
     static EntradaCache revisada(int indice, String original, String traduzido) {

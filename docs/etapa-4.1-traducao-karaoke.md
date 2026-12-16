@@ -128,6 +128,29 @@ sumir do fansub. O Passo 2 tira toda a marcação, e as duas línguas ficariam d
 
 ---
 
+## A mesma letra sai igual em todos os episódios
+
+A abertura e o encerramento se repetem na temporada, e o modelo nem sempre responde igual quando é perguntado de
+novo. Desde 16/12/2026 a letra traduzida numa legenda serve às outras da mesma execução, na marcação de cada linha.
+Por isso, traduza a temporada inteira de uma vez.
+
+- **O cache de cada legenda vem antes.** A letra que ela já tem não muda.
+- **A letra só passa adiante depois de terminada**: aceita, com os acentos repostos e gravada no cache. Parar no meio e
+  rodar de novo não muda o que já estava gravado.
+- **Não passam adiante** a letra que você revisou, a que está no cache sem registro de quem a escreveu e a que a tela
+  mandou conferir por verso perdido.
+- **A execução seguinte começa do zero** e só conhece o que está no cache de cada legenda. Para mudar uma letra na
+  temporada inteira, corrija-a no cache de cada episódio.
+
+```text
+   [MESMA LETRA] já traduzida em outra legenda desta execução: Estamos afundando em um mar
+```
+
+Na mesma legenda, a letra sem marcação também passou a aproveitar a da linha com marcação, e o contrário. Antes eram
+duas perguntas, e a mesma letra podia aparecer com duas traduções ao mesmo tempo na tela.
+
+---
+
 ## Fluxo de execução
 
 ```mermaid
@@ -193,6 +216,7 @@ Corrigir é o mesmo que na 2.1: abra `<dir-cache>/karaoke/<nome sem .ass>.cache.
 |---|---|
 | Rodar de novo, trocar a lore ou o modelo, parar no meio | a letra revisada continua como está, no cache e na legenda. Não passa pelo modelo, pela conferência de verso perdido nem pelo corretor de acento |
 | Você corrigiu uma camada só | as outras camadas com a mesma letra recebem a correção, cada uma na marcação dela. No cache elas continuam como do programa, e a próxima correção chega a elas de novo |
+| A letra está também em outros episódios | a correção vale só na legenda em que você a fez |
 | Duas camadas têm correções suas diferentes | cada uma fica com a dela, e a tela mostra os dois textos. A camada sem correção recebe a primeira do arquivo |
 | A letra não está nesta legenda, ou a linha não foi tratada como letra a traduzir | a correção fica guardada no cache, sem uso, e volta a valer quando a linha voltar. A tela diz onde ela está |
 | A mesma letra aparece duas vezes no arquivo, com correções diferentes | vale a primeira, com aviso; a outra continua no arquivo |
@@ -320,8 +344,8 @@ rely                                                       =>  rely\NConfie.   (
 ```
 
 > **Leitura do resumo:** "LLM" e "cache" contam **linhas**, pela origem da letra. A linha repetida no
-> mesmo arquivo e a de outra camada (`[CAMADA]`) contam como a que as originou: LLM, se o modelo
-> traduziu aquela letra nesta execução; cache, se ela já estava lá. LLM + cache + sem tradução dá o
+> mesmo arquivo, a de outra camada (`[CAMADA]`) e a de outra legenda (`[MESMA LETRA]`) contam como a que
+> as originou: LLM, se o modelo traduziu aquela letra nesta execução; cache, se ela já estava lá. LLM + cache + sem tradução dá o
 > total de linhas a traduzir. Não é o número de chamadas ao modelo, que é menor: na rodada do Guilty
 > Crown foram 99 linhas = 50 originais distintos que foram ao modelo (cada um em dois tiros: 100
 > chamadas; são as 50 entradas novas do cache) + 25 repetições no mesmo arquivo + 24
