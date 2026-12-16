@@ -51,7 +51,9 @@ cache):
 - O que você mudou direto na parcial continua valendo, como na [2.1](etapa-2.1-traducao-llm.md). Se a mesma fala tem um texto seu
   na legenda e outro no cache, fica o da legenda, e a tela diz em quantas falas isso aconteceu.
 - A parcial continua na pasta. Uma final que já existia ganha cópia antes de ser trocada.
-- Sem essa cópia, ou quando ela é de outra versão do episódio, nada é gravado, e a tela pede uma passada na 2.1.
+- Sem essa cópia, ou quando ela é de outra versão do episódio, nada é gravado, e a tela pede uma passada na 2.1. Antes
+  dela, [marque as correções](ref-solucao-problemas.md#marcar-de-uma-vez-as-revisões-antigas-do-cache) que você fez à mão
+  nesta obra: sem a marca, a 2.1 pode trocá-las.
 - Se a legenda não está mais na pasta, por exemplo com o disco desligado, as falas ficam guardadas. Ligue o disco e
   clique em **Gerar a legenda final**.
 

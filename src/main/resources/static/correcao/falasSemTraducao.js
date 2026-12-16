@@ -349,12 +349,15 @@ export function initFalasSemTraducao(montarRequisicao) {
         }
         if (dados?.situacao !== 'FALTAM_FALAS') completos.push(episodio);
         const guardadas = `${nome}: as falas estão guardadas`;
+        const antesDa21 = 'Se você já corrigiu esta obra à mão, marque antes essas correções (página Solução de problemas): '
+            + 'sem a marca, a 2.1 pode trocá-las.';
         dizer({
             FALTAM_FALAS: `${nome}: ainda falta tradução no cache. Clique em Mostrar para ver a lista de agora.`,
-            SEM_COPIA: `${guardadas}. O KRONOS não tem cópia da última legenda publicada; rode a 2.1 uma vez para gerar a final.`,
+            SEM_COPIA: `${guardadas}. O KRONOS não tem cópia da última legenda publicada; rode a 2.1 uma vez para gerar `
+                + `a final. ${antesDa21}`,
             LEGENDA_FORA: `${guardadas}, mas a última legenda não está mais em ${dados?.legenda}. Ligue o disco, ou devolva o `
                 + 'arquivo, e clique em Gerar a legenda final.',
-            NAO_CORRESPONDE: `${nome}: a última legenda publicada não corresponde a este cache. Rode a 2.1 para gerar a final.`
+            NAO_CORRESPONDE: `${nome}: a última legenda publicada não corresponde a este cache. Rode a 2.1 para gerar a final. ${antesDa21}`
         }[dados?.situacao] || `${guardadas}. ${erro}`, 'aviso');
         return codigo !== 409;
     };

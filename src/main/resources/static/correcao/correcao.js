@@ -1,6 +1,6 @@
 import { logNoConsole, mostrarAlerta } from '../js/app.js';
 import { armarAvisoSonoro, tocarAvisoSonoro, mensagemDoAviso } from '../js/avisoSonoro.js';
-import { initFalasSemTraducao } from './falasSemTraducao.js?v=1.0';
+import { initFalasSemTraducao } from './falasSemTraducao.js?v=1.1';
 
 export function initCorrecao() {
     const btnLimpar = document.getElementById('btn-limpar-cache');
