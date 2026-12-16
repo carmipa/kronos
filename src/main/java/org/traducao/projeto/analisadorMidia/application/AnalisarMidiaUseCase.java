@@ -215,7 +215,7 @@ public class AnalisarMidiaUseCase {
 
             classificadas.add(new LegendaInfo(
                 leg.index(), leg.indexRelativo(), leg.idioma(), leg.formato(), leg.codecId(), leg.titulo(),
-                tipoCompleto, tipoCurto, categoria, texto, texto, bitmap,
+                tipoCompleto, tipoCurto, categoria, classificadorLegenda.extraivel(tipoCurto), texto, bitmap,
                 leg.isDefault(), leg.isForced(), leg.acessibilidade(),
                 duracaoLegenda, diferencaFim));
         }

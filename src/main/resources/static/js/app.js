@@ -4,7 +4,7 @@
  * ==========================================================================
  */
 
-import { initAnalise } from '../analise/analise.js?v=4.0';
+import { initAnalise } from '../analise/analise.js?v=4.1';
 import { initExtracao } from '../extracao/extracao.js?v=3.1';
 import { initAuditorConteudo } from '../auditorConteudoLegendas/auditorConteudoLegendas.js?v=4.2';
 import { initTraducao } from '../traducao/traducao.js?v=3.3';
@@ -904,7 +904,8 @@ function renderizarAnaliseMidia(consoleId, jsonText) {
         return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
     };
     const badgeTrad = (leg) => leg.traduzivel
-        ? '<span class="badge-trad sim">Traduzível</span>'
+        ? (leg.extraivel ? '<span class="badge-trad sim">Traduzível</span>'
+            : '<span class="badge-trad ocr">É texto, mas a 1.2 ainda não extrai este formato</span>')
         : (leg.exigeOcr ? '<span class="badge-trad ocr">OCR</span>' : '<span class="badge-trad nao">—</span>');
     const flags = (leg) => {
         const f = [];
@@ -955,11 +956,15 @@ function renderizarAnaliseMidia(consoleId, jsonText) {
         if (!(r.legendas || []).length) {
             html += '<p class="ac-sem-legenda">Nenhuma faixa de legenda encontrada — pode ser RAW; hardsub não confirmado por esta análise.</p>';
         } else {
-            html += `<table class="ac-tabela"><thead><tr><th>${ic('tag')}#</th><th>${ic('translate')}Idioma</th>`
+            html += `<table class="ac-tabela"><thead><tr>`
+                + `<th data-tooltip="Número da faixa dentro do vídeo. É o mesmo que aparece no nome da legenda extraída (_Track3).">${ic('tag')}Faixa</th>`
+                + `<th>${ic('translate')}Idioma</th>`
+                + `<th data-tooltip="Nome que quem montou o vídeo deu à faixa. Ajuda a separar a legenda completa da que só tem placas e músicas.">${ic('label')}Título</th>`
                 + `<th>${ic('description')}Formato</th><th>${ic('category')}Tipo</th><th>${ic('flag')}Flags</th>`
                 + `<th>${ic('task_alt')}Traduzível</th></tr></thead><tbody>`;
             for (const leg of r.legendas) {
-                html += `<tr><td>${(leg.indexRelativo ?? 0) + 1}</td><td>${esc(leg.idioma)}</td><td>${esc(leg.formato)}</td>`
+                html += `<tr><td>${leg.index ?? ''}</td><td>${esc(leg.idioma)}</td><td>${esc(tituloDaFaixa(leg) || '—')}</td>`
+                    + `<td>${esc(leg.formato)}</td>`
                     + `<td>${esc(leg.tipoCurto)} <span class="ac-dim">(${esc(leg.categoria)})</span></td>`
                     + `<td>${esc(flags(leg))}</td><td>${badgeTrad(leg)}</td></tr>`;
             }
@@ -976,6 +981,18 @@ function renderizarAnaliseMidia(consoleId, jsonText) {
     html += '</div>';
     consoleDiv.innerHTML = html;
     consoleDiv.scrollTop = 0;
+}
+
+/**
+ * PROPÓSITO DE NEGÓCIO: o nome que quem montou o vídeo deu à faixa, para separar a legenda completa da que
+ * só tem placas e músicas.
+ *
+ * INVARIANTES DO DOMÍNIO: devolve o texto cru; quem põe na página escapa.
+ *
+ * COMPORTAMENTO EM CASO DE FALHA: faixa sem título devolve texto vazio.
+ */
+function tituloDaFaixa(leg) {
+    return !leg.titulo || leg.titulo === '(Sem titulo)' ? '' : leg.titulo;
 }
 
 /**
@@ -1002,8 +1019,11 @@ export function montarTxtAnaliseMidia(dados) {
             L.push('  (nenhuma faixa; hardsub nao confirmado por esta analise)');
         } else {
             for (const leg of r.legendas) {
-                L.push('  [' + ((leg.indexRelativo || 0) + 1) + '] ' + (leg.idioma || '') + ' / ' + (leg.tipoCurto || '')
-                    + ' (' + (leg.categoria || '') + ') -> ' + (leg.traduzivel ? 'traduzivel' : (leg.exigeOcr ? 'OCR' : '-'))
+                L.push('  [faixa ' + (leg.index ?? '?') + '] ' + (leg.idioma || '')
+                    + (tituloDaFaixa(leg) ? ' "' + tituloDaFaixa(leg) + '"' : '') + ' / ' + (leg.tipoCurto || '')
+                    + ' (' + (leg.categoria || '') + ') -> ' + (leg.traduzivel
+                        ? (leg.extraivel ? 'traduzivel' : 'texto, mas a 1.2 ainda nao extrai este formato')
+                        : (leg.exigeOcr ? 'OCR' : '-'))
                     + ' | default=' + !!leg.isDefault + ' forced=' + !!leg.isForced + ' acess=' + !!leg.acessibilidade);
             }
         }

@@ -118,7 +118,7 @@ public class ConsoleAnalisadorLogger {
 
         // 5. Resumo Final
         System.out.println("\n" + AnsiCores.colorir("RESUMO FINAL", AnsiCores.MAGENTA, true));
-        int totalFaixas = 1 + res.videos().size() + res.audios().size() + res.legendas().size();
+        int totalFaixas = res.videos().size() + res.audios().size() + res.legendas().size();
         System.out.println("  Total de Faixas: " + totalFaixas);
         System.out.println("    Vídeo(s): " + AnsiCores.colorir(String.valueOf(res.videos().size()), AnsiCores.CYAN));
         System.out.println("    Áudio(s): " + AnsiCores.colorir(String.valueOf(res.audios().size()), AnsiCores.GREEN));

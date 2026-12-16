@@ -21,7 +21,7 @@ Primeira etapa do pipeline: **auditoria técnica** de arquivos de vídeo antes d
 | Classe | Papel |
 |--------|-------|
 | `AnalisarMidiaUseCase` (`application`) | Só coordena o lote: pede os vídeos ao `LocalizadorVideosService`, roda o `ffprobe` em **paralelo** (de 2 a 8 por vez, em virtual threads) e coleta os resultados **na ordem dos arquivos**, delegando a classificação ao `ClassificadorLegendaService`, a telemetria ao `TelemetriaMidiaMapper` e o resumo textual ao `RelatorioMidiaTextoFormatter`. **Não grava relatório em disco.** |
-| `LocalizadorVideosService` (`application`) | Acha os vídeos: arquivo avulso ou pasta varrida recursivamente, pelas extensões `.mkv`, `.mp4`, `.avi`, `.mov`, `.flv`, `.wmv`, `.webm`, `.m4v`, `.ts` e `.m2ts` |
+| `LocalizadorVideosService` (`application`) | Acha os vídeos: arquivo avulso ou pasta varrida recursivamente, pelas extensões `.mkv`, `.mp4`, `.avi`, `.mov`, `.flv`, `.wmv`, `.webm`, `.m4v`, `.ts` e `.m2ts`. Subpasta que o sistema não deixa abrir fica de fora, com o nome no console, e o resto segue |
 | `ClassificadorLegendaService`, `TelemetriaMidiaMapper`, `RelatorioMidiaTextoFormatter` (`application`) | Classificação texto/bitmap de cada legenda, registro na telemetria e resumo textual por arquivo |
 | `FfprobeAdapter` (`infrastructure/adapters`) | Executa `ffprobe -v error -print_format json -show_format -show_streams -show_chapters` e mapeia o JSON (faixas, capítulos e anexos) para os records de domínio |
 | `AuditoriaResultado`, `ContainerInfo`, `VideoInfo`, `AudioInfo`, `LegendaInfo`, `CapituloInfo`, `AnexoInfo`, `FalhaAnalise` (`domain`) | Records imutáveis do resultado da auditoria |
@@ -42,12 +42,13 @@ sequenceDiagram
     participant TEL as Telemetria (logs/)
 
     Op->>UI: Informa pasta/arquivo de vídeo
-    UI->>API: POST /api/analisar {entrada, saida?}
+    UI->>API: POST /api/analisar {entrada}
     API->>API: entrada vazia ou inexistente → 400, antes da fila
     API-->>UI: 200 "Análise de mídia iniciada" (job assíncrono)
-    API->>UC: executar(entrada) — saida é ignorada
+    API->>UC: executar(entrada)
     UC->>UC: LocalizadorVideosService.localizar() — arquivo ou pasta recursiva, por extensão
     par ffprobe em paralelo (2 a 8 por vez, virtual threads)
+        UC->>UC: MKV menor que o tamanho que ele declara, ou arquivo vazio → falha
         UC->>FF: analisarMidia(video)
         FF->>FF: ffprobe -show_format -show_streams -show_chapters
         FF-->>UC: AuditoriaResultado (contêiner, faixas, capítulos, anexos)
@@ -85,7 +86,8 @@ Para cada faixa, o módulo classifica o formato e deriva a traduzibilidade:
 
 | Categoria | Formatos | Traduzível | Observação |
 |-----------|----------|------------|------------|
-| **Texto** | ASS, SSA, SRT/SubRip, WebVTT, MOV_TEXT | Sim | Extraível para texto e apto ao pipeline de tradução |
+| **Texto** | ASS, SSA, SRT/SubRip | Sim | Extraível para texto e apto ao pipeline de tradução |
+| **Texto sem extração** | WebVTT, MOV_TEXT (a legenda do MP4) | Ainda não | É texto, mas a [1.2](etapa-1.2-extracao-legendas.md) ainda não extrai este formato |
 | **Bitmap** | PGS, VobSub, DVB | Não (exige OCR) | Legenda em imagem; **não** é hardsub — é uma faixa embutida, apenas não textual |
 | **Sem faixa de legenda** | — | — | Pode ser RAW **ou** hardsub; a **ausência de faixa softsub não prova** que há hardsub |
 
@@ -95,7 +97,7 @@ Para cada faixa, o módulo classifica o formato e deriva a traduzibilidade:
 
 ## O que a tela mostra
 
-Para cada arquivo, a tela monta **cartões** — Contêiner, Vídeo, Áudio, Capítulos e Anexos — e uma **tabela de Legendas** (número da faixa, idioma, formato, tipo, flags `default`/`forced`/acessibilidade e traduzibilidade: *Traduzível*, *OCR* ou *—*). Arquivo sem nenhuma faixa mostra "pode ser RAW; hardsub não confirmado por esta análise". Os arquivos que falharam aparecem numa lista à parte. O **TXT exportado** sai dos mesmos dados e começa com `RELATORIO DE ANALISE DE MIDIA`. Atenção à terminologia:
+Para cada arquivo, a tela monta **cartões** — Contêiner, Vídeo, Áudio, Capítulos e Anexos — e uma **tabela de Legendas** (número da faixa, idioma, título, formato, tipo, flags `default`/`forced`/acessibilidade e traduzibilidade: *Traduzível*, *É texto, mas a 1.2 ainda não extrai este formato*, *OCR* ou *—*). O número da faixa é o mesmo do nome da legenda extraída (`_Track3`), e o título ajuda a separar a legenda completa da que só tem placas e músicas. Arquivo sem nenhuma faixa mostra "pode ser RAW; hardsub não confirmado por esta análise". Os arquivos que falharam aparecem numa lista à parte. O **TXT exportado** sai dos mesmos dados e começa com `RELATORIO DE ANALISE DE MIDIA`. Atenção à terminologia:
 
 - **PGS** e **VobSub** são legendas **bitmap** (imagem), não extraíveis para texto sem OCR — **não** são hardsub.
 - **Hardsub** é conteúdo **queimado na imagem do vídeo**; não aparece como faixa de legenda.
@@ -109,12 +111,11 @@ Para cada arquivo, a tela monta **cartões** — Contêiner, Vídeo, Áudio, Cap
 
 ```json
 {
-  "entrada": "C:/animes/[Sokudo] DanMachi/Season 04",
-  "saida": null
+  "entrada": "C:/animes/[Sokudo] DanMachi/Season 04"
 }
 ```
 
-`entrada` é obrigatório (pasta ou arquivo de vídeo) e precisa existir: vazio ou inexistente responde `400` **antes** de entrar na fila. `saida` é aceito, mas **ignorado** — a análise não grava em disco.
+`entrada` é obrigatório (pasta ou arquivo de vídeo) e precisa existir: vazio ou inexistente responde `400` **antes** de entrar na fila. O campo `saida`, de versões antigas, é aceito e **ignorado**: a análise não grava em disco, e a tela não o mostra mais.
 
 O seletor de **Obra / Contexto** do painel é opcional e serve só para exibir capa e metadados do anime; ele não é enviado à análise.
 

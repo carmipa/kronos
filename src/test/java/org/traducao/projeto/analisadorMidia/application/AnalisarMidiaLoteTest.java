@@ -3,12 +3,17 @@ package org.traducao.projeto.analisadorMidia.application;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.analisadorMidia.domain.AuditoriaResultado;
 import org.traducao.projeto.analisadorMidia.domain.ResultadoAnaliseLote;
 import org.traducao.projeto.analisadorMidia.infrastructure.adapters.FfprobeAdapter;
+import org.traducao.projeto.analisadorMidia.presentation.ui.ConsoleAnalisadorLogger;
 import org.traducao.projeto.core.io.VideosDeTeste;
 import org.traducao.projeto.telemetria.TelemetriaService;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -96,6 +101,46 @@ class AnalisarMidiaLoteTest {
         assertEquals(List.of("02 cortado.mkv", "03 vazio.mkv"), r.falhas().stream().map(f -> f.arquivo()).toList());
         assertTrue(r.falhas().get(0).erro().startsWith("Vídeo incompleto: faltam 3 MB dos 5 MB"), r.falhas().get(0).erro());
         assertTrue(r.falhas().get(1).erro().contains("o download não terminou"), r.falhas().get(1).erro());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tela separa a legenda que a extração grava da que ela ainda não lê, e o total
+     * de faixas é a soma das faixas; antes vinha sempre uma a mais.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: SRT e a do MP4 são texto traduzível; só a do MP4 não é extraível. Imagem não é nem uma nem outra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção mostra as marcas e o texto do relatório.
+     */
+    @Test
+    @DisplayName("legenda do MP4 é texto mas não extraível, e o total de faixas fecha com a soma")
+    void legendaDoMp4NaoEhExtraivelEOTotalFecha(@TempDir Path pasta) throws IOException {
+        VideosDeTeste.inteiro(pasta.resolve("A.mkv"));
+        FfprobeAdapter quatroFaixas = new FfprobeAdapter() {
+            @Override
+            protected String executarFfprobeJson(Path caminhoVideo) {
+                return FFPROBE_JSON.replace("}]}", "},"
+                    + "{\"index\":1,\"codec_type\":\"subtitle\",\"codec_name\":\"mov_text\"},"
+                    + "{\"index\":2,\"codec_type\":\"subtitle\",\"codec_name\":\"subrip\"},"
+                    + "{\"index\":3,\"codec_type\":\"subtitle\",\"codec_name\":\"hdmv_pgs_subtitle\"}]}");
+            }
+        };
+
+        AuditoriaResultado r = useCase(quatroFaixas).executar(pasta, null).resultados().getFirst();
+
+        assertEquals(List.of("MOV_TEXT extraivel=false traduzivel=true", "SRT extraivel=true traduzivel=true",
+                "PGS extraivel=false traduzivel=false"),
+            r.legendas().stream().map(l -> l.tipoCurto() + " extraivel=" + l.extraivel()
+                + " traduzivel=" + l.traduzivel()).toList());
+        assertTrue(r.logsAuditoria().contains("  Total de Faixas: 4"), String.join("\n", r.logsAuditoria()));
+        PrintStream antes = System.out;
+        ByteArrayOutputStream ouvido = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(ouvido, true, StandardCharsets.UTF_8));
+        try {
+            new ConsoleAnalisadorLogger().imprimirResultado(r);
+        } finally {
+            System.setOut(antes);
+        }
+        assertTrue(ouvido.toString(StandardCharsets.UTF_8).contains("Total de Faixas: 4"), ouvido.toString(StandardCharsets.UTF_8));
     }
 
     /**

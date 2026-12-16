@@ -67,13 +67,14 @@ sequenceDiagram
 
     Op->>UI: Pasta com as legendas .ass/.ssa
     UI->>API: POST /api/troca-legenda/escanear
+    API-->>UI: 409 se houver outra operação em andamento
     API->>Fila: executarEAguardar(escanear)
     Fila->>UC: escanear(diretorio)
     UC->>Aud: auditar estilos de cada arquivo
     Aud-->>UC: fontes legadas + sugestão Arial
     UC-->>UI: relatório de auditoria (JSON síncrono)
 
-    Op->>UI: Confirma "Aplicar Substituições"
+    Op->>UI: "Aplicar Substituições" ou "Forçar Arial" (na pasta escaneada)
     UI->>API: POST /api/troca-legenda/aplicar
     API->>Fila: submeter(aplicar) — assíncrono
     Fila->>UC: aplicar(diretorio)
@@ -81,7 +82,8 @@ sequenceDiagram
     UC-->>UI: progresso via SSE (canal troca-tipo-legenda)
 ```
 
-- **Escanear** roda **síncrono dentro da fila** (`executarEAguardar`): garante que nenhum job pesado roda em paralelo e devolve o relatório na própria resposta HTTP. Se a fila estiver ocupada com um job longo, a requisição espera. Arquivo que não abre como `.ass`/`.ssa` volta com `erroLeitura` (o motivo) e conta em `totalComErroLeitura`; a tela mostra **"Erro de leitura"** sempre visível (até 15/10/2026 ele saía como "OK", com uma fonte inventada `ERRO_LEITURA`, escondido atrás de "Mostrar OK"). As legendas em subpastas não são lidas, mas são contadas em `legendasEmSubpastas` (`-1` = não deu para conferir) e a tela avisa.
+- **Escanear** roda **síncrono dentro da fila** (`executarEAguardar`): garante que nenhum job pesado roda em paralelo e devolve o relatório na própria resposta HTTP. Com outra operação em andamento, responde `409` na hora ("Espere ela terminar e escaneie de novo"), em vez de esperar calado. Arquivo que não abre como `.ass`/`.ssa` volta com `erroLeitura` (o motivo) e conta em `totalComErroLeitura`; a tela mostra **"Erro de leitura"** sempre visível (até 15/10/2026 ele saía como "OK", com uma fonte inventada `ERRO_LEITURA`, escondido atrás de "Mostrar OK"). As legendas em subpastas não são lidas, mas são contadas em `legendasEmSubpastas` (`-1` = não deu para conferir) e a tela avisa.
+- **A pasta gravada é a que foi escaneada.** Mudar o campo depois do escaneamento esconde a tabela e os botões, e a confirmação de "Forçar Arial" começa pela pasta: `Pasta: C:/animes/… (12 legendas)`. O achatamento não depende do escaneamento: usa a pasta do campo, e a confirmação dele também começa por ela.
 - **Aplicar** roda **assíncrono na fila** (`submeter`): copia para `backups/troca_tipo_legenda_<timestamp>/` só os arquivos que vão mudar, grava, loga cada substituição no console via SSE e registra cada troca no cache de auditoria. Ao fim grava os relatórios `troca_fontes_<timestamp>.json` e `.md` em `relatorios/<nome da pasta>/`. Arquivo que não grava conta em `totalFalhas` (no JSON e na linha "Arquivos com falha" do MD), e o fim sai como **aviso**, nunca "[SUCESSO]"; o mesmo vale para o achatamento.
 - A execução respeita **parada cooperativa** (interrupção via encerramento/`/api/pipeline/parar`) — arquivos já gravados são preservados.
 

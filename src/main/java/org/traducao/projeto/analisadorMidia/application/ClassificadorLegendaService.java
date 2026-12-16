@@ -9,8 +9,9 @@ import java.util.stream.Collectors;
 
 /**
  * PROPÓSITO DE NEGÓCIO: classifica tecnicamente cada faixa de legenda pelo dado
- * VITAL da Análise de Mídia — a traduzibilidade: legenda de TEXTO (ASS/SSA/SRT/
- * WebVTT/MOV_TEXT) é extraível e traduzível; BITMAP (PGS/VobSub/DVB) exige OCR;
+ * VITAL da Análise de Mídia — a traduzibilidade: legenda de TEXTO (ASS/SSA/SRT) é
+ * extraível e traduzível; WebVTT e MOV_TEXT são texto que a extração ainda não
+ * grava; BITMAP (PGS/VobSub/DVB) exige OCR;
  * ausência de faixa é RAW/hardsub. Decide se um episódio segue no pipeline de
  * tradução.
  *
@@ -27,6 +28,8 @@ public class ClassificadorLegendaService {
     // Classificação por traduzibilidade: TEXTO é extraível e traduzível;
     // BITMAP/hardsub exige OCR e não entra no pipeline de tradução direto.
     static final Set<String> TIPOS_TEXTO = Set.of("ASS", "SSA", "SRT", "WEBVTT", "MOV_TEXT");
+    /** Texto que a extração de legendas ainda não grava: a legenda do MP4 e a da web. */
+    static final Set<String> TIPOS_SEM_EXTRACAO = Set.of("WEBVTT", "MOV_TEXT");
     static final Set<String> TIPOS_BITMAP = Set.of("PGS", "VOBSUB", "DVB", "HARDSUB");
 
     /**
@@ -83,9 +86,19 @@ public class ClassificadorLegendaService {
         return "DESCONHECIDO";
     }
 
-    /** {@code true} se o tipo curto é uma legenda de texto (extraível/traduzível). */
+    /** {@code true} se o tipo curto é uma legenda de texto (traduzível). */
     public boolean ehTexto(String tipoCurto) {
         return TIPOS_TEXTO.contains(tipoCurto);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a etapa de extração grava esta legenda, para a tela não mandar a pessoa
+     * a uma etapa que não vai gravar nada.
+     * <p>INVARIANTES DO DOMÍNIO: só texto é extraível, e nem todo texto é.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: tipo não reconhecido devolve {@code false}.
+     */
+    public boolean extraivel(String tipoCurto) {
+        return ehTexto(tipoCurto) && !TIPOS_SEM_EXTRACAO.contains(tipoCurto);
     }
 
     /** {@code true} se o tipo curto é uma legenda bitmap (exige OCR). */
@@ -97,15 +110,21 @@ public class ClassificadorLegendaService {
      * PROPÓSITO DE NEGÓCIO: veredito de traduzibilidade do ARQUIVO a partir das
      * legendas detectadas — texto é traduzível; bitmap exige OCR; sem legenda é
      * RAW/hardsub.
-     * <p>INVARIANTES DO DOMÍNIO: uma faixa de texto tem prioridade sobre bitmap.
+     * <p>INVARIANTES DO DOMÍNIO: uma faixa de texto tem prioridade sobre bitmap; "SIM" só
+     * com uma faixa que a extração grava.
      * <p>COMPORTAMENTO EM CASO DE FALHA: lista vazia devolve o rótulo "N/A - sem
      * legenda"; tipos não classificados caem em "INDETERMINADO".
      */
     public String verdictTraducao(List<LegendaInfo> legendas) {
         List<String> tiposTexto = legendas.stream().map(LegendaInfo::tipoCurto)
             .filter(TIPOS_TEXTO::contains).distinct().collect(Collectors.toList());
+        List<String> extraiveis = tiposTexto.stream().filter(this::extraivel).toList();
+        if (!extraiveis.isEmpty()) {
+            return "SIM (" + String.join(", ", extraiveis) + ")";
+        }
         if (!tiposTexto.isEmpty()) {
-            return "SIM (" + String.join(", ", tiposTexto) + ")";
+            return "AINDA NAO (" + String.join(", ", tiposTexto)
+                + "): e texto, mas a 1.2 ainda nao extrai este formato";
         }
         List<String> tiposBitmap = legendas.stream().map(LegendaInfo::tipoCurto)
             .filter(TIPOS_BITMAP::contains).distinct().collect(Collectors.toList());

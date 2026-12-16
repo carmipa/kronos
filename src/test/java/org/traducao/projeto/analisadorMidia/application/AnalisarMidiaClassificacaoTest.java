@@ -60,6 +60,23 @@ class AnalisarMidiaClassificacaoTest {
         assertTrue(classificador.verdictTraducao(List.of(leg("SRT"))).startsWith("SIM"));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a legenda de texto do MP4 e a da web não saem pela extração; o "SIM" mandava a
+     * pessoa para uma etapa que não ia gravar nada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: com uma faixa extraível ao lado, o veredito continua sendo "SIM", só dela.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção mostra o veredito.
+     */
+    @Test
+    void textoQueAExtracaoNaoLeNaoEhSim() {
+        assertEquals("AINDA NAO (MOV_TEXT): e texto, mas a 1.2 ainda nao extrai este formato",
+            classificador.verdictTraducao(List.of(leg("MOV_TEXT"))));
+        assertEquals("AINDA NAO (WEBVTT): e texto, mas a 1.2 ainda nao extrai este formato",
+            classificador.verdictTraducao(List.of(leg("PGS"), leg("WEBVTT"))));
+        assertEquals("SIM (ASS)", classificador.verdictTraducao(List.of(leg("MOV_TEXT"), leg("ASS"))));
+    }
+
     @Test
     void veredictoDeBitmapNaoEhTraduzivel() {
         assertTrue(classificador.verdictTraducao(List.of(leg("PGS"))).startsWith("NAO"));

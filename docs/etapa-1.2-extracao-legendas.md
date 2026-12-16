@@ -67,6 +67,7 @@ O console diz o idioma, o nome e o número da faixa que saiu, o mesmo número qu
 - **Pastas de trabalho `_kronos_*`** abaixo da entrada (cópias e backups gerados pelo próprio sistema). A própria pasta de entrada pode se chamar `_kronos_*` e é percorrida.
 - **MKVs publicados pelo remux (`*_PTBR.mkv`)** quando a mesma pasta também tem os originais: a saída do remux não é legenda de origem. O console mostra `[IGNORADOS]` com a contagem, e o banner final traz a linha "MKVs publicados ignorados".
 - Pasta que **só** tem MKVs publicados continua extraindo deles.
+- **Subpasta que o sistema não deixa abrir**, como a `System Volume Information` na raiz de um disco. O console diz o nome dela, e o resto segue.
 - O caso de uso processaria sempre um arquivo escolhido diretamente, mas a rota web (e a CLI) só aceitam **pasta** — para extrair de um `_PTBR.mkv` específico, ele precisa estar numa pasta sem os originais.
 
 ---

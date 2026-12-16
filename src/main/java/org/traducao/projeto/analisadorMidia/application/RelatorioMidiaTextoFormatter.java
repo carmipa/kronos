@@ -141,7 +141,7 @@ public class RelatorioMidiaTextoFormatter {
         logs.add("\n" + LINHA);
         logs.add("RESUMO FINAL");
         logs.add(LINHA);
-        logs.add("  Total de Faixas: " + (1 + r.videos().size() + r.audios().size() + r.legendas().size()));
+        logs.add("  Total de Faixas: " + (r.videos().size() + r.audios().size() + r.legendas().size()));
         logs.add("    Video(s): " + r.videos().size());
         logs.add("    Audio(s): " + r.audios().size());
         logs.add("    Legenda(s): " + r.legendas().size());

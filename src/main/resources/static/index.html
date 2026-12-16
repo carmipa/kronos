@@ -605,7 +605,7 @@
                     <div class="glass-card">
                         <h2 data-tooltip="Aponte a pasta ou o vídeo para ver contêiner, codecs e faixas de legenda de cada arquivo (subpastas incluídas). Só lê os vídeos; o resultado fica na tela."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">radar</span> Iniciar Auditoria de Mídia</h2>
                         <p class="card-desc">Forneça o caminho da pasta contendo os episódios em formato de vídeo (.mkv,
-                            .mp4, etc.) para analisar codecs e sincronias.</p>
+                            .mp4, etc.) para ver codecs e faixas de legenda.</p>
 
                         <div class="anime-meta-banner hidden" id="meta-banner-analise"></div>
 
@@ -620,23 +620,11 @@
                             <div class="form-group">
                                 <label for="analise-entrada"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">folder_open</span> Caminho da pasta ou arquivo de vídeo: <span
                                         class="help-icon"
-                                        data-tooltip="Caminho absoluto da pasta contendo os vídeos a serem auditados por codecs, faixas e sincronia.">?</span></label>
+                                        data-tooltip="Caminho absoluto da pasta com os vídeos (subpastas incluídas) ou de um vídeo só. A análise lê codecs e faixas, e não grava nada.">?</span></label>
                                 <div class="input-with-button">
                                     <input type="text" id="analise-entrada"
                                         placeholder="Ex: C:\animes\[Sokudo] DanMachi\Season 04" required>
                                     <button type="button" class="btn-procurar" data-target="analise-entrada"
-                                        data-type="pasta"><span
-                                            class="material-symbols-outlined btn-inline-icon">folder_open</span>Procurar...</button>
-                                </div>
-                            </div>
-                            <div class="form-group">
-                                <label for="analise-saida"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">folder_open</span> Pasta de saída dos relatórios (Opcional): <span
-                                        class="help-icon"
-                                        data-tooltip="Hoje este campo é ignorado: o resultado aparece na tela e pode ser exportado em TXT pelo botão do relatório.">?</span></label>
-                                <div class="input-with-button">
-                                    <input type="text" id="analise-saida"
-                                        placeholder="Não é usado: o resultado fica na tela e se exporta em TXT">
-                                    <button type="button" class="btn-procurar" data-target="analise-saida"
                                         data-type="pasta"><span
                                             class="material-symbols-outlined btn-inline-icon">folder_open</span>Procurar...</button>
                                 </div>
@@ -662,13 +650,13 @@
                             <h3 data-tooltip="Resume o que a análise lê com o ffprobe e como separa cada legenda: texto (traduzível, segue para a 1.2) ou imagem (exige OCR). Não confere sincronia.">O que a análise faz</h3>
                             <span class="op-caixa-etiqueta">não altera os vídeos</span>
                         </div>
-                        <p class="op-caixa-desc">Roda o <strong>ffprobe</strong> em cada vídeo da pasta e devolve contêiner, codecs e <strong>cada faixa de legenda embutida</strong>, classificada por traduzibilidade. <strong>Nada é gravado em disco</strong> — o relatório vive na tela, e o TXT só sai se você clicar em Exportar.</p>
+                        <p class="op-caixa-desc">Recusa o MKV que o download não terminou, roda o <strong>ffprobe</strong> em cada vídeo da pasta e devolve contêiner, codecs e <strong>cada faixa de legenda embutida</strong>, classificada por traduzibilidade. <strong>Nada é gravado em disco</strong> — o relatório vive na tela, e o TXT só sai se você clicar em Exportar.</p>
                         <ol class="op-lista">
                             <li class="op-linha">
                                 <span class="op-marca"><span class="material-symbols-outlined">subtitles</span></span>
                                 <div class="op-texto">
-                                    <span class="op-titulo">Legenda de TEXTO (ASS, SSA, SRT, WebVTT, MOV_TEXT)</span>
-                                    <span class="op-desc">Extraível e traduzível. É o caminho normal: segue para a 1.2.</span>
+                                    <span class="op-titulo">Legenda de TEXTO (ASS, SSA, SRT)</span>
+                                    <span class="op-desc">Extraível e traduzível. É o caminho normal: segue para a 1.2. WebVTT e MOV_TEXT (a legenda do MP4) também são texto, mas a 1.2 ainda não extrai esses formatos.</span>
                                     <span class="op-selos">
                                         <span class="op-selo op-selo-seguro">não altera os vídeos</span>
                                     </span>

@@ -26,7 +26,7 @@ Health check simples.
 Auditoria técnica de mídia. Ver [Análise de Mídia](etapa-1.1-analise-midia.md).
 
 ```json
-{ "entrada": "C:/animes/DanMachi/Season 04", "saida": null }
+{ "entrada": "C:/animes/DanMachi/Season 04" }
 ```
 **Canal SSE:** `analise` (progresso) + evento dedicado `analise-relatorio` com o **JSON do `ResultadoAnaliseLote`** (resultado estruturado, **não** gravado em disco). A exportação TXT é manual no navegador; só a telemetria técnica é persistida (em `logs/`).
 
@@ -178,7 +178,7 @@ Corrige nomes, locais e termos de lore em legendas `.ass` já traduzidas, compar
 ---
 
 ### `POST /api/troca-legenda/escanear`
-Audita os `.ass`/`.ssa` de uma pasta em busca de fontes legadas (TCVN3/VNI etc.) nos estilos. **Síncrono** (roda dentro da fila do pipeline e devolve o relatório na resposta). Ver [Troca Tipo Legenda](etapa-1.3-troca-tipo-legenda.md).
+Audita os `.ass`/`.ssa` de uma pasta em busca de fontes legadas (TCVN3/VNI etc.) nos estilos. **Síncrono** (roda dentro da fila do pipeline e devolve o relatório na resposta); com outra operação em andamento, `409`. Ver [Troca Tipo Legenda](etapa-1.3-troca-tipo-legenda.md).
 
 ```json
 { "diretorioLegendas": "C:/animes/Serie/traducao-ptbr", "forcarArial": false }

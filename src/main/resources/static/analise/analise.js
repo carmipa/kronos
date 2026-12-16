@@ -28,17 +28,15 @@ export function initAnalise() {
         e.preventDefault();
         
         const entrada = document.getElementById('analise-entrada').value.trim();
-        const saida = document.getElementById('analise-saida').value.trim();
         
         logNoConsole('console-analise', 'Solicitando auditoria de mídia...', 'info');
         logNoConsole('console-analise', `Diretório: ${entrada}`, 'info');
-        if (saida) logNoConsole('console-analise', 'Pasta de saída informada, mas a análise não grava em disco: o resultado fica na tela (exportável em TXT).', 'info');
 
         try {
             const res = await fetch('/api/analisar', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ entrada, saida })
+                body: JSON.stringify({ entrada })
             });
 
             if (!res.ok) {
