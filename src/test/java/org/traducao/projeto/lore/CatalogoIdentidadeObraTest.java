@@ -108,6 +108,13 @@ class CatalogoIdentidadeObraTest {
         // LACUNA CONHECIDA: pasta nomeada pelo operador ("filme1"), sem nada do título da obra.
         // Nenhum vocabulário pode alcançá-la — é o caso que prova que ausência vira aviso.
         mapa.put("filme1", Set.of());
+        // Code Geass: as pastas do lote de filmes, e a da série como o lançamento a nomeia.
+        mapa.put("Code Geass Movies Collection BD.1080p.x264.Audio.Flac.Subs.Ita.Eng [Rady].mkv",
+            Set.of("code_geass_lelouch"));
+        mapa.put("1 Code Geass Hangyaku no Lelouch", Set.of("code_geass_lelouch"));
+        mapa.put("2 Code Geass Fukkatsu no Lelouch", Set.of("code_geass_lelouch"));
+        mapa.put("[SubZero] Code Geass Lelouch of the Resurrection [BD Hi10P 1080p][x264 AC3 5.1][ITA].mkv",
+            Set.of("code_geass_lelouch"));
         return mapa;
     }
 
@@ -309,6 +316,38 @@ class CatalogoIdentidadeObraTest {
             "\"ZETA\" normaliza para \"zeta\", que nenhum nome canônico de gundam_zeta alcança");
         assertEquals(Set.of(), gerenciador.idsQueReconhecem("zeta_zz"),
             "\"zeta_zz\" normaliza para \"zeta zz\", que nenhum nome canônico de gundam_zz alcança");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as duas franquias com mais de um contexto. A pasta que diz o título leva ao
+     * contexto certo; a que só diz a franquia não leva a nenhum, porque pode guardar qualquer um dos arcos.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: escolher um arco pela pasta genérica bloquearia a tradução dos outros.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a mensagem traz a pasta e as obras que a reconheceram.
+     */
+    @Test
+    @DisplayName("Gall Force e Code Geass: o título leva ao contexto certo, e só a franquia não escolhe nenhum")
+    void gallForceECodeGeassPeloTitulo() {
+        Map<String, Set<String>> esperado = new LinkedHashMap<>();
+        esperado.put("[Grupo] Gall Force - Eternal Story (1986) [BD 1080p]", Set.of("gall_force_espacial"));
+        esperado.put("Gall Force 2 - Destruction", Set.of("gall_force_espacial"));
+        esperado.put("Gall Force 3: Stardust War [DVD]", Set.of("gall_force_espacial"));
+        esperado.put("Ten Little Gall Force", Set.of("gall_force_espacial"));
+        esperado.put("Rhea Gall Force (1989)", Set.of("gall_force_terra"));
+        esperado.put("Gall Force - Earth Chapter 01-03", Set.of("gall_force_terra"));
+        esperado.put("Gall Force: New Era", Set.of("gall_force_terra"));
+        esperado.put("Gall Force - The Revolution (1996)", Set.of("gall_force_revolution"));
+        esperado.put("Gall Force", Set.of());
+        esperado.put("Code Geass R2 [BD]", Set.of("code_geass_lelouch"));
+        esperado.put("Code Geass - Lelouch of the Rebellion R2", Set.of("code_geass_lelouch"));
+        esperado.put("Code Geass - Akito the Exiled [OVA 1-5]", Set.of("code_geass_akito"));
+        esperado.put("Code Geass: Rozé of the Recapture", Set.of("code_geass_roze"));
+        esperado.put("Code Geass - Dakkan no Roze", Set.of("code_geass_roze"));
+        esperado.put("Code Geass", Set.of());
+        esperado.put("The Super Dimension Fortress Macross (1982)", Set.of("macross_anime"));
+        esperado.forEach((pasta, obras) ->
+            assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
     }
 
     /**

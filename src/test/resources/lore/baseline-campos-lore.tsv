@@ -2,13 +2,33 @@
 # Formato: <obraId>\t<APELIDO_PASTA|PAR_INCONFUNDIVEL|APARECE_NA_LISTA>\t<item>\t<detalhe>
 # Gerado por BaselineCamposDeLoreIT a partir dos provedores REAIS do CDI.
 # Conjuntos são catraca de um lado só; APARECE_NA_LISTA é igualdade.
-#!total=117
+#!total=153
 break_blade_1	APARECE_NA_LISTA	true	-
 break_blade_2	APARECE_NA_LISTA	true	-
 break_blade_3	APARECE_NA_LISTA	true	-
 break_blade_4	APARECE_NA_LISTA	true	-
 break_blade_5	APARECE_NA_LISTA	true	-
 break_blade_6	APARECE_NA_LISTA	true	-
+code_geass_akito	APARECE_NA_LISTA	true	-
+code_geass_akito	APELIDO_PASTA	Akito the Exiled	-
+code_geass_akito	APELIDO_PASTA	Boukoku no Akito	-
+code_geass_akito	APELIDO_PASTA	Code Geass Boukoku no Akito	-
+code_geass_lelouch	APARECE_NA_LISTA	true	-
+code_geass_lelouch	APELIDO_PASTA	Code Geass Fukkatsu no Lelouch	-
+code_geass_lelouch	APELIDO_PASTA	Code Geass Hangyaku no Lelouch	-
+code_geass_lelouch	APELIDO_PASTA	Code Geass Hangyaku no Lelouch R2	-
+code_geass_lelouch	APELIDO_PASTA	Code Geass Lelouch of the Re surrection	-
+code_geass_lelouch	APELIDO_PASTA	Code Geass Lelouch of the Rebellion	-
+code_geass_lelouch	APELIDO_PASTA	Code Geass Lelouch of the Rebellion R2	-
+code_geass_lelouch	APELIDO_PASTA	Code Geass Lelouch of the Resurrection	-
+code_geass_lelouch	APELIDO_PASTA	Code Geass Movies Collection	-
+code_geass_lelouch	APELIDO_PASTA	Code Geass R1	-
+code_geass_lelouch	APELIDO_PASTA	Code Geass R2	-
+code_geass_roze	APARECE_NA_LISTA	true	-
+code_geass_roze	APELIDO_PASTA	Code Geass Dakkan no Roze	-
+code_geass_roze	APELIDO_PASTA	Code Geass Dakkan no Z	-
+code_geass_roze	APELIDO_PASTA	Dakkan no Roze	-
+code_geass_roze	APELIDO_PASTA	Roze of the Recapture	-
 danmachi	APARECE_NA_LISTA	true	-
 danmachi	APELIDO_PASTA	DanMachi OVA	-
 danmachi	APELIDO_PASTA	DanMachi Season 00	-
@@ -39,6 +59,22 @@ evangelion_222	APARECE_NA_LISTA	true	-
 evangelion_3010	APARECE_NA_LISTA	true	-
 evangelion_333	APARECE_NA_LISTA	true	-
 evangelion_tv	APARECE_NA_LISTA	true	-
+gall_force_espacial	APARECE_NA_LISTA	true	-
+gall_force_espacial	APELIDO_PASTA	Gall Force 2 Destruction	-
+gall_force_espacial	APELIDO_PASTA	Gall Force 3 Stardust War	-
+gall_force_espacial	APELIDO_PASTA	Gall Force Destruction	-
+gall_force_espacial	APELIDO_PASTA	Gall Force Eternal Story	-
+gall_force_espacial	APELIDO_PASTA	Gall Force Stardust War	-
+gall_force_espacial	APELIDO_PASTA	Ten Little Gall Force	-
+gall_force_revolution	APARECE_NA_LISTA	true	-
+gall_force_terra	APARECE_NA_LISTA	true	-
+gall_force_terra	APELIDO_PASTA	Gall Force Chikyu Sho	-
+gall_force_terra	APELIDO_PASTA	Gall Force Chikyuu Shou	-
+gall_force_terra	APELIDO_PASTA	Gall Force Earth Chapter	-
+gall_force_terra	APELIDO_PASTA	Gall Force New Era	-
+gall_force_terra	APELIDO_PASTA	Gall Force Rhea	-
+gall_force_terra	APELIDO_PASTA	Gall Force Shin Seiki Hen	-
+gall_force_terra	APELIDO_PASTA	Rhea Gall Force	-
 guilty_crown	APARECE_NA_LISTA	true	-
 guilty_crown	PAR_INCONFUNDIVEL	Crow	Inori
 gundam_00	APARECE_NA_LISTA	true	-

@@ -102,4 +102,17 @@ class CatalogoObrasTest {
         assertTrue(catalogo.ordem("break_blade_4") < catalogo.ordem("break_blade_5"));
         assertTrue(catalogo.ordem("break_blade_5") < catalogo.ordem("break_blade_6"));
     }
+
+    @Test
+    @DisplayName("Gall Force e Code Geass: um grupo para cada franquia, na ordem da historia")
+    void gallForceECodeGeassGrupoEOrdem() {
+        assertEquals("Gall Force", catalogo.grupo("Gall Force - Arco da Terra (Rhea, Earth Chapter e New Era)"));
+        assertEquals("Gall Force", catalogo.grupo("Gall Force: The Revolution"));
+        assertEquals("Code Geass", catalogo.grupo("Code Geass - Akito the Exiled"));
+        assertEquals("Gundam", catalogo.grupo("Mobile Suit Gundam Unicorn"));
+        assertTrue(catalogo.ordem("gall_force_espacial") < catalogo.ordem("gall_force_terra"));
+        assertTrue(catalogo.ordem("gall_force_terra") < catalogo.ordem("gall_force_revolution"));
+        assertTrue(catalogo.ordem("code_geass_lelouch") < catalogo.ordem("code_geass_akito"));
+        assertTrue(catalogo.ordem("code_geass_akito") < catalogo.ordem("code_geass_roze"));
+    }
 }

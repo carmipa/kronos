@@ -38,7 +38,9 @@ public class CatalogoObras {
         Map.entry("Sidonia", "Knights of Sidonia"),
         // Break Blade (título comum JP) e Broken Blade (título EN dos 6 filmes) — mesma franquia.
         Map.entry("Break Blade", "Break Blade"),
-        Map.entry("Broken Blade", "Break Blade")
+        Map.entry("Broken Blade", "Break Blade"),
+        Map.entry("Gall Force", "Gall Force"),
+        Map.entry("Code Geass", "Code Geass")
     );
 
     /**
@@ -125,6 +127,11 @@ public class CatalogoObras {
         // (ex.: "Break Blade - Filme 1 - O Tempo do Despertar").
         "break_blade_1", "break_blade_2", "break_blade_3",
         "break_blade_4", "break_blade_5", "break_blade_6",
+        // Gall Force: um contexto por continuidade, e não por filme — os três arcos têm elenco e vocabulário
+        // diferentes, e dentro de cada arco o elenco é o mesmo.
+        "gall_force_espacial", "gall_force_terra", "gall_force_revolution",
+        // Code Geass: a história do Lelouch (séries, resumos e Resurrection) num contexto só; Akito e Rozé à parte.
+        "code_geass_lelouch", "code_geass_akito", "code_geass_roze",
         // Títulos solos (ordem interna irrelevante — cada um é uma opção única).
         // megazone_23: um contexto só para os três OVAs (Part I, Part II e III), mesma lore.
         // patlabor_early_days: um contexto só para os sete OVAs (Early Days), mesma lore.

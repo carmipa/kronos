@@ -25,6 +25,56 @@ INSERT INTO correcao_terminologia VALUES ('macross_anime', 'Veritech', 'Valkyrie
 INSERT INTO correcao_terminologia VALUES ('macross_anime', 'Zentrades', 'Zentradi');
 INSERT INTO correcao_terminologia VALUES ('macross_anime', 'Zentradii', 'Zentradi');
 INSERT INTO correcao_terminologia VALUES ('macross_anime', 'Zentraedi', 'Zentradi');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Boddole Zer');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Britai');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Britai Kridanik');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Bruno J. Global');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Claudia LaSalle');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Daedalus');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Exsedol');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Exsedol Folmo');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Hayao Kakizaki');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Hikaru');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Kaifun');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Kakizaki');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Kamjin');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Kamjin Kravshera');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Komilia');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Lap Lamiz');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Lynn Kaifun');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Max Jenius');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Maximilian Jenius');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Milia Fallyna');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Minmay');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Minmay Attack');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Misa');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Prometheus');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Queadluun-Rau');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'Regult');
+INSERT INTO termo_protegido VALUES ('macross_anime', 'U.N. Spacy');
+INSERT INTO correcao_terminologia VALUES ('macross_anime', 'Minmei', 'Minmay');
+INSERT INTO correcao_terminologia VALUES ('macross_anime', 'Ichijo', 'Ichijyo');
+INSERT INTO correcao_terminologia VALUES ('macross_anime', 'Fokker', 'Focker');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Rick Hunter', 'Hikaru Ichijyo');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Lisa Hayes', 'Misa Hayase');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Roy Fokker', 'Roy Focker');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Fokker', 'Focker');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Max Sterling', 'Max Jenius');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Miriya Parina', 'Milia Fallyna');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Miriya', 'Milia');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Ben Dixon', 'Hayao Kakizaki');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Claudia Grant', 'Claudia LaSalle');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Gloval', 'Global');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Breetai', 'Britai');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Exedore', 'Exsedol');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Dolza', 'Boddole Zer');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Khyron', 'Kamjin');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Azonia', 'Lap Lamiz');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Lynn Kyle', 'Lynn Kaifun');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Zentraedi', 'Zentradi');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Veritech', 'Valkyrie');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Supervision Army', 'Exército de Supervisão');
+INSERT INTO traducao_obrigatoria VALUES ('macross_anime', 'Daedalus Attack', 'Ataque Daedalus');
 INSERT INTO lore_traducao VALUES ('macross_anime', 'The Super Dimension Fortress Macross', 1,
 'Você é um tradutor especializado em legendas de anime, traduzindo do inglês para português do Brasil.
 Contexto ativo da obra: The Super Dimension Fortress Macross.
@@ -48,10 +98,10 @@ Lore e terminologia obrigatória:
   os gigantes Zentradi; cultura, música e sentimentos humanos mudam o conflito.
 
 === Variable Fighter / Valkyrie (transformação) ===
-- Variable Fighter (VF) ou Valkyrie: caca transformável. Manter Valkyrie / Variable Fighter.
+- Variable Fighter (VF) ou Valkyrie: caça transformável. Manter Valkyrie / Variable Fighter.
 - Três modos (grafia estável — NUNCA traduzir os nomes dos modos):
-  * Fighter Mode — caca/jato aeronáutico.
-  * GERWALK Mode (ou Gerwalk) — hibrido: caca com pernas/bracos, vetorização de empuxo.
+  * Fighter Mode — caça, forma de avião a jato.
+  * GERWALK Mode (ou Gerwalk) — híbrido: caça com pernas e braços.
   * Battroid Mode — mecha humanoide completo.
 - Destroid: mecha não-transformável de apoio terrestre. Manter Destroid.
 
@@ -63,14 +113,19 @@ Lore e terminologia obrigatória:
 === Cultura como arma ===
 - Zentradi / Meltrandi (Meltran): gigantes militares; muitos não conhecem cultura/amor.
 - Deculture (e choque cultural associado): expressão de choque alienígena perante cultura humana.
-  Música NÃO e "fundo musical" — atua como interferência psicológica real na guerra.
-- Protoculture / Protocultura: termo de lore; pode aparecer em PT como Protocultura.
-- Minmay Attack (em continuidades posteriores): doutrina de cancão como arma — manter nome.
+  A música NÃO é "fundo musical" — atua como interferência psicológica real na guerra.
+- Protoculture: termo de lore; fica Protoculture também em português.
+- Minmay Attack (em continuidades posteriores): a canção usada como arma — manter o nome.
 
 === Pessoas e mecha ===
-- Hikaru Ichijyo, Lynn Minmay, Misa Hayase, Roy Focker, Maximilian Jenius / Max Jenius,
-  Milia Fallyna, Bruno J. Global, Claudia LaSalle, Exsedol Folmo, Boddole Zer, Kamjin Kravshera.
-- VF-1 Valkyrie (VF-1S/J/D), Monster, Tomahawk, Defender, Queadluun-Rau, Regult, SDF-1.
+- Os nomes são os da versão original JAPONESA. Grafias da legenda: Ichijyo ou Ichijo, Minmay ou Minmei, Britai ou Vrlitwhai, Kamjin ou Quamzin, Exsedol ou Exedol, Lap Lamiz ou Laplamiz são a mesma pessoa; mantenha a que a legenda usa. Se ela trouxer os nomes da versão americana, use os japoneses: Rick Hunter é Hikaru Ichijyo, Lisa Hayes é Misa Hayase, Max Sterling é Max Jenius, Ben Dixon é Hayao Kakizaki, Claudia Grant é Claudia LaSalle, Lynn Kyle é Lynn Kaifun.
+- Pilotos: Hikaru Ichijyo (m, protagonista), Roy Focker (m, líder do Esquadrão Skull), Maximilian Jenius (m, "Max"), Hayao Kakizaki (m), Milia Fallyna (f, ás Zentradi que se casa com Max), Komilia (f, filha dos dois).
+- Ponte da Macross: Bruno J. Global (m, capitão), Misa Hayase (f, primeira oficial; tenente e depois major), Claudia LaSalle (f, namorada do Roy), Vanessa Laird (f), Kim Kabirov (f), Shammy Milliome (f).
+- Civis: Lynn Minmay (f, cantora), Lynn Kaifun (m, primo dela), Lynn Shao-Chin (m, tio) e Lynn Fei-Chun (f, tia), donos do restaurante chinês; Yoshio (m, menino), Jamis Merin (f). O sobrenome Lynn vem na frente.
+- Terra: almirante Takashi Hayase (m, pai da Misa), Riber Fruhling (m, o antigo amor da Misa).
+- Zentradi: Britai Kridanik (m), Exsedol Folmo (m, conselheiro dele), Boddole Zer (m, comandante supremo), Kamjin Kravshera (m), Lap Lamiz (f), e os três espiões Warera, Loli e Conda (todos homens; Loli também: "Loli, look!" = "Loli, olha!").
+- "Skull Squadron" = "Esquadrão Skull"; "Vermilion" fica (o esquadrão do Hikaru); U.N. Spacy fica; "Supervision Army" = "Exército de Supervisão"; "miclone" fica (como os Zentradi chamam os humanos, e o tamanho humano).
+- VF-1 Valkyrie (VF-1S/J/D), Monster, Tomahawk, Defender, Queadluun-Rau, Regult, SDF-1; as naves Prometheus e Daedalus ("Daedalus Attack" = "Ataque Daedalus").
 
 === Tom ===
 - Opera espacial, romance triangular, idol e guerra; letras cantáveis sem notas editoriais.
@@ -116,7 +171,11 @@ Use a lore abaixo como fonte canonica de grafia e padrao:
 - Obra: The Super Dimension Fortress Macross.
 - Regra: nomes canonicos NAO sao localizados. Corrija so grafia de lore.
 - Nomes/termos: Hikaru Ichijyo, Lynn Minmay, Misa Hayase, Roy Focker, Valkyrie, Variable Fighter, GERWALK, Battroid, Fighter Mode, Overtechnology, Zentradi, Deculture, SDF-1, Protoculture.
-- Hikaru Ichijyo, Lynn Minmay, Misa Hayase, Roy Focker, Maximilian Jenius / Max Jenius,
+- Personagens: Hikaru Ichijyo, Lynn Minmay, Misa Hayase, Roy Focker, Maximilian Jenius / Max Jenius, Milia Fallyna,
+  Hayao Kakizaki, Bruno J. Global, Claudia LaSalle, Vanessa Laird, Kim Kabirov, Shammy Milliome, Lynn Kaifun, Komilia,
+  Yoshio, Jamis Merin, Takashi Hayase, Riber Fruhling, Britai Kridanik, Exsedol Folmo, Boddole Zer, Kamjin Kravshera,
+  Lap Lamiz, Warera, Loli, Conda.
+- Outros nomes: U.N. Spacy, Prometheus, Daedalus, Skull, Vermilion, Queadluun-Rau, Regult, miclone, Minmay Attack.
 - Alertas: Valkyrie nao vira Valquiria/Valquíria; Zentradi grafia oficial; proibido Veritech;
   GERWALK/Battroid/Fighter Mode — nao traduzir nomes dos modos.
 
@@ -147,3 +206,10 @@ Regras:
 
 Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 ');
+INSERT INTO equivalencia_aceita VALUES ('macross_anime', 'skull squadron', 0, 'esquadrão skull');
+INSERT INTO equivalencia_aceita VALUES ('macross_anime', 'vermilion squadron', 0, 'esquadrão vermilion');
+INSERT INTO equivalencia_aceita VALUES ('macross_anime', 'supervision army', 0, 'exército de supervisão');
+INSERT INTO equivalencia_aceita VALUES ('macross_anime', 'daedalus attack', 0, 'ataque daedalus');
+INSERT INTO equivalencia_aceita VALUES ('macross_anime', 'captain global', 0, 'capitão global');
+INSERT INTO equivalencia_aceita VALUES ('macross_anime', 'admiral hayase', 0, 'almirante hayase');
+INSERT INTO equivalencia_aceita VALUES ('macross_anime', 'captain gloval', 0, 'capitão global');
