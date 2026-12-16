@@ -122,6 +122,8 @@ public class RevisarLoreUseCase {
     private static final class SessaoRevisao {
         final List<LogEventoRevisaoLore> eventos = new ArrayList<>();
         final long inicioMs = System.currentTimeMillis();
+        /** Sem modelo carregado no começo, a sessão inteira trabalha só com a tabela da obra. */
+        boolean semModelo;
 
         /**
          * Instante da última linha escrita. Existe por causa de um ACOPLAMENTO que não é óbvio:
@@ -222,7 +224,8 @@ public class RevisarLoreUseCase {
      * <p>INVARIANTES DO DOMÍNIO: contexto válido e pastas existentes são
      * exigidos; a sessão não compartilha estado mutável com outra execução; a
      * fala que uma pessoa revisou no cache da obra fica como está.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada inválida lança
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem modelo carregado, trabalha só com a
+     * tabela da obra, e a fala que iria a ele fica pendente; entrada inválida lança
      * {@link RevisaoLoreException}, e cache que pode ser desta obra e não abre
      * também, antes de qualquer legenda mudar; falhas por arquivo viram pendências.
      */
@@ -251,9 +254,7 @@ public class RevisarLoreUseCase {
             .ifPresent(msg -> sessao.out(AnsiCores.YELLOW + "  [Aviso] " + msg + AnsiCores.RESET));
 
         StatusRevisaoLoreLlm status = revisorLoreLlm.verificarDisponibilidade();
-        if (!status.modeloCarregado()) {
-            throw new RevisaoLoreException("LLM indisponivel para revisao de lore: " + status.mensagem());
-        }
+        sessao.semModelo = !status.modeloCarregado();
         LeitorRevisadasDaObra.Leitura revisadas = leitorRevisadas.ler(contextoId);
 
         String nomePromptRevisao = gerenciadorPromptRevisaoLore.obterNome(contextoId);
@@ -282,8 +283,14 @@ public class RevisarLoreUseCase {
         // O modo deixou de ser escolha do operador em 17/08/2026 ("nada de checkbox, o sistema
         // que determina isso"). A flag sobrevive apenas como ROTULO no relatorio e na auditoria,
         // para nao invalidar dataset antigo; ela nao decide mais nada no laco.
-        sessao.out("Modo: corretor deterministico em TODA fala no alcance; "
-            + "LLM (ultimo recurso) so nas sinalizadas pela heuristica de lore");
+        sessao.out("Modo: corretor deterministico em TODA fala no alcance"
+            + (sessao.semModelo ? "" : "; LLM (ultimo recurso) so nas sinalizadas pela heuristica de lore"));
+        if (sessao.semModelo) {
+            sessao.out(AnsiCores.YELLOW + "  [Aviso] Sem modelo carregado: esta revisão trabalha só com a tabela de nomes "
+                + "da obra. A fala que a tabela não resolver fica como está, pendente; para conferi-la, carregue um "
+                + "modelo no LM Studio e rode de novo. " + TextoEmUmaLinha.semControles(status.mensagem())
+                + AnsiCores.RESET);
+        }
         sessao.out("Falas que você revisou no cache desta obra: " + revisadas.falas().quantidade()
             + " (caches lidos: " + revisadas.caches() + "). Nenhuma delas é trocada.");
         if (revisadas.caches() > 0 && revisadas.falas().quantidade() == 0) {
@@ -372,8 +379,9 @@ public class RevisarLoreUseCase {
             sessao.out("Falas corrigidas com nome ainda para conferir: " + falasCorrigidasEmParte[0]);
         }
         sessao.out("Falas ja conformes: " + falasSemAlteracao[0]);
-        sessao.out("Falas em que a resposta do modelo não pôde ser usada: " + falasSemResposta
-            + porFalta(faltasDoModelo));
+        sessao.out(sessao.semModelo
+            ? "Revisão sem modelo, só com a tabela da obra. Falas " + Falta.SEM_MODELO.resumo() + ": " + falasSemResposta
+            : "Falas em que a resposta do modelo não pôde ser usada: " + falasSemResposta + porFalta(faltasDoModelo));
         sessao.out("Falas descartadas (travas): " + falasDescartadas[0]);
         sessao.out("Falas encaminhadas para a 3.1: " + falasEncaminhadasOpcao6[0]);
         sessao.out("Falas pendentes (ainda para conferir): " + falasPendentes);
@@ -936,22 +944,26 @@ public class RevisarLoreUseCase {
                 }
 
                 falasSinalizadas[0]++;
-                sessao.out(AnsiCores.YELLOW + marcadorFala + " enviada ao LLM | motivos: "
-                    + formatarMotivos(deteccao.motivos()) + AnsiCores.RESET);
-
-                RespostaRevisorLore resposta = revisorLoreLlm.revisar(
-                    promptSistemaRevisaoLore,
-                    mascaraEn.texto(),
-                    mascaraPt.texto(),
-                    deteccao.motivos()
-                );
+                RespostaRevisorLore resposta = RespostaRevisorLore.sem(Falta.SEM_MODELO);
+                if (!sessao.semModelo) {
+                    sessao.out(AnsiCores.YELLOW + marcadorFala + " enviada ao LLM | motivos: "
+                        + formatarMotivos(deteccao.motivos()) + AnsiCores.RESET);
+                    resposta = revisorLoreLlm.revisar(
+                        promptSistemaRevisaoLore,
+                        mascaraEn.texto(),
+                        mascaraPt.texto(),
+                        deteccao.motivos()
+                    );
+                }
 
                 if (resposta.texto().isEmpty()) {
                     Falta falta = resposta.falta().orElseThrow();
                     faltasDoModelo.merge(falta, 1, Integer::sum);
                     pendentesNoArquivo++;
                     sessao.out(AnsiCores.YELLOW + marcadorFala + " pendente: " + falta.aviso()
-                        + " A fala ficou como estava." + AnsiCores.RESET);
+                        + " A fala ficou como estava."
+                        + (sessao.semModelo ? " | motivos: " + formatarMotivos(deteccao.motivos()) : "")
+                        + AnsiCores.RESET);
                     registrarAuditoria(
                         contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                         dialogoAtual, totalDialogos, "SEM_RESPOSTA", deteccao.motivos(),

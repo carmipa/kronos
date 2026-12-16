@@ -22,7 +22,9 @@ public record RespostaRevisorLore(Optional<String> texto, Optional<Falta> falta)
             + "usada.", "sem as marcas da legenda"),
         VAZIA("o modelo devolveu uma resposta vazia.", "vazia"),
         SEM_RESPOSTA("o modelo não respondeu. Confira se o LM Studio está aberto.", "o modelo não respondeu"),
-        PARADA("a revisão foi parada antes da resposta do modelo.", "revisão parada");
+        PARADA("a revisão foi parada antes da resposta do modelo.", "revisão parada"),
+        /** Não havia modelo carregado no começo da revisão, e ninguém perguntou nada a ele. */
+        SEM_MODELO("nenhum modelo carregado para conferir esta fala.", "esperando por um modelo");
 
         private final String aviso;
         private final String resumo;

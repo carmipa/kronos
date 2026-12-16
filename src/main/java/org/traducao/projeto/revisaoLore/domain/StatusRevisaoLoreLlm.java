@@ -3,8 +3,8 @@ package org.traducao.projeto.revisaoLore.domain;
 /**
  * PROPÓSITO DE NEGÓCIO: representa o resultado da verificação de disponibilidade
  * do servidor LLM local usado exclusivamente pela Revisão de Lore, antes de
- * iniciar uma sessão. Permite abortar cedo, com mensagem clara, quando o modelo
- * não está carregado — em vez de descobrir isso só no meio da revisão.
+ * iniciar uma sessão. Sem modelo carregado, a sessão avisa e trabalha só com a
+ * tabela da obra — em vez de descobrir isso só no meio da revisão.
  *
  * <h2>Invariantes do domínio</h2>
  * <ul>

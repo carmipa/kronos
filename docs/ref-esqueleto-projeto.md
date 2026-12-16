@@ -1633,7 +1633,7 @@ revisaoLore/
 │   ├── PatenteMilitarNaoEhNomeProprioTest.java
 │   ├── PossessivoInglesNaoEhNomeProprioTest.java
 │   ├── ResiduoDeTransporteNaoVaiParaLegendaTest.java
-│   ├── RevisarLoreUseCaseRevisorFakeIT.java
+│   ├── RevisaoDeLoreSemModeloTest.java
 │   ├── RevisarLoreUseCaseTest.java
 │   ├── RosterSolteiroEhEstreitoDePropositoTest.java
 │   ├── SoAcusaOQueALoreConheceTest.java

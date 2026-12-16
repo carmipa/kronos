@@ -259,6 +259,14 @@ A tabela só troca um nome certo da obra por outro quando o nome do inglês falt
 | o modelo não respondeu | confira se o LM Studio está aberto e com um modelo carregado, e rode de novo |
 | revisão parada | rode de novo quando quiser: alguém parou a revisão antes da resposta |
 
+**Sem modelo carregado**, a tela avisa no começo e trabalha só com a tabela da obra. A fala que a tabela não resolve fica como estava, pendente, e o resumo conta quantas são:
+
+```text
+Revisão sem modelo, só com a tabela da obra. Falas esperando por um modelo: 12
+```
+
+A revisão só fecha como concluída, em verde, se nenhuma fala ficou para conferir. Para conferir as que esperam, carregue um modelo no LM Studio e rode de novo: o que a tabela já consertou não muda outra vez. Se o modelo cair no meio da revisão, as falas seguintes ficam pendentes com o motivo "o modelo não respondeu".
+
 ---
 
 ## A fatia por dentro
@@ -346,6 +354,7 @@ desfechos gravados:
 | guarda | o que impede |
 |---|---|
 | `FalaRevisadaNaRevisaoDeLoreTest` | a fala revisada por uma pessoa ser trocada pela tabela ou pelo modelo |
+| `RevisaoDeLoreSemModeloTest` | a tela recusar a revisão por falta de modelo, ou fechar verde com fala esperando por ele |
 | `FaltaDeRespostaDoModeloTest` | a tela mandar abrir o LM Studio quando o modelo respondeu e a resposta é que não serviu |
 | `CatracaCicatrizNaLoreSqlTest` | a cicatriz da lore (medição escrita em comentário) ser apagada |
 | `CatracaTerminologiaDeLoreUnificadaTest` | as listas de terminologia divergirem entre si |
