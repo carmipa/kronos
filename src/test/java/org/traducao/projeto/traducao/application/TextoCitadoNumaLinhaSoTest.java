@@ -213,6 +213,16 @@ class TextoCitadoNumaLinhaSoTest {
             .getFirst().linhasTraduzidas());
         conferirLinha("[ ALTERNATIVA ] Lote 3");
         conferirLog("alternativa mantida na última tentativa");
+
+        String guardada = "Estou aliviado(a)." + PEDACO_FORJADO;
+        String emIngles = "Estou the relieved." + PEDACO_FORJADO;
+        java.util.Iterator<String> respostas = List.of(guardada, emIngles, emIngles).iterator();
+        assertEquals(List.of(guardada), episodio(new LlmDeTeste((lote, modelo) ->
+            new TraducaoLote(lote.idLote(), List.of(respostas.next()), true, null)), "")
+            .processarEpisodio(List.of(new Lote(4, List.of("I'm relieved." + PEDACO_FORJADO))), null)
+            .getFirst().linhasTraduzidas());
+        conferirLinha("[ ALTERNATIVA ] Lote 4");
+        conferirLog("mantida a tradução com alternativa");
     }
 
     // ---- desmascaramento das tags ----

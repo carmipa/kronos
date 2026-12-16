@@ -282,8 +282,9 @@ public class AvaliadorTraducaoCache {
             validador.validarPar(original, traduzido);
             // Alternativa inventada ("cansado(a)", "cansada/o", glosa do modelo) não reprova a fala,
             // mas a manda de volta ao modelo: é assim que as entradas medidas em 08/10/2026 se
-            // consertam na próxima execução. Se o modelo insistir, a tentativa final aceita (nunca
-            // vira inglês) — e a entrada volta ao modelo de novo na execução seguinte.
+            // consertam na próxima execução. Se o modelo insistir, a tentativa final aceita; se ele
+            // falhar, volta esta mesma. Nunca vira inglês, e a entrada vai ao modelo de novo na execução
+            // seguinte.
             String alternativa = validador.alternativaInventada(original, traduzido);
             if (alternativa != null) {
                 return Veredicto.recusa(MotivoRecusa.ALTERNATIVA_INVENTADA, alternativa);

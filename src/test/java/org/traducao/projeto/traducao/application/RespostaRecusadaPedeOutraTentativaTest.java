@@ -24,7 +24,9 @@ import org.traducao.projeto.traducao.presentation.ui.ConsoleUILogger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,7 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * PROPÓSITO DE NEGÓCIO: o modelo erra uma resposta e acerta a seguinte. A fala só aproveita isso se o defeito
  * for visto enquanto ainda há tentativa: o número trocado só era conferido no fim, depois de uma chamada, e a
- * fala saía em inglês ("Unit 5" traduzido como "Unidade 7").
+ * fala saía em inglês ("Unit 5" traduzido como "Unidade 7"). E o contrário também acontece: a primeira resposta
+ * só tinha um "(a)" a mais, as outras vieram piores, e a fala saía em inglês com a boa jogada fora.
  *
  * <p>INVARIANTES DO DOMÍNIO: o modelo de mentira segue um roteiro, uma resposta por chamada; o teste confere
  * quantas chamadas foram feitas, com que temperatura, e o que saiu.
@@ -136,9 +139,7 @@ class RespostaRecusadaPedeOutraTentativaTest {
      */
     @Test
     void numeroTrocadoNumLoteDeDuasDivideOLote() throws Exception {
-        llm.roteiro.add(lote -> new TraducaoLote(lote.idLote(),
-            List.of("Bom dia.", "Unidade 7, avançar!"), true, null));
-        llm.responde("Bom dia.", "Unidade 5, avançar!");
+        llm.responde("Bom dia.~Unidade 7, avançar!", "Bom dia.", "Unidade 5, avançar!");
 
         TraducaoLote saida = episodio().processarEpisodio(
             List.of(new Lote(1, List.of("Good morning.", "Unit 5, move out!"))), null).getFirst();
@@ -155,12 +156,7 @@ class RespostaRecusadaPedeOutraTentativaTest {
      */
     @Test
     void pararNoMeioDasTentativasPara() {
-        llm.responde("Bom dia.", "Unidade 7, avançar!");
-        llm.roteiro.add(lote -> {
-            Thread.currentThread().interrupt();
-            return new TraducaoLote(lote.idLote(), null, false, "interrompida");
-        });
-        llm.responde("Unidade 5, avançar!");
+        llm.responde("Bom dia.", "Unidade 7, avançar!", "PARAR", "Unidade 5, avançar!");
 
         TraducaoParcialException parada = assertThrows(TraducaoParcialException.class,
             () -> episodio().processarEpisodio(List.of(new Lote(1, List.of("Good morning.")),
@@ -170,6 +166,184 @@ class RespostaRecusadaPedeOutraTentativaTest {
         assertEquals(3, llm.temperaturas.size());
         assertEquals(List.of(List.of("Bom dia.")),
             parada.getLotesSalvos().stream().map(TraducaoLote::linhasTraduzidas).toList());
+    }
+
+    // ---- alternativa que o original não tem: "cansado(a)" ----
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a primeira resposta veio certa, só com um "(a)" a mais, e as seguintes vieram com
+     * defeito pior. A fala sai com o "(a)": o inglês seria pior para quem assiste.
+     * <p>INVARIANTES DO DOMÍNIO: três chamadas e nenhuma a mais; sem causa de fala mantida em inglês, porque ela
+     * não ficou; três respostas recusadas e uma fala recuperada; a tela diz por que as outras não serviram.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala em inglês, chamada a mais ou tela sem a causa reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "I'm tired.|Estou cansado(a).|Estou~cansada.|Eu~estou~cansada.|Lote 1 retornou 3 linha(s), esperado 1."
+            + " Provável alucinação do LLM fundindo ou quebrando falas, o que desalinharia a legenda.",
+        "I waited 2 hours, tired.|Esperei 2 horas, cansado(a).|Esperei 3 horas, cansada.|Esperei 4 horas, cansada."
+            + "|identificador numérico alterado pela tradução: original tem [2], tradução tem [4] (sumiu: [2],"
+            + " surgiu: [4])",
+        "I'm tired.|Estou cansado(a).|RECUSA|RECUSA|Lote 1 foi recusado pelo servidor LLM: HTTP 400",
+        "I'm [[TAG0]]very[[TAG1]] tired.|Estou [[TAG0]]muito[[TAG1]] cansado(a).|Estou muito cansada."
+            + "|Estou muito cansada.|Marcadores [[TAGn]] corrompidos pelo LLM na tentativa: Estou muito cansada."
+    })
+    void traducaoComAlternativaSaiQuandoAsOutrasFalham(String original, String comAlternativa, String segunda,
+            String terceira, String causa) throws Exception {
+        llm.responde(comAlternativa, segunda, terceira);
+
+        TraducaoLote saida = traduzir(original);
+
+        assertEquals(List.of(comAlternativa), saida.linhasTraduzidas());
+        assertEquals(Arrays.asList(null, 0.5, 0.7), llm.temperaturas);
+        assertEquals(Map.of(), saida.causasDoOriginalMantido());
+        assertEquals(3, telemetria.rejeitadas);
+        assertEquals(1, telemetria.recuperadas);
+        assertEquals(List.of("[ ALTERNATIVA ] Lote 1: as outras tentativas falharam (" + causa
+            + "); mantida a tradução com alternativa: \"" + comAlternativa + "\"", "[ OK ] Lote 1 traduzido com sucesso."),
+            console);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tradução sem o "(a)" vale mais do que a com ele, e a que tem o "(a)" só sai quando
+     * não há outra.
+     * <p>INVARIANTES DO DOMÍNIO: a limpa que vier depois encerra as tentativas e é a publicada; se as três têm
+     * "(a)", sai a última, como antes; entre duas guardadas, sai a da primeira tentativa, que é a da temperatura
+     * configurada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: "(a)" no lugar da limpa, ou a guardada errada, reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Estou cansado(a).|Estou cansada.||Estou cansada.|2",
+        "Estou cansado(a).|Estou~cansada.|Estou cansada.|Estou cansada.|3",
+        "Estou cansado(a).|Estou exausto(a).|Estou fatigado(a).|Estou fatigado(a).|3",
+        "Estou cansado(a).|Estou exausto(a).|Estou~cansada.|Estou cansado(a).|3",
+        "Estou~cansada.|Estou exausto(a).|Estou~cansada.|Estou exausto(a).|3"
+    })
+    void aMelhorDasRespostasEhAPublicada(String primeira, String segunda, String terceira, String publicada,
+            int chamadas) throws Exception {
+        llm.responde(primeira, segunda);
+        if (terceira != null) {
+            llm.responde(terceira);
+        }
+
+        assertEquals(List.of(publicada), traduzir("I'm tired.").linhasTraduzidas());
+        assertEquals(chamadas, llm.temperaturas.size());
+        assertEquals(1, telemetria.recuperadas);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o "(a)" não serve de passe: a resposta que também tem outro defeito não é guardada.
+     * <p>INVARIANTES DO DOMÍNIO: número trocado, resto em inglês e marcador perdido continuam sendo recusa, com ou
+     * sem "(a)"; a fala fica em inglês, com a causa da última.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: resposta com outro defeito publicada reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "I waited 2 hours, tired.|Esperei 3 horas, cansado(a).",
+        "Take the bag, I'm tired.|Take a bolsa, estou cansado(a).",
+        "I'm [[TAG0]]very[[TAG1]] tired.|Estou muito cansado(a)."
+    })
+    void alternativaComOutroDefeitoNaoEhGuardada(String original, String ruim) throws Exception {
+        llm.responde(ruim, "Estou~cansada.", "Estou~cansada.");
+
+        TraducaoLote saida = traduzir(original);
+
+        assertEquals(List.of(original), saida.linhasTraduzidas());
+        assertTrue(saida.causasDoOriginalMantido().get(original).startsWith("Lote 1 retornou 2 linha(s)"));
+        assertEquals(0, telemetria.recuperadas);
+        assertTrue(console.stream().noneMatch(linha -> linha.startsWith("[ ALTERNATIVA ]")), console::toString);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: num lote de duas falas, a tradução guardada é a da própria fala, inclusive a que veio
+     * na chamada do lote inteiro.
+     * <p>INVARIANTES DO DOMÍNIO: o lote se divide; a fala que não teve outra resposta boa sai com o "(a)" que o lote
+     * trouxe, na primeira ou na segunda posição; a vizinha, que não teve nenhuma, fica em inglês.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: tradução de uma fala publicada na outra reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "I'm tired.~Good morning.|Estou cansado(a).~Bom dia.|Estou cansado(a).~Good morning.",
+        "Good morning.~I'm tired.|Bom dia.~Estou cansado(a).|Good morning.~Estou cansado(a)."
+    })
+    void cadaFalaDoLoteSoRecebeATraducaoDela(String falas, String doLote, String publicadas) throws Exception {
+        llm.responde(doLote);
+        for (int i = 0; i < 6; i++) {
+            llm.responde("a~b");
+        }
+
+        TraducaoLote saida = episodio().processarEpisodio(
+            List.of(new Lote(1, List.of(falas.split("~")))), null).getFirst();
+
+        assertEquals(List.of(publicadas.split("~")), saida.linhasTraduzidas());
+        assertEquals(Set.of("Good morning."), saida.causasDoOriginalMantido().keySet());
+        assertEquals(7, llm.temperaturas.size());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tradução guardada num lote não vale para o lote seguinte, nem para outro episódio.
+     * <p>INVARIANTES DO DOMÍNIO: a mesma fala em dois lotes: o primeiro sai com o "(a)", o segundo, sem resposta
+     * boa, fica em inglês.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: tradução que atravessa o lote reprova.
+     */
+    @Test
+    void aGuardadaNaoPassaParaOLoteSeguinte() throws Exception {
+        llm.responde("Estou cansado(a).", "a~b", "a~b", "a~b", "a~b", "a~b");
+
+        List<TraducaoLote> saida = episodio().processarEpisodio(
+            List.of(new Lote(1, List.of("I'm tired.")), new Lote(2, List.of("I'm tired."))), null);
+
+        assertEquals(List.of("Estou cansado(a)."), saida.getFirst().linhasTraduzidas());
+        assertEquals(List.of("I'm tired."), saida.getLast().linhasTraduzidas());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: com o modelo de recuperação ligado, ele é ouvido antes de a tradução com "(a)" sair.
+     * <p>INVARIANTES DO DOMÍNIO: a resposta limpa dele é a publicada, marcada como de outro modelo; se ele também
+     * erra, sai a guardada, que é do modelo principal e não leva a marca.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: "(a)" publicado sem ouvir o outro modelo, ou marca trocada, reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Estou cansada.|Estou cansada.|1",
+        "Estou~cansada.|Estou cansado(a).|0"
+    })
+    void oModeloDeRecuperacaoVemAntes(String doOutroModelo, String publicada, int marcadas) throws Exception {
+        llm.recuperacao = "outro-modelo";
+        llm.responde("Estou cansado(a).", "a~b", "a~b", doOutroModelo);
+
+        TraducaoLote saida = traduzir("I'm tired.");
+
+        assertEquals(List.of(publicada), saida.linhasTraduzidas());
+        assertEquals(Arrays.asList(null, null, null, "outro-modelo"), llm.modelos);
+        assertEquals(marcadas, saida.mascaradosSegundaOpiniao().size());
+        assertEquals(1, telemetria.recuperadas);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: ter uma tradução guardada não esconde o servidor que parou de responder: quem clicou em
+     * Parar é atendido, a queda interrompe o episódio, e a recusa em série também.
+     * <p>INVARIANTES DO DOMÍNIO: nenhuma chamada depois da parada; a fala do meio não é dada por traduzida; as
+     * recusas da fala com tradução guardada entram na conta das três seguidas.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: episódio que segue como se nada tivesse acontecido reprova.
+     */
+    @ParameterizedTest
+    @CsvSource({"PARAR,true,2,0", "QUEDA,false,2,0", "RECUSA,false,9,2"})
+    void aGuardadaNaoEscondeAParadaNemAQueda(String segunda, boolean peloOperador, int chamadas, int lotesProntos) {
+        llm.responde("Estou cansado(a).", segunda);
+        for (int i = 0; i < 7; i++) {
+            llm.responde("RECUSA");
+        }
+        List<Lote> lotes = List.of(new Lote(1, List.of("I'm tired.")), new Lote(2, List.of("Good morning.")),
+            new Lote(3, List.of("Good night.")));
+
+        TraducaoParcialException parada = assertThrows(TraducaoParcialException.class,
+            () -> episodio().processarEpisodio(lotes, null));
+
+        assertEquals(peloOperador, parada.interrompidaPeloUsuario());
+        assertEquals(chamadas, llm.temperaturas.size());
+        assertEquals(lotesProntos, parada.getLotesSalvos().size());
     }
 
     // ---- montagem ----
@@ -201,17 +375,39 @@ class RespostaRecusadaPedeOutraTentativaTest {
 
     /**
      * PROPÓSITO DE NEGÓCIO: o modelo de mentira, com uma resposta para cada chamada.
-     * <p>INVARIANTES DO DOMÍNIO: guarda a temperatura de cada chamada, na ordem.
+     * <p>INVARIANTES DO DOMÍNIO: guarda a temperatura e o modelo pedido de cada chamada, na ordem.
      * <p>COMPORTAMENTO EM CASO DE FALHA: chamada além do roteiro lança {@link AssertionError}.
      */
     private static final class LlmComRoteiro implements LlmPort {
         final List<Function<Lote, TraducaoLote>> roteiro = new ArrayList<>();
         final List<Double> temperaturas = new ArrayList<>();
+        final List<String> modelos = new ArrayList<>();
+        String recuperacao = "";
 
+        /**
+         * PROPÓSITO DE NEGÓCIO: põe no roteiro uma resposta por texto.
+         * <p>INVARIANTES DO DOMÍNIO: {@code ~} separa as linhas devolvidas; {@code RECUSA} é o servidor recusando o
+         * pedido, {@code QUEDA} o servidor que caiu, {@code PARAR} o operador parando durante a chamada.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+         */
         void responde(String... respostas) {
             for (String resposta : respostas) {
-                roteiro.add(lote -> new TraducaoLote(lote.idLote(), List.of(resposta), true, null));
+                roteiro.add(lote -> switch (resposta) {
+                    case "RECUSA" -> TraducaoLote.recusadaPeloServidor(lote.idLote(), "HTTP 400");
+                    case "QUEDA" -> new TraducaoLote(lote.idLote(), null, false, "Connection refused");
+                    case "PARAR" -> {
+                        Thread.currentThread().interrupt();
+                        yield new TraducaoLote(lote.idLote(), null, false, "interrompida");
+                    }
+                    default -> new TraducaoLote(lote.idLote(), List.of(resposta.split("~")), true, null);
+                });
             }
+        }
+
+        @Override public String modeloRecuperacao() { return recuperacao; }
+        @Override public TraducaoLote traduzir(Lote lote, Double temperatura, String prompt, String modelo) {
+            modelos.add(modelo);
+            return traduzir(lote, temperatura);
         }
 
         @Override public TraducaoLote traduzir(Lote lote) {

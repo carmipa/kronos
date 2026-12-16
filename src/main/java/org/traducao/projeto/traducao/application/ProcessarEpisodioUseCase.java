@@ -308,6 +308,20 @@ public class ProcessarEpisodioUseCase {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: traduz o lote guardando, de cada fala, a primeira resposta que só foi recusada por trazer
+     * uma alternativa que o original não tem ("cansado(a)"), para usá-la se as outras tentativas falharem.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o que se guarda vale só neste lote, na divisão dele e nas tentativas de cada fala.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o de
+     * {@link #traduzirComDivisao(Lote, String, DisjuntorRecusas, java.util.Map)}.
+     */
+    private List<String> traduzirComDivisao(Lote lote, String promptSistemaCongelado,
+            DisjuntorRecusas disjuntor) {
+        return traduzirComDivisao(lote, promptSistemaCongelado, disjuntor, new java.util.HashMap<>());
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: tenta traduzir o lote de uma vez; se o LLM devolver a contagem errada de
      * linhas, uma fala com resíduo/preâmbulo, ou se o servidor RECUSAR o pedido
      * (HTTP 4xx permanente), divide o lote pela metade e tenta cada metade
@@ -324,15 +338,18 @@ public class ProcessarEpisodioUseCase {
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lote de uma fala segue para
      * {@link #traduzirLinhaUnicaComFallback}; falha que não é de conteúdo sobe sem divisão.
+     *
+     * @param comAlternativa fala enviada → resposta guardada (ver {@link #conferirAlternativaInventada})
      */
     private List<String> traduzirComDivisao(Lote lote, String promptSistemaCongelado,
-            DisjuntorRecusas disjuntor) {
+            DisjuntorRecusas disjuntor, java.util.Map<String, String> comAlternativa) {
         if (lote.linhasOriginais().size() <= 1) {
-            return traduzirLinhaUnicaComFallback(lote, promptSistemaCongelado, disjuntor);
+            return traduzirLinhaUnicaComFallback(lote, promptSistemaCongelado, disjuntor, comAlternativa);
         }
 
         try {
-            List<String> traduzidas = traduzirERevalidarBruto(lote, null, promptSistemaCongelado, null, disjuntor, false);
+            List<String> traduzidas = traduzirERevalidarBruto(lote, null, promptSistemaCongelado, null, disjuntor,
+                false, comAlternativa);
             for (int i = 0; i < REPAROS_NA_TENTATIVA.get()[0]; i++) {
                 telemetriaTraducao.registrarFalhaTraducaoRecuperada();
             }
@@ -350,8 +367,8 @@ public class ProcessarEpisodioUseCase {
             Lote segundaMetade = new Lote(lote.idLote(), lote.linhasOriginais().subList(meio, total));
 
             List<String> traduzidas =
-                new ArrayList<>(traduzirComDivisao(primeiraMetade, promptSistemaCongelado, disjuntor));
-            traduzidas.addAll(traduzirComDivisao(segundaMetade, promptSistemaCongelado, disjuntor));
+                new ArrayList<>(traduzirComDivisao(primeiraMetade, promptSistemaCongelado, disjuntor, comAlternativa));
+            traduzidas.addAll(traduzirComDivisao(segundaMetade, promptSistemaCongelado, disjuntor, comAlternativa));
             return traduzidas;
         }
     }
@@ -361,9 +378,11 @@ public class ProcessarEpisodioUseCase {
      * de declará-la pendente, preservando o restante do episódio.
      *
      * <p>INVARIANTES DO DOMÍNIO: cada resposta rejeitada e cada recuperação são
-     * contabilizadas separadamente; o fallback original não representa sucesso.
+     * contabilizadas separadamente; o fallback original não representa sucesso. A resposta guardada
+     * por {@link #conferirAlternativaInventada} só sai depois de todas as tentativas e do modelo de
+     * recuperação, com aviso {@code [ ALTERNATIVA ]}.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: após esgotar as tentativas, devolve um
+     * <p>COMPORTAMENTO EM CASO DE FALHA: esgotadas as tentativas, e sem resposta guardada, devolve um
      * marcador transitório que {@link ProcessarArquivoUseCase} converte em tradução
      * vazia no cache e saída explicitamente parcial. Se a causa foi marcador
      * {@code [[TAGn]]} corrompido, o marcador transitório é a TENTATIVA recusada (e não
@@ -371,7 +390,7 @@ public class ProcessarEpisodioUseCase {
      * a pendência ser contabilizada como eco — ver {@link MarcadorCorrompidoException}.
      */
     private List<String> traduzirLinhaUnicaComFallback(Lote lote, String promptSistemaCongelado,
-            DisjuntorRecusas disjuntor) {
+            DisjuntorRecusas disjuntor, java.util.Map<String, String> comAlternativa) {
         if (lote.linhasOriginais().isEmpty()) {
             return List.of();
         }
@@ -383,7 +402,7 @@ public class ProcessarEpisodioUseCase {
                 Double temperatura = TEMPERATURA_POR_TENTATIVA[
                     Math.min(tentativa - 1, TEMPERATURA_POR_TENTATIVA.length - 1)];
                 List<String> traducao = traduzirERevalidarBruto(lote, temperatura, promptSistemaCongelado, null,
-                    disjuntor, tentativa == 1 + MAX_TENTATIVAS_LINHA_UNICA);
+                    disjuntor, tentativa == 1 + MAX_TENTATIVAS_LINHA_UNICA, comAlternativa);
                 // Uma fala, um desfecho: recuperada se houve resposta rejeitada antes OU reparo nesta.
                 if (houveRespostaRejeitada || REPAROS_NA_TENTATIVA.get()[0] > 0) {
                     telemetriaTraducao.registrarFalhaTraducaoRecuperada();
@@ -406,7 +425,7 @@ public class ProcessarEpisodioUseCase {
         if (modeloRecuperacao != null && !modeloRecuperacao.isBlank()) {
             try {
                 List<String> recuperada = traduzirERevalidarBruto(
-                    lote, null, promptSistemaCongelado, modeloRecuperacao, disjuntor, true);
+                    lote, null, promptSistemaCongelado, modeloRecuperacao, disjuntor, true, comAlternativa);
                 telemetriaTraducao.registrarFalhaTraducaoRecuperada();
                 // Marca o ORIGINAL para o cache não guardar tradução de outro modelo sob o
                 // carimbo do principal. Ver SEGUNDA_OPINIAO_DO_LOTE.
@@ -440,11 +459,20 @@ public class ProcessarEpisodioUseCase {
         }
 
         String original = lote.linhasOriginais().getFirst();
+        String causa = ultimaFalha != null ? TextoEmUmaLinha.semControles(ultimaFalha.getMessage()) : "motivo desconhecido";
+        String guardada = comAlternativa.get(original);
+        if (guardada != null) {
+            // As seguintes vieram piores. "Estou cansado(a)." serve a quem assiste; o inglês, não.
+            telemetriaTraducao.registrarFalhaTraducaoRecuperada();
+            String aviso = "Lote " + lote.idLote() + ": as outras tentativas falharam (" + causa
+                + "); mantida a tradução com alternativa: \"" + TextoEmUmaLinha.semControles(guardada) + "\"";
+            log.warn(aviso);
+            uiLogger.log("[ ALTERNATIVA ] " + aviso);
+            return List.of(guardada);
+        }
         log.warn("Lote {}: fala não pôde ser traduzida com confiança após tentativas extras ({}). " +
                 "Mantendo o texto original sem tradução: \"{}\"",
-            lote.idLote(),
-            ultimaFalha != null ? TextoEmUmaLinha.semControles(ultimaFalha.getMessage()) : "motivo desconhecido",
-            TextoEmUmaLinha.semControles(original));
+            lote.idLote(), causa, TextoEmUmaLinha.semControles(original));
         uiLogger.log("[ WARN ] Fala mantida sem tradução no Lote " + lote.idLote()
             + " (revise manualmente no cache): " + TextoEmUmaLinha.semControles(original));
 
@@ -481,12 +509,13 @@ public class ProcessarEpisodioUseCase {
      * sendo {@link TradutorException}, que aborta: com o servidor fora do ar, insistir só gasta
      * tempo e a saída parcial é o desfecho correto.
      *
-     * @param ultimaTentativa {@code true} quando não haverá outra chamada para esta fala — aí o
+     * @param ultimaTentativa {@code true} quando não haverá outra chamada para esta fala — aí a
      *        alternativa inventada é aceita em vez de reprovada (ver {@link #conferirAlternativaInventada})
+     * @param comAlternativa fala enviada → resposta guardada, que esta chamada pode preencher
      */
     private List<String> traduzirERevalidarBruto(Lote lote, Double temperaturaOverride,
             String promptSistemaCongelado, String modeloOverride, DisjuntorRecusas disjuntor,
-            boolean ultimaTentativa) {
+            boolean ultimaTentativa, java.util.Map<String, String> comAlternativa) {
         REPAROS_NA_TENTATIVA.get()[0] = 0;
         TraducaoLote resultado = llmPort.traduzir(lote, temperaturaOverride, promptSistemaCongelado, modeloOverride);
 
@@ -550,7 +579,7 @@ public class ProcessarEpisodioUseCase {
             // deram 84 reprovações em cada uma e ZERO vereditos divergentes.
             linha = validarParOuReparar(lote, mascaradoOriginal.get(i), linha);
             conferirNumero(mascaradoOriginal.get(i), linha);
-            linha = conferirAlternativaInventada(lote, mascaradoOriginal.get(i), linha, ultimaTentativa);
+            linha = conferirAlternativaInventada(lote, mascaradoOriginal.get(i), linha, ultimaTentativa, comAlternativa);
             saneadas.add(linha);
         }
 
@@ -691,18 +720,22 @@ public class ProcessarEpisodioUseCase {
      *       falas; e dizer a ele o motivo da recusa não ajudou (40 de 91 limpas com a dica, 46 sem).</li>
      *   <li>Na última, ACEITA e registra: a fala sai com a alternativa, nunca em inglês. Não há
      *       conserto determinístico seguro, e o inglês seria o desfecho pior para quem assiste.</li>
+     *   <li>A primeira reprovada fica guardada: se a última vier com outro defeito, é ela que sai. Só chega
+     *       aqui a resposta que já passou pelas outras conferências, então a alternativa é o único defeito.</li>
      * </ul>
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: fora da última tentativa lança
      * {@link AlucinacaoDetectadaException} com a descrição; na última devolve a linha como veio, com
      * aviso {@code [ ALTERNATIVA ]} no log e no console.
      */
-    private String conferirAlternativaInventada(Lote lote, String original, String linha, boolean ultimaTentativa) {
+    private String conferirAlternativaInventada(Lote lote, String original, String linha, boolean ultimaTentativa,
+            java.util.Map<String, String> comAlternativa) {
         String alternativa = validador.alternativaInventada(original, linha);
         if (alternativa == null) {
             return linha;
         }
         if (!ultimaTentativa) {
+            comAlternativa.putIfAbsent(original, linha);
             throw new AlucinacaoDetectadaException(alternativa);
         }
         String aviso = "Lote " + lote.idLote() + ": alternativa mantida na última tentativa ("

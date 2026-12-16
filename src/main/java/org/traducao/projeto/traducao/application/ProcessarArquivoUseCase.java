@@ -278,7 +278,7 @@ public class ProcessarArquivoUseCase {
         ENTRADA_DO_CACHE,
         /** Entrada do cache consertada sem chamar o modelo. */
         CONSERTO_DO_CACHE,
-        /** A refação por locutor não fechou e voltou a tradução anterior do cache. */
+        /** A refação da entrada recusada não fechou e voltou a tradução anterior do cache. */
         RECUO_PARA_O_CACHE,
         /** O glossário de fala completa deu a resposta, sem chamar o modelo. */
         GLOSSARIO,
@@ -375,7 +375,7 @@ public class ProcessarArquivoUseCase {
             case ENTRADA_DO_CACHE -> "entrada do cache igual ao original, aceita por ser nome, sigla, numero ou termo"
                 + " mantido pela lore — o modelo nao foi chamado nesta execucao";
             case CONSERTO_DO_CACHE -> "o conserto do cache devolveu o original — o modelo nao foi chamado nesta execucao";
-            case RECUO_PARA_O_CACHE -> "a refacao por locutor nao fechou e voltou a traducao anterior do cache,"
+            case RECUO_PARA_O_CACHE -> "a refacao da fala nao fechou e voltou a traducao anterior do cache,"
                 + " igual ao original";
             case GLOSSARIO -> "o glossario de fala completa manda manter o original — o modelo nao foi chamado";
             case REVISAO_DE_PESSOA -> "quem revisou a fala no cache a deixou igual ao original";
@@ -858,11 +858,12 @@ public class ProcessarArquivoUseCase {
         // ao LLM (evita eco/recusa) e são mantidas como estão. Mapa original->original.
         Map<String, String> jaNoIdiomaAlvo = new HashMap<>();
         LinkedHashSet<String> textosPendentes = new LinkedHashSet<>();
-        // RECUO (09/10/2026): a entrada recusada SO por ter perdido a separacao dos locutores vai ao
-        // modelo por locutor; se essa refacao terminar pendente, publica-se a traducao antiga (em
-        // portugues, torta) e nao o ingles. Medido no Reconguista I: 63 entradas recusadas, 1 com o
-        // trecho "G..." alucinado ("Bellri Zenam: Vamos la, G-Self!") ia virar ingles na tela.
+        // RECUO: a entrada recusada que a conferência final aceita vai ao modelo e, se a refação terminar
+        // pendente, publica-se a tradução antiga, e não o inglês. São duas: a que perdeu a separação dos
+        // locutores (09/10/2026; no Reconguista I, 1 de 63 ia virar inglês na tela) e a que só tem uma
+        // alternativa que o original não tem, como "cansado(a)" (16/12/2026).
         Map<String, String> recuoDoCache = new HashMap<>();
+        Map<String, String> recusaAntesDoRecuo = new HashMap<>();
         Map<String, String> resolvidasSemModelo = new HashMap<>();
         // Falas cujo valor do cache foi CONSERTADO sem chamar o modelo; o valor consertado também
         // entra em cacheReaproveitavel, e só este conjunto separa as duas origens no dataset.
@@ -929,15 +930,17 @@ public class ProcessarArquivoUseCase {
                 if (veredicto != null) {
                     cacheSuspeito++;
                     recusasPorMotivo.merge(veredicto.motivo(), 1, Integer::sum);
-                    boolean recuo = FalaDeLocutores.locutoresPerdidos(textoOriginal, cacheado) != null
-                        && avaliadorCache.motivoFalhaFinal(textoOriginal, cacheado) == null;
+                    boolean recuo = avaliadorCache.motivoFalhaFinal(textoOriginal, cacheado) == null;
                     if (recuo) {
                         recuoDoCache.put(textoOriginal, cacheado);
+                        recusaAntesDoRecuo.put(textoOriginal, veredicto.detalhe());
                     }
+                    String porLocutor = veredicto.motivo() == AvaliadorTraducaoCache.MotivoRecusa.LOCUTORES_PERDIDOS
+                        ? " por locutor" : "";
                     registrarRecusaDoCache(arquivoEntrada, primeiroEvento, ocorrencias, textoOriginal, cacheado,
                         veredicto, "portão do cache", doGlossario.isPresent()
                             ? "resolvida pelo glossário, sem chamar o modelo"
-                            : recuo ? "vai ao modelo por locutor, e volta o valor do cache se a refação ficar pendente"
+                            : recuo ? "vai ao modelo" + porLocutor + ", e volta o valor do cache se a refação ficar pendente"
                                 : "vai ao modelo", null,
                         recusasRegistradas++ < MAX_REGISTROS_DO_CACHE_NO_PAINEL);
                 }
@@ -1061,7 +1064,7 @@ public class ProcessarArquivoUseCase {
                 Map<String, String> combinadasParciais = new HashMap<>(cacheReaproveitavel);
                 combinadasParciais.putAll(resolvidasSemModelo);
                 combinadasParciais.putAll(traducoesParciais);
-                // O recuo vale tambem aqui: a fala de locutores sem refacao fica com a do cache.
+                // O recuo vale também aqui: a fala sem refação fica com a tradução do cache.
                 recuoDoCache.forEach((original, antiga) -> {
                     String atual = combinadasParciais.get(original);
                     if (atual == null || atual.isBlank()) {
@@ -1188,17 +1191,17 @@ public class ProcessarArquivoUseCase {
                 uiLogger.log("[RESTAURADA] " + aviso);
                 continue;
             }
-            // Terceiro resgate: a fala de locutores cuja entrada de cache foi recusada so pela
-            // separacao torta, e cuja refacao por locutor nao fechou. A antiga e portugues e passou
-            // no portao final; o ingles seria pior. O motivo da refacao e a antiga vao ao log.
+            // Terceiro resgate: a entrada do cache foi recusada, mas a conferência final a aceita, e a
+            // refação não fechou. A antiga é português; o inglês seria pior. A linha diz por que a refação
+            // falhou e por que a antiga tinha sido recusada: ela continua com esse defeito na tela.
             String antigaDoCache = recuoDoCache.get(original);
             if (antigaDoCache != null) {
                 traducoesValidadas.put(original, antigaDoCache);
                 publicadasSemOModelo.add(original);
                 String causaDaRefacao = desfecho.causaDoOriginalMantido().getOrDefault(original, motivoFalha);
-                String aviso = TextoEmUmaLinha.semControles("Refacao por locutor nao fechou (" + causaDaRefacao
-                    + "); mantida a traducao anterior do cache, com a separacao dos locutores torta: \""
-                    + antigaDoCache + "\". Original: " + original);
+                String aviso = TextoEmUmaLinha.semControles("A refação não fechou (" + causaDaRefacao
+                    + "); mantida a tradução anterior do cache, recusada antes por: " + recusaAntesDoRecuo.get(original)
+                    + ". Tradução: \"" + antigaDoCache + "\". Original: " + original);
                 log.warn(aviso);
                 uiLogger.log("[RECUO] " + aviso);
                 continue;

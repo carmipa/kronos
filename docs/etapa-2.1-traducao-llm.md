@@ -394,9 +394,19 @@ do que o KRONOS publicou se parece com aquelas legendas, e por isso ele não tem
   dúvida a fala fica como está, e a linha `[ HOMÓGRAFO  ]` conta as duas coisas.
 - **Alternativa inventada (08/10/2026):** "cansado(a)", "cansada/o", "Bomba(s)" ou nota do modelo
   ("(com tom sarcástico)") que o original não tem fazem a tentativa pedir outra temperatura. Na
-  última tentativa a fala é aceita como veio (`[ ALTERNATIVA ]`) — nunca vira inglês. No cache, a
-  entrada assim volta ao modelo a cada execução. Medido: o aya mantém o "(a)" em boa parte das
-  falas, e dizer a ele o motivo da recusa não ajudou.
+  última tentativa a fala é aceita como veio (`[ ALTERNATIVA ]`) — nunca vira inglês. Medido: o aya
+  mantém o "(a)" em boa parte das falas, e dizer a ele o motivo da recusa não ajudou.
+  - Se a última resposta vem com outro defeito, sai a primeira que só tinha a alternativa (16/12/2026):
+    `[ ALTERNATIVA ] Lote <n>: as outras tentativas falharam (<causa>); mantida a tradução com
+    alternativa: "<tradução>"`. Antes a tradução boa era jogada fora, e a fala saía em inglês.
+  - No cache, a entrada assim volta ao modelo a cada execução. Se a refação falha, a legenda fica com a
+    tradução que já estava no cache, como na fala de dois locutores:
+    `[RECUO] A refação não fechou (<causa>); mantida a tradução anterior do cache, recusada antes por:
+    <motivo>. Tradução: "<tradução>". Original: <original>`. A fala continua com o defeito do segundo
+    motivo na tela até o modelo acertar ou você corrigi-la no cache. Ela não conta como traduzida nesta
+    execução e não vai ao tradutor de máquina.
+  - Entrada com defeito de verdade (número trocado, tag perdida, resto em inglês) não volta: se a refação
+    falha, a fala fica em inglês e pendente.
 - **Número trocado (16/12/2026):** "Unit 5" traduzido como "Unidade 7" volta ao modelo em outra
   temperatura, como os outros defeitos. Antes o número só era conferido no fim, e uma resposta errada
   bastava para a fala sair em inglês. Se o modelo trocar o número nas três, a fala continua em inglês,

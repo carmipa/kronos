@@ -10,6 +10,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.traducao.projeto.llm.domain.Lote;
 import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
@@ -3571,8 +3572,12 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         semearCacheDeUmaFala("- Why did you dodge?\\N- Yes.", "Por que você\\Ndesviou? - Sim.");
 
         FakeLlmPort llm = FakeLlmPort.queParteAFala("Yes");
-        montar(llm).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        LoggerCapturador console = new LoggerCapturador();
+        montar(llm, console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
 
+        assertTrue(registroDeRecusa(console).contains(
+            "ação: vai ao modelo por locutor, e volta o valor do cache se a refação ficar pendente"),
+            () -> todoOConsole(console));
         Path saida = raiz.resolve("saida");
         String gravado;
         try (var arquivos = Files.list(saida)) {
@@ -3581,6 +3586,106 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         }
         assertTrue(gravado.contains("Por que você\\Ndesviou? - Sim."), gravado);
         assertFalse(gravado.contains("Why did you dodge?"), "a fala voltou ao ingles");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a entrada do cache recusada só pelo "(a)" volta ao modelo, e ele falha nas três. A fala
+     * continua como estava no cache: antes ela virava inglês, e a tradução que existia se perdia.
+     * <p>INVARIANTES DO DOMÍNIO: a tradução antiga não conta como tradução desta execução, nem vai ao tradutor de
+     * máquina; o cache fica com o mesmo valor, sem marca nova, e a execução seguinte a manda ao modelo de novo; o
+     * episódio sai completo; a tela diz por que a refação falhou e por que a antiga tinha sido recusada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: inglês na legenda, valor trocado no cache ou contado como novo, ou tela sem
+     * um dos dois motivos reprova.
+     */
+    @Test
+    void traducaoComAlternativaDoCacheVoltaQuandoARefacaoFalha() throws Exception {
+        String original = "I'm tired.";
+        String antiga = "Estou cansado(a).";
+        fallbackOnlineAtivo = true;
+        fallbackPort = portaFallback(texto -> Optional.of("Estou com sono."));
+        Path entrada = escreverAss("ep.ass", original);
+        semearCacheDeUmaFala(original, antiga);
+        LoggerCapturador console = new LoggerCapturador();
+        FakeLlmPort llm = FakeLlmPort.queParteAFala("tired");
+
+        ResultadoTraducaoArquivo r = montar(llm, console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertTrue(textoPublicado().contains(",," + antiga), textoPublicado());
+        assertEquals(java.util.Map.of(original, antiga), entradasGravadas());
+        assertEquals(StatusArquivoTraducao.CONCLUIDO, r.status());
+        assertEquals(0, telemetriaCaptor.ultima.falasTraduzidas(), "a antiga não é tradução desta execução");
+        assertEquals(3, llm.chamadas.get());
+        String motivoDaAntiga = "Parêntese que o original não tem: \"" + antiga + "\" (original: \"" + original + "\")";
+        String registro = registroDeRecusa(console);
+        assertTrue(registro.contains("ação: vai ao modelo, e volta o valor do cache se a refação ficar pendente; detalhe: "
+            + motivoDaAntiga), registro);
+        assertEquals(List.of("[RECUO] A refação não fechou (Lote 1 retornou 2 linha(s), esperado 1. Provável alucinação"
+            + " do LLM fundindo ou quebrando falas, o que desalinharia a legenda.); mantida a tradução anterior do cache,"
+            + " recusada antes por: " + motivoDaAntiga + ". Tradução: \"" + antiga + "\". Original: " + original),
+            console.mensagens.stream().filter(l -> l.startsWith("[RECUO]")).toList());
+        assertTrue(console.mensagens.stream().noneMatch(l -> l.startsWith("[FALLBACK]")), () -> todoOConsole(console));
+
+        FakeLlmPort seguinte = FakeLlmPort.comResposta("tired", "Estou cansada.");
+        LoggerCapturador segundoConsole = new LoggerCapturador();
+        montar(seguinte, segundoConsole).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        assertEquals(1, seguinte.chamadas.get(), "a execução seguinte tenta de novo");
+        assertTrue(textoPublicado().contains(",,Estou cansada."), textoPublicado());
+        assertEquals(java.util.Map.of(original, "Estou cansada."), entradasGravadas());
+        assertEquals(1, telemetriaCaptor.ultima.falasTraduzidas(), "controle: a refação que fecha conta");
+        assertTrue(segundoConsole.mensagens.stream().noneMatch(l -> l.startsWith("[RECUO]")), () -> todoOConsole(segundoConsole));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quem clica em Parar enquanto a fala com "(a)" está sendo refeita é atendido, e a tradução
+     * que estava no cache continua lá.
+     * <p>INVARIANTES DO DOMÍNIO: nenhuma chamada depois da parada; nenhuma legenda publicada; a fala que o modelo já
+     * tinha traduzido fica salva.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada perdida ou trocada, ou execução que segue, reprova.
+     */
+    @Test
+    void pararNoMeioDaRefacaoMantemATraducaoComAlternativaNoCache() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Hello there.", "I'm tired.");
+        semearCacheDeFalas("I'm tired.", "Estou cansado(a).");
+        FakeLlmPort llm = FakeLlmPort.queParteAFala("tired");
+        llm.interrompeNaChamada = 3;
+        try {
+            assertTrue(pararNoMeio(entrada, false, llm, new LoggerCapturador()).interrompidaPeloUsuario());
+        } finally {
+            Thread.interrupted();
+        }
+
+        assertEquals(3, llm.chamadas.get());
+        assertEquals(java.util.Map.of("Hello there.", "fala traduzida", "I'm tired.", "Estou cansado(a)."),
+            entradasGravadas());
+        assertFalse(Files.exists(raiz.resolve("saida").resolve("ep_PT-BR.ass")), "nada publicado");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a entrada do cache que tem um defeito de verdade não volta: se a refação falha, a fala
+     * fica em inglês e pendente, como antes.
+     * <p>INVARIANTES DO DOMÍNIO: só volta o que a conferência final aceita; número trocado, tag perdida, resto em
+     * inglês e valor igual ao original ela não aceita, nem quando a entrada também tem o "(a)".
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada defeituosa publicada, ou tela que promete a volta, reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Unit 5, I'm tired!|Unidade 7, estou cansado(a)!",
+        "{\\b1}I'm{\\b0} tired.|Estou cansado(a).",
+        "Take the bag, I'm tired.|Take a bolsa, estou cansado(a).",
+        "I'm so very tired.|I'm so very tired."
+    })
+    void entradaDefeituosaDoCacheNaoVoltaQuandoARefacaoFalha(String original, String antiga) throws Exception {
+        Path entrada = escreverAss("ep.ass", original);
+        semearCacheDeUmaFala(original, antiga);
+        LoggerCapturador console = new LoggerCapturador();
+
+        ResultadoTraducaoArquivo r = montar(FakeLlmPort.queParteAFala("tired"), console)
+            .processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertTrue(textoPublicado().contains(",," + original), textoPublicado());
+        assertEquals(StatusArquivoTraducao.PARCIAL, r.status());
+        assertTrue(registroDeRecusa(console).contains("ação: vai ao modelo; "), () -> todoOConsole(console));
+        assertTrue(console.mensagens.stream().noneMatch(l -> l.startsWith("[RECUO]")), () -> todoOConsole(console));
     }
 
     /**
@@ -3735,7 +3840,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
     /**
      * PROPÓSITO DE NEGÓCIO: a tradução antiga do cache mantida quando a refação por locutor não fecha
-     * cita a causa, a antiga e o original.
+     * cita a causa, o motivo da recusa dela, a antiga e o original.
      * <p>INVARIANTES DO DOMÍNIO: a linha sai inteira, e a legenda recebe a antiga sem escape.
      * <p>COMPORTAMENTO EM CASO DE FALHA: linha ausente, com controle cru ou escape na legenda reprova.
      */
@@ -3746,7 +3851,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         semearCacheDeUmaFala(original, "Por que" + CONTROLE + "você\\Ndesviou? - Sim.");
 
         ResultadoTraducaoArquivo r = processarEConferirLinha(entrada, FakeLlmPort.queParteAFala("Yes"),
-            "[RECUO]", "Refacao por locutor nao fechou");
+            "[RECUO] A refação não fechou (", "recusada antes por: fala de 2 locutores: a traducao perdeu a separacao");
 
         assertTrue(Files.readString(r.arquivoSaida(), StandardCharsets.UTF_8).contains("Por que" + CONTROLE + "você"),
             "a legenda gravada recebeu o texto escapado");
@@ -4136,7 +4241,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         assertTrue(ProcessarArquivoUseCase.rotuloDaFalaIgualAoOriginal(
             ProcessarArquivoUseCase.OrigemDaFala.CONSERTO_DO_CACHE, false).startsWith("o conserto do cache devolveu o original"));
         assertTrue(ProcessarArquivoUseCase.rotuloDaFalaIgualAoOriginal(
-            ProcessarArquivoUseCase.OrigemDaFala.RECUO_PARA_O_CACHE, false).startsWith("a refacao por locutor nao fechou"));
+            ProcessarArquivoUseCase.OrigemDaFala.RECUO_PARA_O_CACHE, false).startsWith("a refacao da fala nao fechou"));
         assertTrue(ProcessarArquivoUseCase.rotuloDaFalaIgualAoOriginal(
             ProcessarArquivoUseCase.OrigemDaFala.TRADUTOR_DE_MAQUINA, false).startsWith("o tradutor de maquina"));
         assertTrue(ProcessarArquivoUseCase.rotuloDaFalaIgualAoOriginal(null, false).contains("LLM devolveu"));

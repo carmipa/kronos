@@ -290,6 +290,34 @@ class RevisaoNaTraducaoTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a pessoa escreveu "cansado(a)" de propósito. O programa recusa essa forma quando é dele, e
+     * não pode mandar ao modelo a que é dela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a revisada fica igual na legenda e no cache, com a marca, e não aparece como tradução
+     * que voltou; a mesma tradução gravada pelo programa, com o modelo falhando, volta, sem ganhar marca de revisão.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: revisão levada ao modelo, ou fala do programa marcada como de pessoa, reprova.
+     */
+    @Test
+    @DisplayName("a alternativa escrita pela pessoa não vai ao modelo; a do programa vai, e volta se ele falha")
+    void alternativaRevisadaNaoVaiAoModelo() throws Exception {
+        legenda("I'm tired.", "I'm relieved.");
+        gravarCache(proveniencia(LORE.promptSistema(), "modelo-teste"), humana(0, "I'm tired.", "Estou cansado(a)."),
+            comum(1, "I'm relieved.", "Estou aliviado(a)."));
+        FakeLlmPort modelo = FakeLlmPort.queParteAFala("I'm");
+
+        traduzir(modelo, false);
+
+        List<String> esperada = List.of("Estou cansado(a).", "Estou aliviado(a).");
+        assertEquals(esperada, naLegenda(), () -> String.join("\n", console));
+        assertEquals(esperada, noCache("traduzido"));
+        assertEquals(Arrays.asList("REVISAO_HUMANA", null), noCache("origem"));
+        assertEquals(3, modelo.chamadas.get(), "só a fala do programa vai ao modelo, nas três tentativas");
+        assertEquals(1, linhasCom("[RECUO]"));
+        assertEquals(1, linhasCom("[RECUO]", "Estou aliviado(a)."));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: quem quer a fala traduzida de novo apaga a tradução no cache.
      *
      * <p>INVARIANTES DO DOMÍNIO: vale mesmo com a marca esquecida na entrada; a fala nova é do programa, sem a
