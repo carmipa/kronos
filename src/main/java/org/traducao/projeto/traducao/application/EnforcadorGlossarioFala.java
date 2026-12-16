@@ -104,21 +104,6 @@ public class EnforcadorGlossarioFala {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: devolve a tradução com a forma canônica quando a fala inteira é um
-     * termo do glossário; caso contrário devolve a tradução como veio.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: a decisão vem do ORIGINAL, não da tradução — é isso que permite
-     * corrigir uma tradução alucinada. A reescrita parte do original, então tags e pontuação
-     * sobrevivem sem precisar ser remontadas.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: original ou tradução nulos devolvem a tradução recebida;
-     * fala que não casa integralmente é devolvida intacta. Não lança.
-     *
-     * @param original fala de origem, ainda com tags ASS
-     * @param traduzido tradução candidata
-     * @return a fala canônica, ou {@code traduzido} quando o glossário não se aplica
-     */
-    /**
      * PROPÓSITO DE NEGÓCIO: traduz SEM o modelo a fala que é inteiramente um termo do glossário.
      * A {@link #reforcar} só age sobre tradução que existe; quando o modelo é recusado em todas as
      * tentativas, a fala ficava pendente e saía em INGLÊS, embora a resposta certa fosse sabida de
@@ -134,6 +119,22 @@ public class EnforcadorGlossarioFala {
         return java.util.Optional.ofNullable(reforcar(original, null));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: devolve a tradução com a forma canônica quando a fala inteira é um
+     * termo do glossário; caso contrário devolve a tradução como veio.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a decisão vem do ORIGINAL, não da tradução — é isso que permite
+     * corrigir uma tradução alucinada. A reescrita parte do original, então tags e pontuação
+     * sobrevivem sem precisar ser remontadas.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: original nulo ou vazio, e fala que não é o termo inteiro,
+     * devolvem a tradução recebida, mesmo nula. Tradução nula não impede: a fala-termo sai do
+     * original, e é disso que {@link #traduzirSemModelo} depende. Não lança.
+     *
+     * @param original fala de origem, ainda com tags ASS
+     * @param traduzido tradução candidata
+     * @return a fala canônica, ou {@code traduzido} quando o glossário não se aplica
+     */
     public String reforcar(String original, String traduzido) {
         if (original == null || original.isBlank()) {
             return traduzido;
