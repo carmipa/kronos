@@ -93,6 +93,7 @@ public class RemuxerCLI implements ExecucaoCli {
         System.out.printf("  Vídeos sem legenda          : %d%n", relatorio.getVideosSemLegenda());
         System.out.printf("  Pareamentos ambíguos        : %d%n", relatorio.getPareamentosAmbiguos());
         System.out.printf("  Saídas existentes preservadas: %d%n", relatorio.getSaidasJaExistentes());
+        System.out.printf("  MKVs com legenda parcial    : %d%n", relatorio.getMkvComLegendaParcial());
         System.out.printf("  Status Final                : %s%n", relatorio.getStatusFinal());
         System.out.println("================================================================================");
         if ("CONCLUIDO".equals(relatorio.getStatusFinal())) {

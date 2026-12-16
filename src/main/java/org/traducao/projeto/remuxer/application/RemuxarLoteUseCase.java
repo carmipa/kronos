@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -183,7 +184,7 @@ public class RemuxarLoteUseCase {
      *
      * <p>INVARIANTES DO DOMÍNIO: pasta de saída é filha de vídeos; avisos do plano
      * entram no relatório antes do primeiro processo; interrupção impede iniciar
-     * nova tarefa.
+     * nova tarefa; o MKV que saiu com legenda parcial é citado de novo no fim.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: problemas de infraestrutura encerram;
      * problemas por arquivo não impedem os próximos, salvo cancelamento. Devolve
@@ -245,6 +246,7 @@ public class RemuxarLoteUseCase {
             + (pastaDestinoEscolhida == null ? " (padrão)" : " (escolhido)"));
         if (sincronismoMs != 0) console.info("Sincronismo manual do lote: " + sincronismoMs + "ms");
 
+        List<String> comLegendaParcial = new ArrayList<>();
         for (int indice = 0; indice < plano.tarefas().size(); indice++) {
             if (Thread.currentThread().isInterrupted()) {
                 relatorio.registrarCancelamento();
@@ -262,9 +264,14 @@ public class RemuxarLoteUseCase {
                 relatorio.registrarSucesso(bytes);
                 console.sucesso("[OK " + (indice + 1) + "/" + plano.tarefas().size()
                     + "] MKV validado: " + tarefa.caminhoSaida().getFileName());
+                if (tarefa.legendaParcial()) {
+                    relatorio.registrarMkvComLegendaParcial();
+                    comLegendaParcial.add(tarefa.caminhoSaida().getFileName().toString());
+                }
             } catch (SaidaRemuxJaExisteException e) {
                 relatorio.registrarSaidaJaExistente();
-                console.aviso("[PRESERVADO] " + e.getMessage());
+                console.aviso("[PRESERVADO] " + e.getMessage() + (legendaMaisNovaQueOMkv(tarefa)
+                    ? " A legenda é mais nova que ele: para usá-la, apague ou renomeie o MKV e rode de novo." : ""));
             } catch (LegendaComFonteVietnamitaException e) {
                 relatorio.registrarLegendaComFonteVietnamita();
                 console.erro("[REPROVADA — FONTE VIETNAMITA] " + tarefa.caminhoLegenda().getFileName() + " — "
@@ -288,7 +295,29 @@ public class RemuxarLoteUseCase {
                 console.erro("[FALHA INESPERADA] " + tarefa.nomeVideo() + " — " + e.getMessage());
             }
         }
+        if (!comLegendaParcial.isEmpty()) {
+            console.aviso(comLegendaParcial.size() + " MKV(s) com legenda parcial, com fala sem tradução: "
+                + String.join(", ", comLegendaParcial)
+                + ". Quando a tradução terminar, apague esses MKVs e refaça o remux deles.");
+        }
         return pastaSaida;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: percebe que a legenda mudou depois do MKV que está na pasta. Sem isso, quem termina a
+     * tradução e refaz o remux lê "preservado" e acha que o MKV tem a legenda nova.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só muda a mensagem; o MKV existente nunca é tocado.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: data que não dá para ler devolve {@code false}.
+     */
+    private static boolean legendaMaisNovaQueOMkv(RemuxTarefa tarefa) {
+        try {
+            return Files.getLastModifiedTime(tarefa.caminhoLegenda())
+                .compareTo(Files.getLastModifiedTime(tarefa.caminhoSaida())) > 0;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /**
@@ -353,6 +382,7 @@ public class RemuxarLoteUseCase {
             + "; ambiguos=" + relatorio.getPareamentosAmbiguos()
             + "; existentes=" + relatorio.getSaidasJaExistentes()
             + "; fonteVietnamita=" + relatorio.getLegendasComFonteVietnamita()
+            + "; legendaParcial=" + relatorio.getMkvComLegendaParcial()
             + "; falhas=" + relatorio.getTotalErros()
             + "; bytes=" + relatorio.getBytesMkvGeradosTotal();
         try {

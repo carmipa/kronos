@@ -24,9 +24,10 @@ import java.util.stream.Stream;
  * PROPÓSITO DE NEGÓCIO: pareia vídeos MKV e legendas finais de forma
  * determinística, gerando nomes de saída limpos para a etapa de remux.
  *
- * <p>INVARIANTES DO DOMÍNIO: uma legenda não atende dois vídeos; episódio 01
- * nunca casa por prefixo com 010; empates de mesma prioridade são reportados
- * como ambíguos; destinos não colidem.
+ * <p>INVARIANTES DO DOMÍNIO: uma legenda não atende dois vídeos; a legenda com o
+ * nome de um vídeo da pasta é dele, completa ou parcial, e não vai para outro;
+ * episódio 01 nunca casa por prefixo com 010; empates de mesma prioridade são
+ * reportados como ambíguos; destinos não colidem.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: pastas ilegíveis lançam
  * {@link RemuxerException}; ausência ou ambiguidade vira aviso sem tarefa.
@@ -46,6 +47,12 @@ public class MapeadorMidiaService {
     private static final Pattern TEMPORADA_OCIDENTAL = Pattern.compile("(?i)S(\\d{1,2})E\\d{1,3}(?!\\d)");
     private static final Pattern PARENTESES_TECNICOS = Pattern.compile(
         "(?i)\\([^)]*(?:720p|1080p|2160p|4k|x26[45]|av1|hevc|10bit|8bit|dual\\s*audio|bd(?:rip)?|web[- .]?dl)[^)]*\\)");
+    /** A 2.1 grava "Ep_PT-BR.parcial.ass" quando falta fala: é estado da legenda, não parte do nome. */
+    private static final Pattern MARCA_PARCIAL = Pattern.compile("(?i)\\.parcial$");
+    /** Número que não é episódio: codec, resolução, cor, quadros, áudio, faixa e o CRC de oito dígitos. */
+    private static final Pattern NUMERO_TECNICO = Pattern.compile("(?i)(?:\\b|(?<=_))(?:"
+        + "[xh][. ]?26[45]|(?:bd|hd|web)?\\d{3,4}[pi]|\\d{3,4}x\\d{3,4}|\\d{1,2}[- ]?bits?|hi10p?"
+        + "|\\d{2,3}[ ]?fps|\\d{2,4}[ ]?kbps|track[ ]?\\d+|[0-9a-f]{8})(?![\\p{L}\\p{N}])");
     private static final Pattern SUFIXOS_LEGENDA = Pattern.compile(
         "(?i)(?:[\\s._-]+(?:track\\s*\\d+|pt[-_ ]?br|ptbr|eng(?:lish)?|en|full|forced|signs|songs))+$");
 
@@ -69,7 +76,7 @@ public class MapeadorMidiaService {
      *
      * <p>INVARIANTES DO DOMÍNIO: pareamento por arquivo único só ocorre com um de
      * cada; nos lotes, identidade normalizada precede episódio e a melhor
-     * candidata precisa ser única.
+     * candidata precisa ser única; a legenda parcial que entra na fila é avisada.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: diretório inválido/ilegível lança
      * exceção; item problemático é preservado e descrito em {@code avisos}.
@@ -78,7 +85,7 @@ public class MapeadorMidiaService {
         validarDiretorios(pastaVideos, pastaLegendas, pastaSaida);
         List<Path> mkvs = listar(pastaVideos, ".mkv");
         List<Path> legendasDisponiveis = listarLegendas(pastaLegendas);
-        int totalLegendas = legendasDisponiveis.size();
+        List<Path> todasLegendas = List.copyOf(legendasDisponiveis);
         List<RemuxTarefa> tarefas = new ArrayList<>();
         List<String> avisos = new ArrayList<>();
         Set<String> destinos = new HashSet<>();
@@ -86,7 +93,7 @@ public class MapeadorMidiaService {
         int ambiguos = 0;
 
         for (Path mkv : mkvs) {
-            SelecaoLegenda selecao = selecionarLegenda(mkv, mkvs, legendasDisponiveis);
+            SelecaoLegenda selecao = selecionarLegenda(mkv, mkvs, todasLegendas, legendasDisponiveis);
             if (selecao.legenda() == null) {
                 if (selecao.ambigua()) {
                     ambiguos++;
@@ -112,11 +119,18 @@ public class MapeadorMidiaService {
 
             legendasDisponiveis.remove(legenda);
             Path destino = pastaSaida.resolve(nomeSaida);
-            tarefas.add(new RemuxTarefa(mkv.getFileName().toString(), mkv, legenda, destino));
+            RemuxTarefa tarefa = new RemuxTarefa(mkv.getFileName().toString(), mkv, legenda, destino);
+            tarefas.add(tarefa);
+            if (tarefa.legendaParcial()) {
+                String aviso = "Legenda parcial para " + mkv.getFileName() + ": " + legenda.getFileName()
+                    + " tem fala sem tradução, e o MKV sai com ela assim.";
+                avisos.add(aviso);
+                log.warn(aviso);
+            }
             log.info("Pareado com segurança: {} -> {} -> {}", mkv.getFileName(), legenda.getFileName(), nomeSaida);
         }
 
-        return new PlanoRemux(tarefas, mkvs.size(), totalLegendas, semLegenda, ambiguos, avisos);
+        return new PlanoRemux(tarefas, mkvs.size(), todasLegendas.size(), semLegenda, ambiguos, avisos);
     }
 
     /**
@@ -129,13 +143,21 @@ public class MapeadorMidiaService {
      * igual; legenda SEM temporada não vai para o especial {@code S00} se o lote tem o
      * episódio regular de mesmo número. Sem essas duas, o especial S00E01 do Gundam ZZ,
      * que vem antes na ordem dos nomes, levou a legenda do episódio 1 em 09/10/2026 e o
-     * MKV publicado saiu com o vídeo de 4 minutos e a legenda de 24.
+     * MKV publicado saiu com o vídeo de 4 minutos e a legenda de 24. Pelo episódio, a
+     * legenda com o nome de outro vídeo da pasta não é candidata, e a que serve a dois
+     * vídeos espera a pessoa: com os sete PV do Gundam 00 na mesma pasta, o vídeo 04
+     * levava a legenda do 05. O mesmo vale para duas versões do mesmo episódio na pasta. A
+     * parcial nunca é escolhida calada ao lado de uma completa.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: devolve seleção vazia com motivo de
      * ausência ou ambiguidade; o especial que perde a legenda sem temporada para o
      * regular recebe um motivo que diz isso.
+     *
+     * @param todasLegendas as legendas da pasta, inclusive as já entregues a outros vídeos
+     * @param legendas      as que ainda estão livres
      */
-    private SelecaoLegenda selecionarLegenda(Path mkv, List<Path> todosVideos, List<Path> legendas) {
+    private SelecaoLegenda selecionarLegenda(Path mkv, List<Path> todosVideos, List<Path> todasLegendas,
+                                             List<Path> legendas) {
         if (todosVideos.size() == 1 && legendas.size() == 1) {
             if (ehFaixaAuxiliar(legendas.get(0))) {
                 return new SelecaoLegenda(null, false,
@@ -145,37 +167,21 @@ public class MapeadorMidiaService {
             return new SelecaoLegenda(legendas.get(0), false, "Pareamento por arquivo único.");
         }
 
-        String identidadeVideo = normalizarIdentidade(mkv.getFileName().toString());
         List<Path> candidatas = legendas.stream()
-            .filter(p -> identidadeVideo.equals(normalizarIdentidade(p.getFileName().toString())))
-            .toList();
-
-        String episodio = extrairTagEpisodio(mkv.getFileName().toString());
-        boolean especialComRegularDoMesmoNumero = false;
-        if (candidatas.isEmpty() && episodio != null) {
-            Integer temporadaVideo = extrairTemporada(mkv.getFileName().toString());
-            especialComRegularDoMesmoNumero = temporadaVideo != null && temporadaVideo == 0
-                && todosVideos.stream().filter(v -> !v.equals(mkv)).anyMatch(v -> {
-                    Integer t = extrairTemporada(v.getFileName().toString());
-                    return t != null && t > 0 && episodio.equals(extrairTagEpisodio(v.getFileName().toString()));
-                });
-            boolean especialPerdeSemTemporada = especialComRegularDoMesmoNumero;
-            candidatas = legendas.stream()
-                .filter(p -> episodio.equals(extrairTagEpisodio(p.getFileName().toString())))
-                .filter(p -> {
-                    Integer temporadaLegenda = extrairTemporada(p.getFileName().toString());
-                    if (temporadaVideo != null && temporadaLegenda != null) {
-                        return temporadaVideo.equals(temporadaLegenda);
-                    }
-                    return !(temporadaLegenda == null && especialPerdeSemTemporada);
-                })
-                .toList();
+            .filter(p -> mesmoNome(mkv, p) && !eDeOutraVersao(mkv, p, todosVideos)).toList();
+        boolean peloEpisodio = candidatas.isEmpty();
+        if (peloEpisodio) {
+            candidatas = legendasDoEpisodio(mkv, todosVideos, legendas);
         }
         if (candidatas.isEmpty()) {
-            String motivo = especialComRegularDoMesmoNumero
+            String motivo = especialComRegularDoMesmoNumero(mkv, todosVideos)
                 ? " É especial (S00) e o lote tem o episódio regular de mesmo número: legenda sem"
-                    + " temporada fica com o regular; para o especial, a legenda precisa dizer S00E" + episodio + "."
-                : " Nenhum nome ou episódio compatível foi encontrado.";
+                    + " temporada fica com o regular; para o especial, a legenda precisa dizer S00E"
+                    + lerEpisodio(mkv).numero() + "."
+                : numeroEDoTitulo(mkv, todosVideos)
+                    ? " O número " + lerEpisodio(mkv).numero() + " se repete em outros vídeos da pasta e não diz qual é"
+                        + " o episódio: a legenda precisa ter o nome do vídeo."
+                    : " Nenhum nome ou episódio compatível foi encontrado.";
             return new SelecaoLegenda(null, false, "Legenda ausente para " + mkv.getFileName() + "." + motivo);
         }
 
@@ -198,7 +204,147 @@ public class MapeadorMidiaService {
                     + melhores.stream().map(p -> p.getFileName().toString()).toList()
                     + ". Mantenha apenas a legenda completa correta ou padronize os nomes.");
         }
-        return new SelecaoLegenda(melhores.get(0), false, "Pareamento determinístico.");
+        Path escolhida = melhores.get(0);
+        if (RemuxTarefa.ehParcial(escolhida)) {
+            List<Path> doEpisodio = peloEpisodio || !lerEpisodio(mkv).marcado()
+                ? List.of() : legendasDoEpisodio(mkv, todosVideos, legendas);
+            List<String> completasAoLado = Stream.concat(candidatas.stream(), doEpisodio.stream())
+                .filter(p -> !RemuxTarefa.ehParcial(p) && !ehFaixaAuxiliar(p))
+                .map(p -> p.getFileName().toString()).toList();
+            if (!completasAoLado.isEmpty()) {
+                return new SelecaoLegenda(null, true, "Pareamento ambíguo para " + mkv.getFileName() + ": a legenda "
+                    + escolhida.getFileName() + " é parcial, e a pasta tem também " + completasAoLado
+                    + ". Deixe na pasta só a que deve ir para o MKV.");
+            }
+        }
+        List<String> disputam = temONomeInteiro(mkv, escolhida) ? List.of() : todosVideos.stream()
+            .filter(v -> !v.equals(mkv))
+            .filter(v -> peloEpisodio ? disputaALegenda(v, escolhida, todosVideos, todasLegendas)
+                : mesmoNome(v, escolhida) && todasLegendas.stream().noneMatch(l -> temONomeInteiro(v, l)))
+            .map(v -> v.getFileName().toString()).toList();
+        if (!disputam.isEmpty()) {
+            return new SelecaoLegenda(null, true, "Pareamento ambíguo para " + mkv.getFileName() + ": a legenda "
+                + escolhida.getFileName() + " serve também a " + disputam
+                + ". Dê à legenda o nome do vídeo dela.");
+        }
+        return new SelecaoLegenda(escolhida, false, "Pareamento determinístico.");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a legenda tem o nome do vídeo, descontados os dados técnicos, a faixa, o idioma
+     * e a marca de parcial.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: nome que some inteiro na limpeza não é igual a nenhum.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve {@code false}.
+     */
+    private boolean mesmoNome(Path video, Path legenda) {
+        String nome = normalizarIdentidade(video.getFileName().toString());
+        return !nome.isEmpty() && nome.equals(normalizarIdentidade(legenda.getFileName().toString()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a legenda nasceu deste arquivo de vídeo: a 1.1 e a 2.1 acrescentam a faixa e o
+     * idioma depois do nome inteiro dele, com grupo, resolução e CRC.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: maiúsculas não contam; o nome limpo também é o mesmo, para "Obra 1" não ser dona
+     * da legenda de "Obra 10".
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve {@code false}.
+     */
+    private boolean temONomeInteiro(Path video, Path legenda) {
+        return mesmoNome(video, legenda) && semExtensao(legenda.getFileName().toString()).toLowerCase(Locale.ROOT)
+            .startsWith(semExtensao(video.getFileName().toString()).toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: separa as legendas de duas versões do mesmo episódio na pasta. O nome limpo das duas é
+     * igual, e a primeira da lista levava a legenda da outra, com o tempo de outro vídeo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só vale quando a legenda traz o nome inteiro da outra versão e não o deste vídeo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve {@code false}.
+     */
+    private boolean eDeOutraVersao(Path video, Path legenda, List<Path> todosVideos) {
+        return !temONomeInteiro(video, legenda)
+            && todosVideos.stream().anyMatch(v -> !v.equals(video) && temONomeInteiro(v, legenda));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: lista as legendas de outro nome que são do episódio do vídeo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a legenda com o nome de um vídeo da pasta é dele e fica de fora; o número que é
+     * do título não procura legenda.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nenhuma compatível devolve lista vazia.
+     */
+    private List<Path> legendasDoEpisodio(Path mkv, List<Path> todosVideos, List<Path> legendas) {
+        if (numeroEDoTitulo(mkv, todosVideos)) return List.of();
+        return legendas.stream()
+            .filter(p -> serveAoEpisodio(mkv, p, todosVideos))
+            .filter(p -> todosVideos.stream().noneMatch(v -> mesmoNome(v, p)))
+            .toList();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a legenda de outro nome é do mesmo episódio do vídeo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o número é igual; quando os dois trazem temporada, ela também é; a legenda sem
+     * temporada não vai para o especial S00 se a pasta tem o episódio regular de mesmo número.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nome sem número devolve {@code false}.
+     */
+    private boolean serveAoEpisodio(Path video, Path legenda, List<Path> todosVideos) {
+        Episodio doVideo = lerEpisodio(video);
+        Episodio daLegenda = lerEpisodio(legenda);
+        if (doVideo.numero() == null || !doVideo.numero().equals(daLegenda.numero())) return false;
+        if (doVideo.temporada() != null && daLegenda.temporada() != null) {
+            return doVideo.temporada().equals(daLegenda.temporada());
+        }
+        return !(daLegenda.temporada() == null && especialComRegularDoMesmoNumero(video, todosVideos));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: reconhece o especial S00 que divide o número com um episódio regular da pasta.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: os dois trazem a temporada no nome.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nome sem temporada ou sem número devolve {@code false}.
+     */
+    private boolean especialComRegularDoMesmoNumero(Path video, List<Path> todosVideos) {
+        Episodio especial = lerEpisodio(video);
+        if (especial.temporada() == null || especial.temporada() != 0) return false;
+        return todosVideos.stream().filter(v -> !v.equals(video)).map(this::lerEpisodio).anyMatch(outro ->
+            outro.temporada() != null && outro.temporada() > 0 && especial.numero().equals(outro.numero()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: reconhece o número que é do título, como o de "Gundam 00": nos extras sem número
+     * próprio, ele é igual em todos, e qualquer legenda que sobrasse servia.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só o número sem marca de episódio, e só quando outro vídeo da pasta traz o mesmo,
+     * também sem marca.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nome sem número devolve {@code false}.
+     */
+    private boolean numeroEDoTitulo(Path video, List<Path> todosVideos) {
+        Episodio episodio = lerEpisodio(video);
+        return episodio.numero() != null && !episodio.marcado() && todosVideos.stream()
+            .filter(v -> !v.equals(video)).map(this::lerEpisodio)
+            .anyMatch(outro -> !outro.marcado() && episodio.numero().equals(outro.numero()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se outro vídeo da pasta tem o mesmo direito à legenda escolhida pelo episódio, para
+     * a ordem alfabética não decidir por ninguém.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o vídeo que tem a própria legenda, mesmo já entregue, não disputa.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nome sem número não disputa.
+     */
+    private boolean disputaALegenda(Path outro, Path legenda, List<Path> todosVideos, List<Path> todasLegendas) {
+        return serveAoEpisodio(outro, legenda, todosVideos)
+            && todasLegendas.stream().noneMatch(l -> mesmoNome(outro, l));
     }
 
     /**
@@ -222,7 +368,7 @@ public class MapeadorMidiaService {
         // termina com pendência e o final já existe. Com a mesma pontuação, o episódio ficava
         // "ambíguo" e fora do remux (auditoria da 2.1, 25/09/2026). O parcial não é entrega:
         // perde para o final, mas continua servindo quando é a única versão existente.
-        if (nome.contains(".parcial.")) pontos -= 50;
+        if (RemuxTarefa.ehParcial(legenda)) pontos -= 50;
         return pontos;
     }
 
@@ -246,7 +392,8 @@ public class MapeadorMidiaService {
      * release group, codec, resolução, CRC, track e idioma técnico.
      *
      * <p>INVARIANTES DO DOMÍNIO: nome termina em {@code _PTBR.mkv}, não contém
-     * caracteres inválidos do Windows e nunca fica vazio.
+     * caracteres inválidos do Windows e nunca fica vazio; a marca de parcial é da
+     * legenda e não passa para o MKV.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: se a legenda não produzir base útil,
      * tenta o vídeo; em último caso usa {@code video_final}.
@@ -304,24 +451,25 @@ public class MapeadorMidiaService {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: extrai episódio com regras explícitas antes do
-     * fallback numérico, permitindo igualdade exata entre arquivos.
+     * PROPÓSITO DE NEGÓCIO: lê o episódio de um nome de arquivo, com as marcas explícitas antes do último número
+     * solto, para comparar vídeo e legenda de nomes diferentes.
      *
-     * <p>INVARIANTES DO DOMÍNIO: retorna ao menos dois dígitos e no máximo três.
+     * <p>INVARIANTES DO DOMÍNIO: dois ou três dígitos; o número técnico ("x265", "10bit", "Track12", o CRC) não é
+     * episódio. O 265 de "x265" era, e juntava todos os arquivos do mesmo grupo.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: ausência de número confiável devolve
-     * {@code null}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem número confiável, o número é {@code null}.
      */
-    private String extrairTagEpisodio(String nome) {
-        if (nome == null) return null;
+    private Episodio lerEpisodio(Path arquivo) {
+        String nome = NUMERO_TECNICO.matcher(semExtensao(arquivo.getFileName().toString())).replaceAll(" ");
+        Integer temporada = extrairTemporada(nome);
         for (Pattern padrao : List.of(EPISODIO_OCIDENTAL, EPISODIO_ROTULO, EPISODIO_SEPARADOR)) {
             Matcher matcher = padrao.matcher(nome);
-            if (matcher.find()) return padLeft(matcher.group(1));
+            if (matcher.find()) return new Episodio(padLeft(matcher.group(1)), temporada, true);
         }
-        Matcher fallback = EPISODIO_FALLBACK.matcher(nome);
+        Matcher solto = EPISODIO_FALLBACK.matcher(nome);
         String ultimo = null;
-        while (fallback.find()) ultimo = fallback.group(1);
-        return ultimo == null ? null : padLeft(ultimo);
+        while (solto.find()) ultimo = solto.group(1);
+        return new Episodio(padLeft(ultimo), temporada, false);
     }
 
     /**
@@ -407,7 +555,7 @@ public class MapeadorMidiaService {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: remove somente a extensão final do nome.
+     * PROPÓSITO DE NEGÓCIO: remove a extensão final do nome e, na legenda incompleta, a marca de parcial.
      *
      * <p>INVARIANTES DO DOMÍNIO: pontos internos do título são preservados.
      *
@@ -415,8 +563,18 @@ public class MapeadorMidiaService {
      */
     private String semExtensao(String nome) {
         int ponto = nome.lastIndexOf('.');
-        return ponto > 0 ? nome.substring(0, ponto) : nome;
+        return MARCA_PARCIAL.matcher(ponto > 0 ? nome.substring(0, ponto) : nome).replaceFirst("");
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o que o nome de um arquivo diz sobre o episódio.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: {@code marcado} é verdadeiro quando o número veio com traço, rótulo ou
+     * {@code SxxEyy}, e falso quando é só o último número do nome.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: número e temporada ausentes são {@code null}.
+     */
+    private record Episodio(String numero, Integer temporada, boolean marcado) {}
 
     /**
      * PROPÓSITO DE NEGÓCIO: transporta a decisão interna de pareamento e sua

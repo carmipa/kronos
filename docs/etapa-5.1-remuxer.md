@@ -71,6 +71,18 @@ graph TD
 
 As listas são ordenadas antes do pareamento, cada legenda só pode ser usada uma vez e códigos como episódio `01` e `010` não são tratados como iguais. Em empate, o Remuxer não escolhe a primeira legenda por acaso: ele registra uma pendência. Legendas completas PT-BR e `.ass` recebem prioridade sobre faixas `Forced`, `Signs` ou `Songs`, e o `.parcial.` perde para o final do mesmo episódio (−50 na pontuação de desempate).
 
+**De quem é cada legenda (16/12/2026).** A legenda com o nome de um vídeo da pasta é dele, completa ou parcial, e não vai para outro. Só quando o vídeo não tem legenda com o seu nome o Remuxer procura pelo número do episódio, e aí:
+
+- número técnico não é episódio: `x265`, `10bit`, `720p`, `Track12` e o CRC ficam de fora;
+- o número do título também não: o de "Gundam 00", repetido nos extras da pasta, não procura legenda, e o vídeo sem legenda com o seu nome fica como "Legenda ausente";
+- a legenda que serve a dois vídeos não vai para o primeiro da lista: os dois ficam pendentes, e o aviso diz quais são;
+- duas versões do mesmo episódio, como a de 720p e a de 1080p, não trocam de legenda: vale a que traz o nome inteiro do arquivo;
+- a parcial ao lado de outra legenda completa do mesmo episódio, sem `PT-BR` no nome ou com outro nome, também espera a pessoa.
+
+Antes, o `.parcial` fazia a legenda não ser reconhecida pelo nome, e o 265 de `x265` passava por número de episódio. No lote dos extras do Gundam 00, em 13/12/2026, os 18 MKVs publicados saíram certos, mas os 4 PV que só tinham a parcial ficaram de fora. Com os sete PV na mesma pasta, o vídeo 04 levava a legenda do 05.
+
+**MKV com legenda parcial.** Ele sai com o nome do episódio, sem a palavra "parcial", e o lote termina em `CONCLUIDO_COM_PENDENCIAS`, com a lista desses MKVs no fim do console: eles têm fala sem tradução. Quando a tradução terminar, apague esses MKVs e refaça o remux deles, porque o Remuxer nunca sobrescreve. Se a legenda for mais nova que o MKV que já existe, o aviso `[PRESERVADO]` diz isso.
+
 No fallback por episódio, quando vídeo e legenda trazem temporada (`SxxEyy`), a **temporada também tem de bater**. Legenda **sem** temporada não vai para o especial `S00` quando o lote tem o episódio regular de mesmo número — fica com o regular, e o especial só recebe legenda que diga `S00Eyy`. Sem isso, o especial `S00E01` do Gundam ZZ, que vem antes na ordem dos nomes, levou a legenda do episódio 1 em 09/10/2026.
 
 O caso de filme com exatamente um vídeo e uma legenda continua aceitando nomes de releases diferentes. Confira o sincronismo quando vídeo e legenda vierem de fontes distintas.

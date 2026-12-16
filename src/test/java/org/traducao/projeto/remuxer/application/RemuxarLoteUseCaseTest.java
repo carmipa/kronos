@@ -2,6 +2,8 @@ package org.traducao.projeto.remuxer.application;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.traducao.projeto.remuxer.domain.RelatorioRemux;
 import org.traducao.projeto.remuxer.domain.RemuxTarefa;
 import org.traducao.projeto.remuxer.domain.RemuxerException;
@@ -15,10 +17,15 @@ import org.traducao.projeto.telemetria.TelemetriaService;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class RemuxarLoteUseCaseTest {
+    private final List<String> avisos = new ArrayList<>();
+
     /**
      * PROPÓSITO DE NEGÓCIO: garante que ASS não vazio porém estruturalmente
      * inválido seja bloqueado antes do adaptador externo.
@@ -205,6 +212,78 @@ class RemuxarLoteUseCaseTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: o MKV que saiu com legenda parcial toca normalmente, e quem faz um lote grande só
+     * descobre a fala em inglês assistindo. O lote termina com pendência e cita o MKV no fim.
+     * INVARIANTES DO DOMÍNIO: a legenda completa, no mesmo lote, continua terminando em concluído.
+     * COMPORTAMENTO EM CASO DE FALHA: status concluído, ou MKV não citado, reprova.
+     */
+    @ParameterizedTest
+    @CsvSource({"Anime - S01E01_PT-BR.parcial.ass,1,CONCLUIDO_COM_PENDENCIAS", "Anime - S01E01_PT-BR.ass,0,CONCLUIDO"})
+    void mkvComLegendaParcialTerminaComPendencia(String legenda, int parciais, String status,
+                                                  @TempDir Path tempDir) throws IOException {
+        Cenario cenario = criarCenario(tempDir, legendaAssValida());
+        Files.move(cenario.legendas().resolve("Anime - S01E01_PT-BR.ass"), cenario.legendas().resolve(legenda));
+
+        RelatorioRemux relatorio = criarUseCase(adapterQuePublica()).executar(cenario.videos(), cenario.legendas(), 0);
+
+        assertEquals(1, relatorio.getMkvProcessadosSucesso());
+        assertEquals(parciais, relatorio.getMkvComLegendaParcial());
+        assertEquals(status, relatorio.getStatusFinal());
+        assertEquals(parciais, avisos.stream().filter(a -> a.startsWith("1 MKV(s) com legenda parcial")
+            && a.contains("Anime - S01E01_PTBR.mkv")).count(), avisos.toString());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quem termina a tradução e refaz o remux fica sabendo que o MKV que está na pasta ainda
+     * é o antigo.
+     * INVARIANTES DO DOMÍNIO: o conselho só aparece quando a legenda é mais nova; o MKV não é tocado.
+     * COMPORTAMENTO EM CASO DE FALHA: conselho ausente ou fora de hora reprova.
+     */
+    @ParameterizedTest
+    @CsvSource({"60,true", "-60,false"})
+    void mkvPreservadoDizQuandoALegendaEMaisNova(long segundosDaLegenda, boolean avisa,
+                                                  @TempDir Path tempDir) throws IOException {
+        Cenario cenario = criarCenario(tempDir, legendaAssValida());
+        Path destino = Files.createDirectories(cenario.videos().resolve("mkv_final_ptbr"))
+            .resolve("Anime - S01E01_PTBR.mkv");
+        Files.writeString(destino, "ANTIGO");
+        Files.setLastModifiedTime(cenario.legendas().resolve("Anime - S01E01_PT-BR.ass"), FileTime.from(
+            Files.getLastModifiedTime(destino).toInstant().plusSeconds(segundosDaLegenda)));
+        MkvmergeAdapter adapter = new AdapterFake() {
+            /** PROPÓSITO DE NEGÓCIO: simula o MKV que já existe. INVARIANTES DO DOMÍNIO: nunca escreve. COMPORTAMENTO EM CASO DE FALHA: lança exceção específica. */
+            @Override
+            public void executarRemux(RemuxTarefa tarefa, long sync) {
+                throw new SaidaRemuxJaExisteException("MKV final já existe e foi preservado.");
+            }
+        };
+
+        criarUseCase(adapter).executar(cenario.videos(), cenario.legendas(), 0);
+
+        String preservado = avisos.stream().filter(a -> a.startsWith("[PRESERVADO]")).findFirst().orElseThrow();
+        assertEquals(avisa, preservado.contains("A legenda é mais nova"), preservado);
+        assertEquals("ANTIGO", Files.readString(destino));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: adaptador que publica o MKV planejado.
+     * INVARIANTES DO DOMÍNIO: escreve só no destino da tarefa.
+     * COMPORTAMENTO EM CASO DE FALHA: converte I/O em erro de domínio.
+     */
+    private MkvmergeAdapter adapterQuePublica() {
+        return new AdapterFake() {
+            /** PROPÓSITO DE NEGÓCIO: simula publicação validada. INVARIANTES DO DOMÍNIO: escreve no destino planejado. COMPORTAMENTO EM CASO DE FALHA: converte I/O em erro de domínio. */
+            @Override
+            public void executarRemux(RemuxTarefa tarefa, long sync) {
+                try {
+                    Files.writeString(tarefa.caminhoSaida(), "MKV_VALIDADO");
+                } catch (IOException e) {
+                    throw new RemuxerException("falha fake", e);
+                }
+            }
+        };
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: comprova que interrupção durante uma tarefa encerra o
      * lote como CANCELADO e não inicia arquivos posteriores.
      * INVARIANTES DO DOMÍNIO: flag de interrupção é limpa ao final do teste.
@@ -248,7 +327,13 @@ class RemuxarLoteUseCaseTest {
                 // Isolamento do teste.
             }
         };
-        return new RemuxarLoteUseCase(adapter, new MapeadorMidiaService(), new ConsoleRemuxerLogger(), telemetria);
+        return new RemuxarLoteUseCase(adapter, new MapeadorMidiaService(), new ConsoleRemuxerLogger() {
+            /** PROPÓSITO DE NEGÓCIO: guarda o aviso que a pessoa leria. INVARIANTES DO DOMÍNIO: mantém a ordem. COMPORTAMENTO EM CASO DE FALHA: não lança. */
+            @Override
+            public void aviso(String mensagem) {
+                avisos.add(mensagem);
+            }
+        }, telemetria);
     }
 
     /**

@@ -2,12 +2,15 @@ package org.traducao.projeto.remuxer.application;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.traducao.projeto.remuxer.domain.RemuxTarefa;
 import org.traducao.projeto.remuxer.domain.PlanoRemux;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -320,5 +323,251 @@ class MapeadorMidiaServiceTest {
         PlanoRemux plano = mapeador.construirPlano(videos, legendas, saida);
 
         assertEquals(2, plano.tarefas().size(), "os dois episodios entram no plano: " + plano);
+    }
+
+    // ---- a legenda parcial e o vídeo a que ela pertence ----
+
+    private static final String PV = "[AnimeRG] Mobile Suit Gundam 00 - PV Mission ";
+    private static final String PV_FIM = " [1080p] [x265] [pseudo]";
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: os sete PV do Gundam 00, com os nomes reais, na mesma pasta. Quatro só têm a legenda
+     * parcial: o 04 levava a legenda do 05 e saía com o nome do 05, e quatro ficavam fora do lote.
+     * <p>INVARIANTES DO DOMÍNIO: cada vídeo fica com a própria legenda, completa ou parcial, e o MKV tem o nome
+     * do vídeo, sem a palavra "parcial"; cada parcial usada é avisada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: legenda trocada, vídeo de fora ou nome com "parcial" reprova.
+     */
+    @Test
+    void cadaVideoFicaComAPropriaLegendaMesmoQuandoElaEParcial(@TempDir Path tempDir) throws IOException {
+        List<String> videos = new ArrayList<>();
+        List<String> legendas = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            videos.add(PV + "0" + i + PV_FIM + ".mkv");
+            legendas.add(PV + "0" + i + PV_FIM + "_Track2_PT-BR" + (i % 2 == 0 ? ".parcial" : "") + ".ass");
+        }
+
+        PlanoRemux plano = planejar(tempDir, videos, legendas);
+
+        assertEquals(7, plano.tarefas().size(), plano.toString());
+        for (int i = 0; i < 7; i++) {
+            RemuxTarefa tarefa = plano.tarefas().get(i);
+            assertEquals(videos.get(i), tarefa.nomeVideo());
+            assertEquals(legendas.get(i), tarefa.caminhoLegenda().getFileName().toString());
+            assertEquals("Mobile Suit Gundam 00 - PV Mission 0" + i + "_PTBR.mkv",
+                tarefa.caminhoSaida().getFileName().toString());
+            assertEquals(i % 2 == 0, tarefa.legendaParcial());
+        }
+        assertEquals(4, plano.avisos().size(), plano.avisos().toString());
+        assertTrue(plano.avisos().stream().allMatch(a -> a.contains("sem tradução")), plano.avisos().toString());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o vídeo sem legenda nenhuma não leva a do vizinho. O "265" de "x265" passava por
+     * número de episódio, igual em todos, e a primeira legenda que sobrasse servia.
+     * <p>INVARIANTES DO DOMÍNIO: legenda com o nome de outro vídeo da pasta é dele; codec, resolução, cor, áudio
+     * e CRC não são episódio.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pareamento com a legenda do outro reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "[A] Filme Dois [x265].mkv|[A] Filme Um [x265].mkv|[A] Filme Um [x265]_Track2_PT-BR.ass",
+        "Obra OVA - 01.mkv|Obra TV - 01.mkv|Obra TV - 01_Track3_PT-BR.ass",
+        "Obra Bastidores [10bit].mkv|Obra Entrevista [10bit].mkv|Obra Entrevista [10bit]_PT-BR.parcial.ass",
+        "Obra Bastidores [AAC 2.0][CE12BFEF].mkv|Obra Entrevista.mkv|Obra - 12_PT-BR.ass"
+    })
+    void videoSemLegendaNaoLevaADoVizinho(String semLegenda, String vizinho, String legenda,
+                                          @TempDir Path tempDir) throws IOException {
+        PlanoRemux plano = planejar(tempDir, List.of(semLegenda, vizinho), List.of(legenda));
+
+        assertTrue(plano.tarefas().stream().noneMatch(t -> t.nomeVideo().equals(semLegenda)), plano.toString());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: os nomes diferentes que o número do episódio sempre juntou continuam juntos.
+     * <p>INVARIANTES DO DOMÍNIO: o número vale com traço, rótulo, colchete ou no fim do nome, com ou sem codec,
+     * cor, áudio e CRC depois dele.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: episódio que ficar de fora reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "[G] Obra - 0%d [1080p][x265].mkv|Obra legendada Ep 0%d_PT-BR.ass",
+        "[G] Obra [0%d][1080p][10bit].mkv|Obra Nova 0%d_PT-BR.ass",
+        "Obra.Nova.0%d.x265.AAC2.0.mkv|Obra - S01E0%d_Track2_PT-BR.ass",
+        "Obra Nova 0%d [FLAC 5.1][AE45F3B1].mkv|Obra - 0%d_PT-BR.parcial.ass",
+        "[G] Obra 0%d [1080p].mkv|Obra Nova 0%d_Track12_PT-BR.ass"
+    })
+    void oNumeroDoEpisodioContinuaJuntandoNomesDiferentes(String video, String legenda,
+                                                          @TempDir Path tempDir) throws IOException {
+        PlanoRemux plano = planejar(tempDir, List.of(video.formatted(1), video.formatted(2)),
+            List.of(legenda.formatted(1), legenda.formatted(2)));
+
+        assertEquals(2, plano.tarefas().size(), plano.toString());
+        for (int i = 0; i < 2; i++) {
+            assertEquals(video.formatted(i + 1), plano.tarefas().get(i).nomeVideo());
+            assertEquals(legenda.formatted(i + 1), plano.tarefas().get(i).caminhoLegenda().getFileName().toString());
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quando a mesma legenda serve a dois vídeos, quem decide é a pessoa, e não a ordem
+     * alfabética.
+     * <p>INVARIANTES DO DOMÍNIO: nenhum dos dois entra no lote, e o aviso diz qual é o outro; o vídeo que já tem a
+     * própria legenda não entra na disputa.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: escolha calada reprova.
+     */
+    @Test
+    void legendaQueServeADoisVideosEsperaAPessoa(@TempDir Path tempDir) throws IOException {
+        PlanoRemux plano = planejar(tempDir, List.of("Obra OVA - 01.mkv", "Obra TV - 01.mkv"),
+            List.of("[G] Obra - 01_PT-BR.ass"));
+
+        assertEquals(0, plano.tarefas().size(), plano.toString());
+        assertEquals(2, plano.pareamentosAmbiguos());
+        assertTrue(plano.avisos().get(0).contains("Obra OVA - 01.mkv")
+            && plano.avisos().get(0).contains("Obra TV - 01.mkv"), plano.avisos().toString());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a pasta tem duas versões do mesmo episódio, de grupos e resoluções diferentes. O nome
+     * limpo das duas é igual, e a primeira da lista levava a legenda da segunda: tempo de um vídeo no outro.
+     * <p>INVARIANTES DO DOMÍNIO: a legenda com o nome inteiro de uma versão é dela, em qualquer ordem; a que não diz
+     * de qual é espera a pessoa; a genérica serve à versão que sobrou quando a outra tem a própria.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: legenda na versão errada, ou escolha calada, reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "[B] Obra - 01 [1080p]_Track2_PT-BR.ass||[B] Obra - 01 [1080p]|0",
+        "[A] Obra - 01 [720p]_Track2_PT-BR.ass||[A] Obra - 01 [720p]|0",
+        "[b] obra - 01 [1080P]_PT-BR.parcial.ass||[B] Obra - 01 [1080p]|0",
+        "Obra - 01_PT-BR.ass|||2",
+        "[B] Obra - 01 [1080p]_PT-BR.ass|Obra - 01_PT-BR.ass|[A] Obra - 01 [720p]|1"
+    })
+    void cadaVersaoDoEpisodioFicaComASuaLegenda(String legenda, String outra, String primeiroDoLote, int ambiguos,
+                                                @TempDir Path tempDir) throws IOException {
+        PlanoRemux plano = planejar(tempDir, List.of("[A] Obra - 01 [720p].mkv", "[B] Obra - 01 [1080p].mkv"),
+            outra == null ? List.of(legenda) : List.of(legenda, outra));
+
+        assertEquals(primeiroDoLote == null ? List.of() : List.of(primeiroDoLote + ".mkv"),
+            plano.tarefas().stream().map(RemuxTarefa::nomeVideo).toList(), plano.toString());
+        assertEquals(ambiguos, plano.pareamentosAmbiguos(), plano.toString());
+        if (outra != null) {
+            assertEquals(outra, plano.tarefas().get(0).caminhoLegenda().getFileName().toString());
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE das versões — "Obra 1" não é outra versão de "Obra 10", embora o nome de um
+     * comece igual ao do outro.
+     * <p>INVARIANTES DO DOMÍNIO: vale quando o vídeo traz o idioma no nome e a legenda não ("_ENG").
+     * <p>COMPORTAMENTO EM CASO DE FALHA: episódio de fora reprova.
+     */
+    @Test
+    void oNomeQueComecaIgualNaoEOutraVersao(@TempDir Path tempDir) throws IOException {
+        PlanoRemux plano = planejar(tempDir, List.of("Obra 1.mkv", "Obra 10_ENG.mkv"),
+            List.of("Obra 1_PT-BR.ass", "Obra 10_PT-BR.ass"));
+
+        assertEquals(List.of("Obra 1_PT-BR.ass", "Obra 10_PT-BR.ass"), plano.tarefas().stream()
+            .map(tarefa -> tarefa.caminhoLegenda().getFileName().toString()).toList(), plano.toString());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: CASO-CONTROLE da disputa — o vizinho de mesmo número que tem a própria legenda não
+     * impede o outro de usar a que sobrou.
+     * <p>INVARIANTES DO DOMÍNIO: vale também quando a legenda do vizinho já foi entregue a ele, e quando só o
+     * vizinho traz o número sem marca de episódio.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: vídeo de fora reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Obra OVA - 01|Obra TV - 01",
+        "Obra Bastidores 01|Obra TV - 01"
+    })
+    void vizinhoComAPropriaLegendaNaoDisputa(String vizinho, String video, @TempDir Path tempDir) throws IOException {
+        PlanoRemux plano = planejar(tempDir, List.of(vizinho + ".mkv", video + ".mkv"),
+            List.of(vizinho + "_PT-BR.ass", "[G] Obra - 01_PT-BR.ass"));
+
+        assertEquals(List.of(vizinho + "_PT-BR.ass", "[G] Obra - 01_PT-BR.ass"), plano.tarefas().stream()
+            .map(tarefa -> tarefa.caminhoLegenda().getFileName().toString()).toList(), plano.toString());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a abertura e o encerramento sem créditos do Gundam 00 não têm legenda. O "00" do
+     * título os juntava com qualquer legenda que sobrasse na pasta.
+     * <p>INVARIANTES DO DOMÍNIO: eles ficam sem legenda, e não ambíguos, e o aviso diz o motivo; só o vídeo com a
+     * legenda do seu nome entra.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: legenda de outro extra ou pergunta sem resposta possível reprova.
+     */
+    @Test
+    void numeroDoTituloNaoEEpisodio(@TempDir Path tempDir) throws IOException {
+        PlanoRemux plano = planejar(tempDir,
+            List.of("Gundam 00 - ED1 Clean.mkv", "Gundam 00 - OP1 Clean.mkv", "Gundam 00 - Recap.mkv"),
+            List.of("Gundam 00 - Recap_PT-BR.ass", "Gundam 00 - Trailer_PT-BR.ass", "Gundam 00 - PV_PT-BR.ass"));
+
+        assertEquals(List.of("Gundam 00 - Recap.mkv"),
+            plano.tarefas().stream().map(RemuxTarefa::nomeVideo).toList(), plano.toString());
+        assertEquals(2, plano.videosSemLegenda());
+        assertEquals(0, plano.pareamentosAmbiguos());
+        assertTrue(plano.avisos().stream().allMatch(a -> a.contains("O número 00 se repete")), plano.avisos().toString());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: ao lado de uma legenda completa sem "PT-BR" no nome, a parcial não é escolhida nem
+     * descartada calada: a completa pode ser a original em inglês ou a revisada à mão.
+     * <p>INVARIANTES DO DOMÍNIO: vale com o nome do vídeo e com nome diferente, inclusive a "PT-BR" do mesmo
+     * episódio com outro nome; a completa "PT-BR" com o mesmo nome continua vencendo a parcial.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: escolha calada, ou pergunta quando há final "PT-BR", reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Obra - 01.ass|1",
+        "Obra - 01_Track3.ass|1",
+        "Outro nome 01.ass|1",
+        "Outra obra - 01_PT-BR.ass|1",
+        "Obra - 01_PT-BR.ass|0",
+        "Obra - 01_PT-BR.srt|0"
+    })
+    void parcialAoLadoDeOutraCompletaEsperaAPessoa(String completa, int ambiguos,
+                                                       @TempDir Path tempDir) throws IOException {
+        String parcial = completa.startsWith("Outro") ? "Outro nome 01_PT-BR.parcial.ass" : "Obra - 01_PT-BR.parcial.ass";
+        PlanoRemux plano = planejar(tempDir, List.of("Obra - 01.mkv", "Obra - 02.mkv"),
+            List.of(completa, parcial, "Obra - 02_PT-BR.ass"));
+
+        assertEquals(ambiguos, plano.pareamentosAmbiguos(), plano.toString());
+        assertEquals(2 - ambiguos, plano.tarefas().size(), plano.toString());
+        if (ambiguos == 0) {
+            assertEquals(completa, plano.tarefas().get(0).caminhoLegenda().getFileName().toString());
+        } else {
+            assertTrue(plano.avisos().get(0).contains(completa) && plano.avisos().get(0).contains(parcial),
+                plano.avisos().toString());
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a parcial com o nome do vídeo não é posta em dúvida pela legenda de outro extra que só
+     * divide com ela o número do título.
+     * <p>INVARIANTES DO DOMÍNIO: "Gundam 00" não é o episódio 00.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: vídeo de fora, ou com a legenda do trailer, reprova.
+     */
+    @Test
+    void parcialComONomeDoVideoNaoEPostaEmDuvidaPeloNumeroDoTitulo(@TempDir Path tempDir) throws IOException {
+        PlanoRemux plano = planejar(tempDir, List.of("Gundam 00 Bastidores.mkv"),
+            List.of("Gundam 00 Bastidores_PT-BR.parcial.ass", "Gundam 00 Trailer_PT-BR.ass"));
+
+        assertEquals(1, plano.tarefas().size(), plano.toString());
+        assertEquals("Gundam 00 Bastidores_PT-BR.parcial.ass",
+            plano.tarefas().get(0).caminhoLegenda().getFileName().toString());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: monta o plano a partir dos nomes dos arquivos.
+     * <p>INVARIANTES DO DOMÍNIO: arquivos vazios em pastas temporárias; a tarefa sai na ordem dos nomes dos vídeos.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro de disco propaga.
+     */
+    private PlanoRemux planejar(Path raiz, List<String> videos, List<String> legendas) throws IOException {
+        Path pastaVideos = Files.createDirectory(raiz.resolve("videos"));
+        Path pastaLegendas = Files.createDirectory(raiz.resolve("legendas"));
+        Path pastaSaida = Files.createDirectory(raiz.resolve("saida"));
+        for (String video : videos) Files.createFile(pastaVideos.resolve(video));
+        for (String legenda : legendas) Files.createFile(pastaLegendas.resolve(legenda));
+        return mapeador.construirPlano(pastaVideos, pastaLegendas, pastaSaida);
     }
 }

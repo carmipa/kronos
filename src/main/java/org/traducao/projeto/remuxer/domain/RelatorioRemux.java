@@ -29,6 +29,7 @@ public class RelatorioRemux {
     private int pareamentosAmbiguos;
     private int saidasJaExistentes;
     private int legendasComFonteVietnamita;
+    private int mkvComLegendaParcial;
     private long bytesMkvGeradosTotal;
     private boolean cancelado;
 
@@ -108,6 +109,14 @@ public class RelatorioRemux {
     public void registrarLegendaComFonteVietnamita() { this.legendasComFonteVietnamita++; this.arquivosIgnorados++; }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: conta o MKV publicado com legenda parcial: ele toca, mas tem fala sem tradução.
+     * INVARIANTES DO DOMÍNIO: é também um sucesso, e é pendência: o episódio pede outro remux quando a
+     * tradução terminar.
+     * COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    public void registrarMkvComLegendaParcial() { this.mkvComLegendaParcial++; }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: marca parada solicitada pelo Paulo ou encerramento da fila.
      * INVARIANTES DO DOMÍNIO: cancelamento prevalece no status final.
      * COMPORTAMENTO EM CASO DE FALHA: flag idempotente.
@@ -126,12 +135,13 @@ public class RelatorioRemux {
 
     /**
      * PROPÓSITO DE NEGÓCIO: soma itens que exigem correção ou decisão posterior.
-     * INVARIANTES DO DOMÍNIO: inclui ausência, ambiguidade, saída preservada e legenda reprovada por
-     * fonte vietnamita antiga (pede a 1.3 antes do remux).
+     * INVARIANTES DO DOMÍNIO: inclui ausência, ambiguidade, saída preservada, MKV com legenda parcial e
+     * legenda reprovada por fonte vietnamita antiga (pede a 1.3 antes do remux).
      * COMPORTAMENTO EM CASO DE FALHA: sempre devolve inteiro não negativo.
      */
     public int getTotalPendencias() {
-        return videosSemLegenda + pareamentosAmbiguos + saidasJaExistentes + legendasComFonteVietnamita;
+        return videosSemLegenda + pareamentosAmbiguos + saidasJaExistentes + legendasComFonteVietnamita
+            + mkvComLegendaParcial;
     }
 
     /**
@@ -180,6 +190,8 @@ public class RelatorioRemux {
     public int getSaidasJaExistentes() { return saidasJaExistentes; }
     /** PROPÓSITO DE NEGÓCIO: expõe as legendas reprovadas por fonte vietnamita antiga. INVARIANTES DO DOMÍNIO: subconjunto das pendências. COMPORTAMENTO EM CASO DE FALHA: nunca negativo. */
     public int getLegendasComFonteVietnamita() { return legendasComFonteVietnamita; }
+    /** PROPÓSITO DE NEGÓCIO: expõe os MKVs que saíram com fala sem tradução. INVARIANTES DO DOMÍNIO: subconjunto dos publicados e das pendências. COMPORTAMENTO EM CASO DE FALHA: nunca negativo. */
+    public int getMkvComLegendaParcial() { return mkvComLegendaParcial; }
     /** PROPÓSITO DE NEGÓCIO: informa cancelamento. INVARIANTES DO DOMÍNIO: estado é idempotente. COMPORTAMENTO EM CASO DE FALHA: retorna falso até cancelamento. */
     public boolean isCancelado() { return cancelado; }
 }

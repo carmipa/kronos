@@ -147,7 +147,8 @@ public class RemuxerController {
                     + ", falhas=" + relatorio.getTotalErros()
                     + ", semLegenda=" + relatorio.getVideosSemLegenda()
                     + ", ambíguos=" + relatorio.getPareamentosAmbiguos()
-                    + ", existentesPreservados=" + relatorio.getSaidasJaExistentes();
+                    + ", existentesPreservados=" + relatorio.getSaidasJaExistentes()
+                    + ", comLegendaParcial=" + relatorio.getMkvComLegendaParcial();
                 String linhaSeparadora = "========================================================================";
                 if ("CONCLUIDO".equals(status)) {
                     System.out.println("\n" + AnsiCores.GREEN + linhaSeparadora + AnsiCores.RESET);
