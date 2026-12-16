@@ -135,7 +135,7 @@ class FalasSemTraducaoTest {
     }
 
     private static FalaEscrita escrita(FalasSemTraducao.Fala fala, String... trechos) {
-        return new FalaEscrita(fala.indices(), fala.original(), List.of(trechos), false);
+        return new FalaEscrita(fala.indices(), fala.original(), List.of(trechos), false, null);
     }
 
     /**
@@ -313,15 +313,16 @@ class FalasSemTraducaoTest {
         List<FalasSemTraducao.Fala> falas = episodio.falas();
 
         FalasGuardadas resultado = guardar.guardar(raiz, episodio.cache(), episodio.versao(), List.of(
-            escrita(falas.get(0), "Vai!"), new FalaEscrita(falas.get(1).indices(), falas.get(1).original(), null, true)));
+            escrita(falas.get(0), "Vai!"), new FalaEscrita(falas.get(1).indices(), falas.get(1).original(), null, true, null)));
 
         var relido = manutencao.carregar(arquivo);
-        assertEquals(new FalasGuardadas(1, 1, 1, relido.versao(), List.of()), resultado);
+        assertEquals(new FalasGuardadas(1, 1, 1, relido.versao(), List.of(),
+            List.of("{\\i1}Vai!{\\i0}", "Ali al-Saachez")), resultado);
         assertEquals(List.of("{\\i1}Vai!{\\i0} REVISAO_HUMANA", "Ali al-Saachez REVISAO_HUMANA", "{\\i1}Vai!{\\i0} REVISAO_HUMANA",
             "Tchau NAO_REGISTRADA", " SEM_TRADUCAO"), autorias(relido));
         assertEquals(List.of("Wait"), unico(listar.listar(raiz, "")).falas().stream().map(FalasSemTraducao.Fala::original).toList());
         assertEquals(1, telemetria.size());
-        assertTrue(telemetria.getFirst().startsWith("Falas sem tradução | 3 | 2 | Obra/ep"), telemetria::toString);
+        assertTrue(telemetria.getFirst().startsWith("Falas sem tradução | 3 | 2 | Obra/ep.cache.json: 1 escrita(s), 1 em inglês, falta(m) 1"), telemetria::toString);
     }
 
     private static List<String> autorias(CacheManutencaoService.DocumentoEditavel documento) {
@@ -346,10 +347,10 @@ class FalasSemTraducaoTest {
         FalaEscrita certa = escrita(episodio.falas().getFirst(), "Vai!");
         byte[] antes = Files.readAllBytes(arquivo);
 
-        for (FalaEscrita errada : List.of(new FalaEscrita(List.of(2), "Gone!", List.of("Foi!"), false),
-                new FalaEscrita(List.of(2, 1), "Wait", List.of("Espere"), false),
-                new FalaEscrita(List.of(1), "Bye", List.of("Adeus"), false), new FalaEscrita(List.of(9), "Go!", List.of("Vai!"), false),
-                new FalaEscrita(List.of(), "Go!", List.of("Vai!"), false), new FalaEscrita(null, "Go!", List.of("Vai!"), false))) {
+        for (FalaEscrita errada : List.of(new FalaEscrita(List.of(2), "Gone!", List.of("Foi!"), false, null),
+                new FalaEscrita(List.of(2, 1), "Wait", List.of("Espere"), false, null),
+                new FalaEscrita(List.of(1), "Bye", List.of("Adeus"), false, null), new FalaEscrita(List.of(9), "Go!", List.of("Vai!"), false, null),
+                new FalaEscrita(List.of(), "Go!", List.of("Vai!"), false, null), new FalaEscrita(null, "Go!", List.of("Vai!"), false, null))) {
             assertThrows(GuardarFalasDaPessoaUseCase.EpisodioMudou.class,
                 () -> guardar.guardar(raiz, episodio.cache(), episodio.versao(), List.of(certa, errada)), errada::toString);
             assertEquals(new String(antes), Files.readString(arquivo), errada::toString);
@@ -361,6 +362,58 @@ class FalasSemTraducaoTest {
             () -> guardar.guardar(raiz, episodio.cache(), episodio.versao(), List.of(escrita(episodio.falas().getFirst(), "Vamos!"))));
         assertTrue(erro.getMessage().contains("o cache mudou depois que a lista foi aberta"), erro.getMessage());
         assertEquals(new String(guardado), Files.readString(arquivo));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a pessoa viu um erro de digitação logo depois de guardar, e troca o texto sem sair da tela.
+     * <p>INVARIANTES DO DOMÍNIO: vale para todos os lugares da fala, com a formatação dela, e para quem decide deixar em inglês. A
+     * fala corrigida nunca faltou, e a conta do histórico mostra isso.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: correção recusada, ou gravada sem a marca da pessoa, reprova.
+     */
+    @Test
+    void corrigeAFalaQueAcabouDeGuardar() throws IOException {
+        Path arquivo = cache("Obra/ep", "obra", "{\\i1}Go!{\\i0}", "", "Bye", "Tchau", "{\\i1}Go!{\\i0}", "", "Wait", "");
+        FalasSemTraducao.Episodio episodio = unico(listar.listar(raiz, ""));
+        FalasSemTraducao.Fala fala = episodio.falas().getFirst();
+        FalasGuardadas primeira = guardar.guardar(raiz, episodio.cache(), episodio.versao(), List.of(escrita(fala, "Via!")));
+
+        FalasGuardadas segunda = guardar.guardar(raiz, episodio.cache(), primeira.versao(),
+            List.of(new FalaEscrita(fala.indices(), fala.original(), List.of("Vai!"), false, primeira.gravados().getFirst())));
+
+        var relido = manutencao.carregar(arquivo);
+        assertEquals(new FalasGuardadas(1, 0, 1, relido.versao(), List.of(), List.of("{\\i1}Vai!{\\i0}")), segunda);
+        assertEquals(List.of("{\\i1}Vai!{\\i0} REVISAO_HUMANA", "Tchau NAO_REGISTRADA", "{\\i1}Vai!{\\i0} REVISAO_HUMANA",
+            " SEM_TRADUCAO"), autorias(relido));
+        assertTrue(telemetria.get(1).startsWith("Falas sem tradução | 2 | 1 | Obra/ep.cache.json: 1 escrita(s), 0 em inglês, "
+            + "1 já guardada(s) antes, falta(m) 1"), telemetria::toString);
+
+        guardar.guardar(raiz, episodio.cache(), segunda.versao(),
+            List.of(new FalaEscrita(fala.indices(), fala.original(), null, true, segunda.gravados().getFirst())));
+        assertEquals("{\\i1}Go!{\\i0} REVISAO_HUMANA", autorias(manutencao.carregar(arquivo)).getFirst());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: corrigir só alcança o que a própria pessoa guardou e ainda está lá.
+     * <p>INVARIANTES DO DOMÍNIO: a tradução do programa, a fala com outro texto e a que ainda falta recusam o pedido inteiro, e o
+     * arquivo fica como estava; apagar o texto não devolve a fala para a lista.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: gravação por cima de outro texto reprova.
+     */
+    @Test
+    void aCorrecaoSoAlcancaOTextoDaPessoa() throws IOException {
+        Path arquivo = cache("Obra/ep", "obra", "Go!", "Vai!", "Bye", "Tchau", "Wait", "");
+        daPessoa(arquivo, 0);
+        String versao = manutencao.carregar(arquivo).versao();
+        String antes = Files.readString(arquivo);
+
+        for (FalaEscrita errada : List.of(new FalaEscrita(List.of(1), "Bye", List.of("Adeus"), false, "Tchau"),
+                new FalaEscrita(List.of(0), "Go!", List.of("Vamos!"), false, "Via!"),
+                new FalaEscrita(List.of(2), "Wait", List.of("Espere"), false, ""))) {
+            assertThrows(GuardarFalasDaPessoaUseCase.EpisodioMudou.class,
+                () -> guardar.guardar(raiz, "Obra/ep.cache.json", versao, List.of(errada)), errada::toString);
+        }
+        assertEquals(List.of(new FalasGuardadas.Recusa(0, "Faltou escrever a tradução.")), guardar.guardar(raiz,
+            "Obra/ep.cache.json", versao, List.of(new FalaEscrita(List.of(0), "Go!", List.of(" "), false, "Vai!"))).recusas());
+        assertEquals(antes, Files.readString(arquivo));
     }
 
     /**
@@ -378,7 +431,7 @@ class FalasSemTraducaoTest {
             List.of(escrita(episodio.falas().get(0), "Vai!"), escrita(episodio.falas().get(1), "{\\p1}")));
 
         assertEquals(new FalasGuardadas(0, 0, 2, episodio.versao(), List.of(
-            new FalasGuardadas.Recusa(1, "A tradução não pode ter chaves nem barra invertida."))), resultado);
+            new FalasGuardadas.Recusa(1, "A tradução não pode ter chaves nem barra invertida.")), List.of()), resultado);
         assertEquals(antes, Files.readString(arquivo));
         assertThrows(IllegalArgumentException.class,
             () -> guardar.guardar(raiz, episodio.cache(), episodio.versao(), List.of()));
@@ -399,7 +452,7 @@ class FalasSemTraducaoTest {
         Path karaoke = Files.createDirectories(raiz.resolve("karaoke")).resolve("ep.cache.json");
         Files.writeString(karaoke, conteudo);
         Path copia = Files.writeString(raiz.resolve("Obra").resolve("ep.json"), conteudo);
-        FalaEscrita fala = new FalaEscrita(List.of(0), "Go!", List.of("Vai!"), false);
+        FalaEscrita fala = new FalaEscrita(List.of(0), "Go!", List.of("Vai!"), false, null);
 
         for (String nome : new String[] {"../fora.cache.json", fora.toString(), "karaoke/ep.cache.json", "Obra/ep.json",
                 "Obra/nao existe.cache.json", "Obra/e\0p.cache.json", "", null}) {

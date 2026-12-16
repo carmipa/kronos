@@ -9,6 +9,8 @@ import java.util.List;
  * {@code trechos} não é lido.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: vem da página e pode trazer qualquer coisa; quem guarda confere tudo contra o cache.
+ *
+ * @param guardado o texto que esta mesma pessoa tinha guardado e agora corrige; nulo quando a fala ainda não tem tradução
  */
-public record FalaEscrita(List<Integer> indices, String original, List<String> trechos, boolean manterEmIngles) {
+public record FalaEscrita(List<Integer> indices, String original, List<String> trechos, boolean manterEmIngles, String guardado) {
 }

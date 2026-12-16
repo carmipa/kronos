@@ -46,7 +46,7 @@
 }
 
 .falas-aviso-sucesso,
-.falas-guardada {
+.falas-guardada .falas-nota {
     color: var(--accent-green);
 }
 
@@ -141,6 +141,14 @@
 
 .falas-nota {
     margin: 0;
+}
+
+.falas-guardada {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
 }
 
 .falas-completos {

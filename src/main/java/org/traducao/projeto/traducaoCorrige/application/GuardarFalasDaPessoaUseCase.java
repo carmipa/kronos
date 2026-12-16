@@ -22,8 +22,8 @@ import java.util.List;
  *
  * <h2>Invariantes do domínio</h2>
  * <ul>
- *   <li>Só escreve em fala que continua sem tradução, num arquivo que é o que a lista mostrou: tela velha não passa por cima de
- *       nada.</li>
+ *   <li>Só escreve em fala que continua sem tradução, ou que tem o texto que a própria pessoa guardou e agora corrige, num
+ *       arquivo que é o que a tela conhece: tela velha não passa por cima de nada.</li>
  *   <li>O que entra leva a marca da pessoa, e nenhuma etapa automática o muda depois. "Manter em inglês" grava o original com a
  *       mesma marca, e nunca vazio.</li>
  *   <li>Ou entram todas as falas do pedido, ou nenhuma. O arquivo tem cópia antes.</li>
@@ -68,7 +68,7 @@ public class GuardarFalasDaPessoaUseCase {
      * {@link IllegalArgumentException}; disco que recusa lança {@link IOException}, e o arquivo fica como estava.
      *
      * @param cache o caminho que a lista mostrou, a partir da pasta
-     * @param versao a do arquivo que a lista mostrou
+     * @param versao a do arquivo que a lista mostrou, ou a que a última gravação devolveu
      */
     public FalasGuardadas guardar(Path raizCache, String cache, String versao, List<FalaEscrita> falas) throws IOException {
         long inicio = System.nanoTime();
@@ -82,7 +82,9 @@ public class GuardarFalasDaPessoaUseCase {
             throw new EpisodioMudou();
         }
         int faltavam = ListarFalasSemTraducaoUseCase.semTraducao(documento).size();
+        int jaGuardadas = (int) falas.stream().filter(fala -> fala.guardado() != null).count();
         List<Recusa> recusas = new ArrayList<>();
+        List<String> gravados = new ArrayList<>();
         int emIngles = 0;
         for (FalaEscrita fala : falas) {
             List<ObjectNode> entradas = entradasDe(documento, fala);
@@ -94,20 +96,22 @@ public class GuardarFalasDaPessoaUseCase {
             }
             String texto = fala.manterEmIngles() ? fala.original() : emTrechos.recompor(fala.trechos());
             entradas.forEach(entrada -> CacheManutencaoService.gravarTraducaoDaPessoa(entrada, texto));
+            gravados.add(texto);
             emIngles += fala.manterEmIngles() ? 1 : 0;
         }
         if (!recusas.isEmpty()) {
-            return new FalasGuardadas(0, 0, faltavam, versao, recusas);
+            return new FalasGuardadas(0, 0, faltavam, versao, recusas, List.of());
         }
         Path copia = manutencao.salvarTraducaoDaPessoa(documento, "falas-da-pessoa");
         int faltam = ListarFalasSemTraducaoUseCase.semTraducao(documento).size();
-        registrar(cache, raiz, inicio, faltavam, falas.size(), emIngles, faltam, copia);
-        return new FalasGuardadas(falas.size() - emIngles, emIngles, faltam, documento.versao(), List.of());
+        registrar(cache, raiz, inicio, faltavam, falas.size(), emIngles, jaGuardadas, faltam, copia);
+        return new FalasGuardadas(falas.size() - emIngles, emIngles, faltam, documento.versao(), List.of(), gravados);
     }
 
     /**
      * PROPÓSITO DE NEGÓCIO: acha no arquivo todos os lugares de uma fala.
-     * <p>INVARIANTES DO DOMÍNIO: cada lugar tem de continuar sem tradução e com o original que a tela mostrou.
+     * <p>INVARIANTES DO DOMÍNIO: cada lugar tem de estar com o original que a tela mostrou, e continuar sem tradução. Na
+     * correção, tem de estar com o texto que a pessoa guardou e com a marca dela.
      * <p>COMPORTAMENTO EM CASO DE FALHA: lugar que não confere, ou fala sem lugar, lança {@link EpisodioMudou}.
      */
     private static List<ObjectNode> entradasDe(DocumentoEditavel documento, FalaEscrita fala) {
@@ -115,8 +119,10 @@ public class GuardarFalasDaPessoaUseCase {
         for (JsonNode no : documento.entradas()) {
             if (no instanceof ObjectNode entrada && fala.indices() != null
                     && fala.indices().contains(entrada.path("indice").asInt(-1))
-                    && entrada.path("traduzido").asText("").isBlank()
-                    && entrada.path("original").asText("").equals(fala.original())) {
+                    && entrada.path("original").asText("").equals(fala.original())
+                    && (fala.guardado() == null ? entrada.path("traduzido").asText("").isBlank()
+                        : entrada.path("traduzido").asText("").equals(fala.guardado())
+                            && ClassificadorEntradaCacheService.revisada(entrada))) {
                 entradas.add(entrada);
             }
         }
@@ -128,13 +134,15 @@ public class GuardarFalasDaPessoaUseCase {
 
     /**
      * PROPÓSITO DE NEGÓCIO: deixa no histórico quem mudou o cache, quando e onde está a cópia de antes.
-     * <p>INVARIANTES DO DOMÍNIO: uma linha por episódio guardado, sem o texto das falas.
+     * <p>INVARIANTES DO DOMÍNIO: uma linha por episódio guardado, sem o texto das falas. A corrigida entra na conta das
+     * encontradas, porque não estava entre as que faltavam.
      * <p>COMPORTAMENTO EM CASO DE FALHA: quem recebe absorve; não lança.
      */
-    private void registrar(String cache, Path raiz, long inicio, int faltavam, int guardadas, int emIngles, int faltam,
-            Path copia) {
-        String detalhe = cache + ": " + (guardadas - emIngles) + " escrita(s), " + emIngles + " em inglês, falta(m) " + faltam;
+    private void registrar(String cache, Path raiz, long inicio, int faltavam, int guardadas, int emIngles,
+            int jaGuardadas, int faltam, Path copia) {
+        String detalhe = cache + ": " + (guardadas - emIngles) + " escrita(s), " + emIngles + " em inglês, "
+            + (jaGuardadas > 0 ? jaGuardadas + " já guardada(s) antes, " : "") + "falta(m) " + faltam;
         telemetria.registrar("Falas sem tradução", detalhe, "falas_sem_traducao", raiz, (System.nanoTime() - inicio) / 1_000_000,
-            1, faltavam, guardadas, detalhe + "\n" + CacheManutencaoService.descreverBackup(copia));
+            1, faltavam + jaGuardadas, guardadas, detalhe + "\n" + CacheManutencaoService.descreverBackup(copia));
     }
 }

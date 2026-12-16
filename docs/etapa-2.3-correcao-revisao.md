@@ -41,6 +41,10 @@ A fala que você escreve leva a [marca de revisão](#falas-que-você-revisou): n
 Só vão para o cache as falas de episódios que você abriu. Se uma for recusada, nada daquele episódio é gravado, e ela
 mostra o que acertar.
 
+Viu um erro de digitação depois de guardar? Clique em **Corrigir**, na própria fala, acerte o texto e guarde de novo. Se a
+legenda final já tinha saído, ela sai outra vez com a correção, e o que você mudou nela continua valendo. O botão existe
+até a lista ser mostrada de novo; depois disso, corrija na própria legenda.
+
 A legenda final é montada com o cache e com a cópia da última legenda publicada (a pasta `.publicado` ao lado do
 cache):
 

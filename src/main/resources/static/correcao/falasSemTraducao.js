@@ -7,7 +7,7 @@
  * INVARIANTES DO DOMÍNIO: quem decide o que pode ser guardado é o servidor. O texto da legenda entra na página só como texto,
  * nunca como HTML. O que a pessoa escreveu só sai do campo depois que o servidor confirmou, e com texto por guardar o navegador
  * pergunta antes de fechar a página. Só vai para o servidor a fala que ela viu: a do episódio recolhido, mesmo com o campo já
- * preenchido, não vai.
+ * preenchido, não vai. A fala guardada pode ser corrigida até a lista ser mostrada de novo.
  *
  * COMPORTAMENTO EM CASO DE FALHA: toda recusa vira uma frase no quadro, com o que fazer em seguida; o que não foi guardado
  * continua na tela.
@@ -22,6 +22,7 @@ const ABRE_TUDO_ATE = 30;
 
 const DICA_CAMPO = 'Escreva só o que aparece na tela. Enter quebra a linha. A formatação da fala volta sozinha.';
 const DICA_TRECHO = 'A cor ou o tamanho muda no meio desta fala. Traduza cada trecho no campo dele.';
+const DICA_CORRIGIR = 'Reabre esta fala para acertar o texto. Depois clique em Guardar e gerar: a legenda final sai de novo, com a correção.';
 const DICA_INGLES = 'Use quando o inglês já está certo, como num nome. A fala conta como pronta e nenhuma etapa automática a muda.';
 
 /** O ícone de cada tipo de aviso, para o tipo não depender só da cor. */
@@ -134,16 +135,23 @@ export function initFalasSemTraducao(montarRequisicao) {
      * PROPÓSITO DE NEGÓCIO: guarda à parte o que está escrito na tela e ainda não foi guardado no cache.
      * INVARIANTES DO DOMÍNIO: só a fala em que a pessoa mexeu; a que ela esvaziou também conta, senão o texto antigo voltaria.
      * COMPORTAMENTO EM CASO DE FALHA: episódio que nunca foi aberto não tem campo e é pulado.
+     *
+     * @returns {string[]} um aviso, com o texto, para cada correção por guardar: a fala já guardada não volta na lista nova
      */
     const anotarRascunhos = () => {
+        const correcoes = [];
         episodios.forEach(episodio => episodio.falas.filter(fala => fala.linha).forEach(fala => {
             const agora = escrito(fala);
             if (JSON.stringify(agora) === fala.semMexer) {
                 rascunhos.delete(chave(episodio, fala));
-            } else {
+            } else if (fala.gravado === undefined) {
                 rascunhos.set(chave(episodio, fala), agora);
+            } else {
+                correcoes.push(`${episodio.nome}: a fala "${fala.ingles}" já foi guardada e não volta para a lista. O texto que estava `
+                    + `no campo era: ${agora.textos.join(' / ')}`);
             }
         }));
+        return correcoes;
     };
 
     /**
@@ -299,7 +307,7 @@ export function initFalasSemTraducao(montarRequisicao) {
             dizer(resposta.erro, 'erro');
             return;
         }
-        anotarRascunhos();
+        anotarRascunhos().forEach(aviso => dizer(aviso, 'aviso'));
         entrada = pedido.entrada;
         ({ episodios, completos } = resposta.dados);
         [...episodios, ...completos].forEach(episodio => { episodio.nome = `${episodio.obra}: ${episodio.episodio}`; });
@@ -353,13 +361,15 @@ export function initFalasSemTraducao(montarRequisicao) {
 
     /**
      * PROPÓSITO DE NEGÓCIO: o que a pessoa decidiu sobre uma fala, no formato que o servidor recebe.
-     * INVARIANTES DO DOMÍNIO: campo em branco não é decisão; quem confere se os trechos estão completos é o servidor.
+     * INVARIANTES DO DOMÍNIO: campo em branco não é decisão, menos na fala reaberta, para ela não parecer guardada. A correção
+     * leva o texto que estava no cache. Quem confere se os trechos estão completos é o servidor.
      * COMPORTAMENTO EM CASO DE FALHA: fala guardada, ou que não foi vista, devolve nulo.
      */
     const decisao = (fala) => {
-        const trechos = (fala.campos || []).map(campo => campo.value);
-        return !fala.linha || fala.guardada || !(fala.manter.checked || trechos.some(trecho => trecho.trim())) ? null
-            : { indices: fala.indices, original: fala.original, trechos, manterEmIngles: fala.manter.checked };
+        if (!fala.linha || fala.guardada) return null;
+        const { textos, ingles } = escrito(fala);
+        return ingles || fala.gravado !== undefined || textos.some(texto => texto.trim())
+            ? { indices: fala.indices, original: fala.original, trechos: textos, manterEmIngles: ingles, guardado: fala.gravado } : null;
     };
 
     /**
@@ -374,17 +384,36 @@ export function initFalasSemTraducao(montarRequisicao) {
     };
 
     /**
-     * PROPÓSITO DE NEGÓCIO: deixa a fala guardada à vista, sem os campos abertos.
-     * INVARIANTES DO DOMÍNIO: só depois que o servidor confirmou.
+     * PROPÓSITO DE NEGÓCIO: fecha os campos de uma fala, ou os abre de novo.
+     * INVARIANTES DO DOMÍNIO: a aparência acompanha o estado.
      * COMPORTAMENTO EM CASO DE FALHA: não lança.
      */
-    const marcarGuardada = (fala) => {
-        fala.guardada = true;
+    const fechar = (fala, fechada) => {
+        fala.guardada = fechada;
+        fala.campos.forEach(campo => { campo.readOnly = fechada; });
+        fala.manter.disabled = fechada;
+        fala.linha.classList.toggle('falas-fala-guardada', fechada);
+    };
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: deixa a fala guardada à vista, sem os campos abertos, com o botão para corrigir um erro de digitação.
+     * INVARIANTES DO DOMÍNIO: só depois que o servidor confirmou; o texto que ele gravou fica na fala, porque a correção só vale
+     * sobre ele. Quem reabre a fala já cai no lugar de escrever.
+     * COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    const marcarGuardada = (fala, gravado) => {
+        fala.gravado = gravado;
         fala.semMexer = JSON.stringify(escrito(fala));
-        fala.campos.forEach(campo => { campo.readOnly = true; });
-        fala.manter.disabled = true;
-        fala.linha.classList.add('falas-fala-guardada');
-        fala.linha.querySelector('.falas-escrita').prepend(criar('p', { class: 'falas-nota falas-guardada' }, icone('check_circle'), ' Guardada'));
+        fechar(fala, true);
+        const corrigir = criar('button', { type: 'button', class: 'btn btn-secondary', 'aria-label': `Corrigir: ${fala.ingles}`,
+            'data-tooltip': DICA_CORRIGIR }, icone('edit'), ' Corrigir');
+        const marca = criar('div', { class: 'falas-guardada' }, criar('p', { class: 'falas-nota' }, icone('check_circle'), ' Guardada'), corrigir);
+        corrigir.addEventListener('click', () => {
+            marca.remove();
+            fechar(fala, false);
+            (fala.campos.find(campo => !campo.disabled) || fala.manter).focus();
+        });
+        fala.linha.querySelector('.falas-escrita').prepend(marca);
     };
 
     /**
@@ -411,7 +440,7 @@ export function initFalasSemTraducao(montarRequisicao) {
             return true;
         }
         episodio.versao = dados.versao;
-        escritas.forEach(({ fala }) => marcarGuardada(fala));
+        escritas.forEach(({ fala }, posicao) => marcarGuardada(fala, dados.gravados[posicao]));
         contar(episodio);
         const guardadas = quantas(escritas.length, 'fala guardada', 'falas guardadas');
         if (dados.faltam) {
@@ -457,7 +486,7 @@ export function initFalasSemTraducao(montarRequisicao) {
     [mostrar, guardar, gerarCompletos].forEach((operacao, posicao) =>
         botoes[posicao].addEventListener('click', umaDeCadaVez(operacao)));
     window.addEventListener('beforeunload', (evento) => {
-        anotarRascunhos();
-        if (rascunhos.size) evento.preventDefault();
+        const correcoes = anotarRascunhos();
+        if (rascunhos.size || correcoes.length) evento.preventDefault();
     });
 }

@@ -69,7 +69,9 @@ async function abrir({ listas = [], guardar = [], gerar = [], largura = 1366, es
         || recusa(500, 'pedido que o cenário não esperava');
       if (espera) { await new Promise((ok) => setTimeout(ok, espera)); }
       if (resposta === 'queda') { return rota.abort(); }
-      return rota.fulfill({ status: resposta.codigo || 200, json: resposta.corpo || resposta });
+      const gravados = resposta.recusas && (resposta.recusas.length ? [] : pedido.postDataJSON().falas
+        .map((f) => (f.manterEmIngles ? f.original : f.trechos.join('|'))));
+      return rota.fulfill({ status: resposta.codigo || 200, json: resposta.corpo || { ...resposta, gravados } });
     }
     if (url.pathname.startsWith('/api/')) { return rota.fulfill({ status: 404, json: { mensagem: 'fora do cenário' } }); }
     const arquivo = join(ESTATICO, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
@@ -168,6 +170,60 @@ cenario('guarda o que foi escrito e só gera a final quando não falta mais nada
     'Obra: ep1: legenda final gerada em E:\\Obra\\ep_PT-BR.ass. A parcial, se havia uma, continua na pasta.',
     'Obra: ep1: 1 fala ficou com o texto que você mudou direto na legenda, e não com o que está guardado no cache.',
     'Confira a legenda.'], 'desfecho');
+});
+
+cenario('corrige a fala que acabou de guardar, e a final sai de novo', async (fim) => {
+  const { page, pedidos } = await fim(abrir({ listas: [lista([episodio('ep1', [fala(3, 'One'), fala(5, 'Two')])])],
+    guardar: [guardadas(1, 'v2'), guardadas(1, 'v3'), guardadas(0, 'v4'), guardadas(0, 'v5')], gerar: [gerada()] }));
+  const falas = page.locator('.falas-fala');
+  const aberta = (posicao) => page.evaluate((i) => [...document.querySelectorAll('.falas-fala')[i].querySelectorAll('textarea, input')]
+    .map((c) => `${c.readOnly || c.disabled ? 'fechado' : 'aberto'}${document.activeElement === c ? ' com foco' : ''}`), posicao);
+  const doServidor = (quantos) => pedidos.slice(-quantos).map((p) => (p.corpo.falas ? [p.corpo.versao, ...p.corpo.falas] : p.rota));
+  await clicar(page, 'mostrar');
+  await campos(page).nth(0).fill('Via');
+  await clicar(page, 'guardar');
+  igual(await page.getByRole('button', { name: /^Corrigir/ }).count(), 1, 'só a fala guardada tem o botão');
+  igual(await page.locator('.falas-fala-guardada').count(), 1, 'aparência de fala guardada');
+  await falas.nth(0).getByRole('button', { name: 'Corrigir: One' }).focus();
+  await page.keyboard.press('Enter');
+  igual(await aberta(0), ['aberto com foco', 'aberto'], 'fala reaberta');
+  igual(await page.locator('.falas-guardada, .falas-fala-guardada').count(), 0, 'a marca sai');
+  await campos(page).nth(0).fill('Vai');
+  await clicar(page, 'guardar');
+  igual(doServidor(1), [['v2', { indices: [3], original: 'One', trechos: ['Vai'], manterEmIngles: false, guardado: 'Via' }]], 'correção');
+  igual(await aberta(0), ['fechado', 'fechado'], 'fala guardada de novo');
+
+  await falas.nth(1).locator('input').check();
+  await clicar(page, 'guardar');
+  await falas.nth(1).getByRole('button', { name: 'Corrigir: Two' }).click();
+  igual(await aberta(1), ['fechado', 'aberto com foco'], 'a que ficou em inglês reabre na caixa');
+  await falas.nth(1).locator('input').uncheck();
+  await campos(page).nth(1).fill('Dois');
+  await clicar(page, 'guardar');
+  igual(doServidor(2), [['v4', { indices: [5], original: 'Two', trechos: ['Dois'], manterEmIngles: false, guardado: 'Two' }], LEGENDA],
+    'correção depois da final');
+  igual((await resultado(page))[0], 'Obra: ep1: 1 fala guardada.', 'desfecho');
+});
+
+cenario('a correção por guardar não some quando a lista é mostrada de novo', async (fim) => {
+  const { page, pedidos } = await fim(abrir({ listas: [lista([episodio('ep1', [fala(3, 'One'), fala(5, 'Two'), fala(6, 'Six')])]), lista([episodio('ep1', [fala(6, 'Six')])])],
+    guardar: [guardadas(1), { escritas: 0, emIngles: 0, faltam: 1, versao: 'nova', recusas: [{ indice: 3, mensagem: 'Faltou escrever a tradução.' }] }] }));
+  const pergunta = () => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  await clicar(page, 'mostrar');
+  await campos(page).nth(0).fill('Via');
+  await campos(page).nth(1).fill('Dois');
+  await clicar(page, 'guardar');
+  await page.getByRole('button', { name: 'Corrigir: One' }).click();
+  await page.getByRole('button', { name: 'Corrigir: Two' }).click();
+  igual(await pergunta(), false, 'pergunta com a fala só reaberta');
+  await campos(page).nth(0).fill('');
+  await clicar(page, 'guardar');
+  igual(pedidos.at(-1).corpo.falas.map((f) => [f.trechos[0], f.guardado]), [['', 'Via'], ['Dois', 'Dois']], 'a reaberta vai mesmo em branco');
+  igual(await page.locator('.falas-problema:visible').allTextContents(), ['Faltou escrever a tradução.'], 'recusa na fala');
+  await campos(page).nth(0).fill('Vai');
+  igual(await pergunta(), true, 'pergunta com a correção escrita');
+  await clicar(page, 'mostrar');
+  igual(await resultado(page), ['Obra: ep1: a fala "One" já foi guardada e não volta para a lista. O texto que estava no campo era: Vai'], 'aviso');
 });
 
 cenario('sem nada escrito, não manda nada', async (fim) => {
@@ -363,9 +419,12 @@ cenario('de 320 a 2560 px nada passa da borda; dicas, ícones e axe limpos', asy
   const larga = 'Supercalifragilisticexpialidocious'.repeat(4);
   const { page } = await fim(abrir({ listas: [lista([episodio(`ep_${larga}`, [fala(3, larga, { trechos: ['Red', larga], motivo: larga }),
     fala(5, 'Two', { preenchidos: ['Dois'], naLegenda: 'Dois' }), fala(6, 'Title', { trechos: [] })])], [episodio(larga, [])])],
-  guardar: [{ escritas: 0, emIngles: 0, faltam: 3, versao: 'v', recusas: [{ indice: 5, mensagem: `Problema ${larga}` }] }] }));
+  guardar: [guardadas(2), { escritas: 0, emIngles: 0, faltam: 2, versao: 'v', recusas: [{ indice: 3, mensagem: `Problema ${larga}` }] }] }));
   await clicar(page, 'mostrar');
   await clicar(page, 'guardar');
+  await campos(page).first().fill('Vermelho');
+  await clicar(page, 'guardar');
+  igual([await page.locator('.falas-problema:visible').count(), await page.getByRole('button', { name: /^Corrigir/ }).count()], [1, 1], 'uma recusada e uma guardada');
   await page.addScriptTag({ content: readFileSync(join(AQUI, 'node_modules', 'axe-core', 'axe.min.js'), 'utf8') });
   await page.addScriptTag({ content: ler('dica-varredura.js') });
   await page.addScriptTag({ content: ler('icone-varredura.js') });

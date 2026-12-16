@@ -97,7 +97,7 @@ class FalasSemTraducaoControllerTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: mostra, guarda e responde com o que falta, na pasta padrão ou na que a tela mandou.
+     * PROPÓSITO DE NEGÓCIO: mostra, guarda, corrige e responde com o que falta, na pasta padrão ou na que a tela mandou.
      * <p>INVARIANTES DO DOMÍNIO: fala mal preenchida é resposta normal, com a recusa dela, e não erro.
      * <p>COMPORTAMENTO EM CASO DE FALHA: código ou conteúdo diferente reprova.
      */
@@ -117,6 +117,11 @@ class FalasSemTraducaoControllerTest {
         ResponseEntity<?> guardada = rotas.guardar(pedido("\"\"", "[{\"indices\":[0],\"original\":\"Go!\",\"trechos\":[\"Vai!\"]}]"));
         assertEquals(1, ((FalasGuardadas) guardada.getBody()).faltam());
         assertTrue(Files.readString(arquivo).contains("Vai!"));
+
+        ResponseEntity<?> corrigida = rotas.guardar(pedido("null",
+            "[{\"indices\":[0],\"original\":\"Go!\",\"trechos\":[\"Vamos!\"],\"guardado\":\"Vai!\"}]"));
+        assertEquals(200, corrigida.getStatusCode().value(), () -> String.valueOf(corrigida.getBody()));
+        assertTrue(Files.readString(arquivo).contains("Vamos!"));
     }
 
     /**

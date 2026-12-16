@@ -274,6 +274,29 @@ class GerarLegendaDoCacheUseCaseTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a pessoa viu um erro de digitação depois que a final já tinha saído e corrigiu a fala. A final sai de
+     * novo com a correção.
+     * <p>INVARIANTES DO DOMÍNIO: o que foi mudado na legenda depois da primeira final fica, mesmo na fala corrigida; a final de
+     * antes tem cópia.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: correção que não chega à legenda, ou que desfaz a mudança dela, reprova.
+     */
+    @Test
+    void aCorrecaoDepoisDaFinalRefazALegenda() throws IOException {
+        obra.publicar(PARCIAL, obra.ass("Oi.", "Wait", "Run"));
+        cache(1_000, 0, "Hi.", "Oi.", 1, "Wait", "*Epsere", 2, "Run", "*Crora");
+        gerar();
+        obra.editar(FINAL, "Oi.", "Olá.");
+        obra.editar(FINAL, "Crora", "Fuja");
+        cache(1_000, 0, "Hi.", "Oi.", 1, "Wait", "*Espere", 2, "Run", "*Corra");
+
+        assertEquals(new Resultado(Situacao.GERADA, obra.saida.resolve(FINAL).toString(), 0, 1, List.of()), gerar());
+
+        assertEquals(List.of("Olá.", "Espere", "Fuja"), obra.falas(FINAL));
+        assertTrue(disco().entrySet().stream().anyMatch(arquivo -> arquivo.getKey().startsWith("backups")
+            && arquivo.getValue().contains("Epsere")), () -> "sem cópia da final de antes");
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: o clique repetido não muda nada.
      * <p>INVARIANTES DO DOMÍNIO: a legenda é a mesma, e não aparece cópia nova.
      * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo a mais ou conteúdo diferente reprova.
