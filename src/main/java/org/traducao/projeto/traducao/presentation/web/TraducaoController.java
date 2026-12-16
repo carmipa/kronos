@@ -299,9 +299,8 @@ public class TraducaoController {
                         if (resultado.status() == org.traducao.projeto.traducao.domain.StatusArquivoTraducao.CONCLUIDO) {
                             System.out.println("[OK] Traduzido: " + arquivo.getFileName());
                         } else {
-                            System.out.println("[PARCIAL] " + arquivo.getFileName()
-                                + ": saída parcial em " + resultado.arquivoSaida()
-                                + "; corrija o cache e execute novamente.");
+                            System.out.println("[PARCIAL] " + arquivo.getFileName() + ": "
+                                + MensagemTraducaoParcial.comFalasSemTraducao(resultado, req.contextoId()));
                         }
                     } catch (org.traducao.projeto.traducao.domain.exceptions.ObraDivergenteDoContextoException ex) {
                         // Guarda obra×contexto: a obra do caminho é reconhecida por outro

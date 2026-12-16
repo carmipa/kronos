@@ -1297,11 +1297,9 @@ public class RevisarLoreUseCase {
      * errado.
      *
      * <p>INVARIANTES DO DOMÍNIO: o {@code .parcial} NUNCA é revisado. É a mesma decisão da 3.3
-     * ("tradução incompleta, não é entrega"), e aqui há um motivo a mais: a 3.2 grava só no
-     * arquivo, e a 2.1 publica a versão final a partir do cache e da base {@code .publicado} do
-     * nome FINAL — a correção feita no {@code .parcial} sumiria em silêncio na publicação seguinte.
-     * A mensagem nomeia o arquivo parcial e o caminho que funciona (publicar a final pela 2.1 e
-     * rodar a 3.2 de novo). As convenções de nome são as mesmas de
+     * ("tradução incompleta, não é entrega"): a lore é conferida com todas as falas no lugar.
+     * A mensagem nomeia o arquivo parcial e o caminho que funciona (escrever o que falta na 2.3, ou
+     * publicar pela 2.1, e rodar a 3.2 de novo). As convenções de nome são as mesmas de
      * {@link #localizarArquivoTraduzido}: {@code _PT-BR} e {@code _PTBR}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: método de leitura pura do disco; nunca lança. Sem parcial,
@@ -1316,10 +1314,9 @@ public class RevisarLoreUseCase {
         for (String sufixo : List.of("_PT-BR.parcial.ass", "_PTBR.parcial.ass")) {
             Path parcial = ausente.resolveSibling(nomeBase + sufixo);
             if (Files.exists(parcial)) {
-                return nomeOriginal + ": a traducao esta PARCIAL (" + parcial.getFileName()
-                    + ") — traducao incompleta nao e entrega e a 3.2 nao a revisa: a correcao "
-                    + "ficaria so no .parcial e sumiria quando a 2.1 publicar a final. Resolva as "
-                    + "pendencias (ou publique pela 2.1 com 'permitir retraducao') e rode a 3.2 de novo.";
+                return nomeOriginal + ": a tradução está PARCIAL (" + parcial.getFileName()
+                    + ") — tradução incompleta não é entrega, e a 3.2 não a revisa. Escreva as falas que faltam na 2.3, em "
+                    + "Falas sem tradução (ou publique pela 2.1 com 'permitir retradução'), e rode a 3.2 de novo.";
             }
         }
         return "Sem par traduzido para: " + nomeOriginal;

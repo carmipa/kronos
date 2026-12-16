@@ -82,7 +82,7 @@ Quando há dúvida, nada é gravado e a tela diz o que fazer:
 | Situação | O que a tela mostra |
 |----------|---------------------|
 | duas traduzidas com o mesmo nome (a nova e a antiga, por exemplo) | `[Pulado] ep01_ENG.ass: há 2 legendas traduzidas com esse nome (antiga/..., nova/...). Nenhuma foi mexida. Deixe só uma ou escolha a pasta exata.` |
-| só existe a versão incompleta, `_PT-BR.parcial.ass` | `[Pulado] ep01_ENG.ass: a tradução ainda está incompleta (.parcial). Termine na 2.1 ou na 2.3.` |
+| só existe a versão incompleta, `_PT-BR.parcial.ass` | `[Pulado] ep01_ENG.ass: a tradução ainda está incompleta (.parcial). Termine na 2.3, em Falas sem tradução.` |
 | duas originais da mesma traduzida (`ep01.ass` e `ep01_ENG.ass`) | `[Pulado] ep01.ass e ep01_ENG.ass são originais da mesma ep01_PT-BR.ass. Deixe só uma delas na pasta.` |
 | nenhuma traduzida com aquele nome | `[Pulado] ep01_ENG.ass: não há legenda traduzida com esse nome na pasta traduzida.` |
 

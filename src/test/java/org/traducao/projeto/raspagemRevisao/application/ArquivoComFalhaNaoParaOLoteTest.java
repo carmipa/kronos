@@ -351,7 +351,7 @@ class ArquivoComFalhaNaoParaOLoteTest {
 
         assertTrue(tela.contains(AnsiCores.YELLOW + "  [NÃO VERIFICADO] REVISÃO DE CONCORDÂNCIA PT-BR (LLM)"), tela);
         assertTrue(tela.contains("Só há tradução incompleta (.parcial) em " + pastaPt
-            + ". Termine na 2.1 ou na 2.3. Nada foi alterado."), tela);
+            + ". Termine na 2.3, em Falas sem tradução. Nada foi alterado."), tela);
         assertTrue(relatorio().contains("\nArquivos fora do alcance: 3 (3 .parcial, tradução incompleta)\n"), relatorio());
         assertEquals(ass(PORTUGUES), Files.readString(pastaPt.resolve("Serie - 01_PT-BR.parcial.ass")), tela);
     }
@@ -377,6 +377,7 @@ class ArquivoComFalhaNaoParaOLoteTest {
 
         assertTrue(tela.contains(AnsiCores.GREEN + "  [SUCESSO] REVISÃO DE CONCORDÂNCIA PT-BR (LLM) — CONCLUIDO"), tela);
         assertTrue(tela.contains("• Fora do alcance     : 2 (1 .parcial, tradução incompleta; 1 .srt, que a 3.1 não lê)"), tela);
+        assertTrue(tela.contains(". Termine a incompleta na 2.3, em Falas sem tradução."), tela);
         assertTrue(tela.contains("• Arquivos Analisados : 3"), tela);
     }
 

@@ -329,6 +329,13 @@ do que o KRONOS publicou se parece com aquelas legendas, e por isso ele não tem
   [ MESCLA ] ep05_PT-BR.ass: primeira versão final. 3 fala(s) mudada(s) direto em ep05_PT-BR.parcial.ass vieram para ela.
   ```
 
+  Para traduzir você mesmo o que falta, há o quadro [Falas sem tradução](etapa-2.3-correcao-revisao.md#falas-sem-tradução-terminar-um-episódio-parcial),
+  na 2.3: a final sai dali, sem rodar a 2.1 de novo. No fim de cada episódio incompleto a tela lembra disso:
+
+  ```text
+  [PARCIAL] ep05.ass: 2 falas sem tradução; a legenda saiu incompleta em D:/obra/traducao_ptbr/ep05_PT-BR.parcial.ass. Escreva a tradução delas na 2.3, em Falas sem tradução.
+  ```
+
   Se não der para saber o que mudou nela (sem o registro, arquivo que não abre, fala incluída ou
   apagada), nada é trazido e um `[ ATENÇÃO ]` diz o motivo e o caminho, para você conferir. Com **refazer
   tudo**, nada é trazido, e a tela conta quantas falas mudadas ficaram só na parcial.

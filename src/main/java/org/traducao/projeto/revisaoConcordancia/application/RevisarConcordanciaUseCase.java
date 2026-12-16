@@ -392,7 +392,7 @@ public class RevisarConcordanciaUseCase {
 
         // Pasta errada e pasta limpa não podem terminar com o mesmo quadro.
         String semLegendaPronta = analisados + naoVerificados > 0 ? null
-            : foraDoAlcance > 0 ? "Só há tradução incompleta (.parcial) em " + pasta + ". Termine na 2.1 ou na 2.3"
+            : foraDoAlcance > 0 ? "Só há tradução incompleta (.parcial) em " + pasta + ". Termine na 2.3, em Falas sem tradução"
             : "Nenhuma legenda .ass ou .ssa em " + pasta;
         ResultadoConcordancia resultado = new ResultadoConcordancia(
             analisados, alterados, falasCorrigidas, List.copyOf(backups), aplicar, foraDoAlcance,

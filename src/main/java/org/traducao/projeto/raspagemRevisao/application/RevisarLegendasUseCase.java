@@ -262,7 +262,7 @@ public class RevisarLegendasUseCase {
             }
             if (foraDoAlcance.total() > 0) {
                 out(AnsiCores.YELLOW + "[AVISO] Fora do alcance, não serão revisados: " + foraDoAlcance.descricao()
-                    + (foraDoAlcance.parciais() > 0 ? ". Termine a incompleta na 2.1 ou na 2.3." : ".")
+                    + (foraDoAlcance.parciais() > 0 ? ". Termine a incompleta na 2.3, em Falas sem tradução." : ".")
                     + AnsiCores.RESET);
             }
 
@@ -357,7 +357,7 @@ public class RevisarLegendasUseCase {
      */
     private String porQueNaoHaOQueRevisar(Path pasta, ArquivosForaDoAlcance foraDoAlcance) {
         if (foraDoAlcance.parciais() > 0 && foraDoAlcance.srt() == 0) {
-            return "Só há tradução incompleta (.parcial) em " + pasta + ". Termine na 2.1 ou na 2.3";
+            return "Só há tradução incompleta (.parcial) em " + pasta + ". Termine na 2.3, em Falas sem tradução";
         }
         return validarPastaEntrada(pasta).orElseGet(() -> "Nenhuma legenda traduzida (_PT-BR.ass ou _PT-BR.ssa) em "
             + pasta + (foraDoAlcance.total() > 0 ? ". Fora do alcance: " + foraDoAlcance.descricao() : ""));

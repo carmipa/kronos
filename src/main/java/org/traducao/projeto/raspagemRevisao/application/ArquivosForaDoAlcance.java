@@ -12,7 +12,7 @@ import java.util.List;
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; sem nada de fora, a descrição é vazia.
  *
- * @param parciais traduções incompletas ({@code .parcial}), que se terminam na 2.1 ou na 2.3
+ * @param parciais traduções incompletas ({@code .parcial}), que se terminam na 2.3
  * @param srt legendas {@code _PT-BR.srt}; a 3.1 só lê {@code .ass} e {@code .ssa}
  */
 public record ArquivosForaDoAlcance(int parciais, int srt) {

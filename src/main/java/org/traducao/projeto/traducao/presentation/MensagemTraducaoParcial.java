@@ -1,5 +1,7 @@
 package org.traducao.projeto.traducao.presentation;
 
+import org.traducao.projeto.lore.domain.ProvedorContexto;
+import org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo;
 import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
 
 /**
@@ -7,7 +9,8 @@ import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
  * aconteceu com as linhas já traduzidas de um episódio que parou no meio — no painel
  * ({@code [PARADO]} e {@code [FALHA]}) e na linha de comando ({@code [ PARCIAL ]} e o resumo do
  * lote). Existe para a tela nunca contar como "salvas no cache" linhas que ficaram só na memória
- * porque a gravação do progresso falhou.
+ * porque a gravação do progresso falhou. É daqui também a frase do episódio que chegou ao fim com
+ * falas sem tradução.
  *
  * <p>INVARIANTES DO DOMÍNIO: o número é o de linhas obtidas antes da parada (o dicionário
  * parcial; ausente conta zero); com a exceção marcada por
@@ -65,6 +68,22 @@ public final class MensagemTraducaoParcial {
         return parada.falhaAoGuardarNoCache()
             ? "parcial: " + linhasObtidas(parada) + " obtidas, NÃO gravadas no cache"
             : "parcial: " + linhasObtidas(parada) + " salvas";
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o episódio foi até o fim, mas o modelo não traduziu algumas falas. Diz quantas são, onde está
+     * a legenda incompleta e onde a pessoa escreve o que falta.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a mesma frase no painel e na linha de comando; a tradução sem lore tem cache numa pasta
+     * própria e não leva o nome da obra: a lista da 2.3 só a mostra com essa pasta e sem obra escolhida, e a frase diz isso.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: resultado nulo lança {@link NullPointerException}.
+     */
+    public static String comFalasSemTraducao(ResultadoTraducaoArquivo resultado, String contextoId) {
+        boolean uma = resultado.falasPendentes() == 1;
+        return resultado.falasPendentes() + (uma ? " fala" : " falas") + " sem tradução; a legenda saiu incompleta em "
+            + resultado.arquivoSaida() + ". Escreva a tradução " + (uma ? "dela" : "delas") + " na 2.3, em Falas sem tradução"
+            + (ProvedorContexto.ehSemLore(contextoId) ? ": escolha Sem obra e, como pasta do cache, a sem_lore da obra." : ".");
     }
 
     /**

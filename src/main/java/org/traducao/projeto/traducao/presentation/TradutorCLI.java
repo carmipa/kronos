@@ -202,8 +202,8 @@ public class TradutorCLI {
                     uiLogger.log("[ OK ] " + arquivo.getFileName() + " traduzido com sucesso.");
                     sucesso++;
                 } else {
-                    uiLogger.log("[ PARCIAL ] " + arquivo.getFileName() + ": " + resultado.falasPendentes()
-                        + " fala(s) pendente(s); saída em " + resultado.arquivoSaida());
+                    uiLogger.log("[ PARCIAL ] " + arquivo.getFileName() + ": "
+                        + MensagemTraducaoParcial.comFalasSemTraducao(resultado, contextoDoJob.id()));
                     falha++;
                     arquivosComFalha.add(arquivo.getFileName() + " (parcial: "
                         + resultado.falasPendentes() + " pendente(s))");

@@ -120,7 +120,7 @@ final class PareadorDeLegendas {
             return new Par(donas, null, quem + ": não há legenda traduzida com esse nome na pasta traduzida.");
         }
         if (achadas.stream().allMatch(PareadorDeLegendas::ehIncompleta)) {
-            return new Par(donas, null, quem + ": a tradução ainda está incompleta (.parcial). Termine na 2.1 ou na 2.3.");
+            return new Par(donas, null, quem + ": a tradução ainda está incompleta (.parcial). Termine na 2.3, em Falas sem tradução.");
         }
         String quais = achadas.stream().map(t -> relativo(pastaTraduzida, t)).collect(Collectors.joining(", "));
         if (achadas.size() > 1) {

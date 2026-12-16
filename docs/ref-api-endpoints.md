@@ -56,6 +56,33 @@ Tradução via LLM local com cache. Ver [Tradução Local](etapa-2.1-traducao-ll
 
 ---
 
+### `POST /api/traduzir/publicar-do-cache`
+Gera a legenda final de um episódio com o cache e com a cópia da última legenda publicada, sem o modelo. Ver
+[Falas sem tradução](etapa-2.3-correcao-revisao.md#falas-sem-tradução-terminar-um-episódio-parcial).
+
+```json
+{ "entrada": "cache", "cache": "Obra/ep05.cache.json" }
+```
+`cache` é o caminho a partir da pasta. Responde quando termina: `{situacao, legenda, faltam, comOutroTexto, avisos}`, em que
+`situacao` é `GERADA`, `FALTAM_FALAS`, `SEM_COPIA`, `LEGENDA_FORA` ou `NAO_CORRESPONDE`; só `GERADA` grava. `400` para pasta ou
+arquivo inválido, `409` com outra operação na fila. **Canal SSE:** `correcao`
+
+---
+
+### `GET /api/corrigir-cache/pendentes`
+### `POST /api/corrigir-cache/pendentes`
+As falas sem tradução de uma obra, ou de todas (`?entrada=cache&contextoId=danmachi_s4`), e a gravação do que uma pessoa escreveu
+para um episódio. O `GET` só lê.
+
+```json
+{ "entrada": "cache", "cache": "Obra/ep05.cache.json", "versao": "<a que o GET devolveu>",
+  "falas": [{ "indices": [12], "original": "Go!", "trechos": ["Vai!"], "manterEmIngles": false }] }
+```
+Fala mal preenchida volta em `recusas`, e nada do episódio é gravado. `412` quando o cache mudou depois da lista, `409` com outra
+operação na fila. **Canal SSE:** `correcao` (só o `POST`)
+
+---
+
 ### `POST /api/corrigir-cache`
 Limpa entradas de fallback do cache (força retradução). Ver [2.3 Correção de Cache](etapa-2.3-correcao-revisao.md).
 
@@ -346,7 +373,7 @@ Conexão `EventSource` única para **todos** os logs em tempo real. Cada operaç
 | `traducao` | `/api/traduzir` (com lore) |
 | `traducao-sem-lore` | `/api/traduzir` com `contextoId: "sem_lore"` |
 | `traducao-finalizada` / `traducao-sem-lore-finalizada` | Evento único de fim do lote de tradução (desfecho + resultado do aviso sonoro) |
-| `correcao` | `/api/corrigir-*`, `/api/revisar-cache`, `/api/reforcar-terminologia-*` |
+| `correcao` | `/api/corrigir-*`, `/api/traduzir/publicar-do-cache`, `/api/revisar-cache`, `/api/reforcar-terminologia-*` |
 | `revisao` | `/api/revisar-legendas*` |
 | `revisao-concordancia` | `/api/revisar-concordancia` |
 | `correcao-legendas` | `/api/correcao-legendas` e o alias `/api/cura-tags` |

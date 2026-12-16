@@ -252,7 +252,8 @@ muda nada. Na linha de comando, a obra errada termina com erro.
 
 Tradução incompleta (`.parcial`) e `_PT-BR.srt` não são revisados, e a tela, o quadro e o relatório dizem quantos
 há ("Fora do alcance"). Isso não é falha e não muda a cor. Pasta só com tradução incompleta sai como `NÃO
-VERIFICADO`, com onde terminá-la: na 2.1 ou na 2.3.
+VERIFICADO`, com onde terminá-la: na 2.3, em
+[Falas sem tradução](etapa-2.3-correcao-revisao.md#falas-sem-tradução-terminar-um-episódio-parcial).
 
 ---
 

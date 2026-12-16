@@ -194,7 +194,9 @@ class RevisarLoreUseCaseTest {
 
         Files.writeString(pt.resolve("ep01_PT-BR.parcial.ass"), "pt-parcial");
         String motivo = RevisarLoreUseCase.motivoDoParAusente(original, en, pt);
-        assertTrue(motivo.startsWith("ep01.ass: a traducao esta PARCIAL (ep01_PT-BR.parcial.ass)"), motivo);
+        assertEquals("ep01.ass: a tradução está PARCIAL (ep01_PT-BR.parcial.ass) — tradução incompleta não é entrega, e a 3.2 "
+            + "não a revisa. Escreva as falas que faltam na 2.3, em Falas sem tradução (ou publique pela 2.1 com 'permitir "
+            + "retradução'), e rode a 3.2 de novo.", motivo);
         assertFalse(motivo.contains("Sem par"), motivo);
         assertFalse(Files.exists(RevisarLoreUseCase.localizarArquivoTraduzido(original, en, pt)),
             "o .parcial NUNCA vira par da 3.2: a correcao sumiria na publicacao seguinte da 2.1");

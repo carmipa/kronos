@@ -17,6 +17,45 @@ consertar a legenda **já entregue**, as telas são a [3.1](etapa-3.1-revisao-le
 
 ---
 
+## Falas sem tradução: terminar um episódio parcial
+
+Às vezes o modelo não acerta uma fala nem depois de todas as tentativas. O episódio então sai como
+`<nome>_PT-BR.parcial.ass`, e a 3.1, a 3.2 e a 3.3 não o aceitam. Desde 16/12/2026 o quadro **Falas sem
+tradução** resolve isso sem modelo, sem a legenda em inglês e sem rodar a 2.1 de novo.
+
+1. Escolha a obra no alto da tela e clique em **Mostrar**. Sem obra, a procura é em todas. Nada é alterado.
+2. Abra o episódio. Cada fala aparece com o horário, a fala de antes, a de depois e o motivo registrado.
+3. Escreva a tradução, ou marque **Manter em inglês** quando o inglês já está certo, como num nome.
+4. Clique em **Guardar e gerar**. O que você escreveu vai para o cache, com cópia do arquivo antes. O episódio em
+   que não falta mais nada já sai com a legenda final, na pasta em que a última legenda está.
+
+| Na tela | O que quer dizer |
+|---|---|
+| **Trecho 1 de 3** | a cor, o tamanho ou o itálico muda no meio da fala; cada parte tem o seu campo, e a formatação volta sozinha |
+| campo já preenchido | a legenda já tem uma tradução ali, e o cache não; confira e guarde |
+| "Aparece 4 vezes neste episódio" | a tradução vale para todas |
+| "Texto montado letra a letra" | não dá para escrever; rode a 2.1 de novo ou marque **Manter em inglês** |
+| **Gerar a legenda final dos episódios completos** | já não falta tradução no cache, mas a final ainda não saiu com ela |
+
+A fala que você escreve leva a [marca de revisão](#falas-que-você-revisou): nenhuma etapa automática a muda depois.
+Só vão para o cache as falas de episódios que você abriu. Se uma for recusada, nada daquele episódio é gravado, e ela
+mostra o que acertar.
+
+A legenda final é montada com o cache e com a cópia da última legenda publicada (a pasta `.publicado` ao lado do
+cache):
+
+- O que você mudou direto na parcial continua valendo, como na [2.1](etapa-2.1-traducao-llm.md). Se a mesma fala tem um texto seu
+  na legenda e outro no cache, fica o da legenda, e a tela diz em quantas falas isso aconteceu.
+- A parcial continua na pasta. Uma final que já existia ganha cópia antes de ser trocada.
+- Sem essa cópia, ou quando ela é de outra versão do episódio, nada é gravado, e a tela pede uma passada na 2.1.
+- Se a legenda não está mais na pasta, por exemplo com o disco desligado, as falas ficam guardadas. Ligue o disco e
+  clique em **Gerar a legenda final**.
+
+A tradução feita na [2.2, sem lore](etapa-2.2-traducao-sem-lore.md) fica na pasta `sem_lore` do cache da obra e não entra
+na procura comum: escolha **Sem obra** e, em **Pasta do cache de traduções**, essa pasta.
+
+---
+
 ## Os três fluxos sobre o cache
 
 | Endpoint | Use case | Atua sobre | Método |
@@ -170,6 +209,9 @@ graph LR
 
 | Endpoint | Payload | Canal SSE |
 |----------|---------|-----------|
+| `GET /api/corrigir-cache/pendentes` | `?entrada=&contextoId=` — a lista das falas sem tradução; só lê | nenhum |
+| `POST /api/corrigir-cache/pendentes` | `{entrada?, cache, versao, falas}` — guarda as falas de um episódio | `correcao` |
+| `POST /api/traduzir/publicar-do-cache` | `{entrada?, cache}` — gera a legenda final de um episódio | `correcao` |
 | `POST /api/corrigir-cache` | `{entrada?, contextoId?}` (padrão: pasta `cache`) | `correcao` |
 | `POST /api/corrigir-scraping` | `{entrada?, contextoId?}` | `correcao` |
 | `POST /api/revisar-cache` | `{entrada?, contextoId?}` | `correcao` |

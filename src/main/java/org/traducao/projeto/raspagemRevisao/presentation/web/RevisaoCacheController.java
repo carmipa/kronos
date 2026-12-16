@@ -155,7 +155,8 @@ public class RevisaoCacheController {
         }
         if (resultado.arquivosAlterados() > 0) {
             System.out.println(AnsiCores.CYAN
-                + "[PRÓXIMO PASSO] Avance para a 3.1. Ela sincronizará este cache mais novo no ASS antes da revisão."
+                + "[PRÓXIMO PASSO] Se o episódio está parcial, abra Falas sem tradução, nesta página. Se já tem legenda "
+                + "final, avance para a 3.1, que leva este cache mais novo para a legenda antes da revisão."
                 + AnsiCores.RESET);
         }
     }

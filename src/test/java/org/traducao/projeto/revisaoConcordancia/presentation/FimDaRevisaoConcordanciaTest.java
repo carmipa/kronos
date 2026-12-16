@@ -127,7 +127,7 @@ class FimDaRevisaoConcordanciaTest {
         assertEquals(AnsiCores.YELLOW, corDaLinha(rodar(vazia), "  Nenhuma legenda .ass ou .ssa em " + vazia
             + ". Nada foi alterado."));
         assertEquals(AnsiCores.YELLOW, corDaLinha(rodar(soIncompleta), "  Só há tradução incompleta (.parcial) em "
-            + soIncompleta + ". Termine na 2.1 ou na 2.3. Nada foi alterado."));
+            + soIncompleta + ". Termine na 2.3, em Falas sem tradução. Nada foi alterado."));
     }
 
     /**

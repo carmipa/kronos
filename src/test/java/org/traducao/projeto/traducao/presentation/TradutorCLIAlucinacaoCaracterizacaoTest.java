@@ -8,6 +8,7 @@ import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
 import org.traducao.projeto.traducao.application.ConferenciaDoCacheDaObraTest;
 import org.traducao.projeto.traducao.application.ProcessarArquivoUseCase;
 import org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo;
+import org.traducao.projeto.traducao.domain.StatusArquivoTraducao;
 import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
 import org.traducao.projeto.llm.domain.StatusLlm;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
@@ -103,7 +104,8 @@ class TradutorCLIAlucinacaoCaracterizacaoTest {
             String nome = arquivoEntrada.getFileName().toString();
             processados.add(nome);
             int avisos = nome.contains("parcial") ? 1 : 0;
-            return ResultadoTraducaoArquivo.concluido(arquivoEntrada, nome, "lore", 3, 0, 3 - avisos, avisos);
+            return new ResultadoTraducaoArquivo(Path.of(nome), nome, "lore", 3, 0, 3 - avisos, avisos,
+                avisos > 0 ? StatusArquivoTraducao.PARCIAL : StatusArquivoTraducao.CONCLUIDO, 0L, avisos, List.of());
         }
     }
 
@@ -235,8 +237,9 @@ class TradutorCLIAlucinacaoCaracterizacaoTest {
         assertEquals(3, processar.processados.size(), "o .srt tem de entrar: " + processar.processados);
         assertTrue(uiLogger.linhas.stream().anyMatch(l -> l.contains("2 sucesso(s), 1 falha(s) de 3 arquivo(s)")),
             "o parcial nao e sucesso: " + uiLogger.linhas);
-        assertTrue(uiLogger.linhas.stream().anyMatch(l -> l.startsWith("[ PARCIAL ] ep1-parcial.ass")),
-            "o parcial e dito na linha do arquivo");
+        assertTrue(uiLogger.linhas.contains("[ PARCIAL ] ep1-parcial.ass: 1 fala sem tradução; a legenda saiu incompleta em "
+            + "ep1-parcial.ass. Escreva a tradução dela na 2.3, em Falas sem tradução."),
+            "o parcial e dito na linha do arquivo, com onde terminar: " + uiLogger.linhas);
         assertTrue(uiLogger.linhas.stream().noneMatch(l -> l.contains("ep1-parcial.ass traduzido com sucesso")),
             "o arquivo com pendencia nao pode ser anunciado como sucesso");
     }

@@ -17,6 +17,7 @@ import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
 import org.traducao.projeto.traducao.application.ConferenciaDoCacheDaObraTest;
 import org.traducao.projeto.traducao.application.ProcessarArquivoUseCase;
 import org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo;
+import org.traducao.projeto.traducao.domain.StatusArquivoTraducao;
 import org.traducao.projeto.traducao.domain.TelemetriaTraducao;
 import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
 import org.traducao.projeto.traducao.domain.ports.TelemetriaTraducaoPort;
@@ -420,6 +421,52 @@ class ParadaDoOperadorNaoEhFalhaTest {
         assertTrue(console.contains("[FAIL] ep02.ass: o arquivo ep02.ass quebrou"), console);
         assertFalse(console.contains(": null"), console);
         assertEquals(2, rastros.size(), "um rastro por arquivo");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o painel mandava corrigir o cache à mão e rodar a tradução de novo. Quem tem fala sem tradução
+     * precisa saber quantas são e onde escrevê-las.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a frase traz o caminho da legenda incompleta; o episódio sem pendência continua com o
+     * {@code [OK]} de sempre.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conta, caminho ou lugar errado reprova, mostrando o console.
+     */
+    @Test
+    void episodioComFalaSemTraducaoDizOndeEscrever(@TempDir Path raiz) throws Exception {
+        String console = consoleDe(raiz, new CasoDeUsoComPendencias());
+
+        assertTrue(console.contains("[PARCIAL] ep01.ass: 2 falas sem tradução; a legenda saiu incompleta em "
+            + CasoDeUsoComPendencias.PARCIAL + ". Escreva a tradução delas na 2.3, em Falas sem tradução."
+            + System.lineSeparator()), console);
+        assertTrue(console.contains("[OK] Traduzido: ep02.ass"), console);
+        assertFalse(console.contains("[PARCIAL] ep02.ass"), console);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: um episódio termina com duas falas sem tradução, e o outro termina inteiro.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o resultado tem os mesmos campos que o de produção.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private static final class CasoDeUsoComPendencias extends ProcessarArquivoUseCase {
+        static final Path PARCIAL = Path.of("saida", "ep01_PT-BR.parcial.ass");
+
+        CasoDeUsoComPendencias() {
+            super(null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null);
+        }
+
+        @Override
+        public ResultadoTraducaoArquivo processar(Path arquivoEntrada, boolean permitirRetraducao,
+                SnapshotContexto contextoDoJob, boolean ignorarLoreExistente) {
+            String nome = arquivoEntrada.getFileName().toString();
+            int pendentes = nome.contains("ep01") ? 2 : 0;
+            return new ResultadoTraducaoArquivo(PARCIAL, nome, "teste", 9, 0, 9 - pendentes, pendentes,
+                pendentes > 0 ? StatusArquivoTraducao.PARCIAL : StatusArquivoTraducao.CONCLUIDO, 1L, pendentes, List.of());
+        }
     }
 
     /** Quebra por dentro em todo arquivo: no primeiro sem mensagem, nos outros dizendo o arquivo. */

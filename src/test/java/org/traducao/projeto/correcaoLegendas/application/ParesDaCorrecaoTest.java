@@ -177,7 +177,7 @@ class ParesDaCorrecaoTest {
         assertEquals(INTOCADA, CenaDaCorrecao.falas(incompleta));
         assertEquals(1, saida.resultado().pulados());
         assertTrue(saida.console().contains("  [Pulado] ep01_ENG.ass: a tradução ainda está incompleta (.parcial). "
-            + "Termine na 2.1 ou na 2.3."), saida.console());
+            + "Termine na 2.3, em Falas sem tradução."), saida.console());
     }
 
     /**
