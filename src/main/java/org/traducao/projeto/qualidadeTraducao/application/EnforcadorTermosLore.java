@@ -46,6 +46,8 @@ import java.util.stream.Stream;
  *       Uma auditoria de 2026-07-27 descreveu o teto como se fosse geral e recomendou
  *       "criar um teste" que já existia duas vezes — daí esta nota estar aqui e não só
  *       no método.</li>
+ *   <li>Só a fala conta: o que está entre chaves é marcação de estilo ou comentário do fansub, não
+ *       aparece na tela, e não é contado nem trocado em nenhum dos dois sentidos.</li>
  *   <li>Nunca pode deixar a linha PIOR: mapa vazio ou sem casamento devolve o texto
  *       traduzido inalterado (pior caso = comportamento de hoje). Classe sem estado.</li>
  * </ul>
@@ -71,6 +73,9 @@ public class EnforcadorTermosLore {
     private static final String INICIO_DE_TERMO = FronteiraTermoAss.INICIO;
 
     private static final String FIM_DE_TERMO = FronteiraTermoAss.FIM;
+
+    /** Marcação de estilo ou comentário do fansub. A chave que não fecha aparece na tela, e é fala. */
+    private static final Pattern ENTRE_CHAVES = Pattern.compile("\\{[^}]*}");
 
     /**
      * PROPÓSITO DE NEGÓCIO: restaura os termos canônicos da lore na fala traduzida.
@@ -121,6 +126,7 @@ public class EnforcadorTermosLore {
         if (original == null || traduzido == null || correcoes == null || correcoes.isEmpty()) {
             return new Reforco(traduzido, Map.of());
         }
+        String falaOriginal = soAFala(original);
         String resultado = traduzido;
         Map<String, Integer> restauracoes = new LinkedHashMap<>();
         // Frases longas primeiro: "Genoma do Vazio" antes de "Vazio".
@@ -134,7 +140,7 @@ public class EnforcadorTermosLore {
             if (formaRuim == null || formaRuim.isBlank() || canonico == null) {
                 continue;
             }
-            int ocorrenciasCanonico = contarCanonico(original, canonico);
+            int ocorrenciasCanonico = contarCanonico(falaOriginal, canonico);
             if (ocorrenciasCanonico == 0) {
                 continue; // o original não tinha o termo canônico (grafia exata): não mexe
             }
@@ -172,6 +178,7 @@ public class EnforcadorTermosLore {
      *       ela, termo colado na quebra de linha fica invisível — 74 falas do ZZ nessa forma.</li>
      *   <li>Frases longas primeiro: {@code "Side Four"} antes de {@code "Four"}, senão a troca
      *       curta come a longa.</li>
+     *   <li>O termo entre chaves, nos dois textos, não é fala: não autoriza a troca nem é trocado.</li>
      * </ul>
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer argumento nulo/vazio devolve {@code traduzido}
@@ -186,6 +193,7 @@ public class EnforcadorTermosLore {
         if (original == null || traduzido == null || obrigatorias == null || obrigatorias.isEmpty()) {
             return traduzido;
         }
+        String falaOriginal = soAFala(original);
         String resultado = traduzido;
         var pares = obrigatorias.entrySet().stream()
             .sorted(Comparator.comparingInt((Map.Entry<String, String> e) ->
@@ -197,17 +205,50 @@ public class EnforcadorTermosLore {
             if (termoEn == null || termoEn.isBlank() || formaPt == null || formaPt.isBlank()) {
                 continue;
             }
-            if (contarCanonico(original, termoEn) == 0) {
+            if (contarCanonico(falaOriginal, termoEn) == 0) {
                 continue; // o inglês não trazia o termo: não há o que traduzir
             }
-            // A quebra \N dentro do termo volta no mesmo lugar (FronteiraTermoAss): trocar o
-            // trecho casado inteiro pela forma fixa punha a fala numa linha só.
-            resultado = padraoFormaRuim(termoEn).matcher(resultado)
-                .replaceAll(r -> java.util.regex.Matcher.quoteReplacement(
-                    FronteiraTermoAss.substituirPreservandoQuebra(r.group(), formaPt)));
+            List<int[]> trechos = padraoFormaRuim(termoEn).matcher(soAFala(resultado)).results()
+                .map(achado -> new int[]{achado.start(), achado.end()}).toList();
+            resultado = trocar(resultado, trechos, formaPt);
         }
         return resultado;
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o texto sem o que está entre chaves, para procurar termos só no que aparece na tela.
+     * Um comentário do fansub com o termo em inglês era traduzido junto com a fala, e a conferência seguinte
+     * desfazia as duas coisas.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: cada caractere continua na posição em que estava, e o que foi achado aqui pode
+     * ser trocado no texto inteiro; o que ocupa o lugar do trecho apagado separa palavras, como a chave separava.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem chaves, ou com chave que não fecha, devolve o texto igual; não lança.
+     */
+    private static String soAFala(String texto) {
+        return ENTRE_CHAVES.matcher(texto).replaceAll(bloco -> "}".repeat(bloco.group().length()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: põe o termo no lugar de cada trecho achado na fala.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: os trechos vêm em ordem e não se sobrepõem; o resto do texto não muda. A quebra
+     * {@code \N} dentro do trecho volta no mesmo lugar ({@link FronteiraTermoAss}): trocar o trecho inteiro pela
+     * forma fixa punha a fala numa linha só.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem trechos, devolve o texto igual; não lança.
+     */
+    private static String trocar(String texto, List<int[]> trechos, String termo) {
+        StringBuilder sb = new StringBuilder(texto.length());
+        int ultimo = 0;
+        for (int[] trecho : trechos) {
+            sb.append(texto, ultimo, trecho[0])
+                .append(FronteiraTermoAss.substituirPreservandoQuebra(texto.substring(trecho[0], trecho[1]), termo));
+            ultimo = trecho[1];
+        }
+        return sb.append(texto, ultimo, texto.length()).toString();
+    }
+
     /**
      * PROPÓSITO DE NEGÓCIO: resultado do reforço — o texto e o que foi feito nele.
      *
@@ -278,8 +319,8 @@ public class EnforcadorTermosLore {
      * é restaurado sem tocar "vazio" (empty) quando o EN traz "Void" apenas uma vez.
      *
      * <p>INVARIANTES DO DOMÍNIO: no máximo {@code limite} substituições; fronteira de palavra;
-     * o restante do texto é preservado verbatim; uma única varredura da fala; o canônico é
-     * inserido literalmente (sem interpretação de regex).
+     * o restante do texto, com o que está entre chaves, é preservado verbatim; uma única varredura
+     * da fala; o canônico é inserido literalmente (sem interpretação de regex).
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@code limite <= 0} ou ausência de casamento devolve
      * o texto inalterado e quantidade zero.
@@ -291,7 +332,7 @@ public class EnforcadorTermosLore {
         if (limite <= 0) {
             return new Restauracao(texto, 0);
         }
-        Matcher m = formaRuimPat.matcher(texto);
+        Matcher m = formaRuimPat.matcher(soAFala(texto));
         List<int[]> ocorrencias = new ArrayList<>();
         while (m.find()) {
             int prioridade = maiusculaQueSignificaNomeProprio(texto, m.start()) ? 0 : 1;
@@ -317,16 +358,7 @@ public class EnforcadorTermosLore {
         List<int[]> escolhidas = Stream.concat(capitalizadas.stream(), minusculas.stream())
             .sorted(Comparator.comparingInt(o -> o[0]))
             .toList();
-        StringBuilder sb = new StringBuilder(texto.length());
-        int ultimo = 0;
-        for (int[] o : escolhidas) {
-            // A quebra \N dentro do termo casado volta no mesmo lugar (FronteiraTermoAss).
-            sb.append(texto, ultimo, o[0])
-                .append(FronteiraTermoAss.substituirPreservandoQuebra(texto.substring(o[0], o[1]), canonico));
-            ultimo = o[1];
-        }
-        sb.append(texto, ultimo, texto.length());
-        return new Restauracao(sb.toString(), escolhidas.size());
+        return new Restauracao(trocar(texto, escolhidas, canonico), escolhidas.size());
     }
 
     /**

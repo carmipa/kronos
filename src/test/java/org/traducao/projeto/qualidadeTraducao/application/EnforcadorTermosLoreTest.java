@@ -106,6 +106,62 @@ class EnforcadorTermosLoreTest {
             "Universal Century 0096.", "Universal Century 0096.", Map.of("Universal Century", "Século Universal")));
     }
 
+    private static final Map<String, String> MASMORRA = Map.of("Dungeon", "Masmorra");
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o comentário que o fansub deixou entre chaves não aparece na tela, e trocar o termo
+     * nele fazia a conferência seguinte desfazer a fala inteira: o termo visível voltava para o inglês.
+     * <p>INVARIANTES DO DOMÍNIO: a fala é traduzida e o comentário fica como veio, em qualquer lugar da linha.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: comentário mudado, ou fala que ficou em inglês, reprova.
+     */
+    @Test
+    @DisplayName("termo obrigatório: a fala é traduzida e o comentário entre chaves fica como veio")
+    void traducaoObrigatoriaNaoEntraNoComentario() {
+        assertEquals("Rumo à Masmorra?{Heading to the Dungeon?}", enforcador.traduzirObrigatorios(
+            "Off to the Dungeon?{Heading to the Dungeon?}", "Rumo à Dungeon?{Heading to the Dungeon?}", MASMORRA));
+        assertEquals("Rumo à Masmorra?{Heading to the Dungeon?}", enforcador.traduzirObrigatorios(
+            "Off to the Dungeon?{Heading to the Dungeon?}", "Rumo à Masmorra?{Heading to the Dungeon?}", MASMORRA));
+        assertEquals("{Dungeon}A Masmorra {the Dungeon}e a\\NMasmorra.", enforcador.traduzirObrigatorios(
+            "The Dungeon and the Dungeon.", "{Dungeon}A Dungeon {the Dungeon}e a\\NDungeon.", MASMORRA));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala sem comentário, a que tem marcação de posição ou de itálico e a que tem uma
+     * chave solta continuam traduzidas como antes.
+     * <p>INVARIANTES DO DOMÍNIO: chave sem par aparece na tela, e por isso é fala.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: termo que deixou de ser traduzido, ou marcação mudada, reprova.
+     */
+    @Test
+    @DisplayName("termo obrigatório: marcação ao redor do termo não impede a tradução")
+    void traducaoObrigatoriaSegueAoRedorDaMarcacao() {
+        assertEquals("Rumo à Masmorra?",
+            enforcador.traduzirObrigatorios("Off to the Dungeon?", "Rumo à Dungeon?", MASMORRA));
+        assertEquals("{\\an8}Rumo à {\\i1}Masmorra{\\i0}?", enforcador.traduzirObrigatorios(
+            "{\\an8}Off to the {\\i1}Dungeon{\\i0}?", "{\\an8}Rumo à {\\i1}Dungeon{\\i0}?", MASMORRA));
+        assertEquals("Rumo à {Masmorra?",
+            enforcador.traduzirObrigatorios("Off to the {Dungeon?", "Rumo à {Dungeon?", MASMORRA));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o termo que só aparece no comentário não foi dito, e por isso não autoriza trocar
+     * palavra nenhuma da fala.
+     * <p>INVARIANTES DO DOMÍNIO: vale para os dois sentidos da troca; na fala que tem o termo, a palavra do
+     * comentário traduzido também não é contada nem trocada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: "vazio" trocado pelo nome do poder reprova.
+     */
+    @Test
+    @DisplayName("termo só no comentário não troca palavra da fala")
+    void termoSoNoComentarioNaoTrocaAFala() {
+        assertEquals("Está tudo vazio.", enforcador.reforcar(
+            "Everything is empty.{not the Void}", "Está tudo vazio.", Map.of("Vazio", "Void")));
+        assertEquals("Fique na Dungeon Street.", enforcador.traduzirObrigatorios(
+            "Stay here.{Dungeon}", "Fique na Dungeon Street.", MASMORRA));
+        EnforcadorTermosLore.Reforco comComentario = enforcador.reforcarContando(
+            "It is the Void!{the Void}", "É o Vazio!{o Vazio}", Map.of("Vazio", "Void"));
+        assertEquals("É o Void!{o Vazio}", comComentario.texto());
+        assertEquals(Map.of("Void", 1), comComentario.restauracoesPorTermo());
+    }
+
     @Test
     @DisplayName("restaura Legião->Legion quando o original tem Legion")
     void restauraLegion() {

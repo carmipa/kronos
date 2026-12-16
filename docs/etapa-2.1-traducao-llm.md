@@ -270,6 +270,11 @@ Para não passar por isso: feche o episódio no editor antes de mandar traduzir,
   volta a aprovada (`[ DESFEITA ]`, e o placar `[ PORTAO POS-TRANSFORMACAO ]` sai sempre). Era o que
   a conferência pós-gravação acusava sem poder agir: em 17/09, a troca de termo composto apagava o `\N` de dentro do termo
   ("Quin\NMantha") e duas falas iam ao ar numa linha só. A troca agora devolve a quebra no lugar.
+- **Terminologia da lore só na fala (16/12/2026):** o que está entre chaves, marcação de estilo ou
+  comentário que o fansub deixou, não aparece na tela. O termo da lore escrito ali não conta como dito
+  e não é trocado. Antes a troca entrava também no comentário, o portão desfazia a transformação
+  inteira, e "Rumo à Dungeon?{Heading to the Dungeon?}" ficava em inglês em vez de "Rumo à
+  Masmorra?", com uma linha `[ DESFEITA ]` a cada execução.
 - **Dicionário, termos de lore e a quebra `\N`:** o dicionário nunca acentua termo de lore, nem
   palavra de dentro de termo de lore composto — o "Aida" de "Aida Rayhunton" fica sem acento, e
   "o virus" comum continua virando "vírus". Desde 16/12/2026 também não ganham acento, nem pelo

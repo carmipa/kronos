@@ -4885,6 +4885,44 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a entrada antiga do cache ainda guarda o comentário que o fansub deixou entre chaves.
+     * Trocar o termo também dentro dele reprovava na conferência, que desfazia tudo: a fala publicada ficava com o
+     * termo em inglês, e o console acusava a cada execução uma mudança que ninguém pediu.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o termo é traduzido na fala, o comentário fica como veio, e a fala que só o tem no
+     * comentário não muda; nada é desfeito e nada vai ao modelo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala em inglês, comentário mudado ou linha de transformação desfeita
+     * reprova, mostrando o console.
+     */
+    @Test
+    void comentarioDoFansubNaoDesfazOTermoObrigatorio() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Off to the Dungeon?{Heading to the Dungeon?}",
+            "Off we go!{Off to the Dungeon!}", "The Dungeon is near.");
+        semearCacheDeFalas("Off to the Dungeon?{Heading to the Dungeon?}", "Rumo à Dungeon?{Heading to the Dungeon?}",
+            "Off we go!{Off to the Dungeon!}", "Lá vamos nós!{Off to the Dungeon!}",
+            "The Dungeon is near.", "A Dungeon está perto.");
+        FakeLlmPort llm = new FakeLlmPort();
+        LoggerCapturador console = new LoggerCapturador();
+        ProcessarArquivoUseCase casoDeUso = montar(llm, console);
+        SnapshotContexto lore = gerenciadorMontado.snapshotAtivo();
+
+        ResultadoTraducaoArquivo r = casoDeUso.processar(entrada, false, new SnapshotContexto(lore.id(),
+            lore.nomeExibicao(), lore.promptSistema(), lore.lore(), lore.termosProtegidos(),
+            lore.correcoesTerminologia(), lore.paresInconfundiveis(), java.util.Map.of("Dungeon", "Masmorra")));
+
+        String legenda = Files.readString(r.arquivoSaida(), StandardCharsets.UTF_8);
+        for (String fala : List.of("Rumo à Masmorra?{Heading to the Dungeon?}", "Lá vamos nós!{Off to the Dungeon!}",
+                "A Masmorra está perto.")) {
+            assertTrue(legenda.contains(",," + fala), () -> "falta [" + fala + "] em:\n" + legenda + todoOConsole(console));
+        }
+        assertEquals(0, llm.chamadas.get(), "as tres falas vem do cache");
+        assertEquals(List.of(), console.mensagens.stream().filter(l -> l.startsWith("[ DESFEITA ]")).toList());
+        assertTrue(todoOConsole(console).contains("2 fala(s) com termo traduzido por obrigacao da lore"),
+            () -> todoOConsole(console));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: o caractere invisível ou de controle que veio dentro da fala aparece escrito por
      * extenso na linha, e não abre linha nova no painel.
      *
