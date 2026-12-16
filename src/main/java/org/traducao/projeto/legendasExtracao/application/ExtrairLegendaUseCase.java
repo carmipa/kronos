@@ -25,6 +25,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * PROPÓSITO DE NEGÓCIO: Orquestra a extração de softsubs de vídeos — recebe um
@@ -254,7 +257,8 @@ public class ExtrairLegendaUseCase {
 
     /**
      * PROPÓSITO DE NEGÓCIO: depois de a legenda estar na pasta, diz o que conferir nela: a faixa, quando não é
-     * a completa em inglês, e a contagem, quando tem menos falas que o vídeo declara.
+     * a completa em inglês, a contagem, quando tem menos falas que o vídeo declara, e a outra faixa do mesmo
+     * vídeo que já estava na pasta.
      *
      * <p>INVARIANTES DO DOMÍNIO: vale para a extraída agora e para a que já existia; conta uma vez por vídeo.
      *
@@ -268,8 +272,34 @@ public class ExtrairLegendaUseCase {
             item.status() == StatusExtracao.JA_EXISTE);
         daFaixa.ifPresent(aviso -> System.out.printf("   [ATENÇÃO] %s: %s%n", nomeVideo, aviso));
         dasFalas.ifPresent(aviso -> System.out.printf("   [CONFIRA] %s%n", aviso));
-        if (daFaixa.isPresent() || dasFalas.isPresent()) {
+        String outras = outrasFaixasNaPasta(pastaSaida, nomeVideo.replaceFirst("[.][^.]+$", ""), item.arquivoGerado());
+        if (!outras.isEmpty()) {
+            System.out.printf("   [CONFIRA] a pasta também tem %s, de vídeo com o mesmo nome. Se sobrou de outra "
+                + "extração, tire da pasta: a tradução pega todas.%n", outras);
+        }
+        if (daFaixa.isPresent() || dasFalas.isPresent() || !outras.isEmpty()) {
             relatorio.registrarFaixaParaConferir();
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: acha a legenda que sobrou de uma extração anterior, quando a faixa escolhida mudou.
+     * As duas na mesma pasta são traduzidas.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só o nome que esta etapa gera, do mesmo formato; não lê nem apaga nada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não lista devolve vazio, sem derrubar a extração já feita.
+     */
+    private static String outrasFaixasNaPasta(Path pasta, String nomeBase, String gerado) {
+        Pattern doMesmoVideo = Pattern.compile(Pattern.quote(nomeBase) + "_Track\\d+"
+            + Pattern.quote(gerado.substring(gerado.lastIndexOf('.'))));
+        try (Stream<Path> arquivos = Files.list(pasta)) {
+            return arquivos.map(p -> p.getFileName().toString())
+                .filter(nome -> !nome.equals(gerado) && doMesmoVideo.matcher(nome).matches())
+                .sorted().collect(Collectors.joining(", "));
+        } catch (IOException e) {
+            log.warn("Não foi possível conferir as outras faixas em {}: {}", pasta, e.getMessage());
+            return "";
         }
     }
 

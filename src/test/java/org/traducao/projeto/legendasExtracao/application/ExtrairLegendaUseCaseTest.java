@@ -540,6 +540,36 @@ class ExtrairLegendaUseCaseTest {
         assertEquals("[JÁ EXISTE] Ep01.mkv -> Ep01_Track3.sup", tela(base, rel, FormatoLegenda.PGS, pgs));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a faixa que sobrou de uma extração anterior é apontada. Ela ficava calada ao lado
+     * da nova, e a tradução traduzia as duas.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só conta a legenda do mesmo formato tirada de vídeo com o mesmo nome; a
+     * tradução dela, o arquivo renomeado à mão e a legenda de outro episódio não contam. Nada é apagado.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o texto da tela.
+     */
+    @Test
+    void outraFaixaDoMesmoVideoNaPastaEApontada(@TempDir Path base) throws IOException {
+        RelatorioExtracao[] rel = new RelatorioExtracao[1];
+        Path saida = Files.createDirectories(base.resolve("out"));
+        for (String vizinha : List.of("Ep01_Track5_PT-BR.ass", "Ep01_Track5.srt", "Ep02_Track5.ass", "Ep01_Tracklist.ass",
+                "Ep01_Track5.ass.part", "Outro Ep01_Track5.ass")) {
+            Files.writeString(saida.resolve(vizinha), "x");
+        }
+        FaixaLegenda inglesa = faixa(3, "ass", "eng", "");
+        assertEquals("[OK] Ep01.mkv -> Ep01_Track3.ass (inglês, faixa 3)", tela(base, rel, FormatoLegenda.ASS, inglesa));
+        assertEquals(0, rel[0].getFaixasParaConferir());
+
+        Files.writeString(saida.resolve("Ep01_Track5.ass"), "x");
+        Files.writeString(saida.resolve("Ep01_Track12.ass"), "x");
+        assertEquals("[JÁ EXISTE] Ep01.mkv -> Ep01_Track3.ass\n[CONFIRA] a pasta também tem Ep01_Track12.ass, "
+            + "Ep01_Track5.ass, de vídeo com o mesmo nome. Se sobrou de outra extração, tire da pasta: a "
+            + "tradução pega todas.", tela(base, rel, FormatoLegenda.ASS, inglesa));
+        assertEquals(1, rel[0].getFaixasParaConferir());
+        assertTrue(Files.exists(saida.resolve("Ep01_Track5.ass")));
+    }
+
     private static FaixaLegenda declarando(int falas) {
         return new FaixaLegenda(3, "subtitles", "ass", "", "eng", "", false, false, falas);
     }

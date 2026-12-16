@@ -122,6 +122,8 @@ A sugestão de legenda queimada na imagem (hardsub) só aparece para vídeo sem 
 
 `[CONFIRA] ep_Track3.ass tem 2.534 falas e o vídeo declara 3.740` acusa a legenda que ficou curta, na que já estava na pasta e na que acabou de sair (`ConferenciaDeFalas`). É só um aviso: quem edita a legenda, ou a passa pela [1.3](etapa-1.3-troca-tipo-legenda.md), também a encurta. Vale para ASS e SRT de MKV que declara o número; sem ele, nada é dito.
 
+`[CONFIRA] a pasta também tem ep_Track5.ass, de vídeo com o mesmo nome` aparece quando a pasta de saída já tinha outra faixa do mesmo vídeo, no mesmo formato. Acontece ao extrair de novo depois que a faixa escolhida mudou: a legenda antiga não é apagada, e a tradução pegaria as duas. Tire da pasta a que não serve.
+
 ---
 
 ## Nomenclatura do arquivo de saída
