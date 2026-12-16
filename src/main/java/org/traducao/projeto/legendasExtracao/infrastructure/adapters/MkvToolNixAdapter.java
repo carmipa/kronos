@@ -106,7 +106,7 @@ public class MkvToolNixAdapter implements ExtratorVideoPort {
                         JsonNode props = track.path("properties");
                         String codecId = props.path("codec_id").asText("");
                         String idioma = props.path("language").asText("und");
-                        String nome = props.path("track_name").asText("Sem Titulo");
+                        String nome = props.path("track_name").asText("");
                         boolean isDefault = props.path("default_track").asBoolean(false);
                         boolean isForced = props.path("forced_track").asBoolean(false);
 

@@ -19,14 +19,14 @@ public class ExtratorSrtStrategy implements ExtratorStrategy {
      * PROPÓSITO DE NEGÓCIO: escolhe a faixa SRT de diálogo completo para a tradução.
      *
      * <p>INVARIANTES DO DOMÍNIO: faixa que se declara reduzida (forced, sign/song) só é escolhida
-     * se não houver outra (ver {@link FaixaDeLetreiro}); entre as restantes vence a default ou a
-     * eng/por, senão a primeira.
+     * se não houver outra (ver {@link FaixaDeLetreiro}); havendo inglesa, só as inglesas disputam;
+     * entre as restantes vence a default ou a eng/por, senão a primeira.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem faixa SRT, {@link Optional#empty()}; nunca lança.
      */
     @Override
     public Optional<FaixaLegenda> selecionarMelhorFaixa(List<FaixaLegenda> faixasDisponiveis) {
-        List<FaixaLegenda> candidatas = FaixaDeLetreiro.semLetreiros(faixasDisponiveis.stream()
+        List<FaixaLegenda> candidatas = FaixaDeLetreiro.queDisputam(faixasDisponiveis.stream()
                 .filter(f -> {
                     String c = f.codec().toLowerCase();
                     String cid = f.codecId().toLowerCase();

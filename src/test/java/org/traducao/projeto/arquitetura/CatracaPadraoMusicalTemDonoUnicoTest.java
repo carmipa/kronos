@@ -73,6 +73,9 @@ class CatracaPadraoMusicalTemDonoUnicoTest {
         PKG + "remuxer/application/MapeadorMidiaService.java",
             "SUFIXOS_LEGENDA casa sufixo de NOME DE ARQUIVO (track1, signs, songs) para escolher "
             + "qual legenda entra no remux. Nao decide estilo nenhum.",
+        PKG + "legendasExtracao/application/strategy/FaixaDeLetreiro.java",
+            "PLACAS_E_MUSICAS le o NOME DA FAIXA do video (Signs & Songs) para escolher qual "
+            + "extrair. Nao decide estilo nenhum; a mesma lista ja existia em contains().",
         PKG + "novoKaraoke/application/ConversorKaraokeUseCase.java",
             "PALAVRA_ROMAJI_PATTERN e decomposicao silabica Hepburn — responde 'este TEXTO e "
             + "romaji?', nao 'este ESTILO declara musica?'. Sao perguntas diferentes: o romaji e "

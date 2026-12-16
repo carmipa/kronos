@@ -79,10 +79,7 @@ public class FfmpegAdapter implements ExtratorVideoPort {
 
                         JsonNode tags = stream.path("tags");
                         String idioma = tags.path("language").asText("und");
-                        String nome = tags.path("title").asText("Sem Titulo");
-                        if ("Sem Titulo".equals(nome)) {
-                            nome = tags.path("TITLE").asText("Sem Titulo");
-                        }
+                        String nome = tags.path("title").asText(tags.path("TITLE").asText(""));
 
                         JsonNode disposition = stream.path("disposition");
                         boolean isDefault = disposition.path("default").asInt(0) == 1;

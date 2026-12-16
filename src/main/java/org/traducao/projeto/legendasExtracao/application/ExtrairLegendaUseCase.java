@@ -54,6 +54,7 @@ public class ExtrairLegendaUseCase {
     private final List<ExtratorVideoPort> adaptadoresVideo;
     private final List<ExtratorStrategy> strategies;
     private final TelemetriaService telemetriaService;
+    private final TextoDaFaixa texto;
 
     public ExtrairLegendaUseCase(
             List<ExtratorVideoPort> adaptadoresVideo,
@@ -62,6 +63,7 @@ public class ExtrairLegendaUseCase {
         this.adaptadoresVideo = adaptadoresVideo;
         this.strategies = strategies;
         this.telemetriaService = telemetriaService;
+        this.texto = new TextoDaFaixa(strategies);
     }
 
     public RelatorioExtracao executar(Path pastaVideos, FormatoLegenda formato) {
@@ -145,22 +147,21 @@ public class ExtrairLegendaUseCase {
                 if (faixaAlvo.isEmpty()) {
                     relatorio.registrarSemLegenda();
                     relatorio.adicionarItem(ItemExtracao.semFaixa(nomeVideo, formato.name()));
-                    Optional<FaixaLegenda> textoNaoConvertido = faixas.stream()
-                        .filter(ExtrairLegendaUseCase::ehTextoQueAExtracaoNaoConverte).findFirst();
-                    if (textoNaoConvertido.isPresent()) {
+                    if (faixas.stream().anyMatch(ExtrairLegendaUseCase::ehTextoQueAExtracaoNaoConverte)) {
                         relatorio.registrarSemFaixaComTextoNaoSuportado();
-                        System.out.printf("   [SEM FAIXA %s] %s — há legenda de TEXTO em %s, formato que a extração "
-                            + "ainda não converte (não é hardsub)%n", formato.name(), nomeVideo,
-                            textoNaoConvertido.get().codec());
-                    } else {
-                        System.out.printf("   [SEM FAIXA %s] %s%n", formato.name(), nomeVideo);
                     }
+                    System.out.printf("   [SEM FAIXA %s] %s: %s%n", formato.name(), nomeVideo, texto.oQueOVideoTem(faixas));
                     log.warn("Nenhuma faixa {} encontrada no vídeo: {}", formato, nomeVideo);
                     continue;
                 }
 
-                extrairFaixaSelecionada(adaptador, video, nomeVideo, faixaAlvo.get(), formato, pastaSaida, relatorio,
-                    geradoPor, pastaVideos.relativize(video).toString());
+                if (extrairFaixaSelecionada(adaptador, video, nomeVideo, faixaAlvo.get(), formato, pastaSaida, relatorio,
+                    geradoPor, pastaVideos.relativize(video).toString())) {
+                    texto.aviso(faixaAlvo.get(), faixas, formato).ifPresent(aviso -> {
+                        relatorio.registrarFaixaParaConferir();
+                        System.out.printf("   [ATENÇÃO] %s: %s%n", nomeVideo, aviso);
+                    });
+                }
             } catch (ExtracaoTimeoutException e) {
                 relatorio.registrarTimeout();
                 relatorio.adicionarItem(ItemExtracao.falha(nomeVideo, formato.name(), null,
@@ -190,11 +191,12 @@ public class ExtrairLegendaUseCase {
         // (itensDetectados) e extraídas com sucesso (itensCorrigidos); formato,
         // falhas e timeouts vão no detalhe para o painel exibir a íntegra.
         String detalheTelemetria = String.format(
-            "%s | %s | faixas: %d, extraídas: %d, sem faixa: %d, já existiam: %d, falhas: %d, timeouts: %d%s%s",
+            "%s | %s | faixas: %d, extraídas: %d, sem faixa: %d, já existiam: %d, falhas: %d, timeouts: %d%s%s%s",
             pastaVideos.toAbsolutePath(), formato.name(),
             relatorio.getFaixasEncontradas(), relatorio.getLegendasExtraidas(),
             relatorio.getArquivosSemLegenda(), relatorio.getArquivosJaExistentes(),
             relatorio.getFalhasInesperadas(), relatorio.getTimeouts(),
+            relatorio.getFaixasParaConferir() > 0 ? ", faixas a conferir: " + relatorio.getFaixasParaConferir() : "",
             relatorio.getSaidasDoRemuxIgnoradas() > 0
                 ? ", saídas do remux ignoradas: " + relatorio.getSaidasDoRemuxIgnoradas()
                 : "",
@@ -262,8 +264,10 @@ public class ExtrairLegendaUseCase {
      * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer erro/timeout durante a extração
      * ou validação remove o parcial ({@code .part}) e registra o item como
      * {@code FALHA} ou {@code TIMEOUT} — o destino final nunca fica com lixo.
+     *
+     * @return se a legenda desta faixa está na pasta de saída, gravada agora ou antes
      */
-    private void extrairFaixaSelecionada(
+    private boolean extrairFaixaSelecionada(
             ExtratorVideoPort adaptador, Path video, String nomeVideo, FaixaLegenda faixa,
             FormatoLegenda formato, Path pastaSaida, RelatorioExtracao relatorio,
             java.util.Map<Path, String> geradoPor, String videoRelativo) {
@@ -283,7 +287,7 @@ public class ExtrairLegendaUseCase {
                 + "NÃO foi extraída. Extraia cada temporada numa pasta de saída própria.%n",
                 videoRelativo, arquivoSaida, origemNestaExecucao);
             log.warn("Colisão de nome na saída plana: {} e {} geram {}", origemNestaExecucao, videoRelativo, arquivoSaida);
-            return;
+            return false;
         }
 
         if (Files.exists(caminhoFinal)) {
@@ -291,7 +295,7 @@ public class ExtrairLegendaUseCase {
             relatorio.adicionarItem(ItemExtracao.jaExiste(nomeVideo, formato.name(), faixa.id(), arquivoSaida));
             System.out.printf("   [JÁ EXISTE] %s -> %s%n", nomeVideo, arquivoSaida);
             log.warn("Arquivo de saída já existe; extração ignorada para não sobrescrever: {}", caminhoFinal);
-            return;
+            return true;
         }
 
         try {
@@ -303,7 +307,7 @@ public class ExtrairLegendaUseCase {
                 "Falha ao criar pasta de saída: " + pastaSaida));
             System.out.printf("   [FALHA] %s — não foi possível criar a pasta de saída %s%n", nomeVideo, pastaSaida);
             log.error("Falha ao criar a pasta de saída {}: {}", pastaSaida, e.getMessage());
-            return;
+            return false;
         }
 
         Path caminhoTemp = pastaSaida.resolve(arquivoSaida + ".part");
@@ -316,7 +320,8 @@ public class ExtrairLegendaUseCase {
             relatorio.registrarExtraido();
             geradoPor.put(caminhoFinal, videoRelativo);
             relatorio.adicionarItem(ItemExtracao.sucesso(nomeVideo, formato.name(), faixa.id(), arquivoSaida));
-            System.out.printf("   [OK] %s -> %s (Track %d)%n", nomeVideo, arquivoSaida, faixa.id());
+            System.out.printf("   [OK] %s -> %s (%s)%n", nomeVideo, arquivoSaida, texto.descrever(faixa));
+            return true;
         } catch (ExtracaoTimeoutException e) {
             limparParcial(caminhoTemp);
             relatorio.registrarTimeout();
@@ -334,6 +339,7 @@ public class ExtrairLegendaUseCase {
             System.out.printf("   [FALHA] %s (Track %d) — %s%n", nomeVideo, faixa.id(), e.getMessage());
             log.error("Falha ao extrair {} (Track {}): {}", nomeVideo, faixa.id(), e.getMessage());
         }
+        return false;
     }
 
     private void moverParaFinal(Path temp, Path destino) {

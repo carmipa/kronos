@@ -32,6 +32,8 @@ public class ExtratorAssStrategy implements ExtratorStrategy {
      * <ul>
      *   <li>Faixa cujo nome indica letreiro/música, ou marcada como {@code forced}, é
      *       DESPRIORIZADA — nunca escolhida enquanto existir alternativa.</li>
+     *   <li>Havendo faixa completa em inglês, só as inglesas disputam: a portuguesa que o remux
+     *       publicou é a última, e saía no lugar da legenda de origem.</li>
      *   <li>Ordem de posição deixa de ser critério isolado: só decide entre as que sobraram
      *       depois do filtro negativo.</li>
      *   <li>Se TODAS forem de letreiro, devolve mesmo assim. Legenda reduzida é melhor que
@@ -60,7 +62,7 @@ public class ExtratorAssStrategy implements ExtratorStrategy {
         //    ela vier por último, que é justamente o layout do Break Blade.
         // 2. Se sobrou alguma, é entre elas que se decide. Se NÃO sobrou nenhuma, o contêiner
         //    só tem faixa reduzida — devolver a melhor delas é melhor que devolver nada.
-        List<FaixaLegenda> alvo = FaixaDeLetreiro.semLetreiros(candidatas);
+        List<FaixaLegenda> alvo = FaixaDeLetreiro.queDisputam(candidatas);
 
         // 3. Palavra-chave que declara faixa completa.
         for (FaixaLegenda f : alvo) {

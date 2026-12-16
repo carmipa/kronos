@@ -31,6 +31,7 @@ public class RelatorioExtracao {
     private int semFaixaComTextoNaoSuportado = 0;
     private int naoProcessadosPorParada = 0;
     private int saidasDoRemuxIgnoradas = 0;
+    private int faixasParaConferir = 0;
 
     private final List<ItemExtracao> itens = new ArrayList<>();
     private final FormatoLegenda formatoAlvo;
@@ -123,6 +124,17 @@ public class RelatorioExtracao {
      */
     public void registrarSaidasDoRemuxIgnoradas(int quantidade) { saidasDoRemuxIgnoradas = Math.max(0, quantidade); }
     public int getSaidasDoRemuxIgnoradas() { return saidasDoRemuxIgnoradas; }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: conta as legendas que estão na pasta mas não são a completa em inglês, de onde a
+     * tradução parte, para o fechamento não dizer só "sucesso".
+     *
+     * <p>INVARIANTES DO DOMÍNIO: no máximo uma por vídeo; não é falha, porque a legenda saiu.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só incrementa; nunca lança.
+     */
+    public void registrarFaixaParaConferir() { faixasParaConferir++; }
+    public int getFaixasParaConferir() { return faixasParaConferir; }
 
     public boolean isInterrompidoPeloOperador() { return interrompidoPeloOperador; }
     public int getNaoProcessadosPorParada() { return naoProcessadosPorParada; }

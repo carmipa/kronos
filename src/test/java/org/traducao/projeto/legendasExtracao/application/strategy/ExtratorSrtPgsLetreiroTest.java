@@ -41,6 +41,26 @@ class ExtratorSrtPgsLetreiroTest {
         assertEquals(4, escolhida.orElseThrow().id(), "a PGS escolheu a faixa de letreiros");
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a regra do inglês é a mesma nos três formatos.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a portuguesa marcada como padrão, que antes vencia por ser a primeira, perde
+     * da inglesa; sem inglesa, ela continua saindo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o id escolhido.
+     */
+    @Test
+    void srtEPgsTambemPreferemOIngles() {
+        assertEquals(2, new ExtratorSrtStrategy().selecionarMelhorFaixa(List.of(
+            srt(1, "Português", "por", true, false), srt(2, "[Grupo]", "eng", false, false))).orElseThrow().id());
+        assertEquals(2, new ExtratorPgsStrategy().selecionarMelhorFaixa(List.of(
+            pgs(1, "Português", "por", true, false), pgs(2, "[Grupo]", "eng", false, false))).orElseThrow().id());
+        assertEquals(2, new ExtratorSrtStrategy().selecionarMelhorFaixa(List.of(
+            srt(1, "日本語", "jpn", false, false), srt(2, "Português", "por", false, false))).orElseThrow().id());
+        assertEquals(2, new ExtratorPgsStrategy().selecionarMelhorFaixa(List.of(
+            pgs(1, "Commentary", "eng", true, false), pgs(2, "日本語", "jpn", false, false))).orElseThrow().id());
+    }
+
     @Test
     void controleSoAReduzidaExisteEElaVolta() {
         var escolhida = new ExtratorSrtStrategy().selecionarMelhorFaixa(List.of(srt(1, "Signs", "eng", true, true)));

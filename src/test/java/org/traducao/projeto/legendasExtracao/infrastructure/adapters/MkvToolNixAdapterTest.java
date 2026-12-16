@@ -60,7 +60,7 @@ class MkvToolNixAdapterTest {
         assertEquals("S_HDMV/PGS", pgs.codecId());
         assertEquals("por", pgs.idioma());
         assertTrue(pgs.isForced());
-        assertEquals("Sem Titulo", pgs.nome()); // track_name ausente
+        assertEquals("", pgs.nome()); // track_name ausente
     }
 
     @Test

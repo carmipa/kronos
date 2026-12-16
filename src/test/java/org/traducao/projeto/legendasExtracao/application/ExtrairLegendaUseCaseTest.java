@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.traducao.projeto.core.io.VideosDeTeste;
 import org.traducao.projeto.legendasExtracao.application.strategy.ExtratorAssStrategy;
+import org.traducao.projeto.legendasExtracao.application.strategy.ExtratorPgsStrategy;
+import org.traducao.projeto.legendasExtracao.application.strategy.ExtratorSrtStrategy;
 import org.traducao.projeto.legendasExtracao.domain.ExtratorException;
 import org.traducao.projeto.legendasExtracao.domain.FaixaLegenda;
 import org.traducao.projeto.legendasExtracao.domain.FormatoLegenda;
@@ -15,11 +17,14 @@ import org.traducao.projeto.legendasExtracao.domain.ports.ExtratorVideoPort;
 import org.traducao.projeto.telemetria.OperacaoTelemetria;
 import org.traducao.projeto.telemetria.TelemetriaService;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -390,6 +395,121 @@ class ExtrairLegendaUseCaseTest {
             rel.getItens().get(1).detalhe());
         assertFalse(Files.exists(saida.resolve("Ep02_Track2.ass")));
         assertFalse(Files.exists(saida.resolve("Ep03_Track2.ass")));
+    }
+
+    private static FaixaLegenda faixa(int id, String codec, String idioma, String nome) {
+        return new FaixaLegenda(id, "subtitles", codec, "", idioma, nome, false, false);
+    }
+
+    /** O que a tela mostra ao extrair {@code Ep01.mkv} com estas faixas, sem a linha de progresso. */
+    private static String tela(Path base, RelatorioExtracao[] saida, FormatoLegenda formato, FaixaLegenda... faixas)
+            throws IOException {
+        Path videos = Files.createDirectories(base.resolve("videos"));
+        Files.writeString(videos.resolve("Ep01.mkv"), "fake");
+        PrintStream antes = System.out;
+        ByteArrayOutputStream ouvido = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(ouvido, true, StandardCharsets.UTF_8));
+        try {
+            saida[0] = new ExtrairLegendaUseCase(List.of(new FakeAdapter(List.of(faixas), Modo.SUCESSO)),
+                List.of(new ExtratorAssStrategy(), new ExtratorSrtStrategy(), new ExtratorPgsStrategy()),
+                new TelemetriaSpy()).executar(videos, base.resolve("out"), formato);
+        } finally {
+            System.setOut(antes);
+        }
+        return ouvido.toString(StandardCharsets.UTF_8).lines().filter(l -> !l.startsWith(">>"))
+            .map(String::strip).collect(Collectors.joining("\n"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tela diz qual faixa saiu, e avisa quando ela não é a legenda completa em
+     * inglês; sem isso, francês e italiano saíam com o mesmo [OK] do inglês.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a inglesa completa sai sem aviso nenhum. O aviso vale também para a legenda
+     * que já estava na pasta, e conta uma vez por vídeo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o texto da tela.
+     */
+    @Test
+    void telaDizQualFaixaSaiuEAvisaQuandoNaoEAInglesa(@TempDir Path base) throws IOException {
+        RelatorioExtracao[] rel = new RelatorioExtracao[1];
+        assertEquals("[OK] Ep01.mkv -> Ep01_Track3.ass (inglês, \"Full Subtitles\", faixa 3)",
+            tela(base.resolve("a"), rel, FormatoLegenda.ASS, faixa(3, "ass", "eng", "Full Subtitles")));
+        assertEquals(0, rel[0].getFaixasParaConferir());
+        assertEquals("[OK] Ep01.mkv -> Ep01_Track3.ass (inglês, faixa 3)",
+            tela(base.resolve("b"), rel, FormatoLegenda.ASS, faixa(3, "ass", "eng", "")));
+
+        String frances = "[ATENÇÃO] Ep01.mkv: não há legenda completa em inglês em ASS; saiu a faixa em francês "
+            + "\"FR Complets\".";
+        assertEquals("[OK] Ep01.mkv -> Ep01_Track2.ass (francês, \"FR Complets\", faixa 2)\n" + frances,
+            tela(base.resolve("c"), rel, FormatoLegenda.ASS, faixa(2, "ass", "fre", "FR Complets")));
+        assertEquals(1, rel[0].getFaixasParaConferir());
+        assertEquals("[JÁ EXISTE] Ep01.mkv -> Ep01_Track2.ass\n" + frances,
+            tela(base.resolve("c"), rel, FormatoLegenda.ASS, faixa(2, "ass", "fre", "FR Complets")));
+        assertEquals(1, rel[0].getFaixasParaConferir());
+
+        assertEquals("[OK] Ep01.mkv -> Ep01_Track4.ass (português, \"Completa\", faixa 4)\n[ATENÇÃO] Ep01.mkv: não há "
+            + "legenda completa em inglês em ASS; saiu a faixa em português \"Completa\". A inglesa \"Signs\" tem só "
+            + "placas, músicas ou comentário.", tela(base.resolve("d"), rel, FormatoLegenda.ASS,
+            faixa(3, "ass", "eng", "Signs"), faixa(4, "ass", "por", "Completa")));
+        assertEquals("[OK] Ep01.mkv -> Ep01_Track4.ass (espanhol, faixa 4)\n[ATENÇÃO] Ep01.mkv: não há legenda completa "
+            + "em inglês em ASS; saiu a faixa em espanhol. Há uma em inglês em SRT.",
+            tela(base.resolve("e"), rel, FormatoLegenda.ASS, faixa(3, "subrip", "eng", ""), faixa(4, "ass", "spa", "")));
+        assertEquals("[OK] Ep01.mkv -> Ep01_Track4.ass (espanhol, faixa 4)\n[ATENÇÃO] Ep01.mkv: não há legenda completa "
+            + "em inglês em ASS; saiu a faixa em espanhol.", tela(base.resolve("h"), rel, FormatoLegenda.ASS,
+            faixa(3, "subrip", "eng", "Signs"), faixa(4, "ass", "spa", "")));
+        assertEquals("[OK] Ep01.mkv -> Ep01_Track3.ass (inglês, \"Signs\", faixa 3)\n[ATENÇÃO] Ep01.mkv: a faixa que saiu "
+            + "se diz só de placas, músicas ou comentário; confira se o diálogo está nela.",
+            tela(base.resolve("f"), rel, FormatoLegenda.ASS, faixa(3, "ass", "eng", "Signs")));
+        assertEquals("[OK] Ep01.mkv -> Ep01_Track3.ass (idioma não informado, faixa 3)\n[ATENÇÃO] Ep01.mkv: a faixa que "
+            + "saiu não informa o idioma; confira se ela está em inglês.",
+            tela(base.resolve("g"), rel, FormatoLegenda.ASS, faixa(3, "ass", "und", "")));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: "confira a legenda" só vale para legenda que está na pasta.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o vídeo que falhou e o que colidiu com outro de mesmo nome já têm o seu
+     * aviso. A telemetria só cita a conferência quando há alguma.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conta de conferências maior do que a de legendas na pasta reprova.
+     */
+    @Test
+    void soMandaConferirALegendaQueSaiu(@TempDir Path base) throws IOException {
+        FaixaLegenda francesa = faixa(2, "ass", "fre", "");
+        TelemetriaSpy tel = new TelemetriaSpy();
+        Path videos = prepararVideo(base);
+        assertEquals(0, useCase(List.of(francesa), Modo.VAZIO, tel)
+            .executar(videos, base.resolve("vazia"), FormatoLegenda.ASS).getFaixasParaConferir());
+        assertFalse(tel.ultima.detalhe().contains("conferir"), tel.ultima.detalhe());
+
+        Files.createDirectory(videos.resolve("S02"));
+        Files.writeString(videos.resolve("S02").resolve("Ep01.mkv"), "fake");
+        assertEquals(1, useCase(List.of(francesa), Modo.SUCESSO, tel)
+            .executar(videos, base.resolve("out"), FormatoLegenda.ASS).getFaixasParaConferir());
+        assertTrue(tel.ultima.detalhe().contains("faixas a conferir: 1"), tel.ultima.detalhe());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: sem faixa do formato pedido, a tela diz o que o vídeo tem, para a pessoa trocar
+     * o formato em vez de procurar legenda queimada na imagem.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só manda escolher outro formato quando há um que a extração grava.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o texto da tela.
+     */
+    @Test
+    void semFaixaDoFormatoDizOQueOVideoTem(@TempDir Path base) throws IOException {
+        RelatorioExtracao[] rel = new RelatorioExtracao[1];
+        assertEquals("[SEM FAIXA SRT] Ep01.mkv: este vídeo tem 3 faixas ASS (inglês, espanhol) e 1 faixa PGS (japonês). "
+            + "Escolha outro formato.", tela(base.resolve("a"), rel, FormatoLegenda.SRT, faixa(2, "ass", "eng", "Full"),
+            faixa(3, "ass", "eng", "Signs"), faixa(4, "ass", "spa", ""), faixa(5, "HDMV PGS", "jpn", "")));
+        assertEquals("[SEM FAIXA SRT] Ep01.mkv: este vídeo tem 1 faixa PGS (japonês), 1 faixa ASS (inglês) e 1 faixa "
+            + "mov_text (idioma não informado). Escolha outro formato.", tela(base.resolve("d"), rel, FormatoLegenda.SRT,
+            faixa(2, "HDMV PGS", "jpn", ""), faixa(3, "ass", "eng", ""), faixa(4, "mov_text", "und", "")));
+        assertEquals("[SEM FAIXA ASS] Ep01.mkv: este vídeo tem 1 faixa mov_text (inglês). A extração ainda não grava este "
+            + "formato.", tela(base.resolve("b"), rel, FormatoLegenda.ASS, faixa(2, "mov_text", "eng", "")));
+        assertEquals("[SEM FAIXA ASS] Ep01.mkv: este vídeo não tem faixa de legenda.",
+            tela(base.resolve("c"), rel, FormatoLegenda.ASS));
     }
 
     @Test

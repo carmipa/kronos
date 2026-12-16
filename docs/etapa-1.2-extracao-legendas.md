@@ -21,14 +21,15 @@ Extrai a faixa de legenda embutida de um vídeo para um arquivo independente (`.
 | `ExtratorAssStrategy`, `ExtratorPgsStrategy`, `ExtratorSrtStrategy` (`application/strategy`) | Uma estratégia por formato — cada uma filtra as faixas candidatas **estritamente pelo próprio codec**, sem fallback cruzado entre formatos |
 | `MkvToolNixAdapter` (`infrastructure/adapters`) | Para contêineres `.mkv`/`.webm` — usa `mkvmerge --identify` + `mkvextract` |
 | `FfmpegAdapter` (`infrastructure/adapters`) | Para os demais contêineres (`.mp4`, `.m4v`, `.mov`, `.avi`, `.ts`, `.m2ts`, `.flv`, `.wmv`) — usa `ffprobe` + `ffmpeg -map` |
-| `FaixaDeLetreiro` (`application/strategy`) | Regra única, usada pelas três estratégias, que reconhece a faixa reduzida de letreiros/músicas |
+| `FaixaDeLetreiro` (`application/strategy`) | Regra única, usada pelas três estratégias: tira da disputa a faixa reduzida (letreiros, músicas, comentário) e, havendo inglesa completa, deixa só as inglesas |
+| `TextoDaFaixa` (`application`) | As frases do console sobre as faixas: qual saiu, o que conferir nela e o que o vídeo tem quando falta o formato pedido |
 | `FormatoLegendaInvalidoException` (`domain/exceptions`) | Lançada quando o formato solicitado é vazio/inválido — o endpoint responde `400` em vez de silenciosamente assumir ASS |
 
 ---
 
 ## Como o motor escolhe a faixa certa
 
-Cada estratégia filtra as faixas do vídeo **apenas pelo codec compatível com o formato pedido** — não existe fallback que troque de formato silenciosamente (ex.: pedir ASS e receber PGS). Se nenhuma faixa do formato pedido existir no vídeo, ele é contabilizado como **"sem legenda"** no relatório final, e o operador é avisado para tentar outro formato ou verificar hardsub. Se o vídeo tem legenda de **texto** num formato que a extração ainda não converte (`mov_text` do MP4, WebVTT), a mensagem diz isso e avisa que **não é hardsub**.
+Cada estratégia filtra as faixas do vídeo **apenas pelo codec compatível com o formato pedido** — não existe fallback que troque de formato silenciosamente (ex.: pedir ASS e receber PGS). Se nenhuma faixa do formato pedido existir no vídeo, ele é contabilizado como **"sem legenda"** no relatório final, e o console diz o que o vídeo tem, para trocar o formato: `[SEM FAIXA SRT] ep.mkv: este vídeo tem 2 faixas ASS (inglês) e 1 faixa PGS (japonês). Escolha outro formato.` Legenda de **texto** num formato que a extração ainda não grava (`mov_text` do MP4, WebVTT) também aparece aí, com esse aviso.
 
 ```mermaid
 graph TD
@@ -41,7 +42,12 @@ graph TD
 
 ### Heurística quando há múltiplas faixas do mesmo formato
 
-Antes de tudo, nos três formatos, a faixa que se declara **reduzida** — flag `forced` ou nome com `sign`, `song`, `forced`, `letreiro` ou `s&s` — sai da disputa e só é escolhida se não houver outra candidata (`FaixaDeLetreiro`). A decisão é pelo que a faixa declara, nunca pelo tamanho ou pela posição. Entre as que sobram:
+Antes de tudo, nos três formatos, duas regras reduzem a disputa (`FaixaDeLetreiro`), sempre pelo que a faixa declara, nunca pelo tamanho ou pela posição:
+
+1. **Sai a reduzida**: flag `forced`, comentário, ou nome com `sign`, `song`, `forced`, `letreiro` ou `s&s`. "Full Signs & Songs" é reduzida, porque o "full" fala dos letreiros; "Full Subtitles + Songs" e "Dialogue, Signs & Songs" são completas com as músicas junto. Se todas forem reduzidas, elas voltam à disputa.
+2. **Fica só a inglesa**, se houver: idioma `eng`, `en` ou `en-US`, ou o nome, quando a faixa não informa idioma. A tradução parte do inglês. Se o inglês só existe na reduzida, sai a completa em outra língua, porque a reduzida não tem o diálogo.
+
+Entre as que sobram:
 
 | Formato | Critério de seleção |
 |---------|----------------------|
@@ -49,6 +55,8 @@ Antes de tudo, nos três formatos, a faixa que se declara **reduzida** — flag 
 | **PGS / SRT** | Faixa marcada `default` ou idioma `por`/`eng`; senão, a **primeira** candidata |
 
 > Essa heurística escolhe a faixa certa *dentro do formato correto* — mas não é uma verificação de conteúdo real. Se o relatório de [Análise de Mídia](etapa-1.1-analise-midia.md) mostrar múltiplas faixas ASS com títulos ambíguos, vale conferir manualmente qual foi extraída.
+
+O console diz o idioma, o nome e o número da faixa que saiu, o mesmo número que a Análise de Mídia mostra. Quando ela não é a completa em inglês, vem um aviso: `[ATENÇÃO] ep.mkv: não há legenda completa em inglês em ASS; saiu a faixa em francês "FR Complets".` Quem quer a faixa em português de um MKV já publicado, que também traz a inglesa, não a obtém mais por aqui: use a legenda da pasta de traduções, ou extraia a faixa no próprio MKVToolNix.
 
 ---
 
