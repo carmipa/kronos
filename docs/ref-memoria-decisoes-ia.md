@@ -48,7 +48,7 @@ Remuxer acopla a legenda final.
   - traduzida corrigida;
   - prefixo ASS restaurado;
   - tag alucinada removida;
-  - texto em chave invalida preservado;
+  - texto em chave invalida preservado (desde 16/12/2026 ele conta como nota: so vai para a tela quando a fala ficaria sem texto nenhum);
   - relatorio JSON gerado;
   - telemetria registrada.
 - `./gradlew.bat test` passou apos os ajustes.

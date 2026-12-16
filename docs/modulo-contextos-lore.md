@@ -35,7 +35,7 @@ src/main/resources/lore/
 
 ```mermaid
 graph TD
-    SQL["📄 esquema.sql + obras.lst<br/>+ obras/&lt;id&gt;.sql (70 arquivos)"] --> CAT["🗂️ CatalogoLoreSqlite<br/>SQLite EM MEMÓRIA no boot:<br/>carrega, confere, materializa e FECHA"]
+    SQL["📄 esquema.sql + obras.lst<br/>+ obras/&lt;id&gt;.sql (79 arquivos)"] --> CAT["🗂️ CatalogoLoreSqlite<br/>SQLite EM MEMÓRIA no boot:<br/>carrega, confere, materializa e FECHA"]
     CAT --> BEANS["🔌 ContextoBeansConfig<br/>produz os ProvedorContexto"]
     BEANS --> CONS["🧩 consumidores em 8 fatias<br/>nenhum conhece a fonte da lore"]
     CAT -.->|"arquivo ausente · BOM · CRLF · instrução que não é INSERT<br/>linha de outra obra · id repetido · prompt em branco"| FECHA["🛑 FALHA FECHADA<br/>a aplicação NÃO SOBE"]

@@ -31,7 +31,7 @@ O **KRONOS CORE** é uma plataforma de automação para **tradução industrial 
 - 🔍 **Auditoria técnica de mídia** (ffprobe) com classificação de traduzibilidade das legendas (texto vs. bitmap)
 - ✂️ **Extração em lote** de faixas de legenda (ASS/SRT/PGS) de MKV/MP4/qualquer contêiner comum
 - 🔎 **Análise de Conteúdo de legendas** — 5 regras de auditoria contra anomalias de LLM, efeitos vazados e karaokê danificado, antes e depois da tradução
-- 🌐 **Tradução por LLM 100% local** (LM Studio) com cache persistente e lore por anime (**69 obras**, um arquivo SQL por obra)
+- 🌐 **Tradução por LLM 100% local** (LM Studio) com cache persistente e lore por anime (**77 obras**, um arquivo SQL por obra)
 - 🩹 **Três fluxos de correção/revisão** (LLM, Google Translate, heurística de concordância PT-BR)
 - 🧵 **Restauração estrutural de tags ASS** corrompidas por alucinação de IA (Aegisub/Kara Templater)
 - 📖 **Revisão de Lore** pós-tradução — nomes, locais e termos de mundo validados contra a lore oficial da obra, com trilha de auditoria por fala
@@ -66,7 +66,7 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | Passo | Módulo | Descrição |
 |---|--------|-----------|
 | — 📐 | [**Arquitetura**](docs/arquitetura.md) | Visão geral, diagramas de componentes e fluxos de dados |
-| — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 839 classes**. Gerada do disco e conferida por catraca |
+| — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 1.132 classes**. Gerada do disco e conferida por catraca |
 | — 🚦 | [**Catracas & Fronteiras**](docs/catracas-e-fronteiras.md) | As **36** guardas executáveis que reprovam o build — como a regra sobrevive à troca de IA |
 | — 🚀 | [**Instalação & Configuração**](docs/instalacao.md) | Pré-requisitos, setup local e primeiros passos |
 | **1.1** 🔍 | [**Análise de Mídia**](docs/etapa-1.1-analise-midia.md) | Auditoria ffprobe e classificação de traduzibilidade das legendas (texto/bitmap) |
@@ -84,7 +84,7 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | **4.3** 🎵 | [**Karaokê Simples**](docs/etapa-4.3-karaoke-simples.md) | Converte karaokê KFX em linhas simples, no tempo original. **Destrutivo — último do bloco** |
 | **5.1** 📦 | [**Remuxer**](docs/etapa-5.1-remuxer.md) | Combina vídeo + legenda em MKV final |
 | **5.2** 🧹 | [**Renomear Arquivos**](docs/etapa-5.2-renomear-arquivos.md) | Renomeação em lote para o padrão `Nome - S01E01`, com dry-run e undo |
-| 🎭 | [**Contextos & Lore**](docs/modulo-contextos-lore.md) | Sistema de lore por anime — **69 obras**, um arquivo SQL por obra (68 aparecem na lista da UI) |
+| 🎭 | [**Contextos & Lore**](docs/modulo-contextos-lore.md) | Sistema de lore por anime — **77 obras**, um arquivo SQL por obra (76 aparecem na lista da UI) |
 | 📊 | [**Telemetria**](docs/modulo-telemetria.md) | Rastreamento de operações e métricas de JVM em tempo real |
 | ⚡ | [**Desempenho do Pipeline**](docs/ref-desempenho.md) | Onde o tempo é gasto, por operação e por elo — medido sobre o acervo real, com caso-controle do relógio |
 | 🎬 | [**Metadados de Anime**](docs/modulo-metadados-anime.md) | Integração Jikan/MAL e TMDB para pôster/sinopse na UI |
@@ -142,7 +142,7 @@ Detalhes em [Catracas e Fronteiras](docs/catracas-e-fronteiras.md).
 ```mermaid
 graph TD
     SPA["🖥️ SPA — HTML/CSS/JS puro + SSE<br/>20 telas, sem framework"] --> CTRL["🎮 21 controllers REST<br/>endpoints sob /api"]
-    CTRL --> SLICES["🧩 20 fatias verticais<br/>uma etapa do pipeline cada"]
+    CTRL --> SLICES["🧩 21 fatias verticais<br/>uma etapa do pipeline cada"]
     SLICES --> PEERS["🧱 5 peers importáveis<br/>legenda · cachetraducao · lore<br/>qualidadeTraducao · llm"]
     SLICES --> CORE["⚙️ core<br/>fila · I/O atômico · SSE · fronteira ASS"]
     PEERS --> CORE
@@ -164,9 +164,9 @@ graph TD
     class GUARD g
 ```
 
-> **63.049 linhas de Java em 471 classes** em `src/main`, cobertas por **2.006 testes** em 362
-> classes de teste (`--rerun-tasks`, 19/08/2026: 0 falhas, 35 pulados) — e o teste pesa quase
-> tanto quanto o código: 61.513 linhas em `src/test`. Os números acima são contados, não
+> **95.776 linhas de Java em 556 classes** em `src/main`, cobertas por **4.372 testes** em 576
+> classes de teste (`--rerun-tasks`, 16/12/2026: 0 falhas, 75 pulados) — e o teste já pesa mais
+> que o código: 126.584 linhas em `src/test`. Os números acima são contados, não
 > estimados; se algum divergir do código, é bug de documentação.
 
 > Diagrama completo com fluxo de dados e decisões de arquitetura em [docs/arquitetura.md](docs/arquitetura.md).
@@ -288,7 +288,7 @@ kronos/
 │   │   ── Peers (importáveis; superfície congelada por ArchUnit) ──
 │   ├── legenda/                 ← Modelo + I/O .ass/.srt
 │   ├── cachetraducao/           ← Dono único do cache (+ proveniência)
-│   ├── contexto/                ← 72 lores + regras de concordância PT-BR (93 classes)
+│   ├── lore/                    ← 77 obras em SQL + terminologia canônica (24 classes)
 │   ├── qualidadeTraducao/       ← Máscara de tags + validação anti-alucinação
 │   ├── llm/                     ← Contrato neutro do LLM (LlmPort)
 │   │   ── Infra transversal ──
@@ -297,9 +297,9 @@ kronos/
 │
 ├── src/main/resources/static/   ← SPA (HTML/CSS/JS por painel) + img/screenshots
 ├── src/main/resources/application.yml  ← Configuração principal
-├── src/test/                    ← 2.006 testes em 362 classes, incluindo:
+├── src/test/                    ← 4.372 testes em 576 classes, incluindo:
 │   ├── **/arquitetura/          ←   catracas (Catraca*Test) — padrão perigoso não voltou
-│   ├── **/Fronteira*ArchTest    ←   9 fronteiras ArchUnit por tipo exato
+│   ├── **/Fronteira*ArchTest    ←   10 fronteiras, por tipo exato
 │   └── **/medicao/              ←   harnesses de medição sobre o acervo (desligados por padrão)
 ├── docs/                        ← Esta documentação
 └── build.gradle
