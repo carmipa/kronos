@@ -1,5 +1,6 @@
 package org.traducao.projeto.revisaoLore.infrastructure.adapters;
 
+import org.traducao.projeto.revisaoLore.domain.RespostaRevisorLore;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ReparadorMarcadoresLlm;
 
@@ -11,7 +12,6 @@ import org.traducao.projeto.revisaoLore.infrastructure.dtos.RevisaoLoreLlmDtos.C
 import org.traducao.projeto.revisaoLore.infrastructure.dtos.RevisaoLoreLlmDtos.RespostaLlm;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Interrompida a chamada, o adapter restaura o flag e encerra na mesma tentativa: nada de re-tentar.
  *
  * <h2>Comportamento em caso de falha</h2>
- * A revisão devolve {@link Optional#empty()} e o flag volta setado, para o laço parar no próximo
+ * A revisão devolve a falta {@code PARADA} e o flag volta setado, para o laço parar no próximo
  * ponto seguro preservando o que já foi gravado.
  */
 class RevisorLoreLlmAdapterInterrupcaoTest {
@@ -54,7 +54,7 @@ class RevisorLoreLlmAdapterInterrupcaoTest {
             }
         };
 
-        Optional<String> resultado = adapter.revisar(
+        RespostaRevisorLore resultado = adapter.revisar(
             "system", "[[TAG0]] Titan", "[[TAG0]] Titã", List.of("motivo de lore"));
 
         boolean flagRestaurado = Thread.interrupted(); // le E limpa, para nao vazar para outros testes
@@ -64,7 +64,7 @@ class RevisorLoreLlmAdapterInterrupcaoTest {
         assertEquals(1, chamadas.get(),
             "apos a interrupcao a revisao encerra na mesma tentativa; NAO re-tenta a POST (eram 2 "
                 + "chamadas antes do conserto, com uma pausa engolida no meio).");
-        assertTrue(resultado.isEmpty(),
-            "interrompida, a revisao devolve vazio (a fala fica pendente/sem-resposta, nao gravada).");
+        assertEquals(RespostaRevisorLore.sem(RespostaRevisorLore.Falta.PARADA), resultado,
+            "interrompida, a revisao nao traz proposta, e a causa e a parada, nao o LM Studio.");
     }
 }

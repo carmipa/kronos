@@ -18,6 +18,7 @@ import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.revisaoLore.domain.RespostaRevisorLore;
 import org.traducao.projeto.revisaoLore.domain.EntradaAuditoriaRevisaoLore;
 import org.traducao.projeto.revisaoLore.domain.ResultadoRevisaoLore;
 import org.traducao.projeto.revisaoLore.domain.StatusRevisaoLore;
@@ -37,7 +38,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -404,9 +404,9 @@ class FalaRevisadaNaRevisaoDeLoreTest {
 
             /** {@inheritDoc} Guarda o pedido e devolve a correção certa. */
             @Override
-            public Optional<String> revisar(String prompt, String original, String traducao, List<String> problemas) {
+            public RespostaRevisorLore revisar(String prompt, String original, String traducao, List<String> problemas) {
                 pedidosAoModelo.add(original);
-                return Optional.of(KAMILLE_DO_MODELO);
+                return RespostaRevisorLore.de(KAMILLE_DO_MODELO);
             }
         };
         RevisaoLoreAuditoriaCache guardaAuditoria = new RevisaoLoreAuditoriaCache(new ObjectMapper()) {

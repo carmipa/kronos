@@ -113,6 +113,7 @@ graph TD
 - **`GoogleTranslateScraper`** (`infrastructure`, reutilizado por `raspagemRevisao`) chama `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=pt&dt=t&q=...` via `java.net.http.HttpClient` — a API pública não-oficial do Google Translate, não a API paga do Google Cloud.
 - Mascara tags ASS (`{...}` → `[T0]`) e quebras de linha (`\N` → `[B]`) antes de enviar, restaura na resposta — mesmo princípio do `MascaradorTags` da tradução principal.
 - Só vão ao Google as entradas que o mesmo `ClassificadorEntradaCacheService` marca como falha. Os termos protegidos da lore do próprio cache são mascarados antes pelo `ProtetorTermosLoreService` e restaurados na volta; se a restauração não fecha, a entrada continua pendente.
+- A resposta do Google passa pela mesma conferência da tradução gravada no cache. Reprovada (inglês sobrando, por exemplo), a fala fica como estava e pendente, com o motivo na tela; na auditoria, `NAO_CORRIGIDA` com `RESPOSTA_REPROVADA`. A conferência não vê nome próprio traduzido: confira os nomes nas falas corrigidas.
 - Pausa de 400ms entre chamadas (rate-limit informal da API pública).
 - Para corrigir direto no `.ass` entregue, a tela é a [3.1 Revisão de Legendas](etapa-3.1-revisao-legendas.md).
 
@@ -120,7 +121,7 @@ graph TD
 
 ## Fluxo 3 — Revisão do cache via LLM (`raspagemRevisao`)
 
-`POST /api/revisar-cache` → `RevisaoCacheController` → `RevisarCacheUseCase`. Revisa concordância, gênero e resíduos em traduções **válidas** já gravadas no cache, usando a lore da proveniência de cada arquivo; entradas vazias ou inválidas ficam para a tradução ou para o Google. Antes de começar, confere se o LLM local está carregado. Resposta ausente, alucinada ou que não reduz o problema é descartada, e toda alteração tem backup, escrita atômica e auditoria.
+`POST /api/revisar-cache` → `RevisaoCacheController` → `RevisarCacheUseCase`. Revisa concordância, gênero e resíduos em traduções **válidas** já gravadas no cache, usando a lore da proveniência de cada arquivo; entradas vazias ou inválidas ficam para a tradução ou para o Google. Antes de começar, confere se o LLM local está carregado. A proposta do modelo é conferida com o inglês ao lado: a que perde a pergunta não entra, e "Não recebi nenhum relatório" não é recusada quando é o que a personagem diz. Resposta ausente, alucinada ou que não reduz o problema é descartada, e toda alteração tem backup, escrita atômica e auditoria.
 
 ---
 

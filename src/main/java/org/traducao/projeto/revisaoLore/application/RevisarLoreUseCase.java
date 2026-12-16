@@ -10,6 +10,8 @@ import org.traducao.projeto.cachetraducao.domain.FalasRevisadas;
 import org.traducao.projeto.revisaoLore.domain.LogEventoRevisaoLore;
 import org.traducao.projeto.revisaoLore.domain.RevisaoLoreRelatorioJson;
 import org.traducao.projeto.revisaoLore.domain.EntradaAuditoriaRevisaoLore;
+import org.traducao.projeto.revisaoLore.domain.RespostaRevisorLore;
+import org.traducao.projeto.revisaoLore.domain.RespostaRevisorLore.Falta;
 import org.traducao.projeto.revisaoLore.domain.ResultadoDeteccaoLore;
 import org.traducao.projeto.revisaoLore.domain.ResultadoRevisaoLore;
 import org.traducao.projeto.revisaoLore.domain.StatusRevisaoLore;
@@ -40,11 +42,13 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -297,7 +301,7 @@ public class RevisarLoreUseCase {
         int[] falasCorrigidas = {0};
         int[] falasCorrigidasEmParte = {0};
         int[] falasSemAlteracao = {0};
-        int[] falasSemResposta = {0};
+        Map<Falta, Integer> faltasDoModelo = new EnumMap<>(Falta.class);
         int[] falasDescartadas = {0};
         int[] falasEncaminhadasOpcao6 = {0};
         int[] falasIguaisAoIngles = {0};
@@ -336,7 +340,7 @@ public class RevisarLoreUseCase {
                     pastaBackup,
                     indiceArquivo + 1, originais.size(), totalFalasGlobais,
                     arquivosAnalisados, arquivosAlterados, falasAuditadas, falasSinalizadas,
-                    falasCorrigidas, falasCorrigidasEmParte, falasSemAlteracao, falasSemResposta, falasDescartadas,
+                    falasCorrigidas, falasCorrigidasEmParte, falasSemAlteracao, faltasDoModelo, falasDescartadas,
                     falasEncaminhadasOpcao6, falasIguaisAoIngles, revisadas.falas(), falasMantidas, cancelado, erros
                 );
             }
@@ -353,7 +357,8 @@ public class RevisarLoreUseCase {
         // falasEncaminhadasOpcao6 SAIU da conta em 17/08/2026 (item C): fala inteira em ingles e
         // falta de traducao, trabalho da 3.1. Contá-la aqui fazia a 3.2 fechar amarela por
         // pendencia que nunca foi dela.
-        int falasPendentes = falasSemResposta[0] + falasDescartadas[0] + falasCorrigidasEmParte[0];
+        int falasSemResposta = faltasDoModelo.values().stream().mapToInt(Integer::intValue).sum();
+        int falasPendentes = falasSemResposta + falasDescartadas[0] + falasCorrigidasEmParte[0];
 
         avisoDeFolhaNaoComparada(falasAuditadas[0], falasIguaisAoIngles[0]).ifPresent(erros::add);
         StatusRevisaoLore statusFinal = determinarStatus(semArquivos, cancelado[0], erros, falasPendentes);
@@ -367,7 +372,8 @@ public class RevisarLoreUseCase {
             sessao.out("Falas corrigidas com nome ainda para conferir: " + falasCorrigidasEmParte[0]);
         }
         sessao.out("Falas ja conformes: " + falasSemAlteracao[0]);
-        sessao.out("Falas sem resposta do LLM: " + falasSemResposta[0]);
+        sessao.out("Falas em que a resposta do modelo não pôde ser usada: " + falasSemResposta
+            + porFalta(faltasDoModelo));
         sessao.out("Falas descartadas (travas): " + falasDescartadas[0]);
         sessao.out("Falas encaminhadas para a 3.1: " + falasEncaminhadasOpcao6[0]);
         sessao.out("Falas pendentes (ainda para conferir): " + falasPendentes);
@@ -396,7 +402,7 @@ public class RevisarLoreUseCase {
             pastaOriginal, pastaTraduzida, duracaoMs,
             arquivosAnalisados[0], arquivosAlterados[0],
             falasAuditadas[0], falasSinalizadas[0], falasCorrigidas[0],
-            falasSemAlteracao[0], falasSemResposta[0], falasDescartadas[0],
+            falasSemAlteracao[0], falasSemResposta, falasDescartadas[0],
             falasEncaminhadasOpcao6[0],
             falasPendentes, erros
         );
@@ -413,7 +419,7 @@ public class RevisarLoreUseCase {
             falasSinalizadas[0],
             falasCorrigidas[0],
             falasSemAlteracao[0],
-            falasSemResposta[0],
+            falasSemResposta,
             falasDescartadas[0],
             falasEncaminhadasOpcao6[0],
             falasPendentes,
@@ -421,6 +427,16 @@ public class RevisarLoreUseCase {
             erros,
             caminhoRelatorioJson
         );
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: separa, no resumo, o modelo que não respondeu do que respondeu mal.
+     * <p>INVARIANTES DO DOMÍNIO: só entra a causa que aconteceu; a soma é o total da linha.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem nenhuma falta, devolve texto vazio.
+     */
+    private static String porFalta(Map<Falta, Integer> faltas) {
+        return faltas.isEmpty() ? "" : faltas.entrySet().stream()
+            .map(f -> f.getKey().resumo() + ": " + f.getValue()).collect(Collectors.joining("; ", " (", ")"));
     }
 
     /**
@@ -674,7 +690,7 @@ public class RevisarLoreUseCase {
         int[] falasCorrigidas,
         int[] falasCorrigidasEmParte,
         int[] falasSemAlteracao,
-        int[] falasSemResposta,
+        Map<Falta, Integer> faltasDoModelo,
         int[] falasDescartadas,
         int[] falasEncaminhadasOpcao6,
         int[] falasIguaisAoIngles,
@@ -923,21 +939,23 @@ public class RevisarLoreUseCase {
                 sessao.out(AnsiCores.YELLOW + marcadorFala + " enviada ao LLM | motivos: "
                     + formatarMotivos(deteccao.motivos()) + AnsiCores.RESET);
 
-                Optional<String> revisadaOpt = revisorLoreLlm.revisar(
+                RespostaRevisorLore resposta = revisorLoreLlm.revisar(
                     promptSistemaRevisaoLore,
                     mascaraEn.texto(),
                     mascaraPt.texto(),
                     deteccao.motivos()
                 );
 
-                if (revisadaOpt.isEmpty()) {
-                    falasSemResposta[0]++;
+                if (resposta.texto().isEmpty()) {
+                    Falta falta = resposta.falta().orElseThrow();
+                    faltasDoModelo.merge(falta, 1, Integer::sum);
                     pendentesNoArquivo++;
-                    sessao.out(AnsiCores.YELLOW + marcadorFala + " LLM sem resposta valida; mantendo traducao atual" + AnsiCores.RESET);
+                    sessao.out(AnsiCores.YELLOW + marcadorFala + " pendente: " + falta.aviso()
+                        + " A fala ficou como estava." + AnsiCores.RESET);
                     registrarAuditoria(
                         contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                         dialogoAtual, totalDialogos, "SEM_RESPOSTA", deteccao.motivos(),
-                        textoEn, textoPt, null, textoPt, "LLM sem resposta valida"
+                        textoEn, textoPt, null, textoPt, falta.aviso()
                     );
                     novosEventos.add(evtTraduzido);
                     continue;
@@ -945,7 +963,7 @@ public class RevisarLoreUseCase {
 
                 String revisada;
                 try {
-                    revisada = mascarador.desmascarar(revisadaOpt.get(), mascaraPt.tags());
+                    revisada = mascarador.desmascarar(resposta.texto().get(), mascaraPt.tags());
                     if (protecaoAss.respostaSuspeita(textoEn, revisada)) {
                         falasDescartadas[0]++;
                     pendentesNoArquivo++;
@@ -955,7 +973,7 @@ public class RevisarLoreUseCase {
                         registrarAuditoria(
                             contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                             dialogoAtual, totalDialogos, "DESCARTADA_ASS_PESADO", deteccao.motivos(),
-                            textoEn, textoPt, revisadaOpt.get(), textoPt,
+                            textoEn, textoPt, resposta.texto().get(), textoPt,
                             "Resposta suspeita para linha ASS pesada"
                         );
                         novosEventos.add(evtTraduzido);
@@ -974,7 +992,7 @@ public class RevisarLoreUseCase {
                         registrarAuditoria(
                             contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                             dialogoAtual, totalDialogos, "PENDENTE_SEM_MELHORIA", deteccao.motivos(),
-                            textoEn, textoPt, revisadaOpt.get(), textoPt,
+                            textoEn, textoPt, resposta.texto().get(), textoPt,
                             "Resposta manteve os indícios originais de lore"
                         );
                         novosEventos.add(evtTraduzido);
@@ -990,7 +1008,7 @@ public class RevisarLoreUseCase {
                     registrarAuditoria(
                         contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                         dialogoAtual, totalDialogos, "DESCARTADA_TAGS", deteccao.motivos(),
-                        textoEn, textoPt, revisadaOpt.get(), textoPt, e.getMessage()
+                        textoEn, textoPt, resposta.texto().get(), textoPt, e.getMessage()
                     );
                     novosEventos.add(evtTraduzido);
                     continue;
@@ -1008,7 +1026,7 @@ public class RevisarLoreUseCase {
                     registrarAuditoria(
                         contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                         dialogoAtual, totalDialogos, "DESCARTADA_VALIDACAO", deteccao.motivos(),
-                        textoEn, textoPt, revisadaOpt.get(), revisada, e.getMessage()
+                        textoEn, textoPt, resposta.texto().get(), revisada, e.getMessage()
                     );
                     novosEventos.add(evtTraduzido);
                     continue;
@@ -1025,7 +1043,7 @@ public class RevisarLoreUseCase {
                     registrarAuditoria(
                         contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                         dialogoAtual, totalDialogos, "PENDENTE_ESCOPO_LORE", deteccao.motivos(),
-                        textoEn, textoPt, revisadaOpt.get(), textoPt, violacaoEscopo.get()
+                        textoEn, textoPt, resposta.texto().get(), textoPt, violacaoEscopo.get()
                     );
                     novosEventos.add(evtTraduzido);
                     continue;
@@ -1044,7 +1062,7 @@ public class RevisarLoreUseCase {
                         registrarAuditoria(
                             contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                             dialogoAtual, totalDialogos, "PENDENTE_LORE_NAO_RESOLVIDA",
-                            deteccaoPosterior.motivos(), textoEn, textoPt, revisadaOpt.get(), textoPt,
+                            deteccaoPosterior.motivos(), textoEn, textoPt, resposta.texto().get(), textoPt,
                             "Proposta não eliminou os indícios de lore"
                         );
                         novosEventos.add(evtTraduzido);
@@ -1066,7 +1084,7 @@ public class RevisarLoreUseCase {
                 registrarAuditoria(
                     contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                     dialogoAtual, totalDialogos, "CORRIGIDA", deteccao.motivos(),
-                    textoEn, textoPt, revisadaOpt.get(), revisada, null
+                    textoEn, textoPt, resposta.texto().get(), revisada, null
                 );
             }
 

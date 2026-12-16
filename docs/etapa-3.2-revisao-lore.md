@@ -133,6 +133,7 @@ Falas que você revisou no cache desta obra: 2528 (caches lidos: 50). Nenhuma de
 
 - A fala mantida não conta como correção nem pendência, e na auditoria entra como `MANTIDA_REVISAO`. A revisada em que a tela não mexeria não aparece.
 - A fala que você deixou igual ao inglês não é mais mandada para a 3.1.
+- Quando a obra tem cache e nenhuma fala marcada como revisada, a tela avisa antes da primeira legenda. Se você corrigiu a obra à mão antes de a marca existir, [registre as revisões](ref-solucao-problemas.md) antes de continuar.
 - Outra fala da mesma obra com o mesmo inglês e o mesmo português também fica como está: para a tela, é a mesma decisão.
 - Se você mudou a fala só no `.ass`, e não no cache, a tela não tem como reconhecer.
 - As revisões feitas no cache da [tradução sem lore (2.2)](etapa-2.2-traducao-sem-lore.md) não são lidas aqui.
@@ -236,6 +237,30 @@ E o que sobra **mudou de natureza**: onde havia "Bridge", "Level", "Area" e "War
 
 ---
 
+## O que a tela diz de cada fala
+
+| A fala | O que acontece |
+|---|---|
+| tem um nome que a tabela da obra conserta | é corrigida, e a linha mostra o antes e o depois |
+| tem dois nomes, e a tabela só conserta um | a correção é gravada; a linha diz o que ainda falta conferir, e a fala conta como corrigida e como pendente |
+| a correção da tabela faria outro nome da fala passar a ser acusado | fica como estava, pendente |
+| é igual ao inglês por ser nome, sigla, número ou termo da obra | conforme; uma linha por arquivo diz quantas são |
+| é igual ao inglês e parece não traduzida | fica como está, e a linha manda conferir na [3.1](etapa-3.1-revisao-legendas.md) |
+| foi ao modelo, e a resposta dele não pôde ser usada | fica como estava, pendente, com o motivo |
+
+A tabela só troca um nome certo da obra por outro quando o nome do inglês falta na fala: em "Neo Zeon ou Axis", com os dois nomes no inglês, nada muda.
+
+**Quando a resposta do modelo não pode ser usada**, a linha da fala diz por quê, e o resumo conta cada motivo:
+
+| Motivo no resumo | O que fazer |
+|---|---|
+| sem as marcas da legenda | nada no LM Studio: ele respondeu, mas perdeu a quebra de linha ou o itálico. Confira a fala à mão |
+| vazia | nada no LM Studio: ele respondeu sem texto. Rode de novo ou confira a fala à mão |
+| o modelo não respondeu | confira se o LM Studio está aberto e com um modelo carregado, e rode de novo |
+| revisão parada | rode de novo quando quiser: alguém parou a revisão antes da resposta |
+
+---
+
 ## A fatia por dentro
 
 ```
@@ -301,12 +326,12 @@ desfechos gravados:
 
 | grupo | códigos |
 |---|---|
-| corrigida | `CORRIGIDA`, `CORRIGIDA_REGRA_LORE` |
-| sem resposta do LLM | `SEM_RESPOSTA` |
+| corrigida | `CORRIGIDA`, `CORRIGIDA_REGRA_LORE` (com `detalhe`, quando ainda falta conferir outro nome) |
+| sem resposta usável do modelo | `SEM_RESPOSTA`, com o motivo no campo `detalhe` |
 | descartada | `DESCARTADA_ASS_PESADO`, `DESCARTADA_TAGS`, `DESCARTADA_VALIDACAO` |
 | pendente | `PENDENTE_REGRA_LORE_INCOMPLETA`, `PENDENTE_SEM_MELHORIA`, `PENDENTE_ESCOPO_LORE`, `PENDENTE_LORE_NAO_RESOLVIDA` |
 | revisada por uma pessoa | `MANTIDA_REVISAO` (a legenda fica como está) |
-| fora do escopo | `ENCAMINHADA_OPCAO_6` (fala inteira em inglês: é falta de tradução, da 3.1) |
+| fora do escopo | `ENCAMINHADA_OPCAO_6` (fala igual ao inglês que não é nome nem termo da obra: parece falta de tradução, da 3.1) |
 
 É o que permite reverter cirurgicamente uma regressão sem retraduzir nada.
 
@@ -321,6 +346,7 @@ desfechos gravados:
 | guarda | o que impede |
 |---|---|
 | `FalaRevisadaNaRevisaoDeLoreTest` | a fala revisada por uma pessoa ser trocada pela tabela ou pelo modelo |
+| `FaltaDeRespostaDoModeloTest` | a tela mandar abrir o LM Studio quando o modelo respondeu e a resposta é que não serviu |
 | `CatracaCicatrizNaLoreSqlTest` | a cicatriz da lore (medição escrita em comentário) ser apagada |
 | `CatracaTerminologiaDeLoreUnificadaTest` | as listas de terminologia divergirem entre si |
 | `CatracaEscritaDeFalaVetaMusicaLoreTest` | a fatia escrever em fala de estilo musical |

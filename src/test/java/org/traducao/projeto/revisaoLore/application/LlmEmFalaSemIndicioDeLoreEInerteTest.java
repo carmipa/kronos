@@ -10,6 +10,7 @@ import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.revisaoLore.domain.RespostaRevisorLore;
 import org.traducao.projeto.revisaoLore.domain.ResultadoDeteccaoLore;
 import org.traducao.projeto.revisaoLore.domain.ResultadoRevisaoLore;
 import org.traducao.projeto.revisaoLore.domain.StatusRevisaoLoreLlm;
@@ -23,7 +24,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -139,10 +139,10 @@ class LlmEmFalaSemIndicioDeLoreEInerteTest {
             }
 
             @Override
-            public Optional<String> revisar(String promptSistema, String originalMascarado,
+            public RespostaRevisorLore revisar(String promptSistema, String originalMascarado,
                                             String traducaoMascarada, List<String> problemas) {
                 chamadas.incrementAndGet();
-                return Optional.of(PROPOSTA_DO_LLM);
+                return RespostaRevisorLore.de(PROPOSTA_DO_LLM);
             }
         };
 

@@ -1,5 +1,6 @@
 package org.traducao.projeto.revisaoLore.infrastructure.adapters;
 
+import org.traducao.projeto.revisaoLore.domain.RespostaRevisorLore.Falta;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ReparadorMarcadoresLlm;
 
@@ -7,6 +8,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.traducao.projeto.core.texto.SaidaCapturada;
 import org.traducao.projeto.lore.domain.PromptRevisaoLore;
 import org.traducao.projeto.revisaoLore.infrastructure.config.RevisaoLoreLlmProperties;
@@ -60,7 +63,7 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
             String en = "[[TAG0]]Shin[[TAG1]] arrived.";
             String pt = "[[TAG0]]Shin[[TAG1]] chegou.";
             List<String> problemas = List.of("nome suspeito");
-            Optional<String> r = adapter.revisar("PROMPT_SISTEMA_LORE", en, pt, problemas);
+            Optional<String> r = adapter.revisar("PROMPT_SISTEMA_LORE", en, pt, problemas).texto();
 
             assertTrue(r.isPresent());
             JsonNode corpo = mapper.readTree(srv.ultimoCorpoChat());
@@ -85,7 +88,7 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
             RevisorLoreLlmAdapter adapter = adapter(srv.baseUrl());
 
             Optional<String> r = adapter.revisar("S", "[[TAG0]]Shin[[TAG1]] arrived.",
-                "[[TAG0]]Shin[[TAG1]] chegou.", List.of());
+                "[[TAG0]]Shin[[TAG1]] chegou.", List.of()).texto();
             assertEquals(Optional.of("[[TAG0]]Shin[[TAG1]] chegou."), r);
         }
     }
@@ -96,7 +99,7 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
         try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste()) {
             srv.enfileirarChat(200, "{\"choices\":[]}");
             RevisorLoreLlmAdapter adapter = adapter(srv.baseUrl());
-            assertTrue(adapter.revisar("S", "en", "pt", List.of()).isEmpty());
+            assertTrue(adapter.revisar("S", "en", "pt", List.of()).texto().isEmpty());
             assertEquals(2, srv.chamadasChat());
         }
     }
@@ -106,11 +109,11 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
     void mensagemInvalida() throws Exception {
         try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste()) {
             srv.enfileirarChat(200, "{\"choices\":[{\"message\":null}]}");
-            assertTrue(adapter(srv.baseUrl()).revisar("S", "en", "pt", List.of()).isEmpty());
+            assertTrue(adapter(srv.baseUrl()).revisar("S", "en", "pt", List.of()).texto().isEmpty());
         }
         try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste()) {
             srv.enfileirarChat(200, respostaChat("   "));
-            assertTrue(adapter(srv.baseUrl()).revisar("S", "en", "pt", List.of()).isEmpty());
+            assertTrue(adapter(srv.baseUrl()).revisar("S", "en", "pt", List.of()).texto().isEmpty());
         }
     }
 
@@ -124,7 +127,7 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
         try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste()) {
             srv.enfileirarChat(200, respostaChat("Shin chegou agora"));
             Optional<String> r = adapter(srv.baseUrl()).revisar("S", "Shin[[TAG0]]arrived now",
-                "Shin[[TAG0]]chegou agora", List.of("[[TAG0]]"));
+                "Shin[[TAG0]]chegou agora", List.of("[[TAG0]]")).texto();
             assertTrue(r.isEmpty());
         }
     }
@@ -143,14 +146,37 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
         try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste()) {
             srv.enfileirarChat(200, respostaChat("Kanata chegou."));
             Optional<String> r = adapter(srv.baseUrl()).revisar("S", "[[TAG0]]Kanata arrived.",
-                "[[TAG0]]Canata chegou.", List.of("nome"));
+                "[[TAG0]]Canata chegou.", List.of("nome")).texto();
             assertEquals(Optional.of("[[TAG0]]Kanata chegou."), r);
         }
         try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste()) {
             srv.enfileirarChat(200, respostaChat("Canata chegou."));
             Optional<String> r = adapter(srv.baseUrl()).revisar("S", "[[TAG0]]Kanata arrived.",
-                "[[TAG0]]Canata chegou.", List.of("nome"));
+                "[[TAG0]]Canata chegou.", List.of("nome")).texto();
             assertTrue(r.isEmpty(), "a propria fala atual sem o marcador e eco, nao revisao: " + r);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: "o modelo não respondeu" manda abrir o LM Studio, e não pode sair quando ele respondeu.
+     * <p>INVARIANTES DO DOMÍNIO: vale o desfecho da última tentativa; a marca perdida só é motivo em fala com marca.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: motivo trocado reprova com o nome do caso.
+     */
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("cada desfecho sem proposta tem o seu motivo")
+    @CsvSource(delimiter = '|', textBlock = """
+        marca perdida no meio  | 200 | Shin chegou agora | Shin[[TAG0]]chegou agora | SEM_MARCAS
+        conteúdo em branco     | 200 | ' '               | Shin chegou agora        | VAZIA
+        só o raciocínio        | 200 | <think>a</think> | Shin chegou agora        | VAZIA
+        sem nenhuma resposta   | 200 |                   | Shin chegou agora        | VAZIA
+        servidor com erro      | 500 | erro              | Shin chegou agora        | SEM_RESPOSTA
+        pedido recusado        | 400 | erro              | Shin chegou agora        | SEM_RESPOSTA
+        """)
+    void motivoDeCadaDesfecho(String caso, int http, String corpo, String traducao, Falta esperada) throws Exception {
+        try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste()) {
+            srv.enfileirarChat(http, corpo == null ? "{\"choices\":[]}" : respostaChat(corpo));
+            assertEquals(Optional.of(esperada),
+                adapter(srv.baseUrl()).revisar("S", "Shin arrived now", traducao, List.of("nome")).falta(), caso);
         }
     }
 
@@ -159,7 +185,7 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
     void http400NaoRepete() throws Exception {
         try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste()) {
             srv.enfileirarChat(400, "payload invalido");
-            assertTrue(adapter(srv.baseUrl()).revisar("S", "en", "pt", List.of()).isEmpty());
+            assertTrue(adapter(srv.baseUrl()).revisar("S", "en", "pt", List.of()).texto().isEmpty());
             assertEquals(1, srv.chamadasChat());
         }
     }
@@ -170,7 +196,7 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
         for (int status : new int[]{408, 429, 500, 503}) {
             try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste()) {
                 srv.enfileirarChat(status, "erro transitorio");
-                assertTrue(adapter(srv.baseUrl()).revisar("S", "en", "pt", List.of()).isEmpty());
+                assertTrue(adapter(srv.baseUrl()).revisar("S", "en", "pt", List.of()).texto().isEmpty());
                 assertEquals(2, srv.chamadasChat(), "status " + status + " deveria repetir uma vez");
             }
         }
@@ -190,7 +216,7 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
             final boolean[] interrompidaAoFinal = {false};
             final Optional<?>[] resultado = new Optional<?>[]{null};
             Thread worker = new Thread(() -> {
-                resultado[0] = adapter.revisar("S", "en", "pt", List.of());
+                resultado[0] = adapter.revisar("S", "en", "pt", List.of()).falta();
                 interrompidaAoFinal[0] = Thread.currentThread().isInterrupted();
             });
             worker.start();
@@ -201,7 +227,7 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
             assertFalse(worker.isAlive(), "o worker deve encerrar ao ser interrompido na pausa");
             assertEquals(1, srv.chamadasChat(), "não deve haver segunda tentativa após interrupção");
             assertTrue(interrompidaAoFinal[0], "o flag de interrupção deve ser preservado");
-            assertTrue(resultado[0].isEmpty());
+            assertEquals(Optional.of(Falta.PARADA), resultado[0]);
         }
     }
 
@@ -219,7 +245,7 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
              SaidaCapturada saida = new SaidaCapturada(RevisorLoreLlmAdapter.class)) {
             srv.enfileirarChat(200, respostaChat("Kanata" + SEPARADOR + "chegou."));
             Optional<String> r = adapter(srv.baseUrl()).revisar("S", "[[TAG0]]Kanata arrived.",
-                "[[TAG0]]Canata chegou.", List.of("nome"));
+                "[[TAG0]]Canata chegou.", List.of("nome")).texto();
 
             assertEquals(Optional.of("[[TAG0]]Kanata" + SEPARADOR + "chegou."), r);
             String reparo = saida.registro("Marcador [[TAGn]] reparado na revisao de lore");
@@ -228,7 +254,7 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
         try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste();
              SaidaCapturada saida = new SaidaCapturada(RevisorLoreLlmAdapter.class)) {
             srv.enfileirarChat(400, "contexto excedido" + PEDACO);
-            assertTrue(adapter(srv.baseUrl()).revisar("S", "en", "pt", List.of()).isEmpty());
+            assertTrue(adapter(srv.baseUrl()).revisar("S", "en", "pt", List.of()).texto().isEmpty());
 
             String falha = saida.registro("Falha na chamada LLM");
             assertTrue(falha.contains("contexto excedido" + PEDACO_NA_LINHA), falha);
@@ -237,7 +263,7 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
              SaidaCapturada saida = new SaidaCapturada(RevisorLoreLlmAdapter.class)) {
             srv.enfileirarChat(200, respostaChat("Uma" + SEPARADOR + "linha" + PEDACO));
             assertTrue(adapter(srv.baseUrl()).revisar("S", "[[TAG0]]Kanata [[TAG1]]arrived.",
-                "[[TAG0]]Canata [[TAG1]]chegou.", List.of("nome")).isEmpty());
+                "[[TAG0]]Canata [[TAG1]]chegou.", List.of("nome")).texto().isEmpty());
 
             String recusada = saida.registro("sem linha final utilizável (tentativa");
             assertTrue(recusada.contains("Uma" + SEPARADOR_NA_LINHA + "linha"), recusada);
@@ -256,7 +282,7 @@ class RevisorLoreLlmAdapterCaracterizacaoTest {
         try (ServidorLlmDeTeste srv = new ServidorLlmDeTeste();
              SaidaCapturada saida = new SaidaCapturada(RevisorLoreLlmAdapter.class)) {
             srv.enfileirarChat(200, "nao sou JSON");
-            assertTrue(adapter(srv.baseUrl()).revisar("S", "en", "pt", List.of()).isEmpty());
+            assertTrue(adapter(srv.baseUrl()).revisar("S", "en", "pt", List.of()).texto().isEmpty());
 
             String falha = saida.registro("Falha na chamada LLM");
             assertTrue(falha.contains("at [Source"), "pré-condição: a causa do leitor de JSON foi citada: " + falha);

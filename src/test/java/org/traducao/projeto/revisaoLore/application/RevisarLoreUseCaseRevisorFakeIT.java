@@ -5,6 +5,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.revisaoLore.domain.RespostaRevisorLore;
 import org.traducao.projeto.revisaoLore.domain.StatusRevisaoLoreLlm;
 import org.traducao.projeto.revisaoLore.domain.exceptions.RevisaoLoreException;
 import org.traducao.projeto.revisaoLore.domain.ports.RevisorLoreLlmPort;
@@ -13,7 +14,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -47,9 +47,9 @@ class RevisarLoreUseCaseRevisorFakeIT {
             }
 
             @Override
-            public Optional<String> revisar(String promptSistemaRevisaoLore, String originalInglesMascarado,
+            public RespostaRevisorLore revisar(String promptSistemaRevisaoLore, String originalInglesMascarado,
                                             String traducaoPtMascarada, List<String> problemasDetectados) {
-                return Optional.empty();
+                return RespostaRevisorLore.sem(RespostaRevisorLore.Falta.SEM_RESPOSTA);
             }
         };
     }

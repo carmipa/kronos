@@ -15,6 +15,7 @@ import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.revisaoLore.domain.RespostaRevisorLore;
 import org.traducao.projeto.revisaoLore.domain.EntradaAuditoriaRevisaoLore;
 import org.traducao.projeto.revisaoLore.domain.StatusRevisaoLoreLlm;
 import org.traducao.projeto.revisaoLore.domain.ports.RevisorLoreLlmPort;
@@ -28,7 +29,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -199,8 +199,8 @@ class TextoCitadoNaRevisaoDeLoreTest {
             }
 
             @Override
-            public Optional<String> revisar(String prompt, String original, String traducao, List<String> problemas) {
-                return Optional.of(respostaDoModelo);
+            public RespostaRevisorLore revisar(String prompt, String original, String traducao, List<String> problemas) {
+                return RespostaRevisorLore.de(respostaDoModelo);
             }
         };
         RevisaoLoreAuditoriaCache guardaAuditoria = new RevisaoLoreAuditoriaCache(new ObjectMapper()) {

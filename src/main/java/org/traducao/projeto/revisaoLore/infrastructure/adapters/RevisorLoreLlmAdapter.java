@@ -8,6 +8,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.traducao.projeto.lore.domain.PromptRevisaoLore;
 import org.traducao.projeto.qualidadeTraducao.application.ReparadorMarcadoresLlm;
+import org.traducao.projeto.revisaoLore.domain.RespostaRevisorLore;
+import org.traducao.projeto.revisaoLore.domain.RespostaRevisorLore.Falta;
 import org.traducao.projeto.revisaoLore.domain.StatusRevisaoLoreLlm;
 import org.traducao.projeto.revisaoLore.domain.ports.RevisorLoreLlmPort;
 import org.traducao.projeto.revisaoLore.infrastructure.config.RevisaoLoreLlmProperties;
@@ -44,7 +46,7 @@ import java.util.Optional;
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
- * Resposta inválida ou sem linha utilizável devolve {@link Optional#empty()} após
+ * Resposta inválida ou sem linha utilizável devolve a falta, com o motivo, após
  * esgotar as tentativas. Interrupção durante a pausa entre tentativas restaura o
  * flag de interrupção e encerra o laço. {@link #verificarDisponibilidade} nunca
  * lança: reporta indisponibilidade via {@link StatusRevisaoLoreLlm}.
@@ -179,7 +181,7 @@ public class RevisorLoreLlmAdapter implements RevisorLoreLlmPort {
     }
 
     @Override
-    public Optional<String> revisar(
+    public RespostaRevisorLore revisar(
         String promptSistemaRevisaoLore,
         String originalInglesMascarado,
         String traducaoPtMascarada,
@@ -206,10 +208,11 @@ public class RevisorLoreLlmAdapter implements RevisorLoreLlmPort {
      * final compatível com os marcadores da tradução corrente.
      * <p>INVARIANTES DO DOMÍNIO: erro permanente não é repetido; erro transitório
      * respeita o limite; resposta sem tags obrigatórias nunca é publicada.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: registra a causa técnica e devolve vazio
-     * depois de esgotar as tentativas; interrupção na pausa restaura o flag e encerra.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: registra a causa técnica e devolve a falta da
+     * última tentativa; interrupção na pausa restaura o flag e encerra.
      */
-    private Optional<String> postarLinhaUnica(ChatRequest request, String traducaoMascarada) {
+    private RespostaRevisorLore postarLinhaUnica(ChatRequest request, String traducaoMascarada) {
+        Falta falta = Falta.SEM_RESPOSTA;
         List<String> marcadoresEsperados = normalizador.extrairMarcadores(traducaoMascarada);
         for (int tentativa = 1; tentativa <= MAX_TENTATIVAS_REVISAO; tentativa++) {
             try {
@@ -218,6 +221,7 @@ public class RevisorLoreLlmAdapter implements RevisorLoreLlmPort {
                 if (resposta == null || resposta.choices() == null || resposta.choices().isEmpty()) {
                     log.warn("Resposta LLM sem choices (tentativa {}/{}; modelo={}).",
                         tentativa, MAX_TENTATIVAS_REVISAO, request.model());
+                    falta = Falta.VAZIA;
                     continue;
                 }
 
@@ -232,12 +236,13 @@ public class RevisorLoreLlmAdapter implements RevisorLoreLlmPort {
                 if (texto == null || texto.isBlank()) {
                     log.warn("Resposta LLM com message.content vazio (tentativa {}/{}; modelo={}).",
                         tentativa, MAX_TENTATIVAS_REVISAO, request.model());
+                    falta = Falta.VAZIA;
                     continue;
                 }
 
                 String normalizado = normalizador.normalizarLinhaUnica(texto, marcadoresEsperados);
                 if (!normalizado.isBlank()) {
-                    return Optional.of(normalizado);
+                    return RespostaRevisorLore.de(normalizado);
                 }
                 // O modelo costuma revisar BEM e só não repetir o [[TAGn]] de borda (itálico ou
                 // posição que envolve a fala inteira). No filme de Sidonia, 57 de 123 falas
@@ -251,14 +256,16 @@ public class RevisorLoreLlmAdapter implements RevisorLoreLlmPort {
                     if (reparada.isPresent()) {
                         log.info("Marcador [[TAGn]] reparado na revisao de lore: \"{}\" -> \"{}\"",
                             TextoEmUmaLinha.semControles(ultima), TextoEmUmaLinha.semControles(reparada.get()));
-                        return reparada;
+                        return RespostaRevisorLore.de(reparada.get());
                     }
                 }
+                falta = marcadoresEsperados.isEmpty() ? Falta.VAZIA : Falta.SEM_MARCAS;
                 log.warn("Resposta LLM recebida, mas sem linha final utilizável (tentativa {}/{}; "
                         + "modelo={}; marcadores esperados={}; resposta={}).",
                     tentativa, MAX_TENTATIVAS_REVISAO, request.model(), marcadoresEsperados,
                     resumirRespostaLog(texto));
             } catch (HttpClientException e) {
+                falta = Falta.SEM_RESPOSTA;
                 log.warn("Falha na chamada LLM (tentativa {}/{}): HTTP {} - {}",
                     tentativa, MAX_TENTATIVAS_REVISAO, e.statusCode(),
                     TextoEmUmaLinha.semControles(e.getMessage()));
@@ -270,7 +277,7 @@ public class RevisorLoreLlmAdapter implements RevisorLoreLlmPort {
                         Thread.sleep(pausaEntreTentativasMs);
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
-                        break;
+                        return RespostaRevisorLore.sem(Falta.PARADA);
                     }
                 }
             } catch (InterruptedException e) {
@@ -284,8 +291,9 @@ public class RevisorLoreLlmAdapter implements RevisorLoreLlmPort {
                 Thread.currentThread().interrupt();
                 log.warn("Revisao de lore interrompida durante a chamada ao LLM (tentativa {}/{}).",
                     tentativa, MAX_TENTATIVAS_REVISAO);
-                break;
+                return RespostaRevisorLore.sem(Falta.PARADA);
             } catch (Exception e) {
+                falta = Falta.SEM_RESPOSTA;
                 log.warn("Falha na chamada LLM (tentativa {}/{}): {}",
                     tentativa, MAX_TENTATIVAS_REVISAO, TextoEmUmaLinha.semControles(e.getMessage()));
                 if (tentativa < MAX_TENTATIVAS_REVISAO) {
@@ -293,12 +301,12 @@ public class RevisorLoreLlmAdapter implements RevisorLoreLlmPort {
                         Thread.sleep(pausaEntreTentativasMs);
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
-                        break;
+                        return RespostaRevisorLore.sem(Falta.PARADA);
                     }
                 }
             }
         }
-        return Optional.empty();
+        return RespostaRevisorLore.sem(falta);
     }
 
     /**

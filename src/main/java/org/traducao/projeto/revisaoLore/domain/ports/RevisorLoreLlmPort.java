@@ -1,9 +1,9 @@
 package org.traducao.projeto.revisaoLore.domain.ports;
 
+import org.traducao.projeto.revisaoLore.domain.RespostaRevisorLore;
 import org.traducao.projeto.revisaoLore.domain.StatusRevisaoLoreLlm;
 
 import java.util.List;
-import java.util.Optional;
 
 /**
  * PROPÓSITO DE NEGÓCIO: porta LLM própria da Revisão de Lore. Abstrai a única
@@ -22,8 +22,8 @@ import java.util.Optional;
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
- * {@link #revisar} devolve {@link Optional#empty()} quando o LLM falha, a resposta
- * é inválida ou nenhuma linha preserva os marcadores — cabendo ao caso de uso
+ * {@link #revisar} devolve a falta, com o motivo, quando o LLM falha, a resposta
+ * vem vazia ou nenhuma linha preserva os marcadores — cabendo ao caso de uso
  * manter a tradução atual. {@link #verificarDisponibilidade} nunca lança: reporta
  * indisponibilidade via {@link StatusRevisaoLoreLlm}.
  */
@@ -44,10 +44,10 @@ public interface RevisorLoreLlmPort {
      * lore na tradução PT-BR, usando a lore do contexto ativo.
      * <p>INVARIANTES DO DOMÍNIO: mantém todos os marcadores {@code [[TAGn]]} da
      * tradução; devolve uma única linha final.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve vazio se o LLM falhar ou a
-     * resposta for inválida, sem alterar a legenda.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem proposta que sirva, devolve o motivo
+     * ({@link RespostaRevisorLore.Falta}), sem alterar a legenda.
      */
-    Optional<String> revisar(
+    RespostaRevisorLore revisar(
         String promptSistemaRevisaoLore,
         String originalInglesMascarado,
         String traducaoPtMascarada,

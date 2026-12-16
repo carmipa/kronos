@@ -20,6 +20,7 @@ import org.traducao.projeto.qualidadeTraducao.application.LoreAtivaFake;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.revisaoLore.domain.RespostaRevisorLore;
 import org.traducao.projeto.revisaoLore.domain.EntradaAuditoriaRevisaoLore;
 import org.traducao.projeto.revisaoLore.domain.ResultadoRevisaoLore;
 import org.traducao.projeto.revisaoLore.domain.StatusRevisaoLoreLlm;
@@ -69,6 +70,7 @@ final class CenaDaRevisaoDeLore implements AutoCloseable {
     final List<EntradaAuditoriaRevisaoLore> auditoria = new ArrayList<>();
     StatusRevisaoLoreLlm modelo = new StatusRevisaoLoreLlm(true, true, "modelo de mentira");
     Optional<String> respostaDoModelo = Optional.empty();
+    RespostaRevisorLore.Falta faltaDoModelo = RespostaRevisorLore.Falta.SEM_RESPOSTA;
     ResultadoRevisaoLore resultado;
     String tela = "";
     private final Path raiz;
@@ -278,9 +280,9 @@ final class CenaDaRevisaoDeLore implements AutoCloseable {
 
             /** {@inheritDoc} */
             @Override
-            public Optional<String> revisar(String prompt, String original, String traducao, List<String> problemas) {
+            public RespostaRevisorLore revisar(String prompt, String original, String traducao, List<String> problemas) {
                 pedidosAoModelo.add(original);
-                return respostaDoModelo;
+                return respostaDoModelo.map(RespostaRevisorLore::de).orElse(RespostaRevisorLore.sem(faltaDoModelo));
             }
         };
     }
