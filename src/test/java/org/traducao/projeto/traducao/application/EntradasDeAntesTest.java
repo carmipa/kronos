@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -86,6 +87,30 @@ class EntradasDeAntesTest {
         assertTrue(aviso.get().endsWith(": backups/ep.bak"), aviso::toString);
         assertEquals(Optional.empty(), deAntes(List.of(revisada), List.of(revisada))
             .avisoDoQueSaiu("ep.ass", gravadas, COPIA, false), "a revisão sem lugar tem o aviso dela");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala que o modelo de recuperação traduziu volta, no cache, ao que ele já tinha. A
+     * mesma frase revisada por uma pessoa noutra vez não é dele, e a numeração da legenda pode ter mudado.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a revisada e a fala do modelo principal passam como vieram, na mesma ordem; a do
+     * modelo de recuperação sem entrada anterior não ganha uma.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: revisão trocada, entrada perdida ou inventada reprova.
+     */
+    @Test
+    @DisplayName("modelo de recuperação: só a fala dele volta ao valor antigo, e a revisada não é tocada")
+    void soAFalaDoModeloDeRecuperacaoVoltaAoValorAntigo() {
+        List<EntradaCache> arquivo = List.of(revisada(0, "Keep.", "Guarde."), entrada(1, "Keep.", "Keep."));
+        List<EntradaCache> naLegenda = List.of(revisada(4, "Keep.", "Guarde."), entrada(5, "Keep.", "Mantenha."),
+            entrada(6, "Room 12.", "Sala 12."), entrada(7, "Hi.", "Oi."));
+
+        List<EntradaCache> noCache = deAntes(arquivo, arquivo)
+            .semOModeloDeRecuperacao(naLegenda, Set.of("Keep.", "Room 12."));
+
+        assertEquals(List.of(revisada(4, "Keep.", "Guarde."), entrada(5, "Keep.", "Keep."), entrada(7, "Hi.", "Oi.")),
+            noCache);
+        assertTrue(EntradasDeAntes.temValorForaDaLegenda(noCache, naLegenda));
     }
 
     /**

@@ -166,11 +166,12 @@ public class PoliticaBackupTraducao {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: guarda o progresso de um episódio que parou no meio (o operador apertou Parar,
-     * o modelo caiu), com a mesma rede de segurança da gravação do fim.
+     * PROPÓSITO DE NEGÓCIO: guarda no cache o que a legenda publicada não recebeu: o progresso de um episódio
+     * que parou no meio (o operador apertou Parar, o modelo caiu), ou o valor antigo de uma fala que o modelo
+     * de recuperação traduziu. A rede de segurança é a mesma da gravação do fim.
      *
      * <p>INVARIANTES DO DOMÍNIO: as mesmas de {@link #salvarCacheDaExecucao}, e o cache continua com a data
-     * de modificação que tinha: parar no meio não faz o cache passar à frente da legenda publicada.
+     * de modificação que tinha: guardar esses valores não o faz passar à frente da legenda publicada.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: as mesmas de {@link #salvarCacheDaExecucao}; data que não pôde ser
      * mantida é falha de gravação, com o cache ativo intacto. Quem chama não pode deixar essa falha tomar
@@ -181,14 +182,14 @@ public class PoliticaBackupTraducao {
      * @param versaoLida a versão do cache que a carga deste episódio leu
      * @return a cópia da versão que esta gravação substituiu, ou {@code null} se ela não substituiu nenhuma
      */
-    public Path salvarCacheDaExecucaoInterrompida(
+    public Path salvarCacheMantendoAData(
             Path arquivoCache,
             ProvenienciaCache proveniencia,
             List<EntradaCache> entradas,
             String motivo,
             Path copiaJaFeita,
             CacheTraducaoService.VersaoLida versaoLida) {
-        return cacheService.salvarExecucaoInterrompida(arquivoCache, proveniencia, entradas, motivo, copiaJaFeita,
+        return cacheService.salvarMantendoAData(arquivoCache, proveniencia, entradas, motivo, copiaJaFeita,
             versaoLida);
     }
 

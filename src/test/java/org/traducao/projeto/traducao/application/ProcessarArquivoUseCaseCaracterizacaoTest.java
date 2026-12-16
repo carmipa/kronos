@@ -5445,6 +5445,48 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: com um modelo de recuperação ligado, a fala que ele traduz vai para a legenda, mas não
+     * para o cache, que é de um modelo só. O que o cache já tinha para ela não pode sumir por causa disso.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a entrada antiga fica com o texto que tinha, cheia ou vazia; a fala sem entrada
+     * continua sem; a tradução do modelo de recuperação não aparece no arquivo. O cache que ficou com um valor
+     * que a legenda não recebeu mantém a data que tinha, para a revisão de legendas não o levar para ela; sem
+     * esse valor, a data é a da execução. Rodar de novo com o mesmo resultado não regrava.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada perdida, tradução do outro modelo no cache ou data trocada
+     * reprova.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"Fique na sala 21.", ""})
+    @DisplayName("modelo de recuperacao no fim: a entrada antiga fica como estava e nao faz o cache parecer novo")
+    void modeloDeRecuperacaoNaoTiraDoCacheAEntradaAntiga(String deAntes) throws Exception {
+        String semEntrada = "KEEPME near room 12.";
+        Path entrada = escreverAss("ep.ass", VOLTA_REPROVADA, semEntrada, IGUAL_NO_CACHE);
+        semearCacheDeFalas(VOLTA_REPROVADA, deAntes);
+        Files.setLastModifiedTime(cacheDoEpisodio(), DATA_DO_CACHE);
+        java.util.Map<String, String> esperado =
+            java.util.Map.of(VOLTA_REPROVADA, deAntes, IGUAL_NO_CACHE, "fala traduzida");
+        LoggerCapturador console = new LoggerCapturador();
+
+        ResultadoTraducaoArquivo resultado = montar(
+            FakeLlmPort.comSegundaOpiniaoQueCaiNaChamada("Fique na sala 12.", Integer.MAX_VALUE), console)
+            .processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        assertEquals(StatusArquivoTraducao.CONCLUIDO, resultado.status());
+        assertEquals(2, textoPublicado().split("Fique na sala 12\\.", -1).length - 1, "as duas falas na legenda");
+        assertEquals(esperado, entradasGravadas());
+        assertEquals(List.of(), avisosDeSaida(console));
+        java.nio.file.attribute.FileTime data = Files.getLastModifiedTime(cacheDoEpisodio());
+        assertEquals(deAntes.isEmpty() ? 1 : 0, Integer.signum(data.compareTo(DATA_DO_CACHE)), "data: " + data);
+
+        byte[] gravado = Files.readAllBytes(cacheDoEpisodio());
+        montar(FakeLlmPort.comSegundaOpiniaoQueCaiNaChamada("Fique na sala 12.", Integer.MAX_VALUE), console)
+            .processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        org.junit.jupiter.api.Assertions.assertArrayEquals(gravado, Files.readAllBytes(cacheDoEpisodio()));
+        assertEquals(data, Files.getLastModifiedTime(cacheDoEpisodio()));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: só a parada mantém a data. A execução que termina publica a legenda e o cache, e o
      * cache dela é de agora.
      *

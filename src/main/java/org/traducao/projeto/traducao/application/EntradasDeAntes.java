@@ -5,8 +5,10 @@ import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -98,6 +100,46 @@ final class EntradasDeAntes {
             return mesmaFala && (semTraducaoNova || traduzida(propria)) ? propria.traduzido() : doTexto;
         }
         return traducaoNova == null && semTraducao.contains(original) ? "" : traducaoNova;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o conteúdo do cache no fim do episódio, quando o modelo de recuperação traduziu
+     * alguma fala. O arquivo declara um modelo só, e a tradução do outro não entra; o que ele já tinha para a
+     * fala continua.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só muda a fala do modelo de recuperação, que fica com o valor antigo ou, se não
+     * tinha entrada, sem entrada; a revisada por uma pessoa e as demais passam como vieram, na mesma ordem.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem fala do modelo de recuperação, devolve a lista recebida.
+     *
+     * @param naLegenda as entradas com o texto que a legenda recebeu
+     * @param doModeloDeRecuperacao os originais que ele traduziu
+     */
+    List<EntradaCache> semOModeloDeRecuperacao(List<EntradaCache> naLegenda, Set<String> doModeloDeRecuperacao) {
+        if (doModeloDeRecuperacao.isEmpty()) {
+            return naLegenda;
+        }
+        return naLegenda.stream().map(entrada -> {
+            if (AutoriaDaFala.de(entrada).revisao() || !doModeloDeRecuperacao.contains(entrada.original())) {
+                return entrada;
+            }
+            String deAntes = valorPara(entrada.indice(), entrada.original(), null);
+            return deAntes == null ? null : new EntradaCache(entrada.indice(), entrada.estilo(), entrada.original(),
+                deAntes, entrada.idiomaOriginal(), entrada.idiomaTraduzido());
+        }).filter(Objects::nonNull).toList();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: se o cache vai ficar com uma tradução que a legenda não recebeu. A revisão de
+     * legendas leva para a legenda o cache mais novo que ela, e por isso um cache assim não pode ganhar data nova.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a entrada vazia não conta, porque nunca apaga uma fala da legenda.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: listas iguais devolvem {@code false}; não lança.
+     */
+    static boolean temValorForaDaLegenda(List<EntradaCache> noCache, List<EntradaCache> naLegenda) {
+        Set<EntradaCache> recebidas = new HashSet<>(naLegenda);
+        return noCache.stream().anyMatch(entrada -> traduzida(entrada) && !recebidas.contains(entrada));
     }
 
     /**

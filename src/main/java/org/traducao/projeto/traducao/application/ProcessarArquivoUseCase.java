@@ -1071,7 +1071,7 @@ public class ProcessarArquivoUseCase {
                     // mais novo que a legenda e trocaria correções feitas nela.
                     Path versaoSubstituida = null;
                     try {
-                        versaoSubstituida = politicaBackup.salvarCacheDaExecucaoInterrompida(
+                        versaoSubstituida = politicaBackup.salvarCacheMantendoAData(
                             arquivoCache, proveniencia, entradasCacheParcial, "traducao-parcial", copiaJaFeita,
                             carga.versaoLida());
                     } catch (RuntimeException falhaAoGuardar) {
@@ -1663,19 +1663,21 @@ public class ProcessarArquivoUseCase {
         // arquivo inteiro, e guardar ali a tradução do modelo de recuperação faria a execução
         // seguinte reusá-la como se o principal a tivesse produzido. A promessa existia desde
         // 11/08/2026 em ProcessarEpisodioUseCase e não tinha consumidor — medido em 25/09/2026.
-        List<EntradaCache> entradasParaCache = desfecho.traduzidasPorSegundaOpiniao().isEmpty()
-            ? entradasCache
-            : entradasCache.stream()
-                .filter(e -> AutoriaDaFala.de(e).revisao()
-                    || !desfecho.traduzidasPorSegundaOpiniao().contains(e.original()))
-                .toList();
+        // O que o cache já tinha para essa fala continua lá.
+        List<EntradaCache> entradasParaCache =
+            entradasDeAntes.semOModeloDeRecuperacao(entradasCache, desfecho.traduzidasPorSegundaOpiniao());
         // Substituição atômica da geração: só AQUI o cache ativo deixa de ser o anterior, e só
         // depois de a versão anterior estar em backup. A cópia feita no início (retradução ou troca
         // de lore/modelo), com os mesmos bytes, é esse backup — a geração não é copiada duas vezes.
         // Se alguém mexeu no cache enquanto o modelo trabalhava, a troca não acontece e o episódio para
         // aqui, antes de publicar uma legenda sem a correção.
-        Path versaoSubstituida = politicaBackup.salvarCacheDaExecucao(arquivoCache, proveniencia, entradasParaCache,
-            "traducao-fim", copiaJaFeita, carga.versaoLida());
+        // Um valor que a legenda não recebeu não pode fazer o cache parecer mais novo que ela: a revisão de
+        // legendas o levaria para lá. Nesse caso o cache mantém a data que tinha.
+        Path versaoSubstituida = EntradasDeAntes.temValorForaDaLegenda(entradasParaCache, entradasCache)
+            ? politicaBackup.salvarCacheMantendoAData(arquivoCache, proveniencia, entradasParaCache,
+                "traducao-fim", copiaJaFeita, carga.versaoLida())
+            : politicaBackup.salvarCacheDaExecucao(arquivoCache, proveniencia, entradasParaCache,
+                "traducao-fim", copiaJaFeita, carga.versaoLida());
         entradasDeAntes.avisoDoQueSaiu(String.valueOf(arquivoEntrada.getFileName()), entradasParaCache,
             versaoSubstituida, false).ifPresent(this::registrarFechamentoDoCache);
 

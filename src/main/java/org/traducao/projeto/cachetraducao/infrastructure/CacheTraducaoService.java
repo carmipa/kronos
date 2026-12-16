@@ -1051,9 +1051,10 @@ public class CacheTraducaoService {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: guarda no cache o que uma tradução parada no meio já obteve, para a próxima
-     * execução recomeçar dali, sem dar ao cache uma autoridade que ele não tinha: a revisão de legendas
-     * leva para a legenda o cache mais novo que ela, e uma parada não é uma correção.
+     * PROPÓSITO DE NEGÓCIO: guarda no cache valores que a legenda publicada não recebeu — o que uma tradução
+     * parada no meio já obteve, para a próxima execução recomeçar dali, ou o valor antigo de uma fala que ela
+     * resolveu por outro caminho —, sem dar ao cache uma autoridade que ele não tinha: a revisão de legendas
+     * leva para a legenda o cache mais novo que ela, e nenhum dos dois casos é uma correção.
      *
      * <p>INVARIANTES DO DOMÍNIO: as mesmas de
      * {@link #salvar(Path, ProvenienciaCache, List, String, Path, VersaoLida)}, e o arquivo continua com a
@@ -1068,7 +1069,7 @@ public class CacheTraducaoService {
      * @param versaoLida a de {@link ResultadoCarga#versaoLida} da carga desta execução
      * @return a cópia da versão que esta gravação substituiu, como em {@code salvar}
      */
-    public Path salvarExecucaoInterrompida(Path arquivoCache, ProvenienciaCache proveniencia,
+    public Path salvarMantendoAData(Path arquivoCache, ProvenienciaCache proveniencia,
             List<EntradaCache> entradas, String motivo, Path copiaJaFeita, VersaoLida versaoLida) {
         return gravarDocumento(arquivoCache, proveniencia, entradas, versaoLida,
             bytes -> gravacao.gravarMantendoAData(arquivoCache, bytes, motivo, copiaJaFeita, versaoLida));

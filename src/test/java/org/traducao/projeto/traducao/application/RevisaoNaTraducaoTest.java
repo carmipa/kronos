@@ -381,15 +381,15 @@ class RevisaoNaTraducaoTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: a tradução do modelo reserva não vai para o cache, mas a revisão que tem o mesmo texto
-     * em inglês vai.
+     * PROPÓSITO DE NEGÓCIO: a tradução do modelo reserva não vai para o cache, e não mexe no que ele já tinha: nem
+     * na revisão que tem o mesmo texto em inglês, nem na entrada da própria fala.
      *
      * <p>INVARIANTES DO DOMÍNIO: a fala do modelo reserva sai na legenda e fica fora do cache.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: revisão retirada do cache reprova.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada retirada do cache, ou trocada pela do modelo reserva, reprova.
      */
     @Test
-    @DisplayName("o que o modelo reserva traduziu sai do cache sem levar a revisão do mesmo texto")
+    @DisplayName("o que o modelo reserva traduziu fica fora do cache, sem tirar de lá a revisão do mesmo texto")
     void modeloReservaNaoTiraARevisaoDoCache() throws Exception {
         String original = "KEEPME for the others.";
         legenda(original, original);
@@ -400,7 +400,7 @@ class RevisaoNaTraducaoTest {
 
         assertEquals(List.of("Guarde para os demais.", "Guarde para os outros."), naLegenda(),
             () -> String.join("\n", console));
-        assertEquals(List.of("Guarde para os demais."), noCache("traduzido"));
+        assertEquals(List.of("Guarde para os demais.", original), noCache("traduzido"));
     }
 
     /**
