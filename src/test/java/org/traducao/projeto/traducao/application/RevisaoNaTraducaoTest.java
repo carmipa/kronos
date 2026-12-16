@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
@@ -167,17 +168,22 @@ class RevisaoNaTraducaoTest {
      * PROPÓSITO DE NEGÓCIO: prova que o cenário é de verdade: sem a marca, as mesmas três falas são do programa, e
      * continuam passando pela lore, pelo dicionário e pela conferência, como antes.
      *
-     * <p>INVARIANTES DO DOMÍNIO: duas são mudadas e a terceira volta ao modelo; nada fala em revisão no console.
+     * <p>INVARIANTES DO DOMÍNIO: vale para o cache antigo, sem registro de autoria, e para o que o programa
+     * assinou; duas são mudadas e a terceira volta ao modelo; nada fala em revisão no console.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: fala do programa protegida por engano reprova.
      */
-    @Test
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
     @DisplayName("as mesmas falas, sem a marca, são mudadas pelos corretores ou voltam ao modelo")
-    void falaDoProgramaContinuaPassandoPorTudo() throws Exception {
+    void falaDoProgramaContinuaPassandoPorTudo(boolean assinada) throws Exception {
         legenda(LORE_MUDARIA, DICIONARIO_MUDARIA, CONFERENCIA_RECUSARIA, DO_PROGRAMA);
-        gravarCache(proveniencia(LORE.promptSistema(), "modelo-teste"), comum(0, LORE_MUDARIA, LORE_REVISADA),
-            comum(1, DICIONARIO_MUDARIA, DICIONARIO_REVISADA), comum(2, CONFERENCIA_RECUSARIA, CONFERENCIA_REVISADA),
-            comum(3, DO_PROGRAMA, "Vamos descansar aqui."));
+        EntradaCache[] falas = {comum(0, LORE_MUDARIA, LORE_REVISADA), comum(1, DICIONARIO_MUDARIA, DICIONARIO_REVISADA),
+            comum(2, CONFERENCIA_RECUSARIA, CONFERENCIA_REVISADA), comum(3, DO_PROGRAMA, "Vamos descansar aqui.")};
+        gravarCache(proveniencia(LORE.promptSistema(), "modelo-teste"), !assinada ? falas
+            : Arrays.stream(falas).map(fala -> new EntradaCache(fala.indice(), fala.estilo(), fala.original(),
+                fala.traduzido(), "en", "pt-BR", null, AutoriaDaFala.impressaoDe(fala.original(), fala.traduzido())))
+                .toArray(EntradaCache[]::new));
         FakeLlmPort modelo = FakeLlmPort.comResposta("monsters", "Restam 12 monstros.");
 
         traduzir(modelo, false);
@@ -217,6 +223,38 @@ class RevisaoNaTraducaoTest {
             () -> String.join("\n", console));
         assertEquals(0, linhasCom("os corretores mudaram a fala", daPessoa));
         assertEquals(1, linhasCom("1 fala(s) do cache mudada(s) pelos corretores, de 1 conferida(s)"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o caminho de todo dia: o programa traduz, a pessoa troca o texto de uma fala no
+     * arquivo, sem marcar nada, e roda de novo ou manda refazer.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a edição é publicada como foi escrita, nas duas execuções; a fala que ninguém
+     * tocou é reaproveitada na primeira e volta ao modelo na segunda.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: edição mudada, refeita ou não reconhecida reprova.
+     */
+    @Test
+    @DisplayName("corrigir o texto no cache, sem marcar nada, basta para a fala valer como revisada")
+    void edicaoSemMarcaNoQueOProgramaGravouEhRevisao() throws Exception {
+        legenda(LORE_MUDARIA, DO_PROGRAMA);
+        traduzir(FakeLlmPort.comResposta(LORE_MUDARIA, "A Família Deméter chegou."), false);
+        String gravado = Files.readString(cache, StandardCharsets.UTF_8);
+        String doPrograma = noCache("traduzido").get(0);
+        assertTrue(gravado.contains('"' + doPrograma + '"'), gravado);
+        Files.writeString(cache, gravado.replace('"' + doPrograma + '"', '"' + LORE_REVISADA + '"'),
+            StandardCharsets.UTF_8);
+
+        FakeLlmPort deNovo = new FakeLlmPort();
+        traduzir(deNovo, false);
+        assertEquals(List.of(LORE_REVISADA, "fala traduzida"), naLegenda(), () -> String.join("\n", console));
+        assertEquals(0, deNovo.chamadas.get());
+        assertEquals(1, linhasCom("1 fala(s) revisada(s) por você mantida(s)"));
+
+        FakeLlmPort refeita = FakeLlmPort.comResposta(DO_PROGRAMA, "Devemos descansar aqui.");
+        traduzir(refeita, true);
+        assertEquals(List.of(LORE_REVISADA, "Devemos descansar aqui."), naLegenda());
+        assertEquals(List.of(1), refeita.tamanhosDeLote, "só a fala do programa volta ao modelo");
     }
 
     /**
@@ -458,7 +496,8 @@ class RevisaoNaTraducaoTest {
     private void legenda(String... falas) throws IOException {
         StringBuilder texto = new StringBuilder(CABECALHO);
         for (int i = 0; i < falas.length; i++) {
-            texto.append(String.format("Dialogue: 0,0:00:%02d.00,0:00:%02d.00,Default,,0,0,0,,%s\n", i + 1, i + 2, falas[i]));
+            texto.append(String.format("Dialogue: 0,0:00:%02d.00,0:00:%02d.00,Default,,0,0,0,,%s\n", i + 1, i + 2,
+                falas[i]));
         }
         Files.writeString(entrada, texto, StandardCharsets.UTF_8);
     }

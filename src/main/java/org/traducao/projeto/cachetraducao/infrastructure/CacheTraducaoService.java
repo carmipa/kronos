@@ -312,15 +312,19 @@ public class CacheTraducaoService {
         }
 
         /**
-         * PROPÓSITO DE NEGÓCIO: as entradas a gravar, cada uma com o registro de autoria que a mesma fala já
-         * tinha no arquivo. Quem regrava o cache sem saber de autoria, como o karaokê, não tira a marca de
-         * uma revisão que só devolveu como estava.
+         * PROPÓSITO DE NEGÓCIO: as entradas a gravar, cada uma com o registro de quem a escreveu. A fala que já
+         * estava no arquivo mantém o registro que tinha: quem regrava o cache sem saber de autoria, como o
+         * karaokê, não tira a marca de uma revisão que só devolveu como estava. A tradução que não estava lá foi
+         * escrita por esta execução e leva a impressão do programa, para a edição feita depois por uma pessoa
+         * ser reconhecida.
          *
          * <p>INVARIANTES DO DOMÍNIO: só completa a entrada que chega sem registro; a fala é a mesma quando o
          * original e a tradução são iguais, e vale a da mesma posição antes de uma revisão em outra posição e
-         * de qualquer outra; tradução nova não herda nada; nenhum texto muda.
+         * de qualquer outra. A fala do arquivo que não tinha registro continua sem ele: pode ter sido revisada
+         * antes de o registro existir, e o programa não assina o que só encontrou. Nenhum texto muda.
          *
-         * <p>COMPORTAMENTO EM CASO DE FALHA: falas desconhecidas devolvem as entradas como vieram.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: falas desconhecidas devolvem as entradas como vieram, sem
+         * impressão.
          */
         private List<EntradaCache> comAutoriaConhecida(List<EntradaCache> entradas) {
             if (falas == null) {
@@ -341,7 +345,9 @@ public class CacheTraducaoService {
                 if (antes == null || !mesmoTexto(antes, entrada)) {
                     antes = porTexto.get(Arrays.asList(entrada.original(), entrada.traduzido()));
                 }
-                return antes == null ? entrada : comAutoria(entrada, antes.origem(), antes.impressao());
+                return antes == null
+                    ? comAutoria(entrada, null, AutoriaDaFala.impressaoDe(entrada.original(), entrada.traduzido()))
+                    : comAutoria(entrada, antes.origem(), antes.impressao());
             }).toList();
         }
 

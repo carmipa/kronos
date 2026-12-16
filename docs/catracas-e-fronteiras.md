@@ -98,7 +98,7 @@ máquina ou LM Studio sem modelo carregado).
 | `FronteiraQualidadeTraducaoArchTest` | 5 | O peer de máscara de tags e validação anti-alucinação perder independência |
 | `FronteiraLlmArchTest` | 4 | O contrato `LlmPort` vazar detalhe de provedor — é o que permite trocar o LLM sem tocar no pipeline |
 | `FronteiraLegendaArchTest` | 3 | O peer de modelo e I/O de `.ass`/`.srt` depender de quem o consome |
-| `FronteiraCacheTraducaoArchTest` | 3 | Outra fatia escrever cache paralelo. `cachetraducao` é **dono único** |
+| `FronteiraCacheTraducaoArchTest` | 5 | Outra fatia escrever cache paralelo, ou gravar tradução nele sem dizer quem a escreveu. `cachetraducao` é **dono único** |
 | `FronteiraInboundArchTest` | 2 | Entrada de fora cruzar direto para dentro da `traducao` sem passar pela porta |
 
 ### Catracas de escrita na legenda — o veto de música (4 guardas, 12 testes)

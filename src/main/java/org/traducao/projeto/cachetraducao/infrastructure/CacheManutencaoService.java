@@ -3,8 +3,10 @@ package org.traducao.projeto.cachetraducao.infrastructure;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 
 import java.io.IOException;
@@ -314,6 +316,28 @@ public class CacheManutencaoService {
             }
         }
         return false;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: põe numa entrada a tradução que o programa decidiu, com a impressão dele, para a
+     * edição que uma pessoa fizer depois ser reconhecida. É o único jeito de uma tela de correção escrever
+     * tradução no cache.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o texto vazio, que devolve a fala ao modelo, também leva impressão; a marca de
+     * revisão do texto anterior sai, porque o texto novo não é da pessoa; texto igual ao que estava não muda
+     * nada; os outros campos da entrada ficam como estão.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só altera o documento em memória; quem grava é
+     * {@link #salvarAtomico}. Entrada ou tradução nulas lançam {@link NullPointerException}.
+     */
+    public static void gravarTraducao(ObjectNode entrada, String traduzido) {
+        Objects.requireNonNull(traduzido, "traduzido");
+        if (traduzido.equals(entrada.path("traduzido").textValue())) {
+            return;
+        }
+        entrada.put("traduzido", traduzido);
+        entrada.remove("origem");
+        entrada.put("impressao", AutoriaDaFala.impressaoDe(entrada.path("original").textValue(), traduzido));
     }
 
     /**

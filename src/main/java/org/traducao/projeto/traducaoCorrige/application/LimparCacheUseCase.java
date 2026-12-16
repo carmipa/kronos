@@ -158,7 +158,7 @@ public class LimparCacheUseCase {
                         cls.motivo(), antes, antes, null));
                     continue;
                 }
-                entrada.put("traduzido", "");
+                CacheManutencaoService.gravarTraducao(entrada, "");
                 invalidadas.add(entradaDeAuditoria("limpeza", arquivo, entrada, prov, contextoId, "INVALIDADA",
                     cls.motivo(), antes, "", null));
             }

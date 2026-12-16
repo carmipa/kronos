@@ -182,7 +182,7 @@ public class CorrigirComGoogleUseCase {
                             + AnsiCores.RESET);
                         continue;
                     }
-                    entrada.put("traduzido", restaurado);
+                    CacheManutencaoService.gravarTraducao(entrada, restaurado);
                     entrada.put("idiomaTraduzido", "pt-br");
                     // Cada resposta válida vira checkpoint antes de ser anunciada
                     // na auditoria. Uma interrupção perde no máximo a chamada em curso.

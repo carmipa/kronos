@@ -238,7 +238,7 @@ public class RevisarCacheUseCase {
                     continue;
                 }
 
-                entrada.put("traduzido", revisado);
+                CacheManutencaoService.gravarTraducao(entrada, revisado);
                 aceitas.add(entradaDeAuditoria(arquivo, entrada, prov, contextoId, "CORRIGIDA", motivos,
                     traduzido, revisado, null));
                 out(AnsiCores.GREEN + "[PROPOSTA ACEITA " + progresso + "] Evento " + indice

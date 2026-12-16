@@ -1497,8 +1497,8 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
     /**
      * PROPÓSITO DE NEGÓCIO: a lore da obra mudou, o episódio está sendo retraduzido por causa dela e alguém
-     * corrige uma fala no cache, que ainda é o da lore anterior. Rodar de novo, como a mensagem mandava,
-     * recusa aquele cache, refaz tudo no modelo e deixa a correção só na pasta de backups.
+     * corrige uma fala no cache, que ainda é o da lore anterior. Só rodar de novo mantém a correção, mas recusa
+     * o resto daquele cache e refaz no modelo o que esta execução já tinha traduzido.
      *
      * <p>INVARIANTES DO DOMÍNIO: seguindo a mensagem ao pé da letra, a legenda sai com a tradução feita com a
      * lore nova e com a correção, e nenhuma fala volta ao modelo.

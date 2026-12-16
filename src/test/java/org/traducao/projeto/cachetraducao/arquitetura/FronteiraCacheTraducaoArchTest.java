@@ -12,10 +12,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -64,6 +68,10 @@ class FronteiraCacheTraducaoArchTest {
     private static final String PKG_CACHE = RAIZ + ".cachetraducao";
     private static final String PKG_CACHE_DOMAIN = RAIZ + ".cachetraducao.domain";
     private static final String PKG_CACHE_INFRA = RAIZ + ".cachetraducao.infrastructure";
+
+    /** As formas de escrever o campo da tradução numa entrada do JSON. */
+    private static final Pattern ESCREVE_A_TRADUCAO =
+        Pattern.compile("\\.(put\\w*|set\\w*|replace|with\\w*)\\s*\\(\\s*\"traduzido\"");
 
     private static JavaClasses classesProducao;
 
@@ -190,6 +198,40 @@ class FronteiraCacheTraducaoArchTest {
         List<String> semVersao = daProducao.stream()
             .filter(c -> !dizQueVersaoLeu(c)).map(JavaMethodCall::getDescription).sorted().toList();
         assertEquals(List.of(), semVersao, "grave com a versão devolvida pela carga do cache");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: uma tela nova que escrevesse a tradução direto na entrada do cache deixaria o texto
+     * sem a impressão do programa, ou com a de outro texto, e ele passaria a valer como revisão de uma pessoa.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: em produção, só {@code CacheManutencaoService.gravarTraducao} escreve o campo
+     * {@code traduzido} na árvore do JSON. A medida se prova nos dois lados: acusa as formas de escrever o
+     * campo, não acusa a leitura, e encontra o ponto legítimo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lista os arquivos que escrevem o campo por fora; nenhum encontrado,
+     * nem o legítimo, também reprova.
+     */
+    @Test
+    @DisplayName("só a manutenção do cache escreve o campo da tradução na entrada")
+    void soAManutencaoDoCacheEscreveATraducaoNaEntrada() throws IOException {
+        for (String escrita : List.of("e.put(\"traduzido\", x)", "e.set( \"traduzido\", x)",
+                "e\n.putNull(\n\"traduzido\")", "e.replace(\"traduzido\", x)")) {
+            assertTrue(ESCREVE_A_TRADUCAO.matcher(escrita).find(), "controle: " + escrita);
+        }
+        for (String leitura : List.of("e.get(\"traduzido\")", "e.path(\"traduzido\")", "texto(e, \"traduzido\")")) {
+            assertFalse(ESCREVE_A_TRADUCAO.matcher(leitura).find(), "controle: " + leitura);
+        }
+
+        List<String> escritores = new ArrayList<>();
+        try (Stream<Path> fontes = Files.walk(Path.of("src", "main", "java"))) {
+            for (Path fonte : fontes.filter(p -> p.toString().endsWith(".java")).toList()) {
+                if (ESCREVE_A_TRADUCAO.matcher(Files.readString(fonte)).find()) {
+                    escritores.add(fonte.getFileName().toString());
+                }
+            }
+        }
+        assertEquals(List.of("CacheManutencaoService.java"), escritores,
+            "escreva a tradução com CacheManutencaoService.gravarTraducao, que registra quem a escreveu");
     }
 
     /**

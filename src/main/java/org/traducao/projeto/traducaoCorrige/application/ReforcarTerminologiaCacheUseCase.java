@@ -400,7 +400,7 @@ public class ReforcarTerminologiaCacheUseCase {
             pendente.porTermo.merge(termoRestaurado, 1, Integer::sum);
         }
         if (aplicar) {
-            entrada.put("traduzido", depois);
+            CacheManutencaoService.gravarTraducao(entrada, depois);
         }
         pendente.auditorias.add(
             entradaAuditoria(arquivo, entrada, doc.proveniencia(), contextoId, antes, depois));

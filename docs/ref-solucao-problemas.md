@@ -48,7 +48,7 @@
 
 **Sintoma:** você corrigiu uma fala no `.cache.json`, rodou a Tradução Local e a fala voltou ao texto anterior, ou a outro.
 
-**Causa raiz:** a fala não estava marcada como revisada. Sem a marca, ela é tratada como tradução do programa: passa pela conferência, pela lore e pelos corretores.
+**Causa raiz:** a entrada foi gravada antes de 16/12/2026 e não tem o campo `impressao`, a assinatura que o programa põe no que grava. Sem ela, o programa não percebe que o texto mudou e trata a fala como tradução dele: ela passa pela conferência, pela lore e pelos corretores. Na entrada que tem a assinatura, a correção é reconhecida sozinha.
 
 **Como resolver:** na entrada daquela fala, deixe o texto certo em `traduzido` e acrescente `"origem" : "REVISAO_HUMANA"`. A partir daí a 2.1 publica o texto como você o escreveu. Para devolver a fala ao modelo, apague o texto de `traduzido`. Os detalhes estão em [Tradução Local](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache).
 

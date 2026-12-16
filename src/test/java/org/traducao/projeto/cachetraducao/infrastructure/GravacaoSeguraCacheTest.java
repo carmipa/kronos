@@ -297,8 +297,8 @@ class GravacaoSeguraCacheTest {
         assertEquals(sha(NOVO), linha[7]);
         assertEquals(GravacaoSeguraCache.AUSENTE, linha[8]);
         assertEquals("1", linha[9]);
-        assertEquals(GravacaoSeguraCache.NAO_MEDIDO, linha[10]);
-        assertEquals(GravacaoSeguraCache.NAO_MEDIDO, linha[11]);
+        assertEquals(GravacaoSeguraCache.AUSENTE, linha[10]);
+        assertEquals("0", linha[11]);
     }
 
     /**
@@ -1069,7 +1069,7 @@ class GravacaoSeguraCacheTest {
      * <p>INVARIANTES DO DOMÍNIO: o LEIA-ME gravado no disco explica as versões, as divergências, o
      * manifesto e o pendente (e que a planilha abre uma cópia), o conteúdo não gravado e os
      * {@code *.tmp} de uma queda, as fotografias das telas de correção, como escolher a versão
-     * (instante e operação; autoria ainda {@code nao_medido}), quando um {@code .nao-gravado} pode
+     * (instante e operação; falas revisadas antes e depois), quando um {@code .nao-gravado} pode
      * ser restaurado, o caminho longo, a cópia obrigatória antes de restaurar e a data de
      * modificação a atualizar depois; o que fazer em cada caso de conflito, quando o {@code .conflito_}
      * pode ser apagado e que ele nunca vai por
@@ -1088,7 +1088,7 @@ class GravacaoSeguraCacheTest {
         for (String trecho : List.of(".versoes/<UTC>_antes-de-", "divergencias/", "MANIFESTO.tsv",
                 ".nao-gravado_", "sha256", "Get-FileHash", "MANIFESTO.pendente.tsv", "abra uma CÓPIA",
                 "*.tmp", "backups/correcao-cache/<operação>_<hora local>/", "Pelo instante UTC e pela operação",
-                "nao_medido", "sha256_antes", "_pretendido", "260 caracteres",
+                "humanas_antes e humanas_depois", "\"+?\" depois do número", "sha256_antes", "_pretendido", "260 caracteres",
                 "OBRIGATÓRIO: guarde uma cópia do cache atual", ".LastWriteTime = Get-Date",
                 "rode o episódio de novo", ".conflito_<UTC>.json", "[CACHE EM CONFLITO]",
                 "copie só a fala para o cache. NÃO ponha o", "isso apaga o que mudou nele",

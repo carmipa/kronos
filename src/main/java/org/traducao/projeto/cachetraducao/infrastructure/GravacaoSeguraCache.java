@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.core.util.ArquivoAtomicoUtil;
@@ -132,8 +133,8 @@ final class GravacaoSeguraCache {
     static final String MARCA_NAO_GRAVADO = ".nao-gravado_";
     /** O que uma execução ia gravar quando o cache mudou no meio dela. */
     static final String MARCA_CONFLITO = ".conflito_";
-    /** Valor das colunas de autoria, que só a marcação de origem por entrada vai preencher. */
-    static final String NAO_MEDIDO = "nao_medido";
+    /** Depois de uma contagem de revisões: há também falas sem registro de quem as escreveu. */
+    static final String PODE_HAVER_MAIS = "+?";
     static final String AUSENTE = "ausente";
     static final String NAO_VERIFICADO = "nao_verificado";
     static final String CABECALHO_MANIFESTO = String.join("\t", "utc", "motivo", "resultado", "cache",
@@ -214,8 +215,10 @@ final class GravacaoSeguraCache {
           gravações, e o sha256_antes de uma linha é o conteúdo que aquela gravação substituiu.
         - O SHA-256 confirma que o arquivo é aquele: o Get-FileHash do .bak tem de ser igual ao
           sha256_backup da linha. Nunca escolha só pelo nome ou pela data do arquivo.
-        - O manifesto ainda NÃO indica quais versões têm revisão feita à mão: as colunas
-          humanas_antes e humanas_depois saem nao_medido.
+        - As colunas humanas_antes e humanas_depois contam as falas revisadas por uma pessoa em cada
+          versão. Se o número cai, aquela gravação tirou revisões, e a versão de antes ainda as tem.
+          "+?" depois do número avisa que há também falas sem registro de quem escreveu, de um cache
+          mais antigo que este registro (16/12/2026): pode haver revisões entre elas.
 
         Quando o KRONOS avisa [CACHE ILEGÍVEL]
         O episódio parou antes de usar o modelo e o cache ficou como estava, no mesmo lugar. O aviso
@@ -369,12 +372,13 @@ final class GravacaoSeguraCache {
     /**
      * PROPÓSITO DE NEGÓCIO: um dos lados (antes ou depois) de uma linha do manifesto.
      *
-     * <p>INVARIANTES DO DOMÍNIO: impressão digital e contagem de entradas do mesmo conteúdo.
+     * <p>INVARIANTES DO DOMÍNIO: impressão digital, contagem de entradas e contagem de falas revisadas do
+     * mesmo conteúdo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica — só carrega valores.
      */
-    private record Lado(String sha256, String entradas) {
-        static final Lado NAO_LIDO = new Lado(NAO_VERIFICADO, NAO_VERIFICADO);
+    private record Lado(String sha256, String entradas, String humanas) {
+        static final Lado NAO_LIDO = new Lado(NAO_VERIFICADO, NAO_VERIFICADO, NAO_VERIFICADO);
     }
 
     /**
@@ -1769,7 +1773,8 @@ final class GravacaoSeguraCache {
             String linha = String.join("\t",
                 DateTimeFormatter.ISO_INSTANT.format(agora), motivo, campo(resultado), campo(arquivo.toString()),
                 backup == null ? "nenhum" : campo(backup.toString()), shaDoArquivo(backup),
-                antes.sha256(), depois.sha256(), antes.entradas(), depois.entradas(), NAO_MEDIDO, NAO_MEDIDO) + "\n";
+                antes.sha256(), depois.sha256(), antes.entradas(), depois.entradas(), antes.humanas(), depois.humanas())
+                + "\n";
             synchronized (TRAVA_MANIFESTO) {
                 Files.createDirectories(raiz);
                 garantirLeiaMe(raiz);
@@ -1922,36 +1927,48 @@ final class GravacaoSeguraCache {
     /**
      * PROPÓSITO DE NEGÓCIO: um lado da linha do manifesto a partir do conteúdo.
      *
-     * <p>INVARIANTES DO DOMÍNIO: conteúdo nulo é {@value #AUSENTE} nas duas colunas.
+     * <p>INVARIANTES DO DOMÍNIO: conteúdo nulo é {@value #AUSENTE} nas três colunas; lista legada conta os
+     * itens e documento versionado conta {@code entradas}; nada é alterado.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança — as contagens saem {@code formato_desconhecido} ou
+     * {@code ilegivel}.
      */
     private Lado lado(byte[] bytes) {
-        return bytes == null ? new Lado(AUSENTE, AUSENTE) : new Lado(sha256(bytes), contarEntradas(bytes));
+        if (bytes == null) {
+            return new Lado(AUSENTE, AUSENTE, AUSENTE);
+        }
+        String sha256 = sha256(bytes);
+        try {
+            JsonNode raiz = leitorJson.readTree(bytes);
+            JsonNode entradas = raiz == null || raiz.isArray() ? raiz : raiz.path("entradas");
+            return entradas == null || !entradas.isArray()
+                ? new Lado(sha256, "formato_desconhecido", "formato_desconhecido")
+                : new Lado(sha256, String.valueOf(entradas.size()), contarRevisoes(entradas));
+        } catch (IOException | RuntimeException e) {
+            return new Lado(sha256, "ilegivel", "ilegivel");
+        }
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: conta as entradas do cache para o manifesto mostrar quanto mudou.
+     * PROPÓSITO DE NEGÓCIO: conta as falas revisadas por uma pessoa, para o manifesto mostrar qual cópia ainda
+     * tem as revisões.
      *
-     * <p>INVARIANTES DO DOMÍNIO: lista legada conta os itens; documento versionado conta
-     * {@code entradas}; nada é alterado.
+     * <p>INVARIANTES DO DOMÍNIO: quem diz o que é revisão é {@link AutoriaDaFala}; havendo fala traduzida sem
+     * registro de autoria, a contagem leva {@value #PODE_HAVER_MAIS}, porque zero ali não quer dizer nenhuma.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança — devolve {@code formato_desconhecido} ou
-     * {@code ilegivel}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: campo ausente ou de outro tipo conta como ausente; não lança.
      */
-    private String contarEntradas(byte[] bytes) {
-        try {
-            JsonNode raiz = leitorJson.readTree(bytes);
-            if (raiz != null && raiz.isArray()) {
-                return String.valueOf(raiz.size());
-            }
-            if (raiz != null && raiz.isObject() && raiz.path("entradas").isArray()) {
-                return String.valueOf(raiz.path("entradas").size());
-            }
-            return "formato_desconhecido";
-        } catch (IOException | RuntimeException e) {
-            return "ilegivel";
+    private static String contarRevisoes(JsonNode entradas) {
+        int revisoes = 0;
+        boolean semRegistro = false;
+        for (JsonNode entrada : entradas) {
+            AutoriaDaFala autoria = AutoriaDaFala.de(entrada.path("original").textValue(),
+                entrada.path("traduzido").textValue(), entrada.path("origem").textValue(),
+                entrada.path("impressao").textValue());
+            revisoes += autoria.revisao() ? 1 : 0;
+            semRegistro |= autoria == AutoriaDaFala.NAO_REGISTRADA;
         }
+        return revisoes + (semRegistro ? PODE_HAVER_MAIS : "");
     }
 
     /**
