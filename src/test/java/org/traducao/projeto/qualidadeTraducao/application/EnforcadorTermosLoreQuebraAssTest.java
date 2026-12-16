@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -35,6 +36,15 @@ class EnforcadorTermosLoreQuebraAssTest {
 
     private final EnforcadorTermosLore enforcador = new EnforcadorTermosLore();
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: o reforço numa obra que não declara nomes, para os casos que não dependem deles.
+     * <p>INVARIANTES DO DOMÍNIO: passa pelo reforço de produção.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro do reforço propaga.
+     */
+    private String reforcar(String original, String traduzido, Map<String, String> correcoes) {
+        return enforcador.reforcar(original, traduzido, correcoes, Set.of());
+    }
+
     private static final Map<String, String> MAPA_ZZ = Map.of(
         "Eixo", "Axis",
         "Titãs", "Titans",
@@ -48,25 +58,25 @@ class EnforcadorTermosLoreQuebraAssTest {
     @DisplayName("canônico colado na quebra no original: os 5 casos reais que escapavam")
     void canonicoColadoNaQuebraNoOriginal() {
         assertEquals("A Argama vai atacar o\\NAxis sozinha? Impossível!",
-            enforcador.reforcar("The Argama's to attack\\NAxis by itself? Impossible!",
+            reforcar("The Argama's to attack\\NAxis by itself? Impossible!",
                 "A Argama vai atacar o\\NEixo sozinha? Impossível!", MAPA_ZZ));
 
         assertEquals("Isso mesmo. Vamos ficar\\Num tempo longe do Axis.",
-            enforcador.reforcar("That's right. We'll be away from\\NAxis for a while.",
+            reforcar("That's right. We'll be away from\\NAxis for a while.",
                 "Isso mesmo. Vamos ficar\\Num tempo longe do Eixo.", MAPA_ZZ));
 
         assertEquals("Tenente! A linha defensiva\\Ndo Axis está desmoronando!",
-            enforcador.reforcar("Deputy Captain!\\NAxis's defense line is collapsing!",
+            reforcar("Deputy Captain!\\NAxis's defense line is collapsing!",
                 "Tenente! A linha defensiva\\Ndo Eixo está desmoronando!", MAPA_ZZ));
 
         assertEquals("Confirmação recebida! O Axis está\\Nvindo em nossa direção desta vez!",
-            enforcador.reforcar("Direction, confirmed!\\NAxis is headed for us, this time!",
+            reforcar("Direction, confirmed!\\NAxis is headed for us, this time!",
                 "Confirmação recebida! O Eixo está\\Nvindo em nossa direção desta vez!", MAPA_ZZ));
 
         // O artigo "o" que o modelo pôs antes de "eixo" NÃO é do escopo do enforcer: ele troca o
         // termo, não reescreve a frase. A saída correta preserva o artigo.
         assertEquals("Enviem comandos para infiltrar\\No Axis e alterar seu curso!",
-            enforcador.reforcar("Dispatch commandos to infiltrate\\NAxis and change its course!",
+            reforcar("Dispatch commandos to infiltrate\\NAxis and change its course!",
                 "Enviem comandos para infiltrar\\No eixo e alterar seu curso!", MAPA_ZZ));
     }
 
@@ -78,15 +88,15 @@ class EnforcadorTermosLoreQuebraAssTest {
     @DisplayName("termo solto: os 3 casos reais que já eram corrigidos seguem corrigidos")
     void termoSoltoSegueCorrigido() {
         assertEquals("Eles entraram no Axis?!\\NSó os três?!",
-            enforcador.reforcar("They went into Axis?!\\NJust the three of them?!",
+            reforcar("They went into Axis?!\\NJust the three of them?!",
                 "Eles entraram no eixo?!\\NSó os três?!", MAPA_ZZ));
 
         assertEquals("Temos que deter o espião do\\NAxis! Sabemos onde ela vai!",
-            enforcador.reforcar("We've gotta stop the Axis spy!\\NWe know where she's going!",
+            reforcar("We've gotta stop the Axis spy!\\NWe know where she's going!",
                 "Temos que deter o espião do\\NEixo! Sabemos onde ela vai!", MAPA_ZZ));
 
         assertEquals("Se você me levar para o\\NAxis, eu devolvo sua irmã.",
-            enforcador.reforcar("If you take me to Axis,\\NI'll return your sister.",
+            reforcar("If you take me to Axis,\\NI'll return your sister.",
                 "Se você me levar para o\\Neixo, eu devolvo sua irmã.", MAPA_ZZ));
     }
 
@@ -98,7 +108,7 @@ class EnforcadorTermosLoreQuebraAssTest {
     @DisplayName("forma-ruim colada na quebra na tradução também é alcançada")
     void formaRuimColadaNaQuebraNaTraducao() {
         assertEquals("Agora, só precisamos reunir quaisquer\\NTitans antigos.",
-            enforcador.reforcar("Now, we just need to gather up any former\\NTitans...",
+            reforcar("Now, we just need to gather up any former\\NTitans...",
                 "Agora, só precisamos reunir quaisquer\\NTitãs antigos.", MAPA_ZZ));
     }
 
@@ -119,16 +129,16 @@ class EnforcadorTermosLoreQuebraAssTest {
     @DisplayName("termo COMPOSTO partido pela quebra: \"Quin\\NMantha\" é alcançado e a quebra fica")
     void termoCompostoPartidoPelaQuebra() {
         assertEquals("Você acha que pode deter a Quin\\NMantha jogando coisas nela?!",
-            enforcador.reforcar("You think you can stop the Quin\\NMantha by throwing things at it?!",
+            reforcar("You think you can stop the Quin\\NMantha by throwing things at it?!",
                 "Você acha que pode deter a Rainha\\NMansa jogando coisas nela?!", MAPA_ZZ));
 
         // Quebra só do lado do ORIGINAL: o canônico precisa ser reconhecido lá também.
         assertEquals("A Quin Mantha apareceu!",
-            enforcador.reforcar("The Quin\\NMantha has appeared!", "A Rainha Mansa apareceu!", MAPA_ZZ));
+            reforcar("The Quin\\NMantha has appeared!", "A Rainha Mansa apareceu!", MAPA_ZZ));
 
         // Termo composto SEM quebra continua funcionando exatamente como antes.
         assertEquals("A Quin Mantha apareceu!",
-            enforcador.reforcar("The Quin Mantha has appeared!", "A Rainha Mansa apareceu!", MAPA_ZZ));
+            reforcar("The Quin Mantha has appeared!", "A Rainha Mansa apareceu!", MAPA_ZZ));
     }
 
     /**
@@ -140,9 +150,9 @@ class EnforcadorTermosLoreQuebraAssTest {
     void fronteiraNormalContinuaEstrita() {
         // "Eixon" e "aEixo" não são o termo: nenhuma substituição pode ocorrer.
         assertEquals("O Eixonauta partiu.",
-            enforcador.reforcar("The Axis pilot left.", "O Eixonauta partiu.", MAPA_ZZ));
+            reforcar("The Axis pilot left.", "O Eixonauta partiu.", MAPA_ZZ));
         assertEquals("Chegou aoEixo agora.",
-            enforcador.reforcar("Arrived at Axis now.", "Chegou aoEixo agora.", MAPA_ZZ));
+            reforcar("Arrived at Axis now.", "Chegou aoEixo agora.", MAPA_ZZ));
     }
 
     /**
@@ -153,7 +163,7 @@ class EnforcadorTermosLoreQuebraAssTest {
     @DisplayName("sem o canônico no original, a quebra não autoriza substituição")
     void semCanonicoNoOriginalNaoSubstitui() {
         assertEquals("O caminhão quebrou no\\Neixo traseiro.",
-            enforcador.reforcar("The truck broke its\\Nrear axle.",
+            reforcar("The truck broke its\\Nrear axle.",
                 "O caminhão quebrou no\\Neixo traseiro.", MAPA_ZZ));
     }
 }

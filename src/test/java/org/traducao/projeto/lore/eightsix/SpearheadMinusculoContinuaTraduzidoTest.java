@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.traducao.projeto.qualidadeTraducao.application.EnforcadorTermosLore;
 
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -38,6 +39,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class SpearheadMinusculoContinuaTraduzidoTest {
 
     private final EnforcadorTermosLore enforcador = new EnforcadorTermosLore();
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o reforço numa obra que não declara nomes, para os casos que não dependem deles.
+     * <p>INVARIANTES DO DOMÍNIO: passa pelo reforço de produção.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro do reforço propaga.
+     */
+    private String reforcar(String original, String traduzido, Map<String, String> correcoes) {
+        return enforcador.reforcar(original, traduzido, correcoes, Set.of());
+    }
     private final Map<String, String> correcoes = org.traducao.projeto.lore.LoreDeTeste.obra("eight_six").correcoesTerminologia();
 
     /** As três falas REAIS que saíram erradas na retradução de 15/08. */
@@ -46,7 +56,7 @@ class SpearheadMinusculoContinuaTraduzidoTest {
     void esquadraoInventadoEhRestaurado() {
         assertEquals(
             "Oficialmente conhecido como Spearhead.",
-            enforcador.reforcar(
+            reforcar(
                 "Officially called the Spearhead Squadron.",
                 "Oficialmente conhecido como Esquadroe de Ponta.",
                 correcoes),
@@ -54,14 +64,14 @@ class SpearheadMinusculoContinuaTraduzidoTest {
 
         assertEquals(
             "Este é o comandante do Spearhead.",
-            enforcador.reforcar(
+            reforcar(
                 "This is the captain of the Spearhead Squadron.",
                 "Este é o comandante do Esquadroa de Ponta.",
                 correcoes));
 
         assertEquals(
             "Spearhead.",
-            enforcador.reforcar("Spearhead.", "Espada-Faca.", correcoes));
+            reforcar("Spearhead.", "Espada-Faca.", correcoes));
     }
 
     /**
@@ -74,7 +84,7 @@ class SpearheadMinusculoContinuaTraduzidoTest {
     void armaMinusculaNaoEhTocada() {
         assertEquals(
             "A ponta de lança.",
-            enforcador.reforcar("A spearhead.", "A ponta de lança.", correcoes),
+            reforcar("A spearhead.", "A ponta de lança.", correcoes),
             "a arma virou nome de esquadrao: a protecao passou a corromper fala legitima");
     }
 
@@ -84,7 +94,7 @@ class SpearheadMinusculoContinuaTraduzidoTest {
     void semCanonicoNoOriginalNaoMexe() {
         assertEquals(
             "A espada-faca dele quebrou.",
-            enforcador.reforcar("His knife-sword broke.", "A espada-faca dele quebrou.", correcoes),
+            reforcar("His knife-sword broke.", "A espada-faca dele quebrou.", correcoes),
             "reescreveu sem o termo canonico no ingles: o mapa virou busca-e-troca cega");
     }
 }

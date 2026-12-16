@@ -1359,7 +1359,7 @@ public class ProcessarArquivoUseCase {
                 String traduzido = traducao.getValue();
                 if (traduzido != null && !traduzido.isBlank()) {
                     var reforco = enforcadorTermosLore.reforcarContando(
-                        traducao.getKey(), traduzido, correcoesLore);
+                        traducao.getKey(), traduzido, correcoesLore, contexto.termosProtegidos());
                     traducao.setValue(reforco.texto());
                     reforco.restauracoesPorTermo()
                         .forEach((termo, n) -> restauradosPorTermo.merge(termo, n, Integer::sum));

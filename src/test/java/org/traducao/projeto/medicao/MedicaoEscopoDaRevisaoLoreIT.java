@@ -146,6 +146,7 @@ class MedicaoEscopoDaRevisaoLoreIT {
             }
 
             Map<String, String> correcoes = promptRevisaoLore.correcoesTerminologia(contextoId);
+            Set<String> nomes = promptRevisaoLore.obterPrompt(contextoId).termosProtegidos();
             String lore = PromptRevisaoLore.extrairLoreCanonica(
                 promptRevisaoLore.obterPromptSistema(contextoId));
 
@@ -201,7 +202,7 @@ class MedicaoEscopoDaRevisaoLoreIT {
                         }
                     }
 
-                    if (corretorLore.corrigir(enMasc, ptMasc, correcoes).isPresent()) {
+                    if (corretorLore.corrigir(enMasc, ptMasc, correcoes, nomes).isPresent()) {
                         if (deteccao.suspeito()) {
                             corrigeDentro++;
                         } else {

@@ -7,6 +7,7 @@ import org.traducao.projeto.qualidadeTraducao.application.EnforcadorTermosLore;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -83,10 +84,12 @@ public class CorretorLoreDeterministico {
      * @param originalMascarado o texto original (EN) já mascarado
      * @param traducaoMascarada a fala traduzida (PT) já mascarada
      * @param correcoesTerminologia mapa forma-ruim (PT) → canônico da obra ativa
+     * @param nomesDaObra nomes e termos que a obra declara, para um nome certo não ser trocado por outro
      * @return a fala corrigida quando houve alteração; caso contrário {@link Optional#empty()}
      */
     public Optional<String> corrigir(
-            String originalMascarado, String traducaoMascarada, Map<String, String> correcoesTerminologia) {
+            String originalMascarado, String traducaoMascarada, Map<String, String> correcoesTerminologia,
+            Set<String> nomesDaObra) {
         if (originalMascarado == null || traducaoMascarada == null || traducaoMascarada.isBlank()) {
             return Optional.empty();
         }
@@ -127,7 +130,7 @@ public class CorretorLoreDeterministico {
         // de um caminho que hoje funciona, entao nao se faz de raspao.
         corrigida = enforcadorTermosLore.reforcar(
             originalMascarado, corrigida, semAsQueOoriginalUsaDePROPOSITO(
-                originalMascarado, correcoesTerminologia));
+                originalMascarado, correcoesTerminologia), nomesDaObra);
 
         if (corrigida.equals(traducaoMascarada)) {
             return Optional.empty();

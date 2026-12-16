@@ -799,7 +799,7 @@ public class RevisarLoreUseCase {
                 // "Familia Freya"->"Freya Familia".
                 Map<String, String> correcoesLore = gerenciadorPromptRevisaoLore.correcoesTerminologia(contextoId);
                 Optional<String> correcaoDeterministica =
-                    corretorLore.corrigir(mascaraEn.texto(), mascaraPt.texto(), correcoesLore);
+                    corretorLore.corrigir(mascaraEn.texto(), mascaraPt.texto(), correcoesLore, nomesDaObra);
                 // A revisao da pessoa vence a tabela e o modelo. So aparece a fala em que a tela mexeria.
                 if (revisadaPorPessoa && (correcaoDeterministica.isPresent() || deteccao.suspeito())) {
                     falasMantidas[0]++;

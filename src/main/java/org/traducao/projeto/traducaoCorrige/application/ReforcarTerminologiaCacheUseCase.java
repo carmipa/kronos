@@ -326,7 +326,8 @@ public class ReforcarTerminologiaCacheUseCase {
             Pendente pendente = new Pendente();
             for (JsonNode no : doc.entradas()) {
                 if (no instanceof ObjectNode entrada) {
-                    reforcarEntrada(entrada, mapa, pares, arquivo, doc, contexto.id(), acc.aplicar, pendente);
+                    reforcarEntrada(entrada, mapa, contexto.contexto().termosProtegidos(), pares, arquivo, doc,
+                        contexto.id(), acc.aplicar, pendente);
                 }
             }
             if (pendente.falasAlteradas > 0 && acc.aplicar) {
@@ -374,7 +375,7 @@ public class ReforcarTerminologiaCacheUseCase {
      * branco) ou sem mudança não registra nada e não impede as outras do arquivo.
      */
     private void reforcarEntrada(
-        ObjectNode entrada, Map<String, String> mapa, Set<List<String>> pares, Path arquivo,
+        ObjectNode entrada, Map<String, String> mapa, Set<String> nomes, Set<List<String>> pares, Path arquivo,
         CacheManutencaoService.DocumentoEditavel doc, String contextoId, boolean aplicar,
         Pendente pendente
     ) {
@@ -383,7 +384,7 @@ public class ReforcarTerminologiaCacheUseCase {
         if (original == null || original.isBlank() || antes == null || antes.isBlank()) {
             return;
         }
-        EnforcadorTermosLore.Reforco reforco = enforcador.reforcarContando(original, antes, mapa);
+        EnforcadorTermosLore.Reforco reforco = enforcador.reforcarContando(original, antes, mapa, nomes);
         String depois = reforco.texto();
         // TROCA DE ENTIDADE: o mapa de terminologia conserta GRAFIA ("Plee" -> "Ple"); não alcança
         // um nome trocado por OUTRO nome válido da mesma obra. Medido no cache do Gundam ZZ em

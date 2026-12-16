@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -48,6 +49,9 @@ import java.util.stream.Stream;
  *       Fa!", e reforçar duas vezes dá o mesmo texto que reforçar uma.</li>
  *   <li>A forma-ruim que o inglês também diz, fora do próprio termo, é outro nome da obra e não é trocada:
  *       "Londo Bell chegou a Londenion." fica como está.</li>
+ *   <li>A forma-ruim que também é nome da obra ("Neo Zeon" por "Axis") só é trocada quando o nome do inglês falta
+ *       na fala, tantas vezes quantas ela aparece. Sobrando uma, não dá para saber qual é a trocada, e a fala fica
+ *       como está: "Neo Zeon ou Axis" não vira "Axis ou Axis".</li>
  *   <li>Só a fala conta: o que está entre chaves é marcação de estilo ou comentário do fansub, não
  *       aparece na tela, e não é contado nem trocado em nenhum dos dois sentidos.</li>
  *   <li>Nunca pode deixar a linha PIOR: mapa vazio ou sem casamento devolve o texto
@@ -92,10 +96,13 @@ public class EnforcadorTermosLore {
      * @param original o texto original (EN) da fala
      * @param traduzido a fala já traduzida (PT)
      * @param correcoes mapa forma-ruim (PT) → termo canônico a restaurar
+     * @param nomesDaObra nomes e termos que a obra declara; vazio quando ela não declara nenhum
      * @return a fala traduzida com os termos canônicos restaurados quando aplicável
      */
-    public String reforcar(String original, String traduzido, Map<String, String> correcoes) {
-        return reforcarContando(original, traduzido, correcoes).texto();
+    public String reforcar(
+        String original, String traduzido, Map<String, String> correcoes, Set<String> nomesDaObra
+    ) {
+        return reforcarContando(original, traduzido, correcoes, nomesDaObra).texto();
     }
 
     /**
@@ -123,19 +130,25 @@ public class EnforcadorTermosLore {
      * @param original o texto original (EN) da fala
      * @param traduzido a fala já traduzida (PT)
      * @param correcoes mapa forma-ruim (PT) → termo canônico a restaurar
+     * @param nomesDaObra nomes e termos que a obra declara; vazio quando ela não declara nenhum
      * @return o texto reforçado e quantas restaurações por termo canônico
      */
-    public Reforco reforcarContando(String original, String traduzido, Map<String, String> correcoes) {
+    public Reforco reforcarContando(
+        String original, String traduzido, Map<String, String> correcoes, Set<String> nomesDaObra
+    ) {
         if (original == null || traduzido == null || correcoes == null || correcoes.isEmpty()) {
             return new Reforco(traduzido, Map.of());
         }
         String falaOriginal = soAFala(original);
         String resultado = traduzido;
         Map<String, Integer> restauracoes = new LinkedHashMap<>();
-        // Frases longas primeiro: "Genoma do Vazio" antes de "Vazio".
+        Set<String> nomes = nomesDaObra == null ? Set.of() : nomesDaObra;
+        // Os nomes da obra por último: o lugar que "Eixo" ocupa como "Axis" já não é de "Neo Zeon". Em cada
+        // grupo, frases longas primeiro: "Genoma do Vazio" antes de "Vazio".
         var pares = correcoes.entrySet().stream()
-            .sorted(Comparator.comparingInt((Map.Entry<String, String> e) ->
-                e.getKey() == null ? 0 : e.getKey().length()).reversed())
+            .sorted(Comparator.comparing((Map.Entry<String, String> e) -> ehNomeDaObra(e.getKey(), nomes))
+                .thenComparing(Comparator.comparingInt((Map.Entry<String, String> e) ->
+                    e.getKey() == null ? 0 : e.getKey().length()).reversed()))
             .toList();
         for (Map.Entry<String, String> par : pares) {
             String formaRuim = par.getKey();
@@ -143,7 +156,9 @@ public class EnforcadorTermosLore {
             if (formaRuim == null || formaRuim.isBlank() || canonico == null) {
                 continue;
             }
-            int ocorrenciasCanonico = contarCanonico(falaOriginal, canonico);
+            boolean nomeDaObra = ehNomeDaObra(formaRuim, nomes);
+            int ocorrenciasCanonico = nomeDaObra
+                ? contarForaDeNomeComHifen(falaOriginal, canonico, nomes) : contarCanonico(falaOriginal, canonico);
             if (ocorrenciasCanonico == 0) {
                 continue; // o original não tinha o termo canônico (grafia exata): não mexe
             }
@@ -152,8 +167,8 @@ public class EnforcadorTermosLore {
             }
             // Restaura no MÁXIMO tantas formas-ruim quantas o canônico aparece no original,
             // priorizando as capitalizadas — não corrompe o homógrafo comum minúsculo.
-            Restauracao passo =
-                restaurarLimitado(resultado, padraoFormaRuim(formaRuim), canonico, ocorrenciasCanonico);
+            Restauracao passo = restaurarLimitado(
+                resultado, padraoFormaRuim(formaRuim), canonico, ocorrenciasCanonico, nomeDaObra);
             resultado = passo.texto();
             if (passo.quantidade() > 0) {
                 restauracoes.merge(canonico, passo.quantidade(), Integer::sum);
@@ -309,16 +324,44 @@ public class EnforcadorTermosLore {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: conta o termo no inglês sem o que é pedaço de um nome maior escrito com hífen.
+     * "Ple-Two!" fala de Ple Two, e não de Ple: "Elpeo Ple!" não pode virar "Ple!" por causa dela.
+     * <p>INVARIANTES DO DOMÍNIO: o nome maior é um dos que a obra declara, com espaço ou com hífen.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem nome maior declarado, conta como {@link #contarCanonico}.
+     */
+    private int contarForaDeNomeComHifen(String falaOriginal, String canonico, Set<String> nomesDaObra) {
+        List<int[]> maiores = nomesDaObra.stream()
+            .map(nome -> nome.trim().replace(' ', '-'))
+            .filter(nome -> nome.startsWith(canonico + "-"))
+            .flatMap(nome -> trechos(FronteiraTermoAss.padrao(nome), falaOriginal).stream())
+            .toList();
+        return (int) trechos(padraoNoIngles(canonico), falaOriginal).stream()
+            .filter(termo -> maiores.stream().noneMatch(maior -> contem(maior, termo))).count();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a forma a trocar é, ela mesma, um nome que a obra declara.
+     * <p>INVARIANTES DO DOMÍNIO: compara o nome inteiro na grafia exata; "Trans-AM" é "Trans-Am" mal escrito, e
+     * não outro nome.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: forma nula não é nome; não lança.
+     */
+    private static boolean ehNomeDaObra(String forma, Set<String> nomesDaObra) {
+        return forma != null && nomesDaObra.contains(forma);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: diz se a fala em inglês usa a forma-ruim como outro nome, ao lado do termo. O erro
      * conhecido de um termo às vezes é o nome certo de outra coisa: "Londo Bell chegou a Londenion." virava
      * "Londo Bell chegou a Londo Bell.".
-     * <p>INVARIANTES DO DOMÍNIO: o que está dentro do próprio termo não conta ("Suit" em "Mobile Suit"); a caixa
-     * segue a régua de {@link #padraoNoIngles(String)}, e a palavra comum do inglês não é nome.
+     * <p>INVARIANTES DO DOMÍNIO: o que está inteiro dentro do próprio termo não conta ("Suit" em "Mobile Suit"); o
+     * que passa dele conta ("Haman Karn" em "Lady Haman Karn", "Elpeo Ple" para "Ple"); a caixa segue a régua de
+     * {@link #padraoNoIngles(String)}, e a palavra comum do inglês não é nome.
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem o termo na fala, procura a forma-ruim no texto inteiro; não lança.
      */
     private static boolean inglesUsaComoOutroNome(String falaOriginal, String formaRuim, String canonico) {
-        String semOTermo = padraoNoIngles(canonico).matcher(falaOriginal).replaceAll("}");
-        return padraoNoIngles(formaRuim).matcher(semOTermo).find();
+        List<int[]> termos = trechos(padraoNoIngles(canonico), falaOriginal);
+        return trechos(padraoNoIngles(formaRuim), falaOriginal).stream()
+            .anyMatch(outro -> termos.stream().noneMatch(termo -> contem(termo, outro)));
     }
 
     /**
@@ -347,10 +390,11 @@ public class EnforcadorTermosLore {
      * é restaurado sem tocar "vazio" (empty) quando o EN traz "Void" apenas uma vez.
      *
      * <p>INVARIANTES DO DOMÍNIO: as minúsculas só são trocadas enquanto sobra lugar no {@code limite}, e cada
-     * canônico que a fala já tem na grafia exata ocupa um; a forma-ruim que está dentro de um canônico certo não é
-     * trocada nem contada, e o canônico que está dentro da forma-ruim ("Golems" em "Golems mágicos") não ocupa
-     * lugar, porque sai com ela; fronteira de palavra; o restante do texto, com o que está entre chaves, é
-     * preservado verbatim; o canônico é inserido literalmente (sem interpretação de regex).
+     * canônico que a fala já tem na grafia exata ocupa um; a forma-ruim que divide palavra com um canônico certo
+     * ("Haman Karn" em "Lady Haman Karn") não é trocada nem contada, e o canônico que está dentro da forma-ruim
+     * ("Golems" em "Golems mágicos") não ocupa lugar, porque sai com ela; quando a forma-ruim é nome da obra, ou
+     * cabem todas no {@code limite}, ou nenhuma é trocada; fronteira de palavra; o restante do texto, com o que
+     * está entre chaves, é preservado verbatim; o canônico é inserido literalmente (sem interpretação de regex).
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@code limite <= 0} ou ausência de casamento devolve
      * o texto inalterado e quantidade zero.
@@ -358,14 +402,16 @@ public class EnforcadorTermosLore {
      * @return o texto após a passada e QUANTAS trocas foram efetivadas — este número é a única
      *         fonte confiável da contagem, porque é medido onde a substituição acontece
      */
-    private Restauracao restaurarLimitado(String texto, Pattern formaRuimPat, String canonico, int limite) {
+    private Restauracao restaurarLimitado(
+        String texto, Pattern formaRuimPat, String canonico, int limite, boolean nomeDaObra
+    ) {
         if (limite <= 0) {
             return new Restauracao(texto, 0);
         }
         String fala = soAFala(texto);
         List<int[]> certos = trechos(FronteiraTermoAss.padrao(canonico), fala);
         List<int[]> ocorrencias = trechos(formaRuimPat, fala).stream()
-            .filter(ruim -> certos.stream().noneMatch(certo -> contem(certo, ruim)))
+            .filter(ruim -> certos.stream().noneMatch(certo -> divideCom(certo, ruim)))
             .map(ruim -> new int[]{ruim[0], ruim[1], maiusculaQueSignificaNomeProprio(fala, ruim[0]) ? 0 : 1})
             .toList();
         if (ocorrencias.isEmpty()) {
@@ -373,6 +419,9 @@ public class EnforcadorTermosLore {
         }
         int jaCertos = (int) certos.stream()
             .filter(certo -> ocorrencias.stream().noneMatch(ruim -> contem(ruim, certo))).count();
+        if (nomeDaObra && ocorrencias.size() > limite - jaCertos) {
+            return new Restauracao(texto, 0); // sobra uma que é mesmo o outro nome, e não dá para saber qual
+        }
         // O TETO vale só para as MINÚSCULAS. Ele existe para proteger o homógrafo comum
         // ("vazio"=empty vs "Vazio"=Void), e uma forma-ruim CAPITALIZADA no meio da frase já é um
         // nome próprio — não há homógrafo comum a proteger ali. Limitar as capitalizadas produzia
@@ -400,6 +449,17 @@ public class EnforcadorTermosLore {
      */
     private static boolean contem(int[] fora, int[] dentro) {
         return fora[0] <= dentro[0] && dentro[1] <= fora[1];
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a forma-ruim divide palavra com um termo que já está certo. Trocar "Haman Karn"
+     * em "Lady Haman Karn" escrevia "Lady Lady Haman".
+     * <p>INVARIANTES DO DOMÍNIO: a forma-ruim maior, com o termo inteiro dentro, não conta: ela é trocada inteira.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: trechos separados não dividem nada; não lança.
+     */
+    private static boolean divideCom(int[] certo, int[] ruim) {
+        boolean cruzam = certo[0] < ruim[1] && ruim[0] < certo[1];
+        return cruzam && (contem(certo, ruim) || !contem(ruim, certo));
     }
 
     /**

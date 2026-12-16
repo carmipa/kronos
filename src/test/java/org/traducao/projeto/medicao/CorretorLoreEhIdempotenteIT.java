@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -86,9 +87,10 @@ class CorretorLoreEhIdempotenteIT {
                 continue;
             }
             Map<String, String> correcoes = gerenciador.correcoesTerminologia(entrada.getValue());
+            Set<String> nomes = gerenciador.obterPrompt(entrada.getValue()).termosProtegidos();
             for (Par par : paresDe(base)) {
                 paresLidos++;
-                Optional<String> primeira = corretor.corrigir(par.en(), par.pt(), correcoes);
+                Optional<String> primeira = corretor.corrigir(par.en(), par.pt(), correcoes, nomes);
                 if (primeira.isEmpty()) {
                     continue;
                 }
@@ -100,7 +102,7 @@ class CorretorLoreEhIdempotenteIT {
                     aCorrigir.add(entrada.getValue() + "\n      ANTES  " + par.pt()
                         + "\n      DEPOIS " + primeira.get());
                 }
-                Optional<String> segunda = corretor.corrigir(par.en(), primeira.get(), correcoes);
+                Optional<String> segunda = corretor.corrigir(par.en(), primeira.get(), correcoes, nomes);
                 if (segunda.isPresent() && !segunda.get().equals(primeira.get())) {
                     oscilando.add(entrada.getValue() + "\n      EN : " + par.en()
                         + "\n      1a : " + primeira.get()
@@ -139,9 +141,9 @@ class CorretorLoreEhIdempotenteIT {
         // prova que o corretor enxerga; provado isso, o zero do acervo e um zero de verdade.
         Map<String, String> mapaDeControle = Map.of("Robô Móvel", "Mobile Suit");
         Optional<String> noDoente = corretor.corrigir(
-            "The Mobile Suit is ready.", "O Robô Móvel está pronto.", mapaDeControle);
+            "The Mobile Suit is ready.", "O Robô Móvel está pronto.", mapaDeControle, Set.of());
         Optional<String> noSao = corretor.corrigir(
-            "The Mobile Suit is ready.", "O Mobile Suit está pronto.", mapaDeControle);
+            "The Mobile Suit is ready.", "O Mobile Suit está pronto.", mapaDeControle, Set.of());
         assertTrue(noDoente.isPresent() && noSao.isEmpty(), () ->
             "NAO VERIFICADO: o corretor nao passou no proprio caso-controle — doente="
                 + noDoente + " sao=" + noSao + ". Sem isso, as " + lidos + " falas lidas nao "
@@ -150,7 +152,7 @@ class CorretorLoreEhIdempotenteIT {
 
         // A IDEMPOTENCIA tambem passa pelo controle, e nao pelo acervo: com zero correcoes reais,
         // "a segunda passada nao muda nada" seria verdade trivial.
-        assertTrue(corretor.corrigir("The Mobile Suit is ready.", noDoente.get(), mapaDeControle)
+        assertTrue(corretor.corrigir("The Mobile Suit is ready.", noDoente.get(), mapaDeControle, Set.of())
                 .isEmpty(),
             "o corretor NAO e idempotente: a segunda passada sobre a saida da primeira mexeu de "
                 + "novo. Rodar a tela duas vezes continuaria alterando a legenda.");

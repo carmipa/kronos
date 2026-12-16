@@ -30,7 +30,8 @@ class TerminologiaZetaFormasMedidasTest {
     private final Map<String, String> correcoes = org.traducao.projeto.lore.LoreDeTeste.obra("gundam_zeta").correcoesTerminologia();
 
     private String reforcar(String original, String traduzido) {
-        return enforcador.reforcar(original, traduzido, correcoes);
+        return enforcador.reforcar(
+            original, traduzido, correcoes, org.traducao.projeto.lore.LoreDeTeste.obra("gundam_zeta").termosProtegidos());
     }
 
     @Test

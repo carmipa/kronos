@@ -33,7 +33,8 @@ class Terminologia08thFormasMedidasTest {
         org.traducao.projeto.lore.LoreDeTeste.obra("gundam_08ms").correcoesTerminologia();
 
     private String reforcar(String original, String traduzido) {
-        return enforcador.reforcar(original, traduzido, correcoes);
+        return enforcador.reforcar(
+            original, traduzido, correcoes, org.traducao.projeto.lore.LoreDeTeste.obra("gundam_08ms").termosProtegidos());
     }
 
     @Test

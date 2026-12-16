@@ -7,6 +7,7 @@ import org.traducao.projeto.qualidadeTraducao.application.EnforcadorTermosLore;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -52,6 +53,15 @@ class ContrasteDeNomesNaoEhFormaRuimTest {
     private final CorretorLoreDeterministico corretor =
         new CorretorLoreDeterministico(new EnforcadorTermosLore());
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a correção numa obra que não declara nomes, para os casos que não dependem deles.
+     * <p>INVARIANTES DO DOMÍNIO: passa pelo corretor de produção.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro do corretor propaga.
+     */
+    private Optional<String> corrigir(String original, String traducao, Map<String, String> correcoes) {
+        return corretor.corrigir(original, traducao, correcoes, Set.of());
+    }
+
     private static Map<String, String> mapa(String formaRuim, String canonico) {
         Map<String, String> m = new LinkedHashMap<>();
         m.put(formaRuim, canonico);
@@ -68,7 +78,7 @@ class ContrasteDeNomesNaoEhFormaRuimTest {
         String original = "I'm Rosamia! Not Rosammy!";
         String traducao = "Eu sou Rosamia! Não Rosammy!";
 
-        Optional<String> saida = corretor.corrigir(original, traducao, mapa("Rosamia", "Rosammy"));
+        Optional<String> saida = corrigir(original, traducao, mapa("Rosamia", "Rosammy"));
 
         assertTrue(saida.isEmpty(), () -> """
             O CORRETOR ACHATOU O CONTRASTE DE NOMES.
@@ -92,7 +102,7 @@ class ContrasteDeNomesNaoEhFormaRuimTest {
         String original = "The Mobile Suit is ready.";
         String traducao = "O Robô Móvel está pronto.";
 
-        Optional<String> saida = corretor.corrigir(original, traducao,
+        Optional<String> saida = corrigir(original, traducao,
             mapa("Robô Móvel", "Mobile Suit"));
 
         assertTrue(saida.isPresent(),
@@ -114,7 +124,7 @@ class ContrasteDeNomesNaoEhFormaRuimTest {
         Map<String, String> m = mapa("Robô Móvel", "Mobile Suit");
         m.put("Rosamia", "Rosammy");
 
-        Optional<String> saida = corretor.corrigir(original, traducao, m);
+        Optional<String> saida = corrigir(original, traducao, m);
 
         assertTrue(saida.isPresent(), "a correcao legitima da mesma fala foi perdida junto");
         assertTrue(saida.get().contains("Mobile Suit"),

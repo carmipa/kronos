@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -22,6 +23,25 @@ class EnforcadorTermosLoreTest {
     private final EnforcadorTermosLore enforcador = new EnforcadorTermosLore();
 
     /**
+     * PROPÓSITO DE NEGÓCIO: o reforço numa obra que não declara nomes, para os casos que não dependem deles.
+     * <p>INVARIANTES DO DOMÍNIO: passa pelo reforço de produção.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro do reforço propaga.
+     */
+    private String reforcar(String original, String traduzido, Map<String, String> correcoes) {
+        return enforcador.reforcar(original, traduzido, correcoes, Set.of());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o reforço, com a contagem, numa obra que não declara nomes, para os casos que não dependem deles.
+     * <p>INVARIANTES DO DOMÍNIO: passa pelo reforço de produção.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro do reforço propaga.
+     */
+    private EnforcadorTermosLore.Reforco reforcarContando(
+        String original, String traduzido, Map<String, String> correcoes) {
+        return enforcador.reforcarContando(original, traduzido, correcoes, Set.of());
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: o teto de ocorrências protege o HOMÓGRAFO COMUM MINÚSCULO, e só ele.
      * Aplicá-lo também às capitalizadas produzia falas MEIO corrigidas — o pior desfecho, porque
      * a auditoria seguinte da revisão de lore aprova a linha (basta UMA ocorrência canônica para o
@@ -33,7 +53,7 @@ class EnforcadorTermosLoreTest {
     @DisplayName("duas formas-ruim CAPITALIZADAS são ambas restauradas, mesmo com o canônico 1x no EN")
     void capitalizadasNaoSaoLimitadasPeloTeto() {
         assertEquals("Precisamos deter o Axis antes que o Axis caia!",
-            enforcador.reforcar("We must stop Axis before it falls!",
+            reforcar("We must stop Axis before it falls!",
                 "Precisamos deter o Eixo antes que o Eixo caia!", Map.of("Eixo", "Axis")));
     }
 
@@ -48,7 +68,7 @@ class EnforcadorTermosLoreTest {
     void maiusculaDeAberturaDePeriodoNaoEscapaDoTeto() {
         // O inglês traz "Void" UMA vez; as duas ocorrências em PT abrem período.
         assertEquals("Void é perigoso. Vazio deve ser destruído.",
-            enforcador.reforcar("We must destroy the Void.",
+            reforcar("We must destroy the Void.",
                 "Vazio é perigoso. Vazio deve ser destruído.", Map.of("Vazio", "Void")));
     }
 
@@ -61,7 +81,7 @@ class EnforcadorTermosLoreTest {
     @DisplayName("maiúscula no MEIO da frase segue sendo prova: as duas são restauradas")
     void maiusculaNoMeioDaFraseSegueIsentaDoTeto() {
         assertEquals("Precisamos deter o Axis antes que o Axis caia!",
-            enforcador.reforcar("We must stop Axis before it falls!",
+            reforcar("We must stop Axis before it falls!",
                 "Precisamos deter o Eixo antes que o Eixo caia!", Map.of("Eixo", "Axis")));
     }
 
@@ -73,10 +93,10 @@ class EnforcadorTermosLoreTest {
     @DisplayName("o homógrafo comum MINÚSCULO continua protegido pelo teto")
     void minusculaSegueProtegidaPeloTeto() {
         assertEquals("O Void deixou tudo vazio.",
-            enforcador.reforcar("The Void left everything void.",
+            reforcar("The Void left everything void.",
                 "O Vazio deixou tudo vazio.", Map.of("Vazio", "Void")));
         assertEquals("Quattro, há quatro inimigos.",
-            enforcador.reforcar("Quattro, there are four enemies.",
+            reforcar("Quattro, there are four enemies.",
                 "Quatro, há quatro inimigos.", Map.of("Quatro", "Quattro")));
     }
 
@@ -90,12 +110,12 @@ class EnforcadorTermosLoreTest {
     @Test
     @DisplayName("restaurar termo partido pela quebra mantem a quebra (log de 17/09: a fala saiu numa linha so)")
     void restauracaoPreservaQuebraDentroDoTermo() {
-        String r = enforcador.reforcar("Deploy the Mobile\\NSuit.", "Lance o traje\\Nmóvel.",
+        String r = reforcar("Deploy the Mobile\\NSuit.", "Lance o traje\\Nmóvel.",
             Map.of("traje móvel", "Mobile Suit"));
         assertEquals("Lance o Mobile\\NSuit.", r);
         // controle: sem quebra, a restauracao de sempre
         assertEquals("Lance o Mobile Suit.",
-            enforcador.reforcar("Deploy the Mobile Suit.", "Lance o traje móvel.", Map.of("traje móvel", "Mobile Suit")));
+            reforcar("Deploy the Mobile Suit.", "Lance o traje móvel.", Map.of("traje móvel", "Mobile Suit")));
     }
 
     @Test
@@ -153,11 +173,11 @@ class EnforcadorTermosLoreTest {
     @Test
     @DisplayName("termo só no comentário não troca palavra da fala")
     void termoSoNoComentarioNaoTrocaAFala() {
-        assertEquals("Está tudo vazio.", enforcador.reforcar(
+        assertEquals("Está tudo vazio.", reforcar(
             "Everything is empty.{not the Void}", "Está tudo vazio.", Map.of("Vazio", "Void")));
         assertEquals("Fique na Dungeon Street.", enforcador.traduzirObrigatorios(
             "Stay here.{Dungeon}", "Fique na Dungeon Street.", MASMORRA));
-        EnforcadorTermosLore.Reforco comComentario = enforcador.reforcarContando(
+        EnforcadorTermosLore.Reforco comComentario = reforcarContando(
             "It is the Void!{the Void}", "É o Vazio!{o Vazio}", Map.of("Vazio", "Void"));
         assertEquals("É o Void!{o Vazio}", comComentario.texto());
         assertEquals(Map.of("Void", 1), comComentario.restauracoesPorTermo());
@@ -182,9 +202,9 @@ class EnforcadorTermosLoreTest {
             {"Quattro, there are four enemies.", "Quattro, há quatro inimigos.", "Quattro, há quatro inimigos."},
             {"Quattro! Quattro!", "Quattro! quatro!", "Quattro! Quattro!"}};
         for (String[] fala : falas) {
-            String umaVez = enforcador.reforcar(fala[0], fala[1], ZETA);
+            String umaVez = reforcar(fala[0], fala[1], ZETA);
             assertEquals(fala[2], umaVez);
-            assertEquals(umaVez, enforcador.reforcar(fala[0], umaVez, ZETA), "segunda passada");
+            assertEquals(umaVez, reforcar(fala[0], umaVez, ZETA), "segunda passada");
         }
     }
 
@@ -206,15 +226,15 @@ class EnforcadorTermosLoreTest {
                 pares++;
                 String ingles = "Look, " + par.getValue() + " is here.";
                 String certa = "Olhe, " + par.getValue() + " e " + par.getKey().toLowerCase(java.util.Locale.ROOT) + ".";
-                String mantida = enforcador.reforcar(ingles, certa, Map.of(par.getKey(), par.getValue()));
+                String mantida = reforcar(ingles, certa, Map.of(par.getKey(), par.getValue()));
                 if (!mantida.equals(certa)) {
                     errados.add(obra.getId() + ": " + certa + " -> " + mantida);
                 }
                 String errada = "Olhe, " + par.getKey() + " e " + par.getKey().toLowerCase(java.util.Locale.ROOT) + ".";
-                String umaVez = enforcador.reforcar(ingles, errada, daObra);
-                if (!umaVez.contains(par.getValue()) || !umaVez.equals(enforcador.reforcar(ingles, umaVez, daObra))) {
+                String umaVez = reforcar(ingles, errada, daObra);
+                if (!umaVez.contains(par.getValue()) || !umaVez.equals(reforcar(ingles, umaVez, daObra))) {
                     errados.add(obra.getId() + ": " + errada + " -> " + umaVez + " -> "
-                        + enforcador.reforcar(ingles, umaVez, daObra));
+                        + reforcar(ingles, umaVez, daObra));
                 }
             }
         }
@@ -234,20 +254,20 @@ class EnforcadorTermosLoreTest {
     void soContaATrocaQueMudaOTexto() {
         Map<String, String> transAm = Map.of("Trans-AM", "Trans-Am");
         assertEquals(new EnforcadorTermosLore.Reforco("O Trans-Am!", Map.of()),
-            enforcador.reforcarContando("Trans-Am!", "O Trans-Am!", transAm));
+            reforcarContando("Trans-Am!", "O Trans-Am!", transAm));
         assertEquals(new EnforcadorTermosLore.Reforco("O Trans-Am!", Map.of("Trans-Am", 1)),
-            enforcador.reforcarContando("Trans-Am!", "O Trans-AM!", transAm));
+            reforcarContando("Trans-Am!", "O Trans-AM!", transAm));
         Map<String, String> suit = Map.of("Suit", "Mobile Suit", "Golems mágicos", "Golems");
         assertEquals(new EnforcadorTermosLore.Reforco("O Mobile\\NSuit caiu.", Map.of()),
-            enforcador.reforcarContando("The Mobile Suit fell.", "O Mobile\\NSuit caiu.", suit));
+            reforcarContando("The Mobile Suit fell.", "O Mobile\\NSuit caiu.", suit));
         assertEquals(new EnforcadorTermosLore.Reforco("O Mobile Suit caiu.", Map.of("Mobile Suit", 1)),
-            enforcador.reforcarContando("The Mobile Suit fell.", "O Suit caiu.", suit));
+            reforcarContando("The Mobile Suit fell.", "O Suit caiu.", suit));
         assertEquals(new EnforcadorTermosLore.Reforco("os Golems chegaram", Map.of("Golems", 1)),
-            enforcador.reforcarContando("the Golems are here", "os golems mágicos chegaram", suit));
+            reforcarContando("the Golems are here", "os golems mágicos chegaram", suit));
         assertEquals(new EnforcadorTermosLore.Reforco("os Golems chegaram", Map.of("Golems", 1)),
-            enforcador.reforcarContando("the Golems are here", "os Golems mágicos chegaram", suit));
+            reforcarContando("the Golems are here", "os Golems mágicos chegaram", suit));
         assertEquals(new EnforcadorTermosLore.Reforco("os Golems e os Golems", Map.of("Golems", 2)),
-            enforcador.reforcarContando("the Golems and the Golems", "os Golems mágicos e os golems mágicos", suit));
+            reforcarContando("the Golems and the Golems", "os Golems mágicos e os golems mágicos", suit));
     }
 
     /**
@@ -263,13 +283,13 @@ class EnforcadorTermosLoreTest {
     void outroNomeDaObraNaoETrocado() {
         Map<String, String> cca = org.traducao.projeto.lore.LoreDeTeste.terminologia("gundam_cca");
         assertEquals("Londo Bell chegou a Londenion.",
-            enforcador.reforcar("Londo Bell arrived at Londenion.", "Londo Bell chegou a Londenion.", cca));
+            reforcar("Londo Bell arrived at Londenion.", "Londo Bell chegou a Londenion.", cca));
         assertEquals("Londo Bell chegou a Londenion.",
-            enforcador.reforcar("Londo Bell arrived at Londenion.", "Londo Bell chegou a Londres.", cca));
+            reforcar("Londo Bell arrived at Londenion.", "Londo Bell chegou a Londres.", cca));
         assertEquals("A Londo Bell chegou.",
-            enforcador.reforcar("Londo Bell arrived.", "A Londenion chegou.", cca), "aqui a palavra e erro");
+            reforcar("Londo Bell arrived.", "A Londenion chegou.", cca), "aqui a palavra e erro");
         assertEquals("O Axis é só um eixo.",
-            enforcador.reforcar("The Axis is just an eixo.", "O Eixo é só um eixo.", Map.of("Eixo", "Axis")),
+            reforcar("The Axis is just an eixo.", "O Eixo é só um eixo.", Map.of("Eixo", "Axis")),
             "a palavra comum do ingles nao e nome");
     }
 
@@ -285,20 +305,20 @@ class EnforcadorTermosLoreTest {
     @DisplayName("marcação no começo não esconde que a frase está começando")
     void marcacaoNoComecoNaoEscondeOComecoDaFrase() {
         assertEquals("{\\an8}Quatro naves, Quattro!",
-            enforcador.reforcar("{\\an8}Four ships, Quattro!", "{\\an8}Quatro naves, Quattro!", ZETA));
+            reforcar("{\\an8}Four ships, Quattro!", "{\\an8}Quatro naves, Quattro!", ZETA));
         assertEquals("{\\an8}{\\i1}Quatro naves, Quattro!",
-            enforcador.reforcar("{\\an8}{\\i1}Four ships, Quattro!", "{\\an8}{\\i1}Quatro naves, Quattro!", ZETA));
+            reforcar("{\\an8}{\\i1}Four ships, Quattro!", "{\\an8}{\\i1}Quatro naves, Quattro!", ZETA));
         assertEquals("{\\an8}Quattro Bajeena! Lançando!",
-            enforcador.reforcar("{\\an8}Quattro Bajeena! Launching!", "{\\an8}Quatro Bajeena! Lançando!", ZETA));
+            reforcar("{\\an8}Quattro Bajeena! Launching!", "{\\an8}Quatro Bajeena! Lançando!", ZETA));
         assertEquals("Deter o {\\i1}Axis{\\i0} antes que o {\\i1}Axis{\\i0} caia!",
-            enforcador.reforcar("Stop {\\i1}Axis{\\i0} before it falls!",
+            reforcar("Stop {\\i1}Axis{\\i0} before it falls!",
                 "Deter o {\\i1}Eixo{\\i0} antes que o {\\i1}Eixo{\\i0} caia!", Map.of("Eixo", "Axis")));
     }
 
     @Test
     @DisplayName("restaura Legião->Legion quando o original tem Legion")
     void restauraLegion() {
-        String r = enforcador.reforcar("The Legion's out in full force again.",
+        String r = reforcar("The Legion's out in full force again.",
             "A Legião voltou com tudo outra vez.", MAPA_86);
         assertEquals("A Legion voltou com tudo outra vez.", r);
     }
@@ -306,7 +326,7 @@ class EnforcadorTermosLoreTest {
     @Test
     @DisplayName("restaura dois termos na mesma linha (Handler Um e Cavaleiro da Morte)")
     void restauraDoisTermos() {
-        String r = enforcador.reforcar("Handler One to Undertaker:",
+        String r = reforcar("Handler One to Undertaker:",
             "Handler Um para Cavaleiro da Morte:", MAPA_86);
         assertEquals("Handler One para Undertaker:", r);
     }
@@ -314,7 +334,7 @@ class EnforcadorTermosLoreTest {
     @Test
     @DisplayName("NÃO altera 'Legião' quando o original não tem 'Legion' (tradução legítima)")
     void naoAlteraSemCanonicoNoOriginal() {
-        String r = enforcador.reforcar("The Roman legion marched.",
+        String r = reforcar("The Roman legion marched.",
             "A legião romana marchou.", MAPA_86);
         assertEquals("A legião romana marchou.", r,
             "sem 'Legion' no original, a forma comum não pode ser tocada");
@@ -323,7 +343,7 @@ class EnforcadorTermosLoreTest {
     @Test
     @DisplayName("ignora caixa na forma-ruim (legião minúsculo também é restaurado)")
     void ignoraCaixa() {
-        String r = enforcador.reforcar("They fear the Legion.",
+        String r = reforcar("They fear the Legion.",
             "Eles temem a legião.", MAPA_86);
         assertEquals("Eles temem a Legion.", r);
     }
@@ -332,7 +352,7 @@ class EnforcadorTermosLoreTest {
     @DisplayName("mapa vazio é no-op")
     void mapaVazioNoOp() {
         assertEquals("A Legião voltou.",
-            enforcador.reforcar("The Legion is back.", "A Legião voltou.", Map.of()));
+            reforcar("The Legion is back.", "A Legião voltou.", Map.of()));
     }
 
     @Test
@@ -340,7 +360,7 @@ class EnforcadorTermosLoreTest {
     void naoCasaFragmento() {
         // "Processador" como fragmento dentro de outra palavra não deve casar isoladamente;
         // aqui o original não tem 'Processor', então nada muda de qualquer forma.
-        String r = enforcador.reforcar("Reprocess the data.", "Reprocessar os dados.", MAPA_86);
+        String r = reforcar("Reprocess the data.", "Reprocessar os dados.", MAPA_86);
         assertEquals("Reprocessar os dados.", r);
     }
 
@@ -353,7 +373,7 @@ class EnforcadorTermosLoreTest {
     @Test
     @DisplayName("Zeta: restaura Titãs->Titans quando o original tem Titans")
     void restauraTitansZeta() {
-        String r = enforcador.reforcar(
+        String r = reforcar(
             "She was killed by the Titans.",
             "Ela foi morta pelos Titãs.",
             MAPA_ZETA);
@@ -363,7 +383,7 @@ class EnforcadorTermosLoreTest {
     @Test
     @DisplayName("Zeta: NÃO altera Titãs mitológico sem Titans no original")
     void naoAlteraTitasMitologicos() {
-        String r = enforcador.reforcar(
+        String r = reforcar(
             "The Greek titans rose against Olympus.",
             "Os titãs gregos se ergueram contra o Olimpo.",
             MAPA_ZETA);
@@ -373,7 +393,7 @@ class EnforcadorTermosLoreTest {
     @Test
     @DisplayName("Zeta: restaura Quatro->Quattro quando o original tem Quattro")
     void restauraQuattro() {
-        String r = enforcador.reforcar(
+        String r = reforcar(
             "Lt. Quattro's not the type of person you think he is.",
             "Tenente Quatro não é o tipo de pessoa que você pensa que ele é.",
             MAPA_ZETA);
@@ -383,7 +403,7 @@ class EnforcadorTermosLoreTest {
     @Test
     @DisplayName("Zeta: NÃO altera numeral quatro sem Quattro no original")
     void naoAlteraNumeralQuatro() {
-        String r = enforcador.reforcar(
+        String r = reforcar(
             "There are four mobile suits left.",
             "Restam quatro mobile suits.",
             MAPA_ZETA);
@@ -393,7 +413,7 @@ class EnforcadorTermosLoreTest {
     @Test
     @DisplayName("Zeta: restaura Eixo->Axis quando o original tem Axis")
     void restauraAxis() {
-        String r = enforcador.reforcar(
+        String r = reforcar(
             "It must be the Axis?",
             "Pode ser o Eixo?",
             MAPA_ZETA);
@@ -412,13 +432,13 @@ class EnforcadorTermosLoreTest {
     void restauraAxisEPleZz() {
         assertEquals(
             "Tripulantes da Argama, eu sou Mashymre Cello do Axis.",
-            enforcador.reforcar(
+            reforcar(
                 "Crew of the Argama, I am Mashymre Cello of Axis.",
                 "Tripulantes da Argama, eu sou Mashymre Cello do Eixo.",
                 MAPA_ZZ));
         assertEquals(
             "Por favor, Ple!",
-            enforcador.reforcar("Please, Ple!", "Por favor, Plê!", MAPA_ZZ));
+            reforcar("Please, Ple!", "Por favor, Plê!", MAPA_ZZ));
     }
 
     private static final Map<String, String> MAPA_MACROSS = Map.of(
@@ -432,13 +452,13 @@ class EnforcadorTermosLoreTest {
     void restauraValkyrieMacross() {
         assertEquals(
             "A Valkyrie transformou em Battroid.",
-            enforcador.reforcar(
+            reforcar(
                 "The Valkyrie transformed into Battroid.",
                 "A Valquíria transformou em Battroid.",
                 MAPA_MACROSS));
         assertEquals(
             "Pilote a Valkyrie.",
-            enforcador.reforcar("Pilot the Valkyrie.", "Pilote a Veritech.", MAPA_MACROSS));
+            reforcar("Pilot the Valkyrie.", "Pilote a Veritech.", MAPA_MACROSS));
     }
 
     @Test
@@ -447,19 +467,19 @@ class EnforcadorTermosLoreTest {
         var mapa = org.traducao.projeto.lore.LoreDeTeste.terminologia("break_blade_1");
         assertEquals(
             "Rygart é un-sorcerer e pilota a Delphine.",
-            enforcador.reforcar(
+            reforcar(
                 "Rygart is an un-sorcerer and pilots the Delphine.",
                 "Rygart é Não-feiticeiro e pilota a Delfine.",
                 mapa));
         assertEquals(
             "O Valkyrie Squadron serve a Athens Commonwealth.",
-            enforcador.reforcar(
+            reforcar(
                 "The Valkyrie Squadron serves the Athens Commonwealth.",
                 "O Esquadrão Valquíria serve a Comunidade de Atenas.",
                 mapa));
         assertEquals(
             "Hykelion enfrenta o Heavy Knight.",
-            enforcador.reforcar(
+            reforcar(
                 "Hykelion faces the Heavy Knight.",
                 "Hykélion enfrenta o Cavaleiro Pesado.",
                 mapa));
@@ -471,19 +491,19 @@ class EnforcadorTermosLoreTest {
         var mapa = org.traducao.projeto.lore.LoreDeTeste.terminologia("macross_delta");
         assertEquals(
             "A Walküre canta contra a Var Syndrome.",
-            enforcador.reforcar(
+            reforcar(
                 "Walküre sings against the Var Syndrome.",
                 "A Walkure canta contra a Síndrome Var.",
                 mapa));
         assertEquals(
             "Delta Flight protege o show.",
-            enforcador.reforcar(
+            reforcar(
                 "Delta Flight protects the show.",
                 "Esquadrão Delta protege o show.",
                 mapa));
         assertEquals(
             "Yami_Q_Ray enfrenta Heimdall na Macross Gigant.",
-            enforcador.reforcar(
+            reforcar(
                 "Yami_Q_Ray faces Heimdall on the Macross Gigant.",
                 "Yami Q-Ray enfrenta Heimdal na Gigante Macross.",
                 mapa));
@@ -501,13 +521,13 @@ class EnforcadorTermosLoreTest {
             ));
         assertEquals(
             "A White Base partiu de Zeon.",
-            enforcador.reforcar(
+            reforcar(
                 "The White Base left Zeon.",
                 "A Base Branca partiu de Zion.",
                 origin));
         assertEquals(
             "Black Tri-Stars e Edouard Mass.",
-            enforcador.reforcar(
+            reforcar(
                 "Black Tri-Stars and Edouard Mass.",
                 "Triângulo Negro e Eduardo Mass.",
                 origin));
@@ -515,7 +535,7 @@ class EnforcadorTermosLoreTest {
         var zeta = comNucleoUc(Map.of("Cem Estilos", "Hyaku Shiki", "Titãs", "Titans"));
         assertEquals(
             "Titans pilotam o Hyaku Shiki.",
-            enforcador.reforcar(
+            reforcar(
                 "Titans pilot the Hyaku Shiki.",
                 "Titãs pilotam o Cem Estilos.",
                 zeta));
@@ -523,7 +543,7 @@ class EnforcadorTermosLoreTest {
         var unicorn = comNucleoUc(Map.of("Mangas", "Sleeves", "Caixa de Laplace", "Laplace's Box"));
         assertEquals(
             "Os Sleeves querem a Laplace's Box.",
-            enforcador.reforcar(
+            reforcar(
                 "The Sleeves want Laplace's Box.",
                 "Os Mangas querem a Caixa de Laplace.",
                 unicorn));
@@ -531,7 +551,7 @@ class EnforcadorTermosLoreTest {
         var dyrl = org.traducao.projeto.lore.LoreDeTeste.terminologia("macross_filme1");
         assertEquals(
             "Protoculture une Zentradi e Meltrandi.",
-            enforcador.reforcar(
+            reforcar(
                 "Protoculture unites Zentradi and Meltrandi.",
                 "Protocultura une Zentradi e Meltrandi.",
                 dyrl));
@@ -539,7 +559,7 @@ class EnforcadorTermosLoreTest {
         var m2 = org.traducao.projeto.lore.LoreDeTeste.terminologia("macross_2");
         assertEquals(
             "A Emulator canta o Minmay Attack.",
-            enforcador.reforcar(
+            reforcar(
                 "The Emulator sings the Minmay Attack.",
                 "A Emulador canta o Ataque Minmay.",
                 m2));
@@ -551,13 +571,13 @@ class EnforcadorTermosLoreTest {
         var mapa = org.traducao.projeto.lore.LoreDeTeste.terminologia("guilty_crown");
         assertEquals(
             "Ele entrou na Funeral Parlor com o Void Genome.",
-            enforcador.reforcar(
+            reforcar(
                 "He joined Funeral Parlor with the Void Genome.",
                 "Ele entrou na Funerária com o Genoma do Vazio.",
                 mapa));
         assertEquals(
             "Undertaker lidera o ataque.",
-            enforcador.reforcar(
+            reforcar(
                 "Undertaker leads the attack.",
                 "Coveiro lidera o ataque.",
                 mapa));
@@ -565,19 +585,19 @@ class EnforcadorTermosLoreTest {
         // "Genome" -> "Genoma Void", forma que escapava do mapa ("Genoma do Vazio"/"Genoma Vazio").
         assertEquals(
             "Shu herdou o Void Genome.",
-            enforcador.reforcar(
+            reforcar(
                 "Shu inherited the Void Genome.",
                 "Shu herdou o Genoma Void.",
                 mapa));
         assertEquals(
             "Anti Bodies vigiam o Second Hand.",
-            enforcador.reforcar(
+            reforcar(
                 "Anti Bodies watch the Second Hand.",
                 "Anticorpos vigiam o Segunda Mão.",
                 mapa));
         assertEquals(
             "Piloto de Endlave com Genomic Resonance.",
-            enforcador.reforcar(
+            reforcar(
                 "Endlave pilot with Genomic Resonance.",
                 "Piloto de Endslave com Ressonância Genômica.",
                 mapa));
@@ -587,7 +607,7 @@ class EnforcadorTermosLoreTest {
     @DisplayName("#2: não corrompe homógrafo comum — só a forma capitalizada (Void) é restaurada")
     void naoCorrompeHomografoComum() {
         // 'Vazio' = Void (nome próprio); 'vazio' = empty (palavra comum). Só o 1º vira Void.
-        String r = enforcador.reforcar(
+        String r = reforcar(
             "The Void made everything empty.",
             "O Vazio deixou tudo vazio.",
             Map.of("Vazio", "Void"));
@@ -598,7 +618,7 @@ class EnforcadorTermosLoreTest {
     @DisplayName("#2: restaura no máximo tantas formas-ruim quanto o canônico aparece no original")
     void restauraNoMaximoOcorrenciasDoCanonico() {
         // 'Void' aparece 2x no original -> restaura os 2 'Vazio' capitalizados; 'vazio' (empty) fica.
-        String r = enforcador.reforcar(
+        String r = reforcar(
             "Void here, Void there, all empty.",
             "Vazio aqui, Vazio ali, tudo vazio.",
             Map.of("Vazio", "Void"));
@@ -612,7 +632,7 @@ class EnforcadorTermosLoreTest {
         // ("Mobile suits!"). Termo multi-palavra é reconhecido case-insensitive no original.
         var mapa = org.traducao.projeto.lore.LoreDeTeste.terminologia("gundam_ms_igloo");
         assertEquals("Mobile Suits!",
-            enforcador.reforcar("Mobile suits!", "Móveis Suits!", mapa));
+            reforcar("Mobile suits!", "Móveis Suits!", mapa));
     }
 
     @Test
@@ -623,7 +643,7 @@ class EnforcadorTermosLoreTest {
         // 1 palavra, seguem SENSÍVEIS à caixa — cobertos por naoAlteraTitasMitologicos/homografo).
         var mapa = org.traducao.projeto.lore.LoreDeTeste.terminologia("gundam_ms_igloo");
         assertEquals("Lance o Mobile Suit.",
-            enforcador.reforcar("Deploy the mobile suit.", "Lance o traje móvel.", mapa));
+            reforcar("Deploy the mobile suit.", "Lance o traje móvel.", mapa));
     }
 
     /**

@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.traducao.projeto.qualidadeTraducao.application.EnforcadorTermosLore;
 
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,10 +25,19 @@ class CorretorLoreDeterministicoTest {
 
     private final CorretorLoreDeterministico corretor = new CorretorLoreDeterministico(new EnforcadorTermosLore());
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a correção numa obra que não declara nomes, para os casos que não dependem deles.
+     * <p>INVARIANTES DO DOMÍNIO: passa pelo corretor de produção.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro do corretor propaga.
+     */
+    private Optional<String> corrigir(String original, String traducao, Map<String, String> correcoes) {
+        return corretor.corrigir(original, traducao, correcoes, Set.of());
+    }
+
     @Test
     @DisplayName("corrige Shin traduzido como Canela quando o original tem Shin")
     void corrigeShinTraduzidoComoCanelaSemLlm() {
-        var corrigida = corretor.corrigir(
+        var corrigida = corrigir(
             "Shin! Shinei Nouzen!",
             "Canela! Shinei Nouzen!",
             Map.of());
@@ -38,7 +49,7 @@ class CorretorLoreDeterministicoTest {
     @Test
     @DisplayName("NÃO troca Canela quando o original não tem Shin")
     void naoTrocaCanelaQuandoOriginalNaoTemShin() {
-        var corrigida = corretor.corrigir(
+        var corrigida = corrigir(
             "My leg hurts.",
             "Minha canela dói.",
             Map.of());
@@ -49,11 +60,11 @@ class CorretorLoreDeterministicoTest {
     @Test
     @DisplayName("corrige dud rounds traduzido literalmente para munições falhas")
     void corrigeDudRoundsTraduzidoLiteralmente() {
-        var corrigida = corretor.corrigir(
+        var corrigida = corrigir(
             "Those are dud rounds.",
             "Essas são rodadas aleatórias.",
             Map.of());
-        var cache = corretor.corrigir(
+        var cache = corrigir(
             "Those dud rounds landed around there.",
             "Aquelas rodadas fracassadas caíram ali perto.",
             Map.of());
@@ -67,7 +78,7 @@ class CorretorLoreDeterministicoTest {
     @Test
     @DisplayName("mapa restaura termo quando o original tem o canônico exato")
     void mapaLoreRestauraTermoQuandoOriginalTemCanonico() {
-        var corrigida = corretor.corrigir(
+        var corrigida = corrigir(
             "She was killed by the Titans.",
             "Ela foi morta pelos Titãs.",
             Map.of("Titãs", "Titans", "Titas", "Titans"));
@@ -79,7 +90,7 @@ class CorretorLoreDeterministicoTest {
     @Test
     @DisplayName("mapa NÃO restaura sem o canônico exato no original (Titãs mitológico)")
     void mapaLoreNaoRestauraSemCanonicoNoOriginal() {
-        var corrigida = corretor.corrigir(
+        var corrigida = corrigir(
             "The Greek titans rose against Olympus.",
             "Os titãs gregos se ergueram contra o Olimpo.",
             Map.of("Titãs", "Titans", "Titas", "Titans"));
@@ -91,7 +102,7 @@ class CorretorLoreDeterministicoTest {
     @Test
     @DisplayName("caso hardcoded (Shin) convive com mapa que não casa")
     void mapaLoreConviveComCasoHardcodedShin() {
-        var corrigida = corretor.corrigir(
+        var corrigida = corrigir(
             "Shin! Shinei Nouzen!",
             "Canela! Shinei Nouzen!",
             Map.of("Legião", "Legion"));
@@ -105,7 +116,7 @@ class CorretorLoreDeterministicoTest {
     void naoTrocaCanelaQuandoShinJaPresenteNoPt() {
         // EN tem o nome "Shin" (correto) e "canela" aqui é a especiaria, não o nome mal traduzido.
         // Como o PT já tem "Shin" na grafia certa, o gatilho não deve disparar.
-        var corrigida = corretor.corrigir(
+        var corrigida = corrigir(
             "Shin, add cinnamon.",
             "Shin, adicione canela.",
             Map.of());
@@ -127,7 +138,7 @@ class CorretorLoreDeterministicoTest {
     void tetoDeOcorrenciasNaoCorrompeONumeroQuatro() {
         // "Quatro" é ao mesmo tempo o nome do piloto (Quattro Bajeena, em Zeta/ZZ) e o NÚMERO.
         // A cópia antiga usava replaceAll e devolvia "Quattro, há Quattro inimigos".
-        var corrigida = corretor.corrigir(
+        var corrigida = corrigir(
             "Quattro, there are four enemies.",
             "Quatro, há quatro inimigos.",
             Map.of("Quatro", "Quattro"));
@@ -143,7 +154,7 @@ class CorretorLoreDeterministicoTest {
         // A cópia antiga iterava o mapa sem ordem e devolvia "O Genoma do Void despertou."
         // O mapa é ORDENADO com a chave curta PRIMEIRO de propósito: com Map.of a ordem de
         // iteração depende do hash e o teste passaria por sorte metade das vezes, sem provar nada.
-        var corrigida = corretor.corrigir(
+        var corrigida = corrigir(
             "The Void Genome awakened.",
             "O Genoma do Vazio despertou.",
             curtaPrimeiro("Vazio", "Void", "Genoma do Vazio", "Void Genome"));
@@ -157,7 +168,7 @@ class CorretorLoreDeterministicoTest {
     void canonicoMultiPalavraReconheceCaixaDiferenteNoIngles() {
         // A cópia antiga exigia grafia exata para TODO canônico, então "mobile suits" no EN não
         // reconhecia "Mobile Suits" e a restauração nunca disparava.
-        var corrigida = corretor.corrigir(
+        var corrigida = corrigir(
             "Two mobile suits approaching.",
             "Dois trajes móveis se aproximando.",
             Map.of("Trajes Móveis", "Mobile Suits"));

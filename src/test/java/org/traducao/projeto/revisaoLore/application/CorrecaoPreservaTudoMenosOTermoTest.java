@@ -6,6 +6,7 @@ import org.traducao.projeto.qualidadeTraducao.application.EnforcadorTermosLore;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -44,6 +45,15 @@ class CorrecaoPreservaTudoMenosOTermoTest {
     private final CorretorLoreDeterministico corretor =
         new CorretorLoreDeterministico(new EnforcadorTermosLore());
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a correção numa obra que não declara nomes, para os casos que não dependem deles.
+     * <p>INVARIANTES DO DOMÍNIO: passa pelo corretor de produção.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro do corretor propaga.
+     */
+    private Optional<String> corrigir(String original, String traducao, Map<String, String> correcoes) {
+        return corretor.corrigir(original, traducao, correcoes, Set.of());
+    }
+
     private static final Map<String, String> CORRECOES = Map.of(
         "Voide", "Void",
         "Cárdeas", "Cardeas");
@@ -52,7 +62,7 @@ class CorrecaoPreservaTudoMenosOTermoTest {
     @DisplayName("tag ASS de posicionamento atravessa intacta")
     void tagDePosicionamentoNaoEhTocada() {
         String pt = "{\\pos(960,975)\\i1}Essa era a Voide de Inori.";
-        Optional<String> saida = corretor.corrigir("{\\pos(960,975)\\i1}That was Inori's Void.",
+        Optional<String> saida = corrigir("{\\pos(960,975)\\i1}That was Inori's Void.",
             pt, CORRECOES);
 
         assertTrue(saida.isPresent(), "a correcao devia acontecer: 'Voide' esta no mapa e 'Void' "
@@ -64,7 +74,7 @@ class CorrecaoPreservaTudoMenosOTermoTest {
     @Test
     @DisplayName("a quebra \\N sobrevive")
     void quebraDeLinhaSobrevive() {
-        Optional<String> saida = corretor.corrigir(
+        Optional<String> saida = corrigir(
             "I'm the head of the family,\\NCardeas Vist.",
             "Eu sou o chefe da\\Nfamília, Cárdeas Vist.", CORRECOES);
 
@@ -78,7 +88,7 @@ class CorrecaoPreservaTudoMenosOTermoTest {
     @DisplayName("nada mais na fala se mexe: o resto sai igual, caractere a caractere")
     void soOTermoMuda() {
         String pt = "Então essa e a forca de um Voide? Sério mesmo?!";
-        Optional<String> saida = corretor.corrigir("So that's the power of a Void? Really?!",
+        Optional<String> saida = corrigir("So that's the power of a Void? Really?!",
             pt, CORRECOES);
 
         assertTrue(saida.isPresent());
@@ -91,7 +101,7 @@ class CorrecaoPreservaTudoMenosOTermoTest {
     @Test
     @DisplayName("CONTRA-TESTE: sem o canonico no INGLES da fala, nao mexe")
     void semOCanonicoNoInglesNaoMexe() {
-        Optional<String> saida = corretor.corrigir(
+        Optional<String> saida = corrigir(
             "I visited London last year.",
             "Eu visitei a Voide no ano passado.", CORRECOES);
 
@@ -104,7 +114,7 @@ class CorrecaoPreservaTudoMenosOTermoTest {
     @Test
     @DisplayName("CONTRA-TESTE: fala sem a forma ruim atravessa sem correcao")
     void falaLimpaNaoEhTocada() {
-        Optional<String> saida = corretor.corrigir("That was Inori's Void.",
+        Optional<String> saida = corrigir("That was Inori's Void.",
             "Essa era a Void de Inori.", CORRECOES);
 
         assertFalse(saida.isPresent(),

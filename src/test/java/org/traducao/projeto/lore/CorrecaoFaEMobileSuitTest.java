@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.traducao.projeto.qualidadeTraducao.application.EnforcadorTermosLore;
 
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -40,48 +41,57 @@ class CorrecaoFaEMobileSuitTest {
 
     private final EnforcadorTermosLore enforcador = new EnforcadorTermosLore();
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: o reforço numa obra que não declara nomes, para os casos que não dependem deles.
+     * <p>INVARIANTES DO DOMÍNIO: passa pelo reforço de produção.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro do reforço propaga.
+     */
+    private String reforcar(String original, String traduzido, Map<String, String> correcoes) {
+        return enforcador.reforcar(original, traduzido, correcoes, Set.of());
+    }
+
     private static final Map<String, String> ZZ = org.traducao.projeto.lore.LoreDeTeste.terminologia("gundam_zz");
     private static final Map<String, String> ZETA = org.traducao.projeto.lore.LoreDeTeste.obra("gundam_zeta").correcoesTerminologia();
 
     @Test
     @DisplayName("Fa: o nome e restaurado nas cinco formas medidas")
     void faERestauradoNasCincoFormas() {
-        assertEquals("Fa!", enforcador.reforcar("Fa!", "Fogo!", ZETA), "27 falas no acervo");
-        assertEquals("Fa!", enforcador.reforcar("Fa!", "Fala!", ZETA), "7 falas");
-        assertEquals("Fa...", enforcador.reforcar("Fa...", "Fá...", ZETA), "6 falas");
-        assertEquals("Fa!", enforcador.reforcar("Fa!", "Pá!", ZETA), "1 fala");
-        assertEquals("Fa!", enforcador.reforcar("Fa!", "Fale!", ZETA), "1 fala");
+        assertEquals("Fa!", reforcar("Fa!", "Fogo!", ZETA), "27 falas no acervo");
+        assertEquals("Fa!", reforcar("Fa!", "Fala!", ZETA), "7 falas");
+        assertEquals("Fa...", reforcar("Fa...", "Fá...", ZETA), "6 falas");
+        assertEquals("Fa!", reforcar("Fa!", "Pá!", ZETA), "1 fala");
+        assertEquals("Fa!", reforcar("Fa!", "Fale!", ZETA), "1 fala");
     }
 
     @Test
     @DisplayName("Fa: restaurado tambem dentro de fala MAIOR — os casos de colisao medidos")
     void faERestauradoEmFalaMaior() {
-        assertEquals("Fa, Katz!", enforcador.reforcar("Fa! Katz!", "Fala, Katz!", ZETA));
-        assertEquals("Fa, decolando!", enforcador.reforcar("Fa, taking off!", "Fá, decolando!", ZETA));
+        assertEquals("Fa, Katz!", reforcar("Fa! Katz!", "Fala, Katz!", ZETA));
+        assertEquals("Fa, decolando!", reforcar("Fa, taking off!", "Fá, decolando!", ZETA));
         assertEquals("Fa! Estamos em menor número!",
-            enforcador.reforcar("Fa! We're outnumbered!", "Fogo! Estamos em menor número!", ZETA));
+            reforcar("Fa! We're outnumbered!", "Fogo! Estamos em menor número!", ZETA));
     }
 
     @Test
     @DisplayName("Fa: fogo de VERDADE nao e tocado — a condicao e o ingles")
     void fogoLegitimoNaoEToccado() {
-        assertEquals("Fogo!", enforcador.reforcar("Fire!", "Fogo!", ZETA),
+        assertEquals("Fogo!", reforcar("Fire!", "Fogo!", ZETA),
             "o ingles nao traz 'Fa': a restauracao nem chega a ser tentada");
-        assertEquals("Abram fogo!", enforcador.reforcar("Open fire!", "Abram fogo!", ZETA));
-        assertEquals("Cessar fogo!", enforcador.reforcar("Cease fire!", "Cessar fogo!", ZZ));
+        assertEquals("Abram fogo!", reforcar("Open fire!", "Abram fogo!", ZETA));
+        assertEquals("Cessar fogo!", reforcar("Cease fire!", "Cessar fogo!", ZZ));
     }
 
     @Test
     @DisplayName("Mobile Suit: as quatro formas-ruim aprovadas sao restauradas")
     void mobileSuitERestaurado() {
         assertEquals("Mobile Suit",
-            enforcador.reforcar("MOBILE SUIT", "MÓVEL DE ASSALTO", ZZ), "74 falas no acervo");
+            reforcar("MOBILE SUIT", "MÓVEL DE ASSALTO", ZZ), "74 falas no acervo");
         assertEquals("Mobile Suit",
-            enforcador.reforcar("MOBILE SUIT", "Móvel de Assento", ZZ), "31 falas");
+            reforcar("MOBILE SUIT", "Móvel de Assento", ZZ), "31 falas");
         assertEquals("Mobile Suit",
-            enforcador.reforcar("MOBILE SUIT", "MÓVEL DE GUERRA", ZZ), "2 falas");
+            reforcar("MOBILE SUIT", "MÓVEL DE GUERRA", ZZ), "2 falas");
         assertEquals("Mobile Suit",
-            enforcador.reforcar("Mobile Suit", "Mobil Suit", ZETA), "2 falas");
+            reforcar("Mobile Suit", "Mobil Suit", ZETA), "2 falas");
     }
 
     /**
@@ -98,10 +108,10 @@ class CorrecaoFaEMobileSuitTest {
     @Test
     @DisplayName("unidade movel segue INTOCADA por decisao do dono do acervo")
     void exclusoesDeliberadasSeguemDeFora() {
-        assertEquals("unidade móvel", enforcador.reforcar("mobile suit", "unidade móvel", ZZ),
+        assertEquals("unidade móvel", reforcar("mobile suit", "unidade móvel", ZZ),
             "decisao registrada em CorrecoesTerminologiaGundamUc: aceitavel por contexto");
-        assertEquals("unidades móveis", enforcador.reforcar("mobile suits", "unidades móveis", ZZ));
-        assertEquals("MS", enforcador.reforcar("Mobile Suit", "MS", ZETA),
+        assertEquals("unidades móveis", reforcar("mobile suits", "unidades móveis", ZZ));
+        assertEquals("MS", reforcar("Mobile Suit", "MS", ZETA),
             "MS e abreviacao oficial, nao forma-ruim");
     }
 
@@ -124,10 +134,10 @@ class CorrecaoFaEMobileSuitTest {
     @Test
     @DisplayName("Movel de Combate: cartao restaurado, e a fala de dialogo paga o preco")
     void movelDeCombateEntraComCustoDeclarado() {
-        assertEquals("Mobile Suit", enforcador.reforcar("MOBILE SUIT", "Móvel de Combate", ZZ),
+        assertEquals("Mobile Suit", reforcar("MOBILE SUIT", "Móvel de Combate", ZZ),
             "cartao de titulo: o nome da franquia na tela");
         assertEquals("Meu Geze tem a mobilidade de um Mobile Suit!",
-            enforcador.reforcar("My Geze has the mobility of a combat mobile suit!",
+            reforcar("My Geze has the mobility of a combat mobile suit!",
                 "Meu Geze tem a mobilidade de um móvel de combate!", ZZ),
             "custo aceito: a unica fala de dialogo perde o \"de combate\"");
     }
