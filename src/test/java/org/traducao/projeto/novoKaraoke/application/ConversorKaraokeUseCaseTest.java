@@ -831,6 +831,7 @@ class ConversorKaraokeUseCaseTest {
     @CsvSource(delimiter = '|', value = {
         "Korekara no Sekai ni wa | Dare mo Inai",
         "onaji egao shiteta | ai suru anata ni sou",
+        "onaji egao shiteta | tori no you ni",
         "A gente dividia o mesmo sorriso | onaji egao shiteta",
         "We take home tonight | so we take home",
     })
@@ -865,8 +866,8 @@ class ConversorKaraokeUseCaseTest {
     private static DicionarioDeIdiomas dicionarioDaMusica() {
         DicionarioDeIdiomas dicionario = new DicionarioDeIdiomas();
         dicionario.portuguesas.addAll(List.of("A", "gente", "dividia", "o", "mesmo", "sorriso", "Eu", "sigo", "em",
-            "frente", "sem", "olhar", "Por", "favor"));
-        dicionario.inglesas.addAll(List.of("We", "we"));
+            "frente", "sem", "olhar", "Por", "favor", "tori"));
+        dicionario.inglesas.addAll(List.of("We", "we", "you"));
         return dicionario;
     }
 

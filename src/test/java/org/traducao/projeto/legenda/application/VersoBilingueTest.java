@@ -129,7 +129,8 @@ class VersoBilingueTest {
      * PROPÓSITO DE NEGÓCIO: o que não é inglês se separa em três: já está em português, não dá para saber, ou não é
      * a tradução da linha de cima.
      * <p>INVARIANTES DO DOMÍNIO: português só com três palavras, todas dele. Com menos, ou com um nome no meio, é
-     * dúvida: o dicionário português aceita muita palavra inglesa.
+     * dúvida: o dicionário português aceita muita palavra inglesa. A linha toda em sílabas japonesas não vira inglês
+     * por uma palavra só ("you", em "tori no you ni").
      * <p>COMPORTAMENTO EM CASO DE FALHA: inglês dado como português, ou romaji dado como tradução, reprova.
      */
     @ParameterizedTest(name = "{0}¦{1}")
@@ -147,10 +148,14 @@ class VersoBilingueTest {
         kimi no koe¦leve Setsuna kaze no¦NAO_E_TRADUCAO
         Leve agora me leve¦Me leve agora¦NAO_E_TRADUCAO
         kimi no koe¦12, 34!¦NAO_E_TRADUCAO
+        kimi no koe¦tori no you ni¦NAO_E_TRADUCAO
+        kimi no koe¦Dreamer kokoro no sora you a me¦NAO_E_TRADUCAO
+        kimi no koe¦You owe me one¦INGLES
         """)
     void oQueEhALinhaDeBaixo(String cima, String baixo, LinhaDeBaixo esperado) {
         DicionarioDeIdiomas dicionario = new DicionarioDeIdiomas();
-        dicionario.portuguesas.addAll(List.of("Me", "Leve", "leve", "agora", "I'll"));
+        dicionario.portuguesas.addAll(List.of("Me", "Leve", "leve", "agora", "I'll", "tori"));
+        dicionario.inglesas.addAll(List.of("you", "owe", "one"));
 
         assertEquals(esperado, linhaDeBaixo(dicionario, cima, baixo));
     }

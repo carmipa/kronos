@@ -140,9 +140,10 @@ public final class VersoBilingue {
      *
      * <p>INVARIANTES DO DOMÍNIO: em cima, escrita japonesa, ou romaji que o dicionário não toma por inglês. Como
      * o português e o inglês aceitam muita sílaba japonesa, romaji é a linha toda em sílabas, ou a que tem metade
-     * delas e uma palavra que nenhum dos dois conhece. Embaixo, o inglês pode ter um nome próprio no meio; o
-     * português, não: com uma palavra de fora, ou com menos de três, ele vira dúvida, porque deixar inglês na
-     * tela como se estivesse traduzido é o erro que ninguém vê.
+     * delas e uma palavra que nenhum dos dois conhece. Embaixo, o inglês pode ter um nome próprio no meio, mas a
+     * linha toda em sílabas só é inglesa com mais prova que o "you" de "tori no you ni". O português não pode ter
+     * nome no meio: com uma palavra de fora, ou com menos de três, ele vira dúvida, porque deixar inglês na tela
+     * como se estivesse traduzido é o erro que ninguém vê.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem a resposta do dicionário, o que parece romaji em cima sai como
      * {@link LinhaDeBaixo#SEM_DICIONARIO}.
@@ -161,7 +162,8 @@ public final class VersoBilingue {
         }
         int romaji = detector.proporcaoRomaji(baixo);
         boolean outroVersoEmRomaji = idioma.temPalavraDeFora(palavras) && romaji >= ROMAJI_NA_LINHA_DE_BAIXO;
-        if (idioma.quaseTodaInglesa(palavras) && !outroVersoEmRomaji) {
+        boolean ingles = romaji == 100 ? idioma.todaInglesa(palavras) : idioma.quaseTodaInglesa(palavras);
+        if (ingles && !outroVersoEmRomaji) {
             return LinhaDeBaixo.INGLES;
         }
         if (outroVersoEmRomaji || romaji == 100) {
