@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -103,6 +104,82 @@ public final class RegistrosDaPublicacao {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a última legenda que o programa gravou a partir de um cache. Quem tem só o cache descobre por
+     * ela se o episódio parou na parcial e em que pasta a legenda está.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: {@code registro} existe; {@code legenda} é {@code null} quando o registro é do formato
+     * antigo, que não guardava a pasta, e pode não existir mais no disco.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só carrega os valores.
+     */
+    public record Ultima(Path registro, Path legenda, boolean parcial) {
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: acha a última publicação de um cache, em qualquer pasta de saída.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só olha os registros ao lado do cache, pelo nome que a tradução dá à legenda: o do
+     * episódio sem {@code _ENG}, com {@code _PT-BR}. Vale o gravado por último; no empate, a parcial, porque refazer a
+     * final não muda nada e deixar de fazê-la mantém o episódio preso.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem registro, ou com a pasta dos registros fechada, devolve vazio; pasta de
+     * saída que não dá para ler vira {@code legenda} nula. Não lança.
+     */
+    public static Optional<Ultima> ultima(Path arquivoCache) {
+        Path registros = arquivoCache.resolveSibling(PASTA);
+        String base = GravacaoSeguraCache.semSufixoDeCache(arquivoCache.getFileName().toString());
+        String semIdioma = base.toUpperCase(Locale.ROOT).endsWith("_ENG") ? base.substring(0, base.length() - 4) : base;
+        Ultima ultima = null;
+        try {
+            List<Path> pastas = Files.isDirectory(registros) ? new ArrayList<>(dentroDe(registros)) : List.of();
+            if (!pastas.isEmpty()) {
+                pastas.add(registros);
+            }
+            for (Path pasta : pastas) {
+                for (String extensao : List.of(".ass", ".ssa", ".srt")) {
+                    for (String parcial : List.of(".parcial", "")) {
+                        Path registro = pasta.resolve(semIdioma + "_PT-BR" + parcial + extensao);
+                        if (Files.isRegularFile(registro) && (ultima == null
+                                || dataDe(registro).compareTo(dataDe(ultima.registro())) > 0)) {
+                            ultima = new Ultima(registro, legendaDe(registro), !parcial.isEmpty());
+                        }
+                    }
+                }
+            }
+        } catch (IOException | UncheckedIOException naoAbriu) {
+            log.warn("Não consegui procurar a última publicação de {}: {}", arquivoCache, naoAbriu.getMessage());
+        }
+        return Optional.ofNullable(ultima);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se o cache foi corrigido depois da publicação. É a mesma conta, pela data, com que a revisão
+     * de legendas escolhe entre o cache e a legenda.
+     * <p>INVARIANTES DO DOMÍNIO: no empate, não: vale o que foi publicado.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache sem data legível não é mais novo; não lança.
+     */
+    public static boolean maisNovoQue(Path arquivoCache, Ultima publicada) {
+        return dataDe(arquivoCache).compareTo(dataDe(publicada.registro())) > 0;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o endereço da legenda de um registro, pela pasta anotada ao lado dele.
+     * <p>INVARIANTES DO DOMÍNIO: o nome do arquivo é o do registro; a legenda pode não existir mais.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: anotação ausente ou que não é um caminho devolve {@code null}, com a causa no log.
+     */
+    private static Path legendaDe(Path registro) {
+        try {
+            String anotado = Files.readString(registro.resolveSibling(ORIGEM)).strip();
+            if (anotado.startsWith(ANTES_DA_PASTA)) {
+                return Path.of(anotado.substring(ANTES_DA_PASTA.length())).resolve(registro.getFileName());
+            }
+        } catch (RuntimeException | IOException naoDeu) {
+            log.debug("Não sei de que pasta é o registro {}: {}", registro, naoDeu.getMessage());
+        }
+        return null;
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: escreve, ao lado do registro, de que pasta de saída ele é. Serve a quem abre a pasta dos caches e a
      * {@link #emOutrasPastas}, porque o endereço do registro não dá para ler.
      *
@@ -179,14 +256,9 @@ public final class RegistrosDaPublicacao {
         }
         Map<Path, Path> achadas = new LinkedHashMap<>();
         for (Path registro : maisNovo.values()) {
-            try {
-                Path legenda = Path.of(Files.readString(registro.resolveSibling(ORIGEM)).strip()
-                    .substring(ANTES_DA_PASTA.length())).resolve(registro.getFileName());
-                if (Files.isRegularFile(legenda)) {
-                    achadas.put(legenda, registro);
-                }
-            } catch (RuntimeException | IOException naoDeu) {
-                log.debug("Não sei de que pasta é o registro {}: {}", registro, naoDeu.getMessage());
+            Path legenda = legendaDe(registro);
+            if (legenda != null && Files.isRegularFile(legenda)) {
+                achadas.put(legenda, registro);
             }
         }
         return achadas;

@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -103,6 +104,16 @@ public class CacheManutencaoService {
          */
         public boolean saiuDe(String sha256) {
             return versaoLida.saiuDe(sha256);
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: identifica a versão do arquivo que este documento tem, para quem mostra as falas
+         * numa tela saber depois, com {@link #saiuDe}, se o arquivo ainda é aquele.
+         * <p>INVARIANTES DO DOMÍNIO: o SHA-256 dos bytes lidos ou, depois de gravar, dos gravados.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+         */
+        public String versao() {
+            return versaoLida.impressao();
         }
     }
 
@@ -331,9 +342,60 @@ public class CacheManutencaoService {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: põe numa entrada a tradução que uma pessoa escreveu na tela. Com a marca de revisão,
+     * a tradução, a limpeza, o Google e a revisão do cache passam a deixá-la como está.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a marca é posta mesmo quando o texto não muda, porque a pessoa o confirmou; a
+     * impressão do programa sai; os outros campos da entrada ficam como estão. Texto em branco não é tradução:
+     * ele devolveria a fala ao modelo com cara de revisada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só altera o documento em memória; quem grava é
+     * {@link #salvarTraducaoDaPessoa}. Texto nulo ou em branco lança {@link IllegalArgumentException} com a
+     * entrada intacta; entrada nula lança {@link NullPointerException}.
+     */
+    public static void gravarTraducaoDaPessoa(ObjectNode entrada, String traduzido) {
+        if (traduzido == null || traduzido.isBlank()) {
+            throw new IllegalArgumentException("a tradução de uma pessoa não pode ficar em branco");
+        }
+        entrada.put("traduzido", traduzido);
+        entrada.remove("impressao");
+        entrada.put("origem", AutoriaDaFala.REVISAO_HUMANA.name());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: grava no cache as falas que uma pessoa escreveu na tela, sem que o resto do arquivo
+     * passe a parecer mais novo que a legenda. Quem decide entre o cache e a legenda olha a data do arquivo: com a
+     * de agora, uma entrada antiga passaria por cima do que foi publicado depois dela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a data fica a que era quando há publicação registrada e o cache não é mais novo
+     * que ela; sem publicação registrada, ou com o cache já mais novo, fica a de agora. Cópia, troca, releitura e
+     * manifesto são os da porta de gravação comum; conteúdo igual ao do disco não grava.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} com o arquivo intacto, inclusive quando ele
+     * mudou depois de lido.
+     *
+     * @param motivo a operação, para o manifesto e o nome da cópia
+     * @return a cópia do que havia, ou {@code null} quando não houve o que gravar
+     */
+    public Path salvarTraducaoDaPessoa(DocumentoEditavel documento, String motivo) throws IOException {
+        Path arquivo = documento.arquivo().toAbsolutePath().normalize();
+        byte[] bytes = mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(documento.raiz());
+        validarEstrutura(bytes, documento.versionado(), arquivo);
+        Optional<RegistrosDaPublicacao.Ultima> publicada = RegistrosDaPublicacao.ultima(arquivo);
+        boolean maisNovoQueALegenda = publicada.isEmpty() || RegistrosDaPublicacao.maisNovoQue(arquivo, publicada.get());
+        try {
+            return (maisNovoQueALegenda
+                ? gravacao.gravar(arquivo, bytes, motivo, null, documento.versaoLida())
+                : gravacao.gravarMantendoAData(arquivo, bytes, motivo, null, documento.versaoLida())).backup();
+        } catch (GravacaoSeguraCache.CacheEmConflito e) {
+            throw new IOException(mensagemDeConflito(e), e);
+        }
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: põe numa entrada a tradução que o programa decidiu, com a impressão dele, para a
-     * edição que uma pessoa fizer depois ser reconhecida. É o único jeito de uma tela de correção escrever
-     * tradução no cache.
+     * edição que uma pessoa fizer depois ser reconhecida. É o único jeito de uma tela de correção escrever no
+     * cache uma tradução que não é de uma pessoa.
      *
      * <p>INVARIANTES DO DOMÍNIO: o texto vazio, que devolve a fala ao modelo, também leva impressão; a marca de
      * revisão do texto anterior sai, porque o texto novo não é da pessoa; texto igual ao que estava não muda

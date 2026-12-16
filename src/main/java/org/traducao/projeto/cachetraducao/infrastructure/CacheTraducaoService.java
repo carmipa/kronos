@@ -465,6 +465,18 @@ public class CacheTraducaoService {
         }
 
         /**
+         * PROPÓSITO DE NEGÓCIO: a impressão dos bytes lidos, para quem mostra o conteúdo numa tela reconhecer
+         * depois se o arquivo ainda é aquele.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: a mesma que {@link #saiuDe} confere.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; sem arquivo ou sem conferência, é {@code null}.
+         */
+        String impressao() {
+            return sha256;
+        }
+
+        /**
          * PROPÓSITO DE NEGÓCIO: diz se havia um arquivo quando a execução leu, para a mensagem
          * distinguir "mudou" de "passou a existir".
          *
