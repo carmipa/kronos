@@ -2,6 +2,7 @@ package org.traducao.projeto.qualidadeTraducao.application;
 
 import org.springframework.stereotype.Component;
 import org.traducao.projeto.core.texto.FronteiraTermoAss;
+import org.traducao.projeto.core.texto.SoTextoVisivel;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -191,7 +192,9 @@ public class CorretorHomografoComOriginal {
      * original inglês PROVA que são verbo.
      *
      * <p>INVARIANTES DO DOMÍNIO: só troca o que o original autoriza; preserva a caixa
-     * ({@code Esta} vira {@code Está}); não altera mais nada do texto.
+     * ({@code Esta} vira {@code Está}); não altera mais nada do texto. O que está entre chaves fica
+     * fora dos DOIS lados: a regra conta os verbos do inglês e os da tradução, e esconder o
+     * comentário só da tradução deixaria um verbo sobrando no inglês, que acentuaria a conjunção.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: entrada nula/vazia, ou original sem verbo {@code to
      * be}, devolve o texto como veio.
@@ -209,7 +212,19 @@ public class CorretorHomografoComOriginal {
         // "losing\Nand is quick" escondia o "and" (14/10/2026, Reconguista I, falas 344 e 1223 —
         // a 2.1 publicou "perder\Né age"). A quebra, o \n e o espaco fixo \h viram espaco SO na
         // copia usada como prova; o texto traduzido nao muda por isso.
-        originalIngles = QUEBRA_OU_ESPACO_ASS.matcher(originalIngles).replaceAll(" ");
+        String prova = QUEBRA_OU_ESPACO_ASS.matcher(SoTextoVisivel.semMiolo(originalIngles)).replaceAll(" ");
+        return SoTextoVisivel.aplicar(traduzido, visivel -> corrigirVisivel(prova, visivel));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as trocas, sobre a fala com o interior das chaves escondido.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o futuro não depende do verbo {@code to be}; o reparo do que versões
+     * anteriores escreveram vem antes das trocas.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: inglês sem {@code to be} devolve a fala só com o futuro.
+     */
+    private String corrigirVisivel(String originalIngles, String traduzido) {
         // O FUTURO NAO DEPENDE DO VERBO "to be", entao ele age ANTES do portao abaixo. Amarrar
         // as duas coisas faria "This war will end someday." -> "esta guerra acabara" sair sem
         // correcao, porque nao ha "is/are/was" no original.

@@ -1,6 +1,7 @@
 package org.traducao.projeto.raspagemRevisao.application;
 
 import org.traducao.projeto.core.texto.FronteiraTermoAss;
+import org.traducao.projeto.core.texto.SoTextoVisivel;
 
 import org.springframework.stereotype.Service;
 
@@ -87,8 +88,9 @@ public class CorretorDeterministicoConcordanciaService {
      * PROPÓSITO DE NEGÓCIO: produz uma proposta mínima para erros objetivos que
      * não justificam custo nem liberdade criativa de um modelo generativo.
      *
-     * <p>INVARIANTES DO DOMÍNIO: tags ASS e palavras não relacionadas permanecem
-     * byte a byte; substituições preservam a capitalização inicial encontrada.
+     * <p>INVARIANTES DO DOMÍNIO: tags ASS, comentários entre chaves e palavras não relacionadas permanecem
+     * byte a byte; o comentário do inglês não prova nada; substituições preservam a capitalização inicial
+     * encontrada.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: nenhuma alteração comprovada devolve
      * vazio; a validação final continua sob responsabilidade do caso de uso.
@@ -97,7 +99,19 @@ public class CorretorDeterministicoConcordanciaService {
         if (traducaoAtual == null || traducaoAtual.isBlank()) {
             return Optional.empty();
         }
+        String original = SoTextoVisivel.semMiolo(originalIngles);
+        String corrigida = SoTextoVisivel.aplicar(traducaoAtual, visivel -> corrigirVisivel(original, visivel));
+        return corrigida.equals(traducaoAtual) ? Optional.empty() : Optional.of(corrigida);
+    }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: as substituições, sobre a fala com o interior das chaves escondido.
+     * <p>INVARIANTES DO DOMÍNIO: cada troca tem a prova dela no inglês, menos a expressão fixa e o possessivo, que
+     * se resolvem no português.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem inglês, só as duas últimas agem; sem nada a trocar, a fala volta
+     * igual.
+     */
+    private String corrigirVisivel(String originalIngles, String traducaoAtual) {
         String corrigida = substituirPreservandoInicial(traducaoAtual, GRACAS_AO_DEUS, "graças a Deus");
         if (originalIngles != null && !originalIngles.isBlank()) {
             if (ARTIGO_MOBILE_SUIT.matcher(originalIngles).find()) {
@@ -117,9 +131,7 @@ public class CorretorDeterministicoConcordanciaService {
                 corrigida = "Seu filho da puta!";
             }
         }
-        corrigida = ajustarPossessivosDeParentesco(corrigida);
-
-        return corrigida.equals(traducaoAtual) ? Optional.empty() : Optional.of(corrigida);
+        return ajustarPossessivosDeParentesco(corrigida);
     }
 
     /**

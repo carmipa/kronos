@@ -253,7 +253,14 @@ class FronteiraTraducaoArchTest {
         // "[CACHE] ATENCAO", partia a linha no painel e no log, e a segunda metade aparecia com cara
         // de mensagem do sistema. So a linha sobre entradas do cache, emitida pela traducao, tinha o
         // escape.
-        RAIZ + ".core.texto.TextoEmUmaLinha"
+        RAIZ + ".core.texto.TextoEmUmaLinha",
+        // Homologado em 2026-12-16: aplica uma correcao de texto so ao que o espectador le, sem entrar
+        // em {...}. E mecanica do FORMATO da legenda, como FronteiraTermoAss, e ja servia a tres fatias.
+        //
+        // O prejuizo que justifica: a limpeza de espaco e a troca da fala de um termo so mexiam na nota
+        // de quem fez a legenda -- "{no italics}No." saia com a nota traduzida -- enquanto os corretores
+        // de acento, na mesma fala, ja a respeitavam.
+        RAIZ + ".core.texto.SoTextoVisivel"
     );
 
     /**

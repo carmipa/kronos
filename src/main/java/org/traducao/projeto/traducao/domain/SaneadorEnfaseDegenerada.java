@@ -1,5 +1,7 @@
 package org.traducao.projeto.traducao.domain;
 
+import org.traducao.projeto.core.texto.SoTextoVisivel;
+
 import java.util.regex.Pattern;
 
 /**
@@ -73,7 +75,7 @@ public final class SaneadorEnfaseDegenerada {
      * antes da pontuação.
      *
      * <p>INVARIANTES DO DOMÍNIO: só remove marcação degenerada e espaço; o texto visível sai com
-     * as mesmas letras. Idempotente.
+     * as mesmas letras, e o comentário entre chaves com os espaços dele. Idempotente.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@code null} ou texto em branco volta como veio; se o
      * saneamento esvaziar o texto visível — o que não deveria acontecer —, a ENTRADA é devolvida
@@ -94,8 +96,9 @@ public final class SaneadorEnfaseDegenerada {
                 break;
             }
         }
-        saneado = ESPACO_ANTES_DE_PONTUACAO.matcher(saneado).replaceAll("");
-        saneado = ESPACO_DUPLO.matcher(saneado).replaceAll(" ");
+        // So aqui o interior das chaves fica escondido: as duas regras de cima procuram a propria marca.
+        saneado = SoTextoVisivel.aplicar(saneado, visivel -> ESPACO_DUPLO.matcher(
+            ESPACO_ANTES_DE_PONTUACAO.matcher(visivel).replaceAll("")).replaceAll(" "));
         saneado = saneado.strip();
 
         if (saneado.isBlank() && !texto.isBlank()) {

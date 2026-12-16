@@ -1,6 +1,7 @@
 package org.traducao.projeto.raspagemRevisao.application;
 
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.texto.SoTextoVisivel;
 import org.traducao.projeto.qualidadeTraducao.application.NormalizadorAcentosComuns;
 
 import java.util.Set;
@@ -82,7 +83,7 @@ public class RevisorPtOnlyService {
      * PROPÓSITO DE NEGÓCIO: a mesma cadeia, sem tocar os nomes da fala. Nome de ficção não leva acento do
      * português: "Familias", do DanMachi, virava "Famílias".
      * <p>INVARIANTES DO DOMÍNIO: a palavra intocável fica fora dos dois corretores de acento; as outras são
-     * corrigidas como sempre.
+     * corrigidas como sempre; o que está entre chaves não muda.
      * <p>COMPORTAMENTO EM CASO DE FALHA: entrada vazia devolve resultado inalterado.
      *
      * @param pt a fala em português
@@ -93,7 +94,7 @@ public class RevisorPtOnlyService {
             return new ResultadoFala(pt, false, false);
         }
         String r = acentos.normalizar(pt, intocaveis);
-        r = QUEBRA_ANTES_PONTUACAO.matcher(r).replaceAll("$1\\\\N");
+        r = SoTextoVisivel.aplicar(r, visivel -> QUEBRA_ANTES_PONTUACAO.matcher(visivel).replaceAll("$1\\\\N"));
         r = concordancia.corrigir(null, r).orElse(r);
         // DEPOIS dos deterministicos: o que a lista e a regra ja resolveram nao gasta consulta.
         // Sem hunspell instalado devolve o texto intacto e se declara indisponivel — a revisao

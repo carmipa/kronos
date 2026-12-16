@@ -1,6 +1,7 @@
 package org.traducao.projeto.traducao.application;
 
 import org.traducao.projeto.core.texto.FronteiraTermoAss;
+import org.traducao.projeto.core.texto.SoTextoVisivel;
 
 import org.springframework.stereotype.Component;
 
@@ -125,7 +126,7 @@ public class EnforcadorGlossarioFala {
      *
      * <p>INVARIANTES DO DOMÍNIO: a decisão vem do ORIGINAL, não da tradução — é isso que permite
      * corrigir uma tradução alucinada. A reescrita parte do original, então tags e pontuação
-     * sobrevivem sem precisar ser remontadas.
+     * sobrevivem sem precisar ser remontadas, e o comentário entre chaves fica como estava.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: original nulo ou vazio, e fala que não é o termo inteiro,
      * devolvem a tradução recebida, mesmo nula. Tradução nula não impede: a fala-termo sai do
@@ -166,9 +167,9 @@ public class EnforcadorGlossarioFala {
             // glossario atual (uma entrada, uma palavra) o caso e INALCANCAVEL pela API publica.
             // GlossarioNaoDevolveOriginalEmInglesTest documenta a tentativa e o limite. A versao
             // anterior deste comentario afirmava estar "congelado" nesse teste — que nao existia.
-            String reescrito = FronteiraTermoAss.padraoIgnorandoCaixa(termo)
-                .matcher(original)
-                .replaceAll(java.util.regex.Matcher.quoteReplacement(GLOSSARIO.get(termo)));
+            String reescrito = SoTextoVisivel.aplicar(original, fala -> FronteiraTermoAss.padraoIgnorandoCaixa(termo)
+                .matcher(fala)
+                .replaceAll(java.util.regex.Matcher.quoteReplacement(GLOSSARIO.get(termo))));
             return reescrito.equals(original) ? traduzido : reescrito;
         }
         return traduzido;

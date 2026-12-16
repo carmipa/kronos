@@ -65,6 +65,19 @@ class SoTextoVisivelTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: quem só lê a fala, como o inglês que serve de prova, também não lê o bloco.
+     * <p>INVARIANTES DO DOMÍNIO: o texto visível fica igual e na mesma posição; fala sem bloco não muda.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conteúdo do bloco à mostra, ou tamanho diferente, reprova.
+     */
+    @Test
+    @DisplayName("para quem só lê: o bloco fica do mesmo tamanho e sem o conteúdo")
+    void semMiolo() {
+        assertEquals("{*********}Hi.{***}{}", SoTextoVisivel.semMiolo("{my father}Hi.{\\i1}{}"));
+        assertEquals("Hi {there", SoTextoVisivel.semMiolo("Hi {there"));
+        assertNull(SoTextoVisivel.semMiolo(null));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: uma regra que mexesse nas chaves deixaria a fala com a marcação quebrada.
      * <p>INVARIANTES DO DOMÍNIO: bloco a menos ou a mais faz a fala voltar como veio, sem correção nenhuma.
      * <p>COMPORTAMENTO EM CASO DE FALHA: fala com a marcação mudada reprova.

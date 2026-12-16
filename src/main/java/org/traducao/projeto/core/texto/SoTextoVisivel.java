@@ -45,7 +45,7 @@ public final class SoTextoVisivel {
         List<String> blocos = new ArrayList<>();
         String semMiolo = trocarBlocos(texto, bloco -> {
             blocos.add(bloco);
-            return "{" + String.valueOf(MIOLO).repeat(bloco.length() - 2) + "}";
+            return esconder(bloco);
         });
         if (blocos.isEmpty()) {
             return regra.apply(texto);
@@ -58,6 +58,25 @@ public final class SoTextoVisivel {
             return bloco;
         });
         return recolocados.equals(blocos) ? completo : texto;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala como a regra a vê, para quem só a lê: o inglês que serve de prova não pode
+     * provar nada com uma palavra que está num comentário.
+     * <p>INVARIANTES DO DOMÍNIO: mesmo tamanho, com as palavras do texto visível nas mesmas posições.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: {@code null} volta {@code null}; fala sem bloco volta igual.
+     */
+    public static String semMiolo(String texto) {
+        return texto == null ? null : trocarBlocos(texto, SoTextoVisivel::esconder);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: tira de um bloco o que está escrito nele.
+     * <p>INVARIANTES DO DOMÍNIO: as chaves ficam, e o tamanho também.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: bloco vazio continua vazio.
+     */
+    private static String esconder(String bloco) {
+        return "{" + String.valueOf(MIOLO).repeat(bloco.length() - 2) + "}";
     }
 
     /**

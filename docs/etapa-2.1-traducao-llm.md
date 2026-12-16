@@ -370,8 +370,9 @@ que o KRONOS publicou ali, e por isso ele não tem como saber o que alguém corr
   "famílias". O limite: nome que o português escreve com acento, como "Austrália", fica sem ele se o
   modelo copiar a forma inglesa. Um termo não casa a partir do `N` da quebra `\N`
   ("informação\Nao controle" não vira "\Não controle"), e o homógrafo lê como coordenador o "and"
-  colado na quebra `\N` do inglês. A lista de acentos e o dicionário só mexem no texto que aparece na
-  tela: nome de fonte, nome de estilo e comentário, que ficam dentro de `{...}`, voltam iguais. A linha
+  colado na quebra `\N` do inglês. A lista de acentos, o dicionário, o homógrafo, a limpeza de espaço e
+  a troca da fala de um termo só ("No." → "Não.") mexem apenas no texto que aparece na tela: nome de
+  fonte, nome de estilo e comentário, que ficam dentro de `{...}`, voltam iguais. A linha
   `[ ORTOGRAFIA ]` sai sempre, com um de três estados:
   dicionário indisponível, 0 fala corrigida ou N falas corrigidas.
 - **Homógrafo (`e`/`é`, `esta`/`está`):** o dicionário não acusa "Ele e o piloto", porque "e" existe.
