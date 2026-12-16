@@ -395,4 +395,45 @@ class DetectorTraducaoIdenticaServiceTest {
                 "{\\c&H0399C5&}C\\N\\N{\\c&H04733E&}a\\N\\N{\\c&H973C4F&}f\\N\\N{\\c&H9231C5&}é"),
             "CONTROLE: letreiro vertical, uma letra por linha, continua sendo a palavra que forma");
     }
+
+    /** Lore com nomes que levam hífen e ponto, como as do Gundam 00 e do Universal Century. */
+    private static final class LoreComNomesPontuados implements LoreAtivaPort {
+        @Override
+        public Set<String> termosProtegidosAtivos() {
+            return Set.of("Ali al-Saachez", "A.E.U.G.", "0-Raiser");
+        }
+
+        @Override
+        public String obterLoreAtiva() {
+            return "Traduza fielmente.";
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o nome de um personagem dito sozinho na fala está certo em inglês, mesmo quando o
+     * nome tem hífen. "Ali al-Saachez" ficava pendente em todo episódio em que alguém só o chamava, e o
+     * episódio saía como legenda parcial por causa de um nome correto.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a fala e o termo da obra perdem a pontuação do mesmo jeito antes da
+     * comparação, na fala inteira e no nome repetido. O resto da régua não muda: palavra comum ao lado do
+     * nome continua exigindo tradução, e o nome sem o cadastro da obra também.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o nome recusado, ou a frase aceita, reprova o teste.
+     */
+    @Test
+    @org.junit.jupiter.api.DisplayName("nome da obra com hífen ou ponto pode ficar igual ao inglês")
+    void nomeDaObraComPontuacaoPodeFicarIgual() {
+        DetectorTraducaoIdenticaService comNomes =
+            new DetectorTraducaoIdenticaService(new LoreComNomesPontuados());
+
+        assertTrue(comNomes.deveManterIdentico("Ali al-Saachez."), "o nome inteiro, com hífen");
+        assertTrue(comNomes.deveManterIdentico("Ali al-Saachez! Ali al-Saachez!"), "o nome repetido");
+        assertTrue(comNomes.deveManterIdentico("A.E.U.G. A.E.U.G."), "sigla com pontos, repetida");
+        assertTrue(comNomes.deveManterIdentico("0-Raiser!"), "nome de uma palavra que começa por número");
+
+        assertFalse(comNomes.deveManterIdentico("Lady Haman!"), "tratamento inglês continua pendente");
+        assertFalse(comNomes.deveManterIdentico("Anything else?"), "inglês corrente continua pendente");
+        assertFalse(comNomes.deveManterIdentico("Ali al-Saachez is here."), "o nome não absolve a frase");
+        assertFalse(detector.deveManterIdentico("Ali al-Saachez."), "sem o cadastro da obra, nada muda");
+    }
 }

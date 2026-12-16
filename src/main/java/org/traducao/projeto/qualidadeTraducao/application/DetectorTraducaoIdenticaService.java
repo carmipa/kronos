@@ -340,14 +340,15 @@ public class DetectorTraducaoIdenticaService {
      * ativa (via {@link LoreAtivaPort}), eliminando listas hardcoded específicas de
      * DanMachi/Gundam e permitindo proteger nomes/facções do contexto selecionado.
      *
-     * <p>INVARIANTES DO DOMÍNIO: comparação exige termo inteiro; termos
-     * declarados explicitamente pelo provedor continuam tendo prioridade.
+     * <p>INVARIANTES DO DOMÍNIO: comparação exige termo inteiro, com a pontuação tirada dos dois
+     * lados ({@link #termoComoNaFala}); termos declarados explicitamente pelo provedor continuam
+     * tendo prioridade.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lore vazia ou termo vazio retorna falso.
      */
     private boolean termoDoLoreAtivo(String termoMinusculo) {
         for (String termo : loreAtiva.termosProtegidosAtivos()) {
-            if (termo != null && termo.toLowerCase(Locale.ROOT).equals(termoMinusculo)) {
+            if (termo != null && termoComoNaFala(termo).equals(termoMinusculo)) {
                 return true;
             }
         }
@@ -359,6 +360,20 @@ public class DetectorTraducaoIdenticaService {
             "(?iu)" + INICIO_DE_TERMO + FronteiraTermoAss.corpo(termoMinusculo)
                 + "(?![\\p{L}\\p{N}])");
         return termoInteiro.matcher(lore.toLowerCase(Locale.ROOT)).find();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: escreve o termo da obra do jeito que a fala chega à comparação. A fala
+     * perde o hífen, o ponto e o apóstrofo em {@link #limpar}; comparada com o termo cru, "Ali
+     * al-Saachez" nunca casava, e o nome dito sozinho deixava o episódio parcial.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: é a mesma limpeza da fala, para os dois lados nunca divergirem.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: termo feito só de pontuação vira texto vazio, que não
+     * casa com fala nenhuma; não lança.
+     */
+    private String termoComoNaFala(String termo) {
+        return limpar(termo).toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -386,8 +401,7 @@ public class DetectorTraducaoIdenticaService {
         }
         List<String> ordenados = declarados.stream()
             .filter(t -> t != null && !t.isBlank())
-            .map(t -> t.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}\\s]", " ")
-                .replaceAll("\\s+", " ").strip())
+            .map(this::termoComoNaFala)
             .filter(t -> !t.isBlank())
             .sorted(Comparator.comparingInt(String::length).reversed())
             .toList();
