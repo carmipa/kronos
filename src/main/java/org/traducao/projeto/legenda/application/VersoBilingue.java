@@ -58,7 +58,7 @@ public final class VersoBilingue {
 
     /**
      * PROPÓSITO DE NEGÓCIO: guarda as duas linhas do verso.
-     * <p>INVARIANTES DO DOMÍNIO: só {@link #abrir} cria.
+     * <p>INVARIANTES DO DOMÍNIO: só {@link #abrir} e {@link #deDuasLinhas} criam.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
      */
     private VersoBilingue(String cima, String baixo) {
@@ -80,6 +80,15 @@ public final class VersoBilingue {
         String baixo = texto.substring(quebras.getFirst() + QUEBRA.length()).strip();
         return baixo.startsWith("{\\") && !visivel(cima).isEmpty() && !visivel(baixo).isEmpty()
             ? Optional.of(new VersoBilingue(cima, baixo)) : Optional.empty();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o verso de duas linhas já separadas e sem a marcação, como o passo 2 do karaokê as lê.
+     * <p>INVARIANTES DO DOMÍNIO: sem a marcação para dizer que é esta forma, só o dicionário responde.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
+     */
+    public static VersoBilingue deDuasLinhas(String cima, String baixo) {
+        return new VersoBilingue(cima, baixo);
     }
 
     /**
@@ -109,6 +118,21 @@ public final class VersoBilingue {
      */
     public boolean temInglesEmbaixo(DetectorEfeitoKaraokeService detector, IdiomaDaLetra idioma) {
         return linhaDeBaixo(detector, idioma) == LinhaDeBaixo.INGLES;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a linha de baixo é a tradução da de cima, em inglês ou já em português?
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a tradução em língua duvidosa também conta, porque ali a dúvida é entre o inglês
+     * e o português, e não com o japonês.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem a resposta do dicionário devolve {@code false}.
+     */
+    public boolean temTraducaoEmbaixo(DetectorEfeitoKaraokeService detector, IdiomaDaLetra idioma) {
+        return switch (linhaDeBaixo(detector, idioma)) {
+            case INGLES, PORTUGUES, SEM_CERTEZA -> true;
+            case SEM_DICIONARIO, NAO_E_TRADUCAO -> false;
+        };
     }
 
     /**

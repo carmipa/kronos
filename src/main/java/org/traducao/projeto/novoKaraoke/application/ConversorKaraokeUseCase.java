@@ -14,9 +14,11 @@ import org.traducao.projeto.core.util.DuracaoUtil;
 import org.traducao.projeto.novoKaraoke.infrastructure.NovoKaraokePersistencia;
 import org.traducao.projeto.telemetria.TelemetriaService;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
+import org.traducao.projeto.legenda.application.VersoBilingue;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
+import org.traducao.projeto.core.texto.dicionarioOrtografia.IdiomaDaLetra;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra;
 
 import java.io.IOException;
@@ -389,7 +391,7 @@ public class ConversorKaraokeUseCase {
             porEstilo.computeIfAbsent(evento.estilo(), k -> new ArrayList<>()).add(evento);
         }
         // idioma dos pares (\N) classificado UMA vez por arquivo, pelo dicionario Hunspell.
-        Map<String, VeredictoPalavra> idioma = classificarIdiomaDosPares(musicais);
+        IdiomaDaLetra idioma = classificarIdiomaDosPares(musicais);
         for (Map.Entry<String, List<EventoAss>> entrada : porEstilo.entrySet()) {
             processarEstiloMusical(entrada.getKey(), entrada.getValue(), linhasSimples, preservados, resultado, idioma);
         }
@@ -732,7 +734,7 @@ public class ConversorKaraokeUseCase {
         List<LinhaSimplesKaraoke> linhasSimples,
         List<EventoAss> preservados,
         ResultadoConversaoKaraoke resultado,
-        Map<String, VeredictoPalavra> idioma
+        IdiomaDaLetra idioma
     ) {
         // agrupa candidatas por texto visível, separando repetições distantes (refrão)
         Map<String, List<EventoAss>> porTexto = new LinkedHashMap<>();
@@ -1125,7 +1127,7 @@ public class ConversorKaraokeUseCase {
     private List<LinhaSimplesKaraoke> deduplicarLinhasSimples(
         List<LinhaSimplesKaraoke> linhas,
         ResultadoConversaoKaraoke resultado,
-        Map<String, VeredictoPalavra> idioma
+        IdiomaDaLetra idioma
     ) {
         // camadas simultâneas (romaji em cima, tradução embaixo) raramente têm
         // janelas byte-idênticas — o agrupamento é por sobreposição de janela.
@@ -1253,7 +1255,7 @@ public class ConversorKaraokeUseCase {
      * <p>INVARIANTES DO DOMÍNIO: a janela resultante cobre as duas camadas (menor início, maior
      * fim); os contadores de origem são somados para a telemetria não perder eventos.
      */
-    private LinhaSimplesKaraoke empilharCamadas(List<LinhaSimplesKaraoke> camadas, Map<String, VeredictoPalavra> idioma) {
+    private LinhaSimplesKaraoke empilharCamadas(List<LinhaSimplesKaraoke> camadas, IdiomaDaLetra idioma) {
         List<LinhaSimplesKaraoke> ordenadas = new ArrayList<>(camadas);
         // A MAIS japonesa em cima — por PROPORÇÃO, não por sim/não.
         //
@@ -1368,7 +1370,7 @@ public class ConversorKaraokeUseCase {
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: nulo/branco devolve o visível achatado; nunca lança.
      */
-    private String textoSaidaDoEvento(EventoAss evento, Map<String, VeredictoPalavra> idioma) {
+    private String textoSaidaDoEvento(EventoAss evento, IdiomaDaLetra idioma) {
         String comQuebra = normalizarQuebras(limparArtefatosVisiveis(evento.textoComQuebra()));
         if (!comQuebra.contains(QUEBRA_ASS)) {
             return comQuebra;
@@ -1405,7 +1407,7 @@ public class ConversorKaraokeUseCase {
      * <p>COMPORTAMENTO EM CASO DE FALHA: sequência fora do padrão devolve {@link Optional#empty()} e
      * o chamador achata. Nunca lança.
      */
-    private Optional<String> parDeVersosMultiplos(String[] partes, Map<String, VeredictoPalavra> idioma) {
+    private Optional<String> parDeVersosMultiplos(String[] partes, IdiomaDaLetra idioma) {
         List<String> originais = new ArrayList<>();
         List<String> portugueses = new ArrayList<>();
         for (String parte : partes) {
@@ -1434,11 +1436,11 @@ public class ConversorKaraokeUseCase {
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: mapa vazio ou sem palavra devolve {@code false}.
      */
-    private static boolean todaPortuguesa(String texto, Map<String, VeredictoPalavra> idioma) {
+    private static boolean todaPortuguesa(String texto, IdiomaDaLetra idioma) {
         // Letra solta nao e palavra portuguesa: o pt_BR aceita "a", "e", "o", "t", "n", e o romaji
         // PULVERIZADO do 86 Part 2 ("t e i k a n, s o r e m o...") passava por "todo portugues" e
         // descia para baixo do ingles em 11 episodios — achado pela revisao do acervo, 24/09/2026.
-        if (idioma == null || idioma.isEmpty() || pareceTextoPulverizado(texto)) {
+        if (pareceTextoPulverizado(texto)) {
             return false;
         }
         int palavras = 0;
@@ -1446,7 +1448,7 @@ public class ConversorKaraokeUseCase {
             if (palavra.length() < 2) {
                 continue;
             }
-            VeredictoPalavra v = idioma.get(palavra);
+            VeredictoPalavra v = idioma.veredictos().get(palavra);
             if (v != VeredictoPalavra.PORTUGUES_OK && v != VeredictoPalavra.ACENTO_FALTANDO) {
                 return false;
             }
@@ -1460,7 +1462,7 @@ public class ConversorKaraokeUseCase {
      * que inglesas) e, com o dicionário mudo para o verso, o diacrítico — os mesmos instrumentos,
      * na mesma ordem, de {@link #ehParOriginalTraducao}.
      */
-    private boolean ehPortugues(String verso, Map<String, VeredictoPalavra> idioma) {
+    private boolean ehPortugues(String verso, IdiomaDaLetra idioma) {
         if (detectorKaraoke.proporcaoRomaji(verso) >= LIMIAR_ROMAJI_SAIDA) {
             return false;
         }
@@ -1476,8 +1478,10 @@ public class ConversorKaraokeUseCase {
      * DIFERENTES), e não um verso monolíngue quebrado?
      *
      * <h2>Como decide, e por que dicionário e não lista à mão</h2>
-     * (1) um lado ROMAJI (proporção ≥ {@value #LIMIAR_ROMAJI_SAIDA}) e o outro não ⇒ par; (2) os
-     * dois romaji ⇒ verso romaji ⇒ achata; (3) nenhum romaji ⇒ inglês × português, decidido pelo
+     * (1) um lado ROMAJI (proporção ≥ {@value #LIMIAR_ROMAJI_SAIDA}) e o outro não ⇒ par; (2) romaji
+     * em cima e tradução embaixo pelo dicionário ({@link VersoBilingue}) ⇒ par, mesmo com o português
+     * escrito em sílabas ("A gente dividia o mesmo sorriso"); (3) os dois romaji ⇒ verso romaji ⇒
+     * achata; (4) nenhum romaji ⇒ inglês × português, decidido pelo
      * DICIONÁRIO Hunspell ({@link #classificarIdiomaDosPares}): é par quando EXATAMENTE um lado é
      * PORTUGUÊS-dominante (mais palavras {@code PORTUGUES_OK}/{@code ACENTO_FALTANDO} que
      * {@code RESIDUO_INGLES}) — ou, desde 24/09/2026, quando só o lado de CIMA tem palavra que apenas
@@ -1492,13 +1496,16 @@ public class ConversorKaraokeUseCase {
      * DIACRÍTICO português — pega a tradução acentuada (a maioria) e achata a PT sem acento nenhum
      * (volta ao comportamento antigo); nunca vira linha errada nem vazia.
      */
-    private boolean ehParOriginalTraducao(String a, String b, Map<String, VeredictoPalavra> idioma) {
+    private boolean ehParOriginalTraducao(String a, String b, IdiomaDaLetra idioma) {
         int romajiA = detectorKaraoke.proporcaoRomaji(a);
         int romajiB = detectorKaraoke.proporcaoRomaji(b);
         boolean aRomaji = romajiA >= LIMIAR_ROMAJI_SAIDA;
         boolean bRomaji = romajiB >= LIMIAR_ROMAJI_SAIDA;
         if (aRomaji != bRomaji) {
             return true; // romaji original de um lado, tradução do outro
+        }
+        if (VersoBilingue.deDuasLinhas(a, b).temTraducaoEmbaixo(detectorKaraoke, idioma)) {
+            return true;
         }
         if (aRomaji) {
             return false; // os dois romaji: verso romaji monolingue
@@ -1531,11 +1538,11 @@ public class ConversorKaraokeUseCase {
      * <p>INVARIANTES DO DOMÍNIO: só consulta o mapa já classificado em lote — não chama o hunspell
      * aqui (o custo é o arranque do processo, e ele já rodou uma vez por arquivo).
      */
-    private static int[] contarLinguaPeloDicionario(String lado, Map<String, VeredictoPalavra> idioma) {
+    private static int[] contarLinguaPeloDicionario(String lado, IdiomaDaLetra idioma) {
         int pt = 0;
         int en = 0;
         for (String palavra : CorretorOrtograficoLegenda.palavrasDe(lado)) {
-            VeredictoPalavra v = idioma.get(palavra);
+            VeredictoPalavra v = idioma.veredictos().get(palavra);
             if (v == VeredictoPalavra.PORTUGUES_OK || v == VeredictoPalavra.ACENTO_FALTANDO) {
                 pt++;
             } else if (v == VeredictoPalavra.RESIDUO_INGLES) {
@@ -1550,11 +1557,11 @@ public class ConversorKaraokeUseCase {
      * eventos musicais que trazem um {@code \N} — os únicos candidatos a par bilíngue. O custo do
      * hunspell é o arranque do processo, então juntar tudo num lote é o que a régra da medição pede.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: sem palavras devolve mapa vazio; qualquer erro do corretor,
-     * OU o dicionário de INGLÊS indisponível (o idioma de DECISÃO — sem ele a distincao PT×EN fica
-     * cega para um lado), devolve mapa vazio e a decisão cai no fallback do diacrítico. Nunca lança.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro do corretor, ou o dicionário de INGLÊS indisponível (o
+     * idioma de DECISÃO — sem ele a distinção PT×EN fica cega para um lado), deixa as palavras sem
+     * veredicto, a decisão cai no fallback do diacrítico, e o log avisa. Nunca lança.
      */
-    private Map<String, VeredictoPalavra> classificarIdiomaDosPares(List<EventoAss> musicais) {
+    private IdiomaDaLetra classificarIdiomaDosPares(List<EventoAss> musicais) {
         java.util.LinkedHashSet<String> palavras = new java.util.LinkedHashSet<>();
         for (EventoAss e : musicais) {
             // TODAS as letras musicais, e nao so as com quebra: desde 24/09/2026 o mesmo mapa
@@ -1562,23 +1569,11 @@ public class ConversorKaraokeUseCase {
             String t = normalizarQuebras(limparArtefatosVisiveis(e.textoComQuebra()));
             palavras.addAll(CorretorOrtograficoLegenda.palavrasDe(t));
         }
-        if (palavras.isEmpty()) {
-            return Map.of();
+        IdiomaDaLetra idioma = IdiomaDaLetra.consultar(corretorOrtografico, palavras);
+        if (!idioma.respondeu(palavras)) {
+            log.warn("Dicionario sem resposta: onde ele faltou, o achatador separa o original da traducao pelas silabas e pelo acento");
         }
-        try {
-            Map<String, VeredictoPalavra> classificadas = corretorOrtografico.classificarPalavras(palavras);
-            // Se o dicionario de INGLES nao respondeu (indisponivel), nenhuma palavra vira
-            // RESIDUO_INGLES e o lado ingles ficaria mudo — a decisao PT×EN seria pela metade
-            // (uma palavra inglesa valida tambem em pt_BR, como "idea"/"have", inclinaria o lado
-            // ingles para PT). Sem o idioma de decisao, o dicionario nao decide: cai no diacritico.
-            if (!corretorOrtografico.inglesDisponivel()) {
-                return Map.of();
-            }
-            return classificadas;
-        } catch (RuntimeException ex) {
-            log.warn("Classificacao de idioma indisponivel; achatador cai no fallback do diacritico", ex);
-            return Map.of();
-        }
+        return idioma;
     }
 
     /**

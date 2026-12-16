@@ -2,9 +2,13 @@ package org.traducao.projeto.novoKaraoke.application;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
+import org.traducao.projeto.core.texto.SaidaCapturada;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
+import org.traducao.projeto.core.texto.dicionarioOrtografia.DicionarioDeIdiomas;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra;
 import org.traducao.projeto.novoKaraoke.domain.ports.TelemetriaKaraokePort;
 
@@ -19,6 +23,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConversorKaraokeUseCaseTest {
@@ -791,6 +796,91 @@ class ConversorKaraokeUseCaseTest {
         novoConversor().converterArquivo(origem, destino, true, "20260924_130000");
         assertFalse(Files.exists(destino.resolve(ConversorKaraokeUseCase.PASTA_BACKUP).resolve("20260924_130000")),
             "contra-caso: regravar o MESMO conteudo nao pode gerar backup");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: no verso com o romaji em cima e a tradução embaixo, as duas linhas continuam
+     * separadas na tela. "onaji egao shiteta A gente dividia o mesmo sorriso" saía numa linha só.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o português escrito em sílabas não é tomado por japonês, nem o romaji com uma
+     * palavra que o português aceita ("no") é tomado por português. O inglês ainda não traduzido também separa.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a linha que saiu.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "onaji egao shiteta | A gente dividia o mesmo sorriso",
+        "Doushite icchau no? | Eu sigo em frente sem olhar",
+        "onaji egao shiteta | Take me home so we take home",
+        "Doushite icchau no? | Por favor",
+    })
+    void romajiEmCimaETraducaoEmbaixoSaemEmDuasLinhas(String cima, String baixo) throws Exception {
+        assertEquals(cima + "\\N" + baixo, versoSimplificado(cima, baixo, dicionarioDaMusica()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o verso que o fansub quebrou em dois na mesma língua continua virando uma linha, e o
+     * que traz a tradução em cima também.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o romaji que o português aceita inteiro ("ai suru anata ni sou") não é
+     * tradução.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a linha que saiu.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Korekara no Sekai ni wa | Dare mo Inai",
+        "onaji egao shiteta | ai suru anata ni sou",
+        "A gente dividia o mesmo sorriso | onaji egao shiteta",
+        "We take home tonight | so we take home",
+    })
+    void versoQuebradoNaMesmaLinguaContinuaUmaLinha(String cima, String baixo) throws Exception {
+        assertEquals(cima + " " + baixo, versoSimplificado(cima, baixo, dicionarioDaMusica()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: sem o dicionário, o par que só ele separa sai como saía antes, o passo 2 termina e o
+     * log diz por quê. Com ele no ar, ou numa letra sem palavras, não há o que avisar.
+     * <p>INVARIANTES DO DOMÍNIO: a consulta é uma só por arquivo, porque cada uma sobe os processos do hunspell.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a linha que saiu, ou o log guardado.
+     */
+    @Test
+    void semODicionarioOParEmSilabasSaiComoAntesEOLogAvisa() throws Exception {
+        String aviso = "Dicionario sem resposta";
+        DicionarioDeIdiomas dicionario = dicionarioDaMusica();
+        try (SaidaCapturada saida = new SaidaCapturada(ConversorKaraokeUseCase.class)) {
+            versoSimplificado("onaji egao shiteta", "Por favor", dicionario);
+            versoSimplificado("♪", "♪ ♪", new DicionarioDeIdiomas());
+            assertThrows(AssertionError.class, () -> saida.registro(aviso));
+
+            dicionario.perguntas = 0;
+            dicionario.instalado = false;
+            assertEquals("onaji egao shiteta A gente dividia o mesmo sorriso",
+                versoSimplificado("onaji egao shiteta", "A gente dividia o mesmo sorriso", dicionario));
+            assertEquals(1, dicionario.perguntas);
+            saida.registro(aviso);
+        }
+    }
+
+    private static DicionarioDeIdiomas dicionarioDaMusica() {
+        DicionarioDeIdiomas dicionario = new DicionarioDeIdiomas();
+        dicionario.portuguesas.addAll(List.of("A", "gente", "dividia", "o", "mesmo", "sorriso", "Eu", "sigo", "em",
+            "frente", "sem", "olhar", "Por", "favor"));
+        dicionario.inglesas.addAll(List.of("We", "we"));
+        return dicionario;
+    }
+
+    private String versoSimplificado(String cima, String baixo, CorretorOrtograficoLegenda dicionario) throws Exception {
+        Path origem = tempDir.resolve("verso.ass");
+        Files.writeString(origem, cabecalho() + "Dialogue: 0,0:01:00.00,0:01:04.00,00 OP,,0,0,0,,{\\fad(200,200)}" + cima
+            + "\\N{\\c&H00FF00&}" + baixo + "\n", StandardCharsets.UTF_8);
+        ConversorKaraokeUseCase conversor = novoConversor();
+        conversor.corretorOrtografico = dicionario;
+        Path destino = Files.createDirectories(tempDir.resolve("saida"));
+        conversor.converterArquivo(origem, destino, true);
+        return Files.readString(destino.resolve("verso.ass"), StandardCharsets.UTF_8).lines()
+            .filter(l -> l.startsWith("Dialogue:")).map(l -> l.split(",", 10)[9]).toList().toString()
+            .replaceAll("^\\[|]$", "");
     }
 
     private static ConversorKaraokeUseCase novoConversor() {

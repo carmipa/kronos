@@ -124,7 +124,7 @@ linha fica em inglês, e o aviso diz por quê.
 ```
 
 **Qual saída usar nestas obras:** a do Passo 1. Ela já tem uma linha por frase, com a cor e o efeito de aparecer e
-sumir do fansub. O Passo 2 tira toda a marcação, e as duas línguas ficariam da mesma cor.
+sumir do fansub. O Passo 2 mantém as duas linhas, mas tira toda a marcação, e as duas línguas ficam da mesma cor.
 
 ---
 
