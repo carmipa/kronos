@@ -11,6 +11,7 @@ import org.traducao.projeto.llm.domain.Lote;
 import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
 import org.traducao.projeto.traducao.domain.exceptions.DivergenciaLinhasException;
 import org.traducao.projeto.traducao.domain.exceptions.MarcadorCorrompidoException;
@@ -126,6 +127,7 @@ public class ProcessarEpisodioUseCase {
     private final TelemetriaTraducaoPort telemetriaTraducao;
     private final MascaradorTags mascarador;
     private final ReparadorMarcadoresLlm reparadorMarcadores;
+    private final VerificadorIdentificadorNumerico verificadorNumerico;
 
     /**
      * PROPÓSITO DE NEGÓCIO: compõe tradução, validação, acompanhamento visual e
@@ -143,7 +145,8 @@ public class ProcessarEpisodioUseCase {
         ConsoleUILogger uiLogger,
         TelemetriaTraducaoPort telemetriaTraducao,
         MascaradorTags mascarador,
-        ReparadorMarcadoresLlm reparadorMarcadores
+        ReparadorMarcadoresLlm reparadorMarcadores,
+        VerificadorIdentificadorNumerico verificadorNumerico
     ) {
         this.llmPort = llmPort;
         this.validador = validador;
@@ -151,6 +154,7 @@ public class ProcessarEpisodioUseCase {
         this.telemetriaTraducao = telemetriaTraducao;
         this.mascarador = mascarador;
         this.reparadorMarcadores = reparadorMarcadores;
+        this.verificadorNumerico = verificadorNumerico;
     }
 
     public List<TraducaoLote> processarEpisodio(List<Lote> lotes) throws InterruptedException, ExecutionException {
@@ -545,6 +549,7 @@ public class ProcessarEpisodioUseCase {
             // suposto: 114.329 pares do acervo julgados nas duas formas, com e sem máscara,
             // deram 84 reprovações em cada uma e ZERO vereditos divergentes.
             linha = validarParOuReparar(lote, mascaradoOriginal.get(i), linha);
+            conferirNumero(mascaradoOriginal.get(i), linha);
             linha = conferirAlternativaInventada(lote, mascaradoOriginal.get(i), linha, ultimaTentativa);
             saneadas.add(linha);
         }
@@ -653,6 +658,23 @@ public class ProcessarEpisodioUseCase {
             log.info(aviso);
             uiLogger.log("[REPARADA] " + aviso);
             return reparada;
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: pede outra tentativa ao modelo quando ele troca um número da fala ("Unit 5" por
+     * "Unidade 7"). Só a conferência final via isso, quando já não havia tentativa: uma resposta errada bastava
+     * para a fala sair em inglês.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a regra e a mensagem são as da conferência final; vale em todas as tentativas,
+     * porque número trocado nunca é publicado; roda depois do conserto do par, sobre o texto que sairia.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link AlucinacaoDetectadaException} com os valores trocados.
+     */
+    private void conferirNumero(String original, String linha) {
+        String numeroTrocado = verificadorNumerico.divergencia(original, linha);
+        if (numeroTrocado != null) {
+            throw new AlucinacaoDetectadaException(numeroTrocado);
         }
     }
 

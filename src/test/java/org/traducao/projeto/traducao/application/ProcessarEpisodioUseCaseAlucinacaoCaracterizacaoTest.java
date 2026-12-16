@@ -10,6 +10,7 @@ import org.traducao.projeto.traducao.domain.TelemetriaTraducao;
 import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
 import org.traducao.projeto.llm.domain.LlmPort;
 import org.traducao.projeto.traducao.domain.ports.TelemetriaTraducaoPort;
@@ -90,7 +91,8 @@ class ProcessarEpisodioUseCaseAlucinacaoCaracterizacaoTest {
 
         ProcessarEpisodioUseCase useCase = new ProcessarEpisodioUseCase(
             new LlmSempreUmaLinha(), validadorAlucina, new ConsoleUILogger(), telemetria, new MascaradorTags(),
-            new ReparadorMarcadoresLlm(new MascaradorTags()));
+            new ReparadorMarcadoresLlm(new MascaradorTags()),
+            new VerificadorIdentificadorNumerico(LoreAtivaFake.vazia()));
 
         List<TraducaoLote> resultado = useCase.processarEpisodio(List.of(new Lote(1, List.of("KEEPME"))), null);
 
@@ -131,7 +133,8 @@ class ProcessarEpisodioUseCaseAlucinacaoCaracterizacaoTest {
         ProcessarEpisodioUseCase useCase = new ProcessarEpisodioUseCase(
             new LlmCorrompeMarcadorPrimeiraVez(), new ValidadorTraducaoService(LoreAtivaFake.vazia()),
             new ConsoleUILogger(), telemetria, new MascaradorTags(),
-            new ReparadorMarcadoresLlm(new MascaradorTags()));
+            new ReparadorMarcadoresLlm(new MascaradorTags()),
+            new VerificadorIdentificadorNumerico(LoreAtivaFake.vazia()));
 
         List<TraducaoLote> resultado = useCase.processarEpisodio(
             List.of(new Lote(1, List.of("[[TAG0]]Hello"))), null);

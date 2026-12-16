@@ -397,6 +397,11 @@ do que o KRONOS publicou se parece com aquelas legendas, e por isso ele não tem
   última tentativa a fala é aceita como veio (`[ ALTERNATIVA ]`) — nunca vira inglês. No cache, a
   entrada assim volta ao modelo a cada execução. Medido: o aya mantém o "(a)" em boa parte das
   falas, e dizer a ele o motivo da recusa não ajudou.
+- **Número trocado (16/12/2026):** "Unit 5" traduzido como "Unidade 7" volta ao modelo em outra
+  temperatura, como os outros defeitos. Antes o número só era conferido no fim, e uma resposta errada
+  bastava para a fala sair em inglês. Se o modelo trocar o número nas três, a fala continua em inglês,
+  com a causa no aviso. Escrever o número do jeito brasileiro não é trocar: "1500 hours" vira "15h00" e
+  "10 years" vira "dez anos".
 
 ### A legenda veio de outra publicação
 

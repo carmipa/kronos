@@ -11,6 +11,7 @@ import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.qualidadeTraducao.application.LoreAtivaFake;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
 import org.traducao.projeto.traducao.domain.TelemetriaTraducao;
 import org.traducao.projeto.traducao.domain.ports.TelemetriaTraducaoPort;
 import org.traducao.projeto.traducao.presentation.ui.ConsoleUILogger;
@@ -124,7 +125,8 @@ class SegundaOpiniaoModeloRecuperacaoTest {
     private static ProcessarEpisodioUseCase useCaseCom(LlmPort llm, TelemetriaFake telemetria) {
         return new ProcessarEpisodioUseCase(
             llm, new ValidadorTraducaoService(LoreAtivaFake.vazia()), new ConsoleUILogger(),
-            telemetria, new MascaradorTags(), new ReparadorMarcadoresLlm(new MascaradorTags()));
+            telemetria, new MascaradorTags(), new ReparadorMarcadoresLlm(new MascaradorTags()),
+            new VerificadorIdentificadorNumerico(LoreAtivaFake.vazia()));
     }
 
     private static List<String> traduzir(LlmPort llm, TelemetriaFake telemetria)

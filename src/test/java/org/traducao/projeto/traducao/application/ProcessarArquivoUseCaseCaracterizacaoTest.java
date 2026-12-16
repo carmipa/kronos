@@ -1950,7 +1950,8 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         ProcessarEpisodioUseCase episodio =
             new ProcessarEpisodioUseCase(llm,
                 loreDaTentativaTeste == null ? validador : new ValidadorTraducaoService(loreDaTentativaTeste),
-                uiLogger, telemetria, mascarador, new ReparadorMarcadoresLlm(mascarador));
+                uiLogger, telemetria, mascarador, new ReparadorMarcadoresLlm(mascarador),
+                new VerificadorIdentificadorNumerico(LoreAtivaFake.vazia()));
 
         ResolvedorSaidaLegenda resolvedorSaida = new ResolvedorSaidaLegenda();
         ResolvedorCacheTraducao resolvedorCache =

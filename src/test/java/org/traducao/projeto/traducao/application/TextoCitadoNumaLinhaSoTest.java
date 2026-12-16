@@ -432,7 +432,8 @@ class TextoCitadoNumaLinhaSoTest {
         llm.modeloDeRecuperacao = modeloDeRecuperacao;
         return new ProcessarEpisodioUseCase(llm,
             new ValidadorTraducaoService(LoreAtivaFake.comPares(List.of("Uraki", "Kou"))), console,
-            new TelemetriaMuda(), new MascaradorTags(), new ReparadorMarcadoresLlm(new MascaradorTags()));
+            new TelemetriaMuda(), new MascaradorTags(), new ReparadorMarcadoresLlm(new MascaradorTags()),
+            new VerificadorIdentificadorNumerico(LoreAtivaFake.vazia()));
     }
 
     /**
@@ -443,7 +444,7 @@ class TextoCitadoNumaLinhaSoTest {
      */
     private List<String> avisosAoTraduzir(String fala, boolean suspeita, Function<String, String> modelo)
             throws Exception {
-        ProcessarEpisodioUseCase episodio = new ProcessarEpisodioUseCase(null, null, null, null, null, null) {
+        ProcessarEpisodioUseCase episodio = new ProcessarEpisodioUseCase(null, null, null, null, null, null, null) {
             @Override
             public List<TraducaoLote> processarEpisodio(List<Lote> lotes, String prompt,
                     Map<String, List<String>> partes) {

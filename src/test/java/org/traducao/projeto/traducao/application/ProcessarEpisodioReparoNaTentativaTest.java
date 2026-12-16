@@ -12,6 +12,7 @@ import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.qualidadeTraducao.application.LoreAtivaFake;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
 import org.traducao.projeto.traducao.domain.TelemetriaTraducao;
 import org.traducao.projeto.traducao.domain.ports.TelemetriaTraducaoPort;
 import org.traducao.projeto.traducao.presentation.ui.ConsoleUILogger;
@@ -81,7 +82,8 @@ class ProcessarEpisodioReparoNaTentativaTest {
         ValidadorTraducaoService validador = new ValidadorTraducaoService(LoreAtivaFake.comPares(
             List.of("Uraki", "Kou"), List.of("Keith", "Chuck"), List.of("Handler One", "Lena")));
         ProcessarEpisodioUseCase useCase = new ProcessarEpisodioUseCase(llm, validador, new ConsoleUILogger(),
-            telemetria, new MascaradorTags(), new ReparadorMarcadoresLlm(new MascaradorTags()));
+            telemetria, new MascaradorTags(), new ReparadorMarcadoresLlm(new MascaradorTags()),
+            new VerificadorIdentificadorNumerico(LoreAtivaFake.vazia()));
         return useCase.processarEpisodio(List.of(new Lote(1, List.of(original))), null).getFirst().linhasTraduzidas();
     }
 
@@ -167,7 +169,8 @@ class ProcessarEpisodioReparoNaTentativaTest {
     private static List<String> traduzirCom(LlmPort llm, TelemetriaFake telemetria, String original) throws Exception {
         ProcessarEpisodioUseCase useCase = new ProcessarEpisodioUseCase(llm,
             new ValidadorTraducaoService(LoreAtivaFake.vazia()), new ConsoleUILogger(), telemetria,
-            new MascaradorTags(), new ReparadorMarcadoresLlm(new MascaradorTags()));
+            new MascaradorTags(), new ReparadorMarcadoresLlm(new MascaradorTags()),
+            new VerificadorIdentificadorNumerico(LoreAtivaFake.vazia()));
         return useCase.processarEpisodio(List.of(new Lote(1, List.of(original))), null).getFirst().linhasTraduzidas();
     }
 
@@ -220,7 +223,8 @@ class ProcessarEpisodioReparoNaTentativaTest {
         LlmEmSequencia ecoDepoisPar = new LlmEmSequencia("Uraki, you're with me.", "Kou, fique comigo.");
         TelemetriaFake t1 = new TelemetriaFake();
         List<String> saida = new ProcessarEpisodioUseCase(ecoDepoisPar, validador, new ConsoleUILogger(), t1,
-                new MascaradorTags(), new ReparadorMarcadoresLlm(new MascaradorTags()))
+                new MascaradorTags(), new ReparadorMarcadoresLlm(new MascaradorTags()),
+                new VerificadorIdentificadorNumerico(LoreAtivaFake.vazia()))
             .processarEpisodio(List.of(new Lote(1, List.of("Uraki, you're with me."))), null)
             .getFirst().linhasTraduzidas();
         assertEquals(List.of("Uraki, fique comigo."), saida);

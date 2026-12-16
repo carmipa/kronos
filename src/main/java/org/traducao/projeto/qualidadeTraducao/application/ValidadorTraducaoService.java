@@ -280,7 +280,7 @@ public class ValidadorTraducaoService {
     // Marcadores do pipeline ([[TAG0]]) não são texto exibido: entram e saem da fala sem
     // alterar o que o espectador lê. Precisam sair antes de QUALQUER medida de comprimento,
     // senão uma fala curta cheia de marcadores parece longa e a desproporção não dispara.
-    private static final Pattern PADRAO_MARCADOR = Pattern.compile("\\[\\[TAG\\d+\\]\\]");
+    static final Pattern PADRAO_MARCADOR = Pattern.compile("\\[\\[TAG\\d+\\]\\]");
 
     /** As duas quebras do ASS e o espaço fixo: na tela, os três são espaço. */
     private static final Pattern QUEBRA_OU_ESPACO_FIXO = Pattern.compile("\\\\[Nnh]");

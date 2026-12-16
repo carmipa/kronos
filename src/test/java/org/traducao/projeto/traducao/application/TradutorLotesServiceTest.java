@@ -51,7 +51,7 @@ class TradutorLotesServiceTest {
         /** Mascarado enviado → causa de o pipeline ter desistido (e devolvido o original). */
         Function<Lote, Map<String, String>> causas = l -> Map.of();
 
-        FakeEpisodio() { super(null, null, null, null, null, null); }
+        FakeEpisodio() { super(null, null, null, null, null, null, null); }
 
         @Override
         public List<TraducaoLote> processarEpisodio(List<Lote> lotes, String promptSistemaCongelado) {

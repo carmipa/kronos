@@ -29,7 +29,8 @@ import java.util.regex.Pattern;
  *       ({@code 0.5} → {@code 0,5}), queda do ordinal inglês ({@code 12th} → {@code 12}) e
  *       ordinal português ({@code 04th} → {@code 04ª}).</li>
  *   <li>Tags ASS/SSA e códigos de quebra são removidos antes da comparação: os números de
- *       {@code \pos(720,650)} são formatação, não conteúdo.</li>
+ *       {@code \pos(720,650)} são formatação, não conteúdo. O marcador {@code [[TAG1]]}, que fica no
+ *       lugar da tag enquanto a fala está com o modelo, também sai: o 1 dele esconderia um número trocado.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
@@ -91,19 +92,22 @@ public class VerificadorIdentificadorNumerico {
      * trocado.
      *
      * <p>INVARIANTES DO DOMÍNIO: compara CONJUNTOS de valores (não multiplicidade), de modo que
-     * repetir ou desdobrar um número na tradução não reprova; só a ausência do valor reprova.
+     * repetir ou desdobrar um número na tradução não reprova; só a ausência do valor reprova. A resposta é a
+     * mesma com a fala como ela é ou com os marcadores {@code [[TAGn]]} no lugar das tags.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: argumento nulo devolve {@code null} (nada a verificar);
      * nunca lança.
      *
-     * @param original fala de origem, ainda com tags ASS
-     * @param traduzido tradução candidata
+     * @param falaOriginal fala de origem, com tags ASS ou com os marcadores delas
+     * @param falaTraduzida tradução candidata
      * @return mensagem com os valores perdidos, ou {@code null} se todos sobreviveram
      */
-    public String divergencia(String original, String traduzido) {
-        if (original == null || traduzido == null) {
+    public String divergencia(String falaOriginal, String falaTraduzida) {
+        if (falaOriginal == null || falaTraduzida == null) {
             return null;
         }
+        String original = ValidadorTraducaoService.PADRAO_MARCADOR.matcher(falaOriginal).replaceAll(" ");
+        String traduzido = ValidadorTraducaoService.PADRAO_MARCADOR.matcher(falaTraduzida).replaceAll(" ");
         Set<String> naFonte = valores(original);
         if (naFonte.isEmpty()) {
             return null;
