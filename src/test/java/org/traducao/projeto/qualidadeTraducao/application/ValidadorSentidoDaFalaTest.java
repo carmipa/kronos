@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * pergunta perdida. Todas têm português limpo na saída; só o original prova o defeito.
  *
  * <p>INVARIANTES DO DOMÍNIO: cada caso RUIM saiu do acervo real (caches de 08/10) ou da tradução
- * do zero de 08/10; cada caso BOM carrega o MESMO sinal do ruim — a mesma abertura "No", o
+ * do zero de 08/10, e os de 16/12 são o par das formas que passaram a ser aceitas; cada caso BOM carrega o MESMO sinal do ruim — a mesma abertura "No", o
  * mesmo "?", a mesma fala idêntica — e tem de passar.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: reprovação de um caso BOM é falso positivo (a fala iria para
@@ -38,7 +38,12 @@ class ValidadorSentidoDaFalaTest {
         "No... it's too late for that. It's selfish.|Sim... é tarde demais para isso. É egoísta.",
         "No... There are still men who even now call it that.|Sim... Ainda há homens que até agora a chamam assim.",
         "No, I'd also like to believe it.|Sim, também gostaria de acreditar nisso.",
-        "N-No.|S-Sim."
+        "N-No.|S-Sim.",
+        // "Tudo bem." só responde a "No" quando o inglês diz que está tudo bem
+        "No. It's too late.|Tudo bem.",
+        "No. It's not all right.|Tudo bem.",
+        "No. It's all wrong.|Tudo bem, está errado.",
+        "No. It's all right.|Sim. Está tudo bem."
     })
     void polaridadeInvertidaReprova(String original, String traduzido) {
         AlucinacaoDetectadaException e = assertThrows(AlucinacaoDetectadaException.class,
@@ -55,7 +60,10 @@ class ValidadorSentidoDaFalaTest {
         "No, I'd also like to believe it.|Não, eu também gostaria de acreditar nisso.",
         "Nope.|Nem pensar.",
         "Nobody came.|Ninguém veio.",
-        "Not yet.|Certo, ainda não."
+        "Not yet.|Certo, ainda não.",
+        "No. It's all right.|Tudo bem.",
+        "No, it’s fine.|Tudo bem.",
+        "No, that's okay.|Tudo bem!"
     })
     void respostaNegativaCertaPassa(String original, String traduzido) {
         assertDoesNotThrow(() -> validador.validarPar(original, traduzido));
@@ -72,7 +80,15 @@ class ValidadorSentidoDaFalaTest {
         "3:30? Only 30 minutes left!|Ainda faltam apenas 30 minutos!",
         "What good will creating Cyber-Newtypes do anyway?!|Criar Cyber-Newtypes só trará mais sofrimento!",
         "A date? Be glad to!|Que bom, sim!",
-        "How about you?|E você."
+        "How about you?|E você.",
+        "Do you like it?|Até parece que sim.",
+        "Like this?!|Desse jeito.",
+        "So, where is he going?|Ele está indo embora.",
+        "If I go, then will you come?|Se eu for, então você vem.",
+        "And will you be joining us?|E você vai se juntar a nós.",
+        "Do you understand me?|Eu entendo você.",
+        "Who's talking?|Ele está falando.",
+        "Is that a sight to see?|Que visão!"
     })
     void perguntaPerdidaReprova(String original, String traduzido) {
         AlucinacaoDetectadaException e = assertThrows(AlucinacaoDetectadaException.class,
@@ -92,7 +108,17 @@ class ValidadorSentidoDaFalaTest {
         "I wonder if she made it to Earth all right?|Eu me pergunto se ela chegou à Terra bem.",
         "I suppose that means I'm not a fit commander?|Suponho que isso signifique que não sou um comandante à altura.",
         "You're an accomplice, remember?!|Você é cúmplice, lembre-se!",
-        "How about you GET THE HELL OFF?!|E aí, você vai sair daqui agora mesmo!"
+        "How about you GET THE HELL OFF?!|E aí, você vai sair daqui agora mesmo!",
+        "It's for the sake of the team, so would you stop whining?!|É pelo bem da equipe, então pare de reclamar!",
+        "I'm trying to sleep, but could you keep it down?!|Estou tentando dormir, mas fale mais baixo!",
+        "Like we have time for that?|Até parece que temos tempo para isso!",
+        "Oh, like I'm gonna fall for that?|Ah, até parece que vou cair nessa!",
+        "As if I'd lose to you?|Até parece que vou perder pra você!",
+        "Hah. Look who's talking?|Hah. Olha quem fala.",
+        "Look who’s talking?|Olha quem fala.",
+        "I understand you have a wish to make?|Eu entendo que você tem um desejo para realizar.",
+        "Well ain't that a sight to see?|Uau, que visão!",
+        "Ain’t that something?|Que coisa!"
     })
     void perguntaVertidaLegitimamentePassa(String original, String traduzido) {
         assertDoesNotThrow(() -> validador.validarPar(original, traduzido));
@@ -322,7 +348,16 @@ class ValidadorSentidoDaFalaTest {
         "A pursuer?!|A pursuer?! (Perseguidor?!)",
         "G3?!|G3?! (G3?!)",
         "Mobile Suit|Móbil Space (ou Mecha)",
-        "That means you're mine.|{\\i1}Isso significa que você é minha(o).{\\i0}"
+        "That means you're mine.|{\\i1}Isso significa que você é minha(o).{\\i0}",
+        // sigla que o original não tem, repetida na frase, acompanhada de outro parêntese ou sem fechar
+        "The unicorn is waking up.|O unicórnio está acordando (NT-D).",
+        "The NT-D is active.|O NT-D está ativo (NT-D).",
+        "The NT-D is active.|O sistema está ativo (com tom sério).",
+        "The NT-D left me tired.|O sistema (NT-D) me deixou cansado(a).",
+        "The NT-D is active.|O sistema está ativo (NT-D",
+        "The pursuer is here!|Ele chegou (pursuer)!",
+        // em letreiro todo em maiúsculas, qualquer palavra inglesa parece sigla
+        "RUN NOW!|Corra (NOW)!"
     })
     void parenteseInventadoEhAcusado(String original, String traduzido) {
         String motivo = validador.alternativaInventada(original, traduzido);
@@ -334,10 +369,22 @@ class ValidadorSentidoDaFalaTest {
     @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
         "The NT-D (Newtype Destroyer).|O NT-D (Destruidor de Newtypes).",
         "I'm relieved.|Que alívio.",
-        "{\\pos(10,20)}Welcome!|{\\pos(10,20)}Seja bem-vinda!"
+        "{\\pos(10,20)}Welcome!|{\\pos(10,20)}Seja bem-vinda!",
+        // a sigla que o original traz, explicada pela tradução
+        "The NT-D. Newtype Destroyer System.|O Sistema Destruidor Newtype (NT-D).",
+        "This was the beginning of the SV2 units.|Este foi o início das unidades da Segunda Seção de Veículos Especiais (SV2)."
     })
     void parenteseLegitimoOuAusenteNaoEhAcusado(String original, String traduzido) {
         org.junit.jupiter.api.Assertions.assertNull(validador.alternativaInventada(original, traduzido));
+    }
+
+    @Test
+    @DisplayName("em letreiro todo em maiúsculas, a sigla passa quando é termo da obra")
+    void siglaDaObraEmLetreiroTodoEmMaiusculasPassa() {
+        ValidadorTraducaoService comAeu = new ValidadorTraducaoService(LoreAtivaFake.com("AEU"));
+        org.junit.jupiter.api.Assertions.assertNull(comAeu.alternativaInventada("AEU SCOTLAND", "Escócia (AEU)"));
+        assertTrue(validador.alternativaInventada("AEU SCOTLAND", "Escócia (AEU)") != null,
+            "sem a obra dizer que AEU é sigla, não há como separá-la de uma palavra inglesa");
     }
 
     /**

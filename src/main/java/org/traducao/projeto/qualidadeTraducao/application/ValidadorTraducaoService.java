@@ -337,6 +337,15 @@ public class ValidadorTraducaoService {
         "^\\W*(?:s-)?(?:sim|claro|certo|isso|ok|tudo bem|entendido|com certeza)\\b",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
+    /** {@code "Tudo bem"} na abertura também responde a {@code "No. It's all right."}: o inglês nega e tranquiliza. */
+    private static final Pattern TUDO_BEM_NO_INICIO_PT = Pattern.compile("^\\W*tudo bem\\b",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
+    /** A negativa inglesa seguida de "está tudo bem": {@code "No. It's all right."}, {@code "No, that's fine."}. */
+    private static final Pattern NEGA_E_TRANQUILIZA_EN = Pattern.compile(
+        "^\\W*no\\W+(?:it|that|everything)['’]s\\s+(?:all\\s+right|alright|ok|okay|fine)\\b",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
     /**
      * A única afirmativa que o reparo de polaridade troca: a palavra "Sim" na abertura (gagueira
      * "S-Sim" inclusive), depois de tags ASS e marcadores. Grupos: 1 o que vem antes, 2 a letra da
@@ -380,12 +389,19 @@ public class ValidadorTraducaoService {
      * you GET THE HELL OFF?!"} vertido como {@code "E aí, você vai sair daqui agora mesmo!"} ficava
      * pendente e saía em INGLÊS (Break Blade 3, 10/10/2026). Sem verbo depois, {@code "How about
      * you?"} é pergunta de verdade ("E você?") e continua cobrada.
+     *
+     * <p>O pedido também vem no fim da frase ({@code "..., so would you stop whining?!"} -> "então pare de
+     * reclamar!"), e {@code "I understand...?"}, {@code "Ain't that a sight?"} e {@code "Look who's talking?"}
+     * são afirmações. Depois de {@code "then"}, ou com {@code "will"} e {@code "can"} no meio da frase, a
+     * pergunta costuma ser de verdade ({@code "If I go, then will you come?"}) e continua cobrada.
      */
     private static final Pattern PERGUNTA_RETORICA_EN = Pattern.compile(
         "^\\W*(?:would|will|could|can|won'?t)\\s+you\\b|^\\W*why\\s+don'?t\\s+you\\b|\\bI\\s+wonder\\b"
-            + "|^\\W*how\\s+about\\s+you\\s+\\p{L}"
+            + "|\\b(?:so|and|but|now)\\s+(?:would|could)\\s+you\\b|\\blook\\s+who['’]?s\\s+talking\\b"
+            + "|^\\W*(?:well,?\\s+)?ain['’]?t\\s+that\\b|^\\W*how\\s+about\\s+you\\s+\\p{L}"
             + "|^\\W*(?:didn'?t|don'?t|won'?t|wouldn'?t|can'?t|couldn'?t|isn'?t|aren'?t|wasn'?t|weren'?t"
-            + "|haven'?t|hasn'?t|shouldn'?t|doesn'?t)\\b|^\\W*I\\s+(?:suppose|take\\s+it|guess)\\b",
+            + "|haven'?t|hasn'?t|shouldn'?t|doesn'?t)\\b"
+            + "|^\\W*I\\s+(?:suppose|take\\s+it|guess|understand|assume|presume|hear)\\b",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     /**
@@ -401,6 +417,16 @@ public class ValidadorTraducaoService {
     /** A tradução já abre como pergunta ("Por que você...!"): perdeu só a pontuação. */
     private static final Pattern INTERROGATIVO_NO_INICIO_PT = Pattern.compile(
         "^\\W*(?:por\\s+qu[eê]|o\\s+qu[eê]|quem|onde|quando|como|qual|quais|quant[oa]s?)\\b",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
+    /** {@code "Like we have time for that?"}, {@code "As if I'd lose?"}: pergunta irônica, que nega o que diz. */
+    private static final Pattern PERGUNTA_IRONICA_EN = Pattern.compile(
+        "^\\W*(?:(?:oh|yeah|hah?),?\\s+)?(?:as\\s+if|like)\\b",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
+    /** A ironia em português: {@code "Até parece que temos tempo para isso!"}. */
+    private static final Pattern ATE_PARECE_PT = Pattern.compile(
+        "^\\W*(?:(?:ah|oh|hah?),?\\s+)?at[ée]\\s+parece\\b",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     // Prefixo "<algo>:" no início da fala — o formato que o modelo usa ao narrar quem fala
@@ -823,14 +849,16 @@ public class ValidadorTraducaoService {
      * <p>INVARIANTES DO DOMÍNIO: exige as três coisas — o original ABRE com resposta negativa
      * ({@code No}/{@code Nah}/{@code Nope}/{@code Negative}, fora "no problem", "no way" e afins),
      * a tradução ABRE com afirmativa, e a tradução NÃO tem negação nenhuma ("Claro que não!" é a
-     * resposta certa a "No way!"). Trabalha sobre o texto visível já sem tags.
+     * resposta certa a "No way!"). {@code "Tudo bem."} para {@code "No. It's all right."} não é inversão;
+     * para {@code "No. It's too late."} é. Trabalha sobre o texto visível já sem tags.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança; texto vazio devolve {@code false}.
      */
     private static boolean polaridadeInvertida(String original, String traduzido) {
         return NEGATIVA_NO_INICIO_EN.matcher(original).find()
             && AFIRMATIVA_NO_INICIO_PT.matcher(traduzido).find()
-            && !NEGACAO_NA_TRADUCAO.matcher(traduzido).find();
+            && !NEGACAO_NA_TRADUCAO.matcher(traduzido).find()
+            && !(TUDO_BEM_NO_INICIO_PT.matcher(traduzido).find() && NEGA_E_TRANQUILIZA_EN.matcher(original).find());
     }
 
     /**
@@ -840,8 +868,9 @@ public class ValidadorTraducaoService {
      *
      * <p>INVARIANTES DO DOMÍNIO: o original tem "?" e a tradução não tem nenhum, EXCETO quando o
      * PT legítimo pode mesmo dispensar a interrogação — pergunta retórica/imperativa, auxiliar
-     * negativo retórico, suposição, "I wonder", pergunta de confirmação no fim, ou tradução que
-     * já abre com interrogativo. As exclusões vieram dos falsos positivos LIDOS no acervo.
+     * negativo retórico, suposição, "I wonder", pergunta de confirmação no fim, pergunta irônica vertida
+     * como "Até parece", ou tradução que já abre com interrogativo. As exclusões vieram dos falsos
+     * positivos LIDOS no acervo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança; sem "?" no original devolve {@code false}.
      */
@@ -851,7 +880,8 @@ public class ValidadorTraducaoService {
         }
         return !PERGUNTA_RETORICA_EN.matcher(original).find()
             && !PERGUNTA_DE_CONFIRMACAO_EN.matcher(original).find()
-            && !INTERROGATIVO_NO_INICIO_PT.matcher(traduzido).find();
+            && !INTERROGATIVO_NO_INICIO_PT.matcher(traduzido).find()
+            && !(PERGUNTA_IRONICA_EN.matcher(original).find() && ATE_PARECE_PT.matcher(traduzido).find());
     }
 
     private boolean temLocutorInventado(String original, String traduzido) {
@@ -895,6 +925,9 @@ public class ValidadorTraducaoService {
             return false;
         }
         if (ehDiscursoRelatadoDoOriginal(m.group(1), original)) {
+            return false;
+        }
+        if (ehCitacaoAnunciadaNoOriginal(m.group(1), m.group(2), original)) {
             return false;
         }
         if (soAcrescentouPontuacao(original, traduzido)) {
@@ -1062,9 +1095,7 @@ public class ValidadorTraducaoService {
     private static boolean ehDiscursoRelatadoDoOriginal(String prefixo, String original) {
         java.util.regex.Matcher p = PRONOME_E_VERBO_DE_ELOCUCAO_PT.matcher(prefixo);
         if (p.matches()) {
-            String pronomeEn = PRONOME_PT_EN.get(java.text.Normalizer
-                .normalize(p.group(1).toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", ""));
+            String pronomeEn = pronomeEmIngles(p.group(1));
             return pronomeEn != null && Pattern.compile("(?<!\\p{L})" + pronomeEn + "\\s+(?:"
                     + VERBO_DE_ELOCUCAO_EN + "|" + VERBO_DE_ELOCUCAO_EN_BASE + ")(?!\\p{L})",
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
@@ -1077,6 +1108,72 @@ public class ValidadorTraducaoService {
         return Pattern.compile("(?<!\\p{L})" + Pattern.quote(m.group(1)) + "\\s+" + VERBO_DE_ELOCUCAO_EN
                 + "(?!\\p{L})", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
             .matcher(original).find();
+    }
+
+    /**
+     * O que o inglês escreve antes de abrir as aspas de uma fala citada: {@code "I thought, "},
+     * {@code "They used to say, "}, {@code "I was like, "}. O grupo 1 é esse trecho.
+     */
+    private static final Pattern ANUNCIO_DE_CITACAO_EN = Pattern.compile(
+        "^([^\"“”]*\\b(?:" + VERBO_DE_ELOCUCAO_EN + "|" + VERBO_DE_ELOCUCAO_EN_BASE + "|saying|asking|think|thinks"
+            + "|thinking|thought|(?:am|is|are|was|were)\\s+like)\\b[^\"“”]*)[\"“]",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
+    /** {@code Next time, "The Great Falls".}: o título do próximo episódio. */
+    private static final Pattern ANUNCIO_DO_PROXIMO_EPISODIO_EN = Pattern.compile(
+        "^[^\"“”]*\\bnext\\s+(?:time|episode)\\b[^\"“”]*[\"“]",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
+    /** Como o português anuncia o título do próximo episódio. */
+    private static final Pattern PROXIMO_EPISODIO_PT = Pattern.compile("^\\s*pr[óo]ximo\\s+epis[óo]dio\\s*$",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    /**
+     * Prefixo português que anuncia a fala citada: um verbo de dizer ou de pensar ({@code "Pensei"}, {@code
+     * "Dizem"}, {@code "perguntando"}), sozinho ou depois de um pronome (grupo 1) ou de um conectivo curto.
+     */
+    private static final Pattern ANUNCIO_DE_CITACAO_PT = Pattern.compile(
+        "^\\s*(?:(?:(eu|ele|ela|n[óo]s|eles|elas|voc[êe]s?)|j[áa]|e|mas|ent[ãa]o|a[íi])\\s+)?"
+            + "(?:pens\\p{L}+|dig[oa]|diz|dizem|dizia|diziam|dizendo|diss\\p{L}+|pergunt\\p{L}+|grit\\p{L}+"
+            + "|fal(?:o|a|am|ei|ou|ava|avam|ando)|respond\\p{L}+)\\s*$",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: aceita a fala CITADA que o inglês anuncia antes das aspas — {@code I was like, "Well,
+     * duh."} vira {@code Eu pensei: "Óbvio, né?"}. Recusada, ela ia para a tela em inglês.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: exige aspas nos dois lados e, antes delas, o verbo de dizer ou de pensar nas
+     * duas línguas; aspas de apelido ({@code He is the "Black Beast".}) não bastam. O pronome do prefixo precisa
+     * estar no anúncio inglês: {@code Eu pensei:} de {@code He thought,} troca quem fala. Nome próprio no prefixo
+     * não entra aqui ({@link #ehDiscursoRelatadoDoOriginal}).
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem uma das âncoras devolve {@code false} (a acusação continua); nunca
+     * lança.
+     */
+    private static boolean ehCitacaoAnunciadaNoOriginal(String prefixo, String depois, String original) {
+        String citacao = depois.stripLeading();
+        if (!citacao.startsWith("\"") && !citacao.startsWith("“")) {
+            return false;
+        }
+        if (PROXIMO_EPISODIO_PT.matcher(prefixo).matches()) {
+            return ANUNCIO_DO_PROXIMO_EPISODIO_EN.matcher(original).find();
+        }
+        Matcher pt = ANUNCIO_DE_CITACAO_PT.matcher(prefixo);
+        Matcher en = ANUNCIO_DE_CITACAO_EN.matcher(original);
+        if (!pt.matches() || !en.find()) {
+            return false;
+        }
+        return pt.group(1) == null || Pattern.compile("\\b" + pronomeEmIngles(pt.group(1)) + "\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS).matcher(en.group(1)).find();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o pronome inglês que corresponde ao do prefixo português ({@code "Nós"} → {@code "we"}).
+     * <p>INVARIANTES DO DOMÍNIO: acento e caixa não contam; a tabela é {@link #PRONOME_PT_EN}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: palavra fora da tabela devolve {@code null}; nunca lança.
+     */
+    private static String pronomeEmIngles(String pronomePt) {
+        return PRONOME_PT_EN.get(semAcento(pronomePt).toLowerCase(java.util.Locale.ROOT));
     }
 
     /**
@@ -1366,7 +1463,8 @@ public class ValidadorTraducaoService {
      *       um exemplo {@code "EN" fica/vira/-> "PT"} do prompt ATIVO; o original NÃO é o EN daquele
      *       exemplo; e a fala traz um termo protegido da obra que o original não tem. A terceira é a
      *       que separa vazamento de coincidência: "Não aguento mais isso!" para "I can't take this
-     *       anymore!" repete um exemplo e está certa.</li>
+     *       anymore!" repete um exemplo e está certa. A sigla escrita sem os pontos conta como presente:
+     *       {@code "2307 AD"} tem o {@code "A.D."} de "A.D. 2307".</li>
      *   <li>Critério declarado e medido antes do código, nos 130.817 pares dos caches com o prompt de
      *       cada obra: 26 falas iguais a exemplo com outro original; a regra reprova 8, as 8 defeito
      *       real, e deixa passar 18 — 16 legítimas e 2 falsos negativos declarados: "A Gundam?!" →
@@ -1387,11 +1485,31 @@ public class ValidadorTraducaoService {
             return null;
         }
         for (String termo : loreAtiva.termosProtegidosAtivos()) {
-            if (contemTermoIgnorandoCaixa(publicada, termo) && !contemTermoIgnorandoCaixa(original, termo)) {
+            if (contemTermoIgnorandoCaixa(publicada, termo) && !contemTermoIgnorandoCaixa(original, termo)
+                && !temASiglaSemOsPontos(original, termo)) {
                 return termo;
             }
         }
         return null;
+    }
+
+    /** Termo que é só sigla com pontos: "A.D.", "A.E.U.G.". */
+    private static final Pattern SIGLA_COM_PONTOS = Pattern.compile("(?:\\p{Lu}\\.\\s?){2,}");
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: reconhece no inglês a sigla que a lore escreve com pontos e a legenda escreveu sem
+     * ({@code "2307 AD"}, {@code "2307 A. D."}, para o termo {@code "A.D."}).
+     * <p>INVARIANTES DO DOMÍNIO: só para termo que é sigla; as mesmas letras maiúsculas, na mesma ordem e como
+     * palavra inteira. {@code "ad"} minúsculo é outra palavra.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: termo que não é sigla devolve {@code false}; nunca lança.
+     */
+    private static boolean temASiglaSemOsPontos(String original, String termo) {
+        if (!SIGLA_COM_PONTOS.matcher(termo).matches()) {
+            return false;
+        }
+        String letras = termo.replaceAll("[^\\p{Lu}]", "");
+        return Pattern.compile(FronteiraTermoAss.INICIO + String.join("\\.?\\s?", letras.split(""))
+            + FronteiraTermoAss.FIM).matcher(original).find();
     }
 
     /** Os exemplos do prompt ativo (PT normalizado → ENs normalizados), recalculados só quando o prompt muda. */
@@ -1448,8 +1566,8 @@ public class ValidadorTraducaoService {
      *   <li>PARÊNTESE: 95 traduções distintas com parêntese que o original não tem, e praticamente
      *       todas defeito — a alternativa de gênero ("cansado(a)", "bem-vindo(a)", "Bomba(s)", ~70) e
      *       a glosa ou nota do modelo ("(com tom sarcástico)", "Móbil Space (ou Mecha)", "A pursuer?!
-     *       (Perseguidor?!)", "G3?! (G3?!)", ~25). Discutível, um: "O Sistema Destruidor Newtype
-     *       (NT-D)".</li>
+     *       (Perseguidor?!)", "G3?! (G3?!)", ~25). Não é defeito a sigla que o original traz e a tradução
+     *       explica: "O Sistema Destruidor Newtype (NT-D)".</li>
      *   <li>BARRA: 10 traduções distintas com barra entre letras que o original não tem; 9 são a
      *       alternativa de gênero ("Estou só cansada/o.", "Prazer em conhecê-lo/a.", "Eu fui tão
      *       estúpido/estupida.", "...para ele/ela.", "Querido/a") e 1 é legítima ("identificação
@@ -1462,7 +1580,7 @@ public class ValidadorTraducaoService {
      * <h2>Invariantes do domínio</h2>
      * <ul>
      *   <li>Compara o texto VISÍVEL: parêntese em tag ASS não conta; parêntese ou barra que o
-     *       original já tinha não é invenção.</li>
+     *       original já tinha não é invenção, nem a sigla do original ({@link #soSiglasDoOriginal}).</li>
      *   <li>A barra só acusa ALTERNATIVA: terminação o/a/os/as sozinha depois dela, pronome ou artigo
      *       dos dois lados, ou a mesma palavra trocando só o/a no fim (acento ignorado). "amigo/inimigo",
      *       "km/h" e "e/ou" passam.</li>
@@ -1481,7 +1599,7 @@ public class ValidadorTraducaoService {
         }
         String o = visivel(original);
         String t = visivel(traduzido);
-        if (t.indexOf('(') >= 0 && o.indexOf('(') < 0) {
+        if (t.indexOf('(') >= 0 && o.indexOf('(') < 0 && !soSiglasDoOriginal(o, t)) {
             return "Parêntese que o original não tem: \"" + t + "\" (original: \"" + o + "\")";
         }
         if (o.indexOf('/') < 0) {
@@ -1494,6 +1612,42 @@ public class ValidadorTraducaoService {
             }
         }
         return null;
+    }
+
+    /** Um par de parênteses e, no grupo 1, o que está dentro. */
+    private static final Pattern ENTRE_PARENTESES = Pattern.compile("\\(([^()]*)\\)");
+
+    /** Sigla: de 2 a 10 maiúsculas, dígitos, pontos e hifens, com ao menos duas maiúsculas ("NT-D", "SV2"). */
+    private static final Pattern SIGLA = Pattern.compile("(?=.*\\p{Lu}.*\\p{Lu})[\\p{Lu}\\p{N}.-]{2,10}");
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: aceita o parêntese que só traz a sigla do inglês ao lado do nome por extenso —
+     * {@code "The NT-D. Newtype Destroyer System."} vira {@code "O Sistema Destruidor Newtype (NT-D)."}.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: todos os parênteses da tradução são siglas do original que não aparecem fora
+     * deles ("G3 (G3)" é repetição). Em original todo em maiúsculas qualquer palavra parece sigla ("RUN NOW!"), e
+     * ali só vale a que é termo da obra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: parêntese sem fechar, ou com outra coisa dentro, devolve {@code false} (a
+     * acusação continua); nunca lança.
+     */
+    private boolean soSiglasDoOriginal(String original, String traduzido) {
+        String foraDosParenteses = ENTRE_PARENTESES.matcher(traduzido).replaceAll(" ");
+        if (foraDosParenteses.indexOf('(') >= 0) {
+            return false;
+        }
+        boolean tudoEmMaiusculas = original.equals(original.toUpperCase(java.util.Locale.ROOT));
+        Matcher m = ENTRE_PARENTESES.matcher(traduzido);
+        while (m.find()) {
+            String sigla = m.group(1);
+            Pattern comoPalavra = FronteiraTermoAss.padrao(sigla);
+            if (!SIGLA.matcher(sigla).matches() || !comoPalavra.matcher(original).find()
+                || comoPalavra.matcher(foraDosParenteses).find()
+                || tudoEmMaiusculas && !loreAtiva.termosProtegidosAtivos().contains(sigla)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** "cansada" + "o", "ele" + "ela", "estúpido" + "estupida": as duas formas de gênero da mesma palavra. */

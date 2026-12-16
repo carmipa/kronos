@@ -53,7 +53,11 @@ class ExemploDoPromptCopiadoComLoreRealTest {
         "gundam_zz|Catl?|\"Psyco Gundam?\"",
         "gundam_zeta|G3?!|Psyco Gundam?",
         "gundam_zeta|All right, do as you wish.|Como quiser, mas vou confiar o Psyco Gundam a você.",
-        "gundam_zeta|...through the armor of a mobile suit,\\Nlike a Newtype?|Você precisa sair do cockpit\\Ndo Psyco Gundam! Rápido!"
+        "gundam_zeta|...through the armor of a mobile suit,\\Nlike a Newtype?|Você precisa sair do cockpit\\Ndo Psyco Gundam! Rápido!",
+        // "A.D. 2307" só vale quando o inglês diz AD
+        "gundam_00|The year 2307.|A.D. 2307.",
+        "gundam_00|That ad from 2307.|A.D. 2307.",
+        "gundam_00|The BAD year 2307.|A.D. 2307."
     })
     void exemploCopiadoReprovaComALoreReal(String obra, String original, String traduzido) {
         AlucinacaoDetectadaException e = assertThrows(AlucinacaoDetectadaException.class,
@@ -65,7 +69,10 @@ class ExemploDoPromptCopiadoComLoreRealTest {
     @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
         "gundam_zz|Psyco Gundam?|Psyco Gundam?",
         "gundam_zeta|The Psyco Gundam!|Psyco Gundam!",
-        "gundam_zeta|It's Four!|Four!"
+        "gundam_zeta|It's Four!|Four!",
+        "gundam_00|2307 AD.|A.D. 2307.",
+        "gundam_00|2307 A. D.|A.D. 2307",
+        "gundam_00|2307\\NAD|A.D. 2307"
     })
     void falaIgualAExemploLegitimaPassaComALoreReal(String obra, String original, String traduzido) {
         assertDoesNotThrow(() -> validadorDaObra(obra).validarPar(original, traduzido));
