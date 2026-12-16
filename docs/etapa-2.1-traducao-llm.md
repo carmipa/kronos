@@ -381,9 +381,21 @@ do que o KRONOS publicou se parece com aquelas legendas, e por isso ele não tem
   ("informação\Nao controle" não vira "\Não controle"), e o homógrafo lê como coordenador o "and"
   colado na quebra `\N` do inglês. A lista de acentos, o dicionário, o homógrafo, a limpeza de espaço e
   a troca da fala de um termo só ("No." → "Não.") mexem apenas no texto que aparece na tela: nome de
-  fonte, nome de estilo e comentário, que ficam dentro de `{...}`, voltam iguais. A linha
-  `[ ORTOGRAFIA ]` sai sempre, com um de três estados:
-  dicionário indisponível, 0 fala corrigida ou N falas corrigidas.
+  fonte, nome de estilo e comentário, que ficam dentro de `{...}`, voltam iguais. A palavra logo
+  depois da quebra `\N` recebe a mesma correção que receberia no meio da linha: o dicionário lia
+  "Nautomatos" e não corrigia "dois\Nautomatos".
+- **O dicionário que para de responder no meio (16/12/2026):** o hunspell confere as palavras do
+  episódio em partes. Se uma parte falha, demora demais ou o usuário manda parar, só as palavras dela
+  ficam sem resposta: as outras continuam valendo, as que faltaram são perguntadas de novo na próxima
+  vez, e nenhuma é dada como certa sem resposta. A parada encerra o hunspell na hora. A linha
+  `[ ORTOGRAFIA ]` sai sempre, com um de quatro estados: dicionário indisponível, dicionário que
+  respondeu só em parte (com o número de falas sem conferir), 0 fala corrigida ou N falas corrigidas.
+- **Grito, citação partida e numeral (16/12/2026):** três correções que estragavam fala certa.
+  - A fala de um termo só guarda o grito: "NO!" vira "NÃO!", e não "Não!".
+  - A citação que começa numa fala e termina em outra fica com a aspa do lado em que o inglês a tem.
+    Antes a fala perdia as duas. A fala que já está no cache sem a aspa continua sem ela.
+  - "Vinte é uma boa idade" fica como está quando o inglês não diz o número um; "vinte é um anos"
+    (`twenty-one`) continua virando "vinte e um anos".
 - **Homógrafo (`e`/`é`, `esta`/`está`):** o dicionário não acusa "Ele e o piloto", porque "e" existe.
   Quem responde é o inglês. O `e` vira `é` quando o inglês não tem `and`, vírgula nem outro sinal de
   lista, **e** tem um verbo "to be" que a tradução ainda não escreveu. O mesmo vale para `esta`, quando

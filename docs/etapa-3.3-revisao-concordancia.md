@@ -30,6 +30,9 @@ corrigida; uma fonte com o nome mudado não seria mais achada pelo player. O cui
 corretor (`core.texto.SoTextoVisivel`), então vale também para a 2.1, que usa a mesma lista de acentos e
 o mesmo dicionário.
 
+Desde 16/12/2026 o dicionário também corrige a palavra que vem logo depois da quebra de linha: em
+`dois\Nautomatos` ele lia "Nautomatos" e não achava correção.
+
 ```
 "o menina"      → "a menina"          determinante × substantivo
 "uma menino"    → "um menino"
