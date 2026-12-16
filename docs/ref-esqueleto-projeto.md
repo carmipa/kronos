@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **584** |
-| classes em `src/test` | **613** |
+| classes em `src/main` | **585** |
+| classes em `src/test` | **614** |
 
 ---
 
@@ -35,7 +35,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 ```mermaid
 graph TB
-    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (28)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
+    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (28)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (88)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
@@ -144,7 +144,7 @@ legendasExtracao/
     └── ExtratorCLI.java
 ```
 
-#### `trocaTipoLegenda` — 25 classes
+#### `trocaTipoLegenda` — 26 classes
 
 ```text
 trocaTipoLegenda/
@@ -173,6 +173,7 @@ trocaTipoLegenda/
 ├── infrastructure/
 │   ├── ArmazenamentoBackupKronosAdapter.java
 │   ├── ClassificadorCamadaMusicalLegendaAdapter.java
+│   ├── CodificacaoDaLegenda.java
 │   ├── ConsoleTrocaAnsiAdapter.java
 │   ├── LegendaIoAssAdapter.java
 │   ├── TelemetriaTrocaAdapter.java
@@ -1004,7 +1005,7 @@ core/
 
 ---
 
-## Testes — 613 classes
+## Testes — 614 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1877,7 +1878,7 @@ traducaoKaraoke/
     └── CaminhoDaTelaNoKaraokeTest.java
 ```
 
-#### `trocaTipoLegenda` — 8 classes
+#### `trocaTipoLegenda` — 9 classes
 
 ```text
 trocaTipoLegenda/
@@ -1890,7 +1891,8 @@ trocaTipoLegenda/
 ├── arquitetura/
 │   └── FronteiraTrocaTipoLegendaArchTest.java
 ├── infrastructure/
-│   └── ClassificadorCamadaMusicalLegendaAdapterTest.java
+│   ├── ClassificadorCamadaMusicalLegendaAdapterTest.java
+│   └── LegendaIoCodificacaoTest.java
 └── presentation/
     └── EscanearFontesTest.java
 ```

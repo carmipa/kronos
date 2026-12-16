@@ -4,8 +4,11 @@ import org.springframework.stereotype.Component;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
+import org.traducao.projeto.trocaTipoLegenda.domain.exceptions.TrocaTipoLegendaException;
 import org.traducao.projeto.trocaTipoLegenda.domain.ports.LegendaIoPort;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
@@ -30,8 +33,26 @@ public class LegendaIoAssAdapter implements LegendaIoPort {
         this.escritor = escritor;
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: lê a legenda que esta etapa vai regravar.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: codificação não reconhecida não passa daqui, e por isso não é gravada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: codificação duvidosa ou arquivo que não abre lança
+     * {@link TrocaTipoLegendaException} com o que fazer; o erro do leitor segue como veio.
+     */
     @Override
     public DocumentoLegenda ler(Path arquivo) {
+        byte[] bytes;
+        try {
+            bytes = Files.readAllBytes(arquivo);
+        } catch (IOException e) {
+            throw new TrocaTipoLegendaException("o arquivo não abriu: " + e.getMessage(), e);
+        }
+        if (CodificacaoDaLegenda.duvidosa(bytes)) {
+            throw new TrocaTipoLegendaException("a codificação do arquivo não foi reconhecida (costuma ser legenda "
+                + "antiga em japonês ou russo). Ele ficou como estava. Abra no Aegisub e salve em UTF-8.");
+        }
         return leitor.ler(arquivo);
     }
 

@@ -87,6 +87,13 @@ public class AchatadorEstilosDecorativosService {
     private static final Pattern FONTE_INLINE = Pattern.compile("\\\\fn");
     /** Glifo de textura repetido: a mesma unidade de 1 a 4 letras, 3 vezes ou mais, e nada mais. */
     private static final Pattern TEXTURA_DE_GLIFOS = Pattern.compile("^([A-Za-z]{1,4})\\1{2,}$");
+    /** Tudo o que não é letra ou número na fala, com as tags e as quebras de linha. */
+    private static final Pattern FORA_DAS_LETRAS = Pattern.compile("\\{[^}]*\\}|\\\\[Nnh]|[^\\p{L}\\p{N}]");
+
+    /** O que separa o verso de uma palavra do pedaço de karaokê: letras, duração e folga, em centésimos. */
+    private static final int LETRAS_DO_VERSO = 5;
+    private static final long DURACAO_DO_VERSO = 100L;
+    private static final long FOLGA_DO_VERSO = 20L;
 
     private final AuditoriaFontesService auditoriaFontes;
     private final ClassificadorCamadaMusicalPort classificadorCamadas;
@@ -140,7 +147,8 @@ public class AchatadorEstilosDecorativosService {
             // seriam 138 linhas piscando uma palavra por vez sobre o vídeo, no lugar da legenda
             // normal — pior, na TV, que a tag animada que se queria remover. As 17 linhas com a
             // frase inteira permanecem e são elas que viram a legenda legível da abertura.
-            if (evento != null && camadas.ehSilabaDeTiming(evento.indice())) {
+            if (evento != null && camadas.ehSilabaDeTiming(evento.indice())
+                && !ehVersoDeUmaPalavra(evento, documento)) {
                 silabasDescartadas++;
                 continue;
             }
@@ -167,6 +175,40 @@ public class AchatadorEstilosDecorativosService {
         return new Resultado(saida, falasAchatadas, List.copyOf(decorativosAchatados), silabasDescartadas, estiloBase);
     }
 
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: reconhece o verso que é uma palavra só, como "Estrelas..." e "Always". Pela falta
+     * de espaço ele passava por pedaço de karaokê, e sumia da música.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: cinco letras ou mais, um segundo ou mais, e nenhum outro texto do mesmo
+     * estilo a menos de 0,2 s. Medido em 953 legendas: ficam as 14 linhas dos três versos que existem, e
+     * saem as outras 333.293, inclusive as dez "rely" que também estão sozinhas no tempo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: tempo ilegível devolve {@code false}, e a linha sai como antes.
+     */
+    private boolean ehVersoDeUmaPalavra(EventoLegenda evento, DocumentoLegenda documento) {
+        String palavra = FORA_DAS_LETRAS.matcher(evento.texto()).replaceAll("");
+        if (palavra.length() < LETRAS_DO_VERSO) {
+            return false;
+        }
+        int colunaInicio = indiceColuna(documento.cabecalho(), "Start");
+        int colunaFim = indiceColuna(documento.cabecalho(), "End");
+        long[] tempo = intervaloEmCentesimos(evento, colunaInicio, colunaFim);
+        if (tempo == null || tempo[1] - tempo[0] < DURACAO_DO_VERSO) {
+            return false;
+        }
+        for (EventoLegenda outro : documento.eventos()) {
+            if (!outro.isDialogo() || !outro.estilo().equals(evento.estilo())) {
+                continue;
+            }
+            long[] dele = intervaloEmCentesimos(outro, colunaInicio, colunaFim);
+            if (dele != null && dele[0] < tempo[1] + FOLGA_DO_VERSO && dele[1] > tempo[0] - FOLGA_DO_VERSO
+                && !FORA_DAS_LETRAS.matcher(outro.texto()).replaceAll("").equals(palavra)) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     /**
      * PROPÓSITO DE NEGÓCIO: registra NO PRÓPRIO ARQUIVO o que o achatamento

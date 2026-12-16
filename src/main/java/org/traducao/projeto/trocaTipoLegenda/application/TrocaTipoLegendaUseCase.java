@@ -39,6 +39,7 @@ public class TrocaTipoLegendaUseCase {
     private static final Logger log = LoggerFactory.getLogger(TrocaTipoLegendaUseCase.class);
     private static final DateTimeFormatter UTC_FORMATTER = DateTimeFormatter.ISO_INSTANT;
     private static final DateTimeFormatter TIMESTAMP_DIR = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
+    private static final String SEM_BACKUP = "N/A";
 
     private final LegendaIoPort legendaIo;
     private final AuditoriaFontesService auditoriaService;
@@ -183,7 +184,7 @@ public class TrocaTipoLegendaUseCase {
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: pasta inválida lança {@link TrocaTipoLegendaException}; erro
      * num arquivo vira linha FALHA na auditoria, entra em {@code totalFalhas} e o lote segue — com
-     * falha, o fim da operação é anunciado como aviso, nunca como sucesso; relatório que não grava
+     * falha ou parada, o fim da operação é anunciado como aviso, nunca como sucesso; relatório que não grava
      * vira aviso.
      */
     public ResultadoTrocaFonte aplicar(Path diretorio, boolean forcarArial) {
@@ -203,12 +204,11 @@ public class TrocaTipoLegendaUseCase {
         if (arquivos.isEmpty()) {
             sessao.out(AnsiCores.YELLOW + "[AVISO] Nenhum arquivo .ass/.ssa nesta pasta."
                 + avisoSubpastas(LegendasDaPasta.contarEmSubpastas(diretorio)) + AnsiCores.RESET);
-            return new ResultadoTrocaFonte(0, 0, 0, LocalDateTime.now().toString(), "N/A", null, 0);
+            return new ResultadoTrocaFonte(0, 0, 0, LocalDateTime.now().toString(), "N/A", null, 0, 0);
         }
 
-        // Criar pasta de backup automático
-        Path pastaBackup = backup.abrirSessao("troca_tipo_legenda");
-        sessao.out("Diretório de backup criado com sucesso: " + pastaBackup);
+        // Nasce no primeiro arquivo alterado: execução que não muda nada deixava uma pasta vazia.
+        String pastaBackup = SEM_BACKUP;
         // Carimbo próprio para NOMEAR os relatórios JSON/MD desta execução. Não é o mesmo
         // do backup: aquele agora é responsabilidade do ArmazenamentoBackupPort.
         String timestamp = TIMESTAMP_DIR.format(LocalDateTime.now());
@@ -216,12 +216,13 @@ public class TrocaTipoLegendaUseCase {
         int totalAlterados = 0;
         int totalSubstituicoes = 0;
         int totalFalhas = 0;
+        int naoTratados = arquivos.size();
 
         for (Path arq : arquivos) {
             if (Thread.currentThread().isInterrupted()) {
-                sessao.out(AnsiCores.YELLOW + "[AVISO] Execução interrompida cooperativamente." + AnsiCores.RESET);
                 break;
             }
+            naoTratados--;
 
             try {
                 DocumentoLegenda doc = legendaIo.ler(arq);
@@ -243,7 +244,10 @@ public class TrocaTipoLegendaUseCase {
 
                 // Backup ANTES de escrever: sem a copia intacta, a substituicao de fonte nao
                 // teria volta.
-                backup.preservar(pastaBackup, arq);
+                if (SEM_BACKUP.equals(pastaBackup)) {
+                    pastaBackup = backup.abrirSessao("troca_tipo_legenda").toString();
+                }
+                backup.preservar(Path.of(pastaBackup), arq);
 
                 // Executa a substituição no cabeçalho
                 String cabecalhoOriginal = doc.cabecalho();
@@ -280,7 +284,7 @@ public class TrocaTipoLegendaUseCase {
                             fonteInfo.estilo(),
                             fonteLegada,
                             fonteUnicode,
-                            pastaBackup.toString(),
+                            pastaBackup,
                             forcarArial ? "FORCADO_ARIAL" : "SUBSTITUIDO"
                         );
                         auditoriaCache.registrar(entrada);
@@ -306,18 +310,21 @@ public class TrocaTipoLegendaUseCase {
                     "N/A",
                     "N/A",
                     "N/A",
-                    pastaBackup.toString(),
+                    pastaBackup,
                     "FALHA: " + e.getMessage()
                 );
                 auditoriaCache.registrar(entradaErro);
             }
         }
 
-        // Com falha o fim é AVISO: "[SUCESSO]" verde sobre arquivos que não foram gravados fazia quem
-        // opera concluir que a pasta inteira estava em Arial.
-        String cor = totalFalhas > 0 ? AnsiCores.YELLOW : AnsiCores.GREEN;
+        // Com falha ou parada o fim é AVISO: "[SUCESSO]" verde sobre arquivos que não foram gravados fazia
+        // quem opera concluir que a pasta inteira estava em Arial.
+        String cor = totalFalhas > 0 || naoTratados > 0 ? AnsiCores.YELLOW : AnsiCores.GREEN;
         sessao.out(cor + "\n========================================================================" + AnsiCores.RESET);
-        sessao.out(cor + (totalFalhas > 0
+        sessao.out(cor + (naoTratados > 0
+            ? "  [AVISO] SUBSTITUIÇÃO DE FONTES PARADA: " + naoTratados
+                + " ARQUIVO(S) NÃO FORAM TRATADOS. O QUE JÁ FOI GRAVADO FICA"
+            : totalFalhas > 0
             ? "  [AVISO] SUBSTITUIÇÃO DE FONTES TERMINOU COM " + totalFalhas + " ARQUIVO(S) SEM GRAVAR"
             : "  [SUCESSO] OPERAÇÃO DE SUBSTITUIÇÃO DE FONTES FINALIZADA!") + AnsiCores.RESET);
         sessao.out(cor + "========================================================================" + AnsiCores.RESET);
@@ -325,7 +332,7 @@ public class TrocaTipoLegendaUseCase {
         sessao.out("  • Arquivos alterados   : " + totalAlterados);
         sessao.out("  • Substituições feitas : " + totalSubstituicoes);
         sessao.out("  • Arquivos com falha   : " + totalFalhas);
-        sessao.out("  • Pasta de Backup      : " + pastaBackup);
+        sessao.out("  • Pasta de Backup      : " + (SEM_BACKUP.equals(pastaBackup) ? "nenhuma, nada foi alterado" : pastaBackup));
         sessao.out(cor + "========================================================================" + AnsiCores.RESET);
 
         // Salvar relatórios JSON e Markdown
@@ -338,9 +345,10 @@ public class TrocaTipoLegendaUseCase {
             totalAlterados,
             totalSubstituicoes,
             LocalDateTime.now().toString(),
-            pastaBackup.toString(),
+            pastaBackup,
             caminhoJson.toAbsolutePath().toString(),
-            totalFalhas
+            totalFalhas,
+            naoTratados
         );
 
         try {
@@ -416,7 +424,8 @@ public class TrocaTipoLegendaUseCase {
         sb.append("| Arquivos analisados | ").append(res.totalAnalisados()).append(" |\n");
         sb.append("| Arquivos alterados | ").append(res.totalAlterados()).append(" |\n");
         sb.append("| Substituições aplicadas | ").append(res.totalSubstituicoes()).append(" |\n");
-        sb.append("| Arquivos com falha | ").append(res.totalFalhas()).append(" |\n\n");
+        sb.append("| Arquivos com falha | ").append(res.totalFalhas()).append(" |\n");
+        sb.append("| Arquivos não tratados | ").append(res.naoTratados()).append(" |\n\n");
 
         sb.append("## Arquivos\n\n");
         sb.append("- Data/hora: `").append(res.dataHora()).append("`\n");

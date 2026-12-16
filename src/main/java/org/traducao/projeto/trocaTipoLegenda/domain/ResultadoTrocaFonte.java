@@ -5,7 +5,9 @@ package org.traducao.projeto.trocaTipoLegenda.domain;
  * na pasta — vai para o console, para o relatório JSON/MD e para a resposta.
  *
  * <p>INVARIANTES DO DOMÍNIO: {@code totalFalhas} conta os arquivos em que a gravação falhou;
- * com ele acima de zero a operação não pode ser anunciada como sucesso.
+ * com ele acima de zero a operação não pode ser anunciada como sucesso. O mesmo vale para
+ * {@code naoTratados}, os que faltavam quando o operador parou. {@code pastaBackup} é "N/A"
+ * quando nada foi alterado.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: é um valor; não lança nada.
  */
@@ -16,5 +18,6 @@ public record ResultadoTrocaFonte(
     String dataHora,
     String pastaBackup,
     String caminhoRelatorioJson,
-    int totalFalhas
+    int totalFalhas,
+    int naoTratados
 ) {}

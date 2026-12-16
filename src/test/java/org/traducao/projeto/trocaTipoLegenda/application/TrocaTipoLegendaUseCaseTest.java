@@ -8,7 +8,9 @@ import org.traducao.projeto.trocaTipoLegenda.domain.ports.ArmazenamentoBackupPor
 import org.traducao.projeto.trocaTipoLegenda.domain.ports.TelemetriaTrocaPort;
 import org.traducao.projeto.trocaTipoLegenda.infrastructure.ArmazenamentoBackupKronosAdapter;
 import org.traducao.projeto.trocaTipoLegenda.infrastructure.LegendaIoAssAdapter;
+import org.traducao.projeto.core.presentation.ui.AnsiCores;
 import org.traducao.projeto.core.texto.FonteVietnamitaLegada;
+import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.trocaTipoLegenda.domain.AuditoriaLegendaResultado;
@@ -17,12 +19,17 @@ import org.traducao.projeto.trocaTipoLegenda.domain.ResultadoGeralAuditoria;
 import org.traducao.projeto.trocaTipoLegenda.domain.ResultadoTrocaFonte;
 import org.traducao.projeto.trocaTipoLegenda.infrastructure.TrocaTipoLegendaAuditoriaCache;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -68,6 +75,7 @@ class TrocaTipoLegendaUseCaseTest {
         }
     }
 
+    private int pastasAbertas;
     private final TelemetriaStub telemetriaStub = new TelemetriaStub();
     private final AuditoriaCacheStub cacheStub = new AuditoriaCacheStub();
 
@@ -84,7 +92,12 @@ class TrocaTipoLegendaUseCaseTest {
         Files.createDirectories(tempDirBackups);
         // O isolamento agora vem de passar OUTRO ArmazenamentoBackupPort, e não de injetar
         // um Path que o caso de uso usaria para resolver diretório e copiar por conta própria.
-        ArmazenamentoBackupPort backup = new ArmazenamentoBackupKronosAdapter(tempDirBackups);
+        ArmazenamentoBackupPort backup = new ArmazenamentoBackupKronosAdapter(tempDirBackups) {
+            @Override
+            public Path abrirSessao(String rotulo) {
+                return super.abrirSessao(rotulo + "_" + ++pastasAbertas);
+            }
+        };
         useCase = TrocaTipoLegendaUseCase.criarParaTeste(
             new LegendaIoAssAdapter(new LeitorLegendaAss(), new EscritorLegendaAss()),
             auditoriaService, telemetriaStub, cacheStub, backup);
@@ -352,6 +365,99 @@ class TrocaTipoLegendaUseCaseTest {
         ResultadoTrocaFonte resultado = useCase.aplicar(tempDir);
 
         assertEquals(0, resultado.totalFalhas());
+    }
+
+    private List<String> pastasDeBackup() throws IOException {
+        try (Stream<Path> filhas = Files.list(tempDirBackups)) {
+            return filhas.map(p -> p.getFileName().toString()).toList();
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: todo arquivo alterado tem a cópia de antes, e execução que não altera nada não
+     * deixa pasta de backup vazia, que parecia uma cópia perdida.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: vale para o primeiro alterado e para os seguintes, todos na mesma pasta; o
+     * que não mudou não é copiado.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção mostra a pasta que sobrou ou o arquivo sem cópia.
+     */
+    @Test
+    void cadaAlteradoTemCopiaESemAlteracaoNaoHaPasta(@TempDir Path pasta) throws IOException {
+        criarLegendaDeTeste(pasta, "m.ass", "Arial");
+        assertEquals("N/A", useCase.aplicar(pasta).pastaBackup());
+        assertEquals(List.of(), pastasDeBackup());
+
+        criarLegendaDeTeste(pasta, "a.ass", ".VnArial");
+        criarLegendaDeTeste(pasta, "z.ass", ".VnTimes");
+        Path copia = Path.of(useCase.aplicar(pasta).pastaBackup());
+
+        assertEquals(1, pastasDeBackup().size());
+        assertTrue(Files.readString(copia.resolve("a.ass")).contains("Style: Dialogue,.VnArial"));
+        assertTrue(Files.readString(copia.resolve("z.ass")).contains("Style: Dialogue,.VnTimes"));
+        assertFalse(Files.exists(copia.resolve("m.ass")));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quem para a troca no meio lê que parou e quantos arquivos faltam; antes o fim
+     * vinha verde, como se a pasta inteira estivesse pronta.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o que já foi gravado fica, e o relatório conta os que faltaram.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção mostra o texto da tela.
+     */
+    @Test
+    void paradoNoMeioNaoTerminaComoSucesso(@TempDir Path pasta) throws IOException {
+        for (String nome : List.of("a.ass", "b.ass", "c.ass")) {
+            criarLegendaDeTeste(pasta, nome, ".VnArial");
+        }
+        TrocaTipoLegendaUseCase paraDepoisDoPrimeiro = TrocaTipoLegendaUseCase.criarParaTeste(
+            new LegendaIoAssAdapter(new LeitorLegendaAss(), new EscritorLegendaAss()) {
+                @Override
+                public void escrever(Path arquivo, DocumentoLegenda documento) {
+                    super.escrever(arquivo, documento);
+                    Thread.currentThread().interrupt();
+                }
+            }, new AuditoriaFontesService(), telemetriaStub, cacheStub, new ArmazenamentoBackupKronosAdapter(tempDirBackups));
+        PrintStream antes = System.out;
+        ByteArrayOutputStream ouvido = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(ouvido, true, StandardCharsets.UTF_8));
+        ResultadoTrocaFonte r;
+        try {
+            r = paraDepoisDoPrimeiro.aplicar(pasta);
+        } finally {
+            System.setOut(antes);
+            Thread.interrupted();
+        }
+
+        String tela = ouvido.toString(StandardCharsets.UTF_8);
+        assertEquals(1, r.totalAlterados());
+        assertEquals(2, r.naoTratados());
+        assertTrue(tela.contains("SUBSTITUIÇÃO DE FONTES PARADA: 2 ARQUIVO(S) NÃO FORAM TRATADOS"), tela);
+        assertTrue(tela.contains(AnsiCores.YELLOW + "  [AVISO] SUBSTITUIÇÃO"), tela);
+        assertFalse(tela.contains("[SUCESSO] OPERAÇÃO"), tela);
+        assertTrue(Files.readString(Path.of(r.caminhoRelatorioJson().replace(".json", ".md")))
+            .contains("| Arquivos não tratados | 2 |"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: "Forçar Arial" numa legenda russa antiga não troca as letras dela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: os bytes ficam iguais, o arquivo conta como falha e o escaneamento já
+     * mostra o motivo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção compara os bytes.
+     */
+    @Test
+    void codificacaoNaoReconhecidaFicaIntacta(@TempDir Path pasta) throws IOException {
+        criarLegendaDeTeste(pasta, "russa.ass", "Verdana");
+        Path russa = pasta.resolve("russa.ass");
+        byte[] antes = Files.readString(russa).replace("Olá Mundo", "Привет, мир").getBytes(Charset.forName("windows-1251"));
+        Files.write(russa, antes);
+
+        assertTrue(useCase.escanear(pasta).arquivos().getFirst().erroLeitura().contains("codificação"));
+        assertEquals(1, useCase.aplicar(pasta, true).totalFalhas());
+        assertArrayEquals(antes, Files.readAllBytes(russa));
     }
 
     @Test

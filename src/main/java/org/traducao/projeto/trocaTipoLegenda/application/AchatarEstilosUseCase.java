@@ -93,21 +93,21 @@ public class AchatarEstilosUseCase {
             console.aviso("[AVISO] Nenhum arquivo .ass/.ssa nesta pasta."
                 + TrocaTipoLegendaUseCase.avisoSubpastas(LegendasDaPasta.contarEmSubpastas(diretorio)));
             console.info(DuracaoUtil.linhaRelatorioFinal(OPERACAO, inicioMs));
-            return new ResultadoTrocaFonte(0, 0, 0, LocalDateTime.now().toString(), "N/A", null, 0);
+            return new ResultadoTrocaFonte(0, 0, 0, LocalDateTime.now().toString(), "N/A", null, 0, 0);
         }
 
-        Path pastaBackup = backup.abrirSessao("achatar_estilos");
-        console.info("Diretório de backup criado: " + pastaBackup);
-
+        // Nasce no primeiro arquivo alterado: execução que não muda nada deixava uma pasta vazia.
+        Path pastaBackup = null;
         int totalAlterados = 0;
         int totalFalas = 0;
         int totalSilabas = 0;
         int totalFalhas = 0;
+        int naoTratados = arquivos.size();
         for (Path arq : arquivos) {
             if (Thread.currentThread().isInterrupted()) {
-                console.aviso("[AVISO] Execução interrompida — arquivos já gravados foram preservados.");
                 break;
             }
+            naoTratados--;
             try {
                 DocumentoLegenda doc = legendaIo.ler(arq);
                 AchatadorEstilosDecorativosService.Resultado r = achatador.achatar(doc);
@@ -117,6 +117,9 @@ public class AchatarEstilosUseCase {
                 }
                 // Backup ANTES de escrever, sempre nesta ordem: o achatamento descarta a camada
                 // de timing do karaokê, e sem a cópia intacta essa perda seria definitiva.
+                if (pastaBackup == null) {
+                    pastaBackup = backup.abrirSessao("achatar_estilos");
+                }
                 backup.preservar(pastaBackup, arq);
                 legendaIo.escrever(arq, r.documento());
                 totalAlterados++;
@@ -136,8 +139,12 @@ public class AchatarEstilosUseCase {
             }
         }
 
-        // Com falha o fim é AVISO, não SUCESSO: o banner verde escondia os arquivos não gravados.
-        if (totalFalhas > 0) {
+        // Com falha ou parada o fim é AVISO, não SUCESSO: o verde escondia os arquivos não gravados.
+        if (naoTratados > 0) {
+            console.aviso("\n========================================================================");
+            console.aviso("  [AVISO] ACHATAMENTO PARADO: " + naoTratados
+                + " ARQUIVO(S) NÃO FORAM TRATADOS. O QUE JÁ FOI GRAVADO FICA");
+        } else if (totalFalhas > 0) {
             console.aviso("\n========================================================================");
             console.aviso("  [AVISO] ACHATAMENTO TERMINOU COM " + totalFalhas + " ARQUIVO(S) SEM GRAVAR");
         } else {
@@ -149,8 +156,8 @@ public class AchatarEstilosUseCase {
         console.info("  • Falas achatadas     : " + totalFalas);
         console.info("  • Sílabas descartadas : " + totalSilabas + " (camada de timing de karaokê)");
         console.info("  • Arquivos com falha  : " + totalFalhas);
-        console.info("  • Pasta de Backup     : " + pastaBackup);
-        if (totalFalhas > 0) {
+        console.info("  • Pasta de Backup     : " + (pastaBackup == null ? "nenhuma, nada foi alterado" : pastaBackup));
+        if (naoTratados > 0 || totalFalhas > 0) {
             console.aviso("========================================================================");
         } else {
             console.sucesso("========================================================================");
@@ -167,8 +174,8 @@ public class AchatarEstilosUseCase {
         console.info(DuracaoUtil.linhaRelatorioFinal(OPERACAO, inicioMs));
 
         return new ResultadoTrocaFonte(
-            arquivos.size(), totalAlterados, totalFalas, LocalDateTime.now().toString(), pastaBackup.toString(), null,
-            totalFalhas);
+            arquivos.size(), totalAlterados, totalFalas, LocalDateTime.now().toString(),
+            pastaBackup == null ? "N/A" : pastaBackup.toString(), null, totalFalhas, naoTratados);
     }
 
     private void validarDiretorio(Path dir) {

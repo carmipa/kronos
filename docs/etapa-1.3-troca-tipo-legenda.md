@@ -47,7 +47,8 @@ Ordens de Paulo em 14/10/2026, depois do Gundam ZZ publicado com 10.514 de 16.46
 | `AuditoriaFontesService` (`application`) | Detecta a fonte vietnamita antiga (regra única `FonteVietnamitaLegada`) nos estilos e no `\fn` das falas e sugere **sempre Arial** no lugar dela |
 | `AchatarEstilosUseCase` / `AchatadorEstilosDecorativosService` (`application`) | Aba **Achatador de Estilos Decorativos**: reatribui as falas de estilos decorativos ao estilo base (ver abaixo), com backup em `backups/achatar_estilos_<timestamp>/` |
 | `LegendaIoPort`, `ArmazenamentoBackupPort`, `AuditoriaTrocaFontePort`, `TelemetriaTrocaPort`, `ConsoleTrocaPort`, `ClassificadorCamadaMusicalPort` (`domain/ports`) | Portas da fatia: leitura/escrita da legenda, backup, auditoria das trocas, telemetria, console e classificação das camadas musicais |
-| `ArmazenamentoBackupKronosAdapter` (`infrastructure`) | Abre a pasta de backup da execução (`backups/<operação>_<timestamp>/`) e copia cada arquivo antes de ele ser gravado |
+| `ArmazenamentoBackupKronosAdapter` (`infrastructure`) | Abre a pasta de backup da execução (`backups/<operação>_<timestamp>/`), no primeiro arquivo que vai mudar, e copia cada um antes de ele ser gravado |
+| `LegendaIoAssAdapter` / `CodificacaoDaLegenda` (`infrastructure`) | Lê e grava a legenda; recusa a que está numa codificação que não dá para reconhecer (ver abaixo) |
 | `TrocaTipoLegendaAuditoriaCache` (`infrastructure`) | Cache/auditoria append-only de cada substituição realizada |
 | `AuditoriaFonteInfo`, `AuditoriaLegendaResultado`, `ResultadoGeralAuditoria`, `ResultadoTrocaFonte` (`domain`) | Records imutáveis dos resultados de auditoria e da aplicação |
 | `TrocaTipoLegendaController` (`presentation`) | Três rotas REST — escanear (síncrono via fila), aplicar e achatar-estilos (assíncronos via fila) |
@@ -84,8 +85,22 @@ sequenceDiagram
 
 - **Escanear** roda **síncrono dentro da fila** (`executarEAguardar`): garante que nenhum job pesado roda em paralelo e devolve o relatório na própria resposta HTTP. Com outra operação em andamento, responde `409` na hora ("Espere ela terminar e escaneie de novo"), em vez de esperar calado. Arquivo que não abre como `.ass`/`.ssa` volta com `erroLeitura` (o motivo) e conta em `totalComErroLeitura`; a tela mostra **"Erro de leitura"** sempre visível (até 15/10/2026 ele saía como "OK", com uma fonte inventada `ERRO_LEITURA`, escondido atrás de "Mostrar OK"). As legendas em subpastas não são lidas, mas são contadas em `legendasEmSubpastas` (`-1` = não deu para conferir) e a tela avisa.
 - **A pasta gravada é a que foi escaneada.** Mudar o campo depois do escaneamento esconde a tabela e os botões, e a confirmação de "Forçar Arial" começa pela pasta: `Pasta: C:/animes/… (12 legendas)`. O achatamento não depende do escaneamento: usa a pasta do campo, e a confirmação dele também começa por ela.
-- **Aplicar** roda **assíncrono na fila** (`submeter`): copia para `backups/troca_tipo_legenda_<timestamp>/` só os arquivos que vão mudar, grava, loga cada substituição no console via SSE e registra cada troca no cache de auditoria. Ao fim grava os relatórios `troca_fontes_<timestamp>.json` e `.md` em `relatorios/<nome da pasta>/`. Arquivo que não grava conta em `totalFalhas` (no JSON e na linha "Arquivos com falha" do MD), e o fim sai como **aviso**, nunca "[SUCESSO]"; o mesmo vale para o achatamento.
-- A execução respeita **parada cooperativa** (interrupção via encerramento/`/api/pipeline/parar`) — arquivos já gravados são preservados.
+- **Aplicar** roda **assíncrono na fila** (`submeter`): copia para `backups/troca_tipo_legenda_<timestamp>/` só os arquivos que vão mudar (sem nenhum para mudar, a pasta nem é criada), grava, loga cada substituição no console via SSE e registra cada troca no cache de auditoria. Ao fim grava os relatórios `troca_fontes_<timestamp>.json` e `.md` em `relatorios/<nome da pasta>/`. Arquivo que não grava conta em `totalFalhas` (no JSON e na linha "Arquivos com falha" do MD), e o fim sai como **aviso**, nunca "[SUCESSO]"; o mesmo vale para o achatamento.
+- A execução respeita **parada cooperativa** (interrupção via encerramento/`/api/pipeline/parar`) — arquivos já gravados são preservados. O fim sai como aviso, com quantos faltaram ("PARADA: 12 ARQUIVO(S) NÃO FORAM TRATADOS"), na troca e no achatamento; o relatório traz a linha "Arquivos não tratados".
+
+### Legenda antiga em japonês ou russo não é regravada
+
+O leitor trata tudo o que não é UTF-8 como Windows-1252, a codificação antiga do português. Uma legenda
+russa ou japonesa antiga lida assim era gravada de volta com todas as letras trocadas. Hoje ela é
+recusada, com os bytes intactos: aparece como "Erro de leitura" no escaneamento e conta em "Arquivos com
+falha" na troca e no achatamento. O conserto é abrir no Aegisub e salvar em UTF-8.
+
+- **Como reconhece:** no Windows-1252 a letra acentuada vem no meio de letras comuns ("não"). Nas outras,
+  a palavra inteira é de bytes altos, ou aparece um byte que o Windows-1252 nem usa.
+- **Medido nas 991 legendas do acervo**, regravadas em Windows-1252 inteiras, em trechos de cinco falas e
+  fala por fala (2,8 milhões): nenhuma recusa errada.
+- **O que não separa:** polonês e tcheco antigos, que também misturam letras comuns e acentuadas, e o
+  chinês tradicional antigo (Big5), quando a legenda é curta.
 
 ---
 
@@ -144,6 +159,15 @@ bloco expõe o desenho ou a textura como texto comum no estilo base:
 dano era real: o Patlabor sem lore, achatado em 06/08 pelo código antigo, tinha 14.357 linhas de lixo
 no `Default` em 6 episódios — reparado em 08/10/2026 linha a linha a partir do backup de antes do
 achatamento (`backups/achatar_estilos_20260806_170047`), sem tocar nas demais linhas.
+
+---
+
+## O verso de uma palavra só
+
+Linha de música sem espaço é tratada como pedaço de karaokê (sílaba) e sai da legenda. Com isso sumia
+também o verso que é uma palavra só, como "Estrelas..." e "Always". Fica a linha que tem **cinco letras ou
+mais, um segundo ou mais** e nenhum outro texto do mesmo estilo a menos de 0,2 s. Medido em 953 legendas:
+das 333.307 linhas que saíam, ficam as 14 dos três versos que existem, e nenhuma sílaba.
 
 ---
 

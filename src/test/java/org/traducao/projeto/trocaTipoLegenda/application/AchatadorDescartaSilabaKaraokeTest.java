@@ -85,6 +85,52 @@ class AchatadorDescartaSilabaKaraokeTest {
         assertFalse(textos.contains("feel"), "sílaba não pode virar legenda");
     }
 
+    private static EventoLegenda noTempo(int indice, String estilo, String inicio, String fim, String texto) {
+        return new EventoLegenda(indice, "Dialogue", estilo,
+            "Dialogue: 0," + inicio + "," + fim + "," + estilo + ",,0,0,0,,", texto);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o verso de uma palavra só fica na legenda. "Estrelas..." e "Always" sumiam da
+     * música, porque toda linha musical sem espaço era tratada como pedaço de karaokê.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: fica a palavra de cinco letras ou mais, de um segundo ou mais, sem outro
+     * texto do mesmo estilo a menos de 0,2 s. As camadas repetidas do mesmo verso ficam juntas, como já
+     * acontece com os versos de várias palavras. O pedaço que falta em qualquer das três continua saindo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção mostra os textos que ficaram.
+     */
+    @Test
+    @DisplayName("verso de uma palavra só, sozinho no tempo, fica; o pedaço de karaokê continua saindo")
+    void versoDeUmaPalavraFica() {
+        List<EventoLegenda> eventos = List.of(
+            evento(0, "Default", "Bom dia, Banagher."),
+            noTempo(1, "OPL2", "0:02:00.00", "0:02:03.00", "{\\fad(200,200)}Estrelas..."),
+            noTempo(2, "OPL2", "0:02:10.00", "0:02:13.13", "{\\blur3.5}Always"),
+            noTempo(3, "OPL2", "0:02:10.00", "0:02:13.13", "{\\bord0}Always"),
+            noTempo(4, "OPL2", "0:02:20.00", "0:02:22.20", "rely"),
+            noTempo(5, "OPL2", "0:02:30.00", "0:02:30.99", "forever"),
+            noTempo(6, "OPL2", "0:02:40.00", "0:02:42.00", "feeling"),
+            noTempo(7, "OPL2", "0:02:42.19", "0:02:44.00", "lonely"),
+            noTempo(8, "OPL2", "0:02:50.00", "0:02:51.00", "wo\\Nrld"),
+            noTempo(9, "Default", "0:02:50.00", "0:02:51.00", "Outra fala."),
+            noTempo(10, "OPL2", "0:02:51.20", "0:02:52.20", "shine"),
+            noTempo(11, "OPL2", "0:03:00.00", "0:03:02.00", "re\\Nly"),
+            noTempo(12, "OPL2", "0:03:10.00", "sem tempo", "forever"),
+            new EventoLegenda(13, "Comment", "OPL2", "Comment: 0,0:02:00.00,0:02:03.00,OPL2,,0,0,0,,", "nota"));
+
+        AchatadorEstilosDecorativosService.Resultado r = new AchatadorEstilosDecorativosService(
+            new AuditoriaFontesService(), porta(Set.of(), Set.of(1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12)))
+            .achatar(documento(eventos));
+
+        List<EventoLegenda> falas = r.documento().eventos().stream().filter(EventoLegenda::isDialogo).toList();
+        assertEquals(List.of("Bom dia, Banagher.", "Estrelas...", "Always", "Always", "wo\\Nrld", "Outra fala.", "shine"),
+            falas.stream().map(EventoLegenda::texto).toList());
+        assertEquals(6, r.silabasDescartadas());
+        assertTrue(falas.stream().allMatch(e -> "Default".equals(e.estilo())),
+            "o verso que fica vira legenda comum, como os outros versos");
+    }
+
     @Test
     @DisplayName("linha preservada pela porta não é achatada nem descartada")
     void preservaCamadaOriginal() {
