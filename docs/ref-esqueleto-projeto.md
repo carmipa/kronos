@@ -1669,7 +1669,7 @@ telemetria/
 └── TelemetriaServiceRevisaoLoreTest.java
 ```
 
-#### `traducao` — 88 classes
+#### `traducao` — 89 classes
 
 ```text
 traducao/
