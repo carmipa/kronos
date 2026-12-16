@@ -23,12 +23,25 @@ public record FaixaLegenda(
     String idioma,
     String nome,
     boolean isDefault,
-    boolean isForced
+    boolean isForced,
+    int falasDeclaradas
 ) {
     private static final Locale PORTUGUES = Locale.of("pt", "BR");
     private static final Pattern INGLES_NO_NOME =
         Pattern.compile("\\b(english|ingl[eê]s|eng)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Map<String, String> DUAS_LETRAS = duasLetras();
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a faixa de um contêiner que não declara quantas falas ela tem.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: zero em {@code falasDeclaradas} é "não declarado", nunca "sem falas".
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não valida nem lança, como o construtor completo.
+     */
+    public FaixaLegenda(int id, String type, String codec, String codecId, String idioma, String nome,
+                        boolean isDefault, boolean isForced) {
+        this(id, type, codec, codecId, idioma, nome, isDefault, isForced, 0);
+    }
 
     /**
      * PROPÓSITO DE NEGÓCIO: diz se a faixa é em inglês, o idioma de onde a tradução parte.

@@ -10,6 +10,7 @@ import org.traducao.projeto.legendasExtracao.domain.FaixaLegenda;
 import org.traducao.projeto.legendasExtracao.domain.FormatoLegenda;
 import org.traducao.projeto.legendasExtracao.domain.ItemExtracao;
 import org.traducao.projeto.legendasExtracao.domain.RelatorioExtracao;
+import org.traducao.projeto.legendasExtracao.domain.StatusExtracao;
 import org.traducao.projeto.legendasExtracao.domain.exceptions.ExtracaoTimeoutException;
 import org.traducao.projeto.legendasExtracao.domain.ports.ExtratorVideoPort;
 import org.traducao.projeto.telemetria.TelemetriaService;
@@ -146,6 +147,9 @@ public class ExtrairLegendaUseCase {
 
                 if (faixaAlvo.isEmpty()) {
                     relatorio.registrarSemLegenda();
+                    if (faixas.isEmpty()) {
+                        relatorio.registrarSemFaixaNenhuma();
+                    }
                     relatorio.adicionarItem(ItemExtracao.semFaixa(nomeVideo, formato.name()));
                     if (faixas.stream().anyMatch(ExtrairLegendaUseCase::ehTextoQueAExtracaoNaoConverte)) {
                         relatorio.registrarSemFaixaComTextoNaoSuportado();
@@ -157,10 +161,7 @@ public class ExtrairLegendaUseCase {
 
                 if (extrairFaixaSelecionada(adaptador, video, nomeVideo, faixaAlvo.get(), formato, pastaSaida, relatorio,
                     geradoPor, pastaVideos.relativize(video).toString())) {
-                    texto.aviso(faixaAlvo.get(), faixas, formato).ifPresent(aviso -> {
-                        relatorio.registrarFaixaParaConferir();
-                        System.out.printf("   [ATENÇÃO] %s: %s%n", nomeVideo, aviso);
-                    });
+                    avisarOQueConferir(nomeVideo, faixaAlvo.get(), faixas, formato, pastaSaida, relatorio);
                 }
             } catch (ExtracaoTimeoutException e) {
                 relatorio.registrarTimeout();
@@ -249,6 +250,27 @@ public class ExtrairLegendaUseCase {
             + "%d não processado(s) — os arquivos destes não foram tocados.%n", processados, total, naoProcessados);
         log.info("Extração interrompida pelo operador: {} de {} processados, {} não processados",
             processados, total, naoProcessados);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: depois de a legenda estar na pasta, diz o que conferir nela: a faixa, quando não é
+     * a completa em inglês, e a contagem, quando tem menos falas que o vídeo declara.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: vale para a extraída agora e para a que já existia; conta uma vez por vídeo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nada a conferir não imprime nada; nunca lança.
+     */
+    private void avisarOQueConferir(String nomeVideo, FaixaLegenda faixa, List<FaixaLegenda> todas,
+            FormatoLegenda formato, Path pastaSaida, RelatorioExtracao relatorio) {
+        ItemExtracao item = relatorio.getItens().getLast();
+        Optional<String> daFaixa = texto.aviso(faixa, todas, formato);
+        Optional<String> dasFalas = ConferenciaDeFalas.aviso(pastaSaida.resolve(item.arquivoGerado()), faixa, formato,
+            item.status() == StatusExtracao.JA_EXISTE);
+        daFaixa.ifPresent(aviso -> System.out.printf("   [ATENÇÃO] %s: %s%n", nomeVideo, aviso));
+        dasFalas.ifPresent(aviso -> System.out.printf("   [CONFIRA] %s%n", aviso));
+        if (daFaixa.isPresent() || dasFalas.isPresent()) {
+            relatorio.registrarFaixaParaConferir();
+        }
     }
 
     /**

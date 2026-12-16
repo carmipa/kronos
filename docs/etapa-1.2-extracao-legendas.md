@@ -22,6 +22,8 @@ Extrai a faixa de legenda embutida de um vídeo para um arquivo independente (`.
 | `MkvToolNixAdapter` (`infrastructure/adapters`) | Para contêineres `.mkv`/`.webm` — usa `mkvmerge --identify` + `mkvextract` |
 | `FfmpegAdapter` (`infrastructure/adapters`) | Para os demais contêineres (`.mp4`, `.m4v`, `.mov`, `.avi`, `.ts`, `.m2ts`, `.flv`, `.wmv`) — usa `ffprobe` + `ffmpeg -map` |
 | `FaixaDeLetreiro` (`application/strategy`) | Regra única, usada pelas três estratégias: tira da disputa a faixa reduzida (letreiros, músicas, comentário) e, havendo inglesa completa, deixa só as inglesas |
+| `ConferenciaDeFalas` (`application`) | Compara as falas da legenda com o número que o vídeo declara para a faixa |
+| `FechamentoExtracaoRenderer` (`presentation/ui`) | O quadro final do lote, na tela e no terminal |
 | `TextoDaFaixa` (`application`) | As frases do console sobre as faixas: qual saiu, o que conferir nela e o que o vídeo tem quando falta o formato pedido |
 | `FormatoLegendaInvalidoException` (`domain/exceptions`) | Lançada quando o formato solicitado é vazio/inválido — o endpoint responde `400` em vez de silenciosamente assumir ASS |
 
@@ -103,15 +105,21 @@ sequenceDiagram
     API->>UI: tabela por vídeo + banner final no console
 ```
 
-O banner final diz o desfecho real:
+O banner final (`FechamentoExtracaoRenderer`, o mesmo na tela e no terminal) diz o desfecho real, e as linhas dele somam os vídeos analisados: extraídas, já existentes, sem faixa, falhas e tempo esgotado:
 
 | Banner | Quando |
 |--------|--------|
-| `[SUCESSO]` | Houve extração, sem falha nem timeout |
+| `[SUCESSO]` | Houve extração, sem falha, sem timeout e sem legenda a conferir |
 | `[ATENÇÃO] ... COM FALHA` | Houve extração, mas algum vídeo falhou ou estourou o tempo |
+| `[ATENÇÃO] ... COM LEGENDA A CONFERIR` | Tudo saiu, mas alguma legenda não é a completa em inglês ou tem menos falas do que o vídeo declara |
+| `[JÁ EXTRAÍDAS]` | Todas as legendas já estavam na pasta; nada foi regravado |
 | `[PARADO]` | O operador interrompeu; o que já foi extraído fica e aparece como `[JÁ EXISTE]` na próxima execução |
 | `[AVISO]` | Nenhum arquivo de vídeo suportado foi encontrado |
 | `[ALERTA]` | Havia vídeos, mas nenhuma legenda do formato pedido foi extraída |
+
+A sugestão de legenda queimada na imagem (hardsub) só aparece para vídeo sem faixa de legenda nenhuma.
+
+`[CONFIRA] ep_Track3.ass tem 2.534 falas e o vídeo declara 3.740` acusa a legenda que ficou curta, na que já estava na pasta e na que acabou de sair (`ConferenciaDeFalas`). É só um aviso: quem edita a legenda, ou a passa pela [1.3](etapa-1.3-troca-tipo-legenda.md), também a encurta. Vale para ASS e SRT de MKV que declara o número; sem ele, nada é dito.
 
 ---
 

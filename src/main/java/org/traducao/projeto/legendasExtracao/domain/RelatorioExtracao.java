@@ -32,6 +32,7 @@ public class RelatorioExtracao {
     private int naoProcessadosPorParada = 0;
     private int saidasDoRemuxIgnoradas = 0;
     private int faixasParaConferir = 0;
+    private int semFaixaNenhuma = 0;
 
     private final List<ItemExtracao> itens = new ArrayList<>();
     private final FormatoLegenda formatoAlvo;
@@ -84,6 +85,9 @@ public class RelatorioExtracao {
     public int getFalhasInesperadas() { return falhasInesperadas; }
     public int getTimeouts() { return timeouts; }
 
+    /** Se algum vídeo falhou ou estourou o tempo: o lote com isso não termina em verde, na tela nem no terminal. */
+    public boolean temFalha() { return falhasInesperadas > 0 || timeouts > 0; }
+
     /**
      * PROPÓSITO DE NEGÓCIO: registra que o operador parou o lote (Parar/Sair) e quantos vídeos
      * ficaram sem processar — que NÃO são falha. Antes, cada vídeo restante virava "[FALHA] Falha
@@ -135,6 +139,17 @@ public class RelatorioExtracao {
      */
     public void registrarFaixaParaConferir() { faixasParaConferir++; }
     public int getFaixasParaConferir() { return faixasParaConferir; }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: conta os vídeos sem faixa de legenda nenhuma, os únicos em que vale suspeitar de
+     * legenda queimada na imagem.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: subconjunto de {@code arquivosSemLegenda}; não é falha.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só incrementa; nunca lança.
+     */
+    public void registrarSemFaixaNenhuma() { semFaixaNenhuma++; }
+    public int getSemFaixaNenhuma() { return semFaixaNenhuma; }
 
     public boolean isInterrompidoPeloOperador() { return interrompidoPeloOperador; }
     public int getNaoProcessadosPorParada() { return naoProcessadosPorParada; }

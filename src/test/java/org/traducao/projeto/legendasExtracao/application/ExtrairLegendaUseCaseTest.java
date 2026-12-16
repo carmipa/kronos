@@ -466,6 +466,64 @@ class ExtrairLegendaUseCaseTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: legenda com menos falas do que o vídeo declara ganha aviso, tenha saído agora ou
+     * já estivesse na pasta.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só conta ASS (com comentários) e SRT; mais falas que o declarado, número não
+     * declarado e PGS ficam em silêncio. A legenda nunca é apagada nem regravada. Uma fala a menos já avisa.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o texto da tela.
+     */
+    @Test
+    void menosFalasQueOVideoDeclaraGanhaAviso(@TempDir Path base) throws IOException {
+        RelatorioExtracao[] rel = new RelatorioExtracao[1];
+        FaixaLegenda declaraDuas = declarando(2);
+        assertEquals("[OK] Ep01.mkv -> Ep01_Track3.ass (inglês, faixa 3)\n[CONFIRA] Ep01_Track3.ass tem 1 fala e o vídeo "
+            + "declara 2. O vídeo pode estar danificado: confira o fim do episódio e, se faltar fala, baixe-o de novo.",
+            tela(base, rel, FormatoLegenda.ASS, declaraDuas));
+        assertEquals(1, rel[0].getFaixasParaConferir());
+
+        Path legenda = base.resolve("out").resolve("Ep01_Track3.ass");
+        assertEquals("[JÁ EXISTE] Ep01.mkv -> Ep01_Track3.ass\n[CONFIRA] Ep01_Track3.ass tem 1 fala e o vídeo declara "
+            + "3.740. Se ela não foi editada nem passou pela 1.3, apague-a e extraia de novo.",
+            tela(base, rel, FormatoLegenda.ASS, declarando(3740)));
+        assertEquals(1, rel[0].getArquivosJaExistentes());
+        assertTrue(Files.readString(legenda).endsWith("Oi"), "a legenda nunca é tocada");
+
+        for (String completa : List.of("[Events]\nDialogue: a\nDialogue: b", "[Events]\r\nComment: a\r\nDialogue: b",
+                "[Events]\nDialogue: a\nDialogue: b\nDialogue: c")) {
+            Files.writeString(legenda, completa);
+            assertEquals("[JÁ EXISTE] Ep01.mkv -> Ep01_Track3.ass", tela(base, rel, FormatoLegenda.ASS, declaraDuas));
+            assertEquals(0, rel[0].getFaixasParaConferir());
+        }
+        Files.writeString(legenda, "\uFEFF[Events]\nDialogue: a\nDialogue: b", StandardCharsets.UTF_16LE);
+        assertEquals("[JÁ EXISTE] Ep01.mkv -> Ep01_Track3.ass", tela(base, rel, FormatoLegenda.ASS, declaraDuas));
+        Files.writeString(legenda, "[Events]\nDialogue: uma fala que cita Dialogue: e Comment: no meio");
+        assertTrue(tela(base, rel, FormatoLegenda.ASS, declaraDuas).contains("tem 1 fala"));
+        assertEquals("[JÁ EXISTE] Ep01.mkv -> Ep01_Track3.ass", tela(base, rel, FormatoLegenda.ASS, declarando(0)));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o SRT conta pelos tempos, e a imagem do PGS não se conta.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aviso em PGS, ou SRT curto sem aviso, reprova.
+     */
+    @Test
+    void falasDoSrtSaoContadasEAsDoPgsNao(@TempDir Path base) throws IOException {
+        RelatorioExtracao[] rel = new RelatorioExtracao[1];
+        Path saida = Files.createDirectories(base.resolve("out"));
+        Files.writeString(saida.resolve("Ep01_Track3.srt"), "1\n00:00:01,000 --> 00:00:02,000\nOi\n");
+        Files.writeString(saida.resolve("Ep01_Track3.sup"), "PG");
+        FaixaLegenda srt = new FaixaLegenda(3, "subtitles", "subrip", "", "eng", "", false, false, 2);
+        FaixaLegenda pgs = new FaixaLegenda(3, "subtitles", "HDMV PGS", "", "eng", "", false, false, 2);
+        assertTrue(tela(base, rel, FormatoLegenda.SRT, srt).contains("[CONFIRA] Ep01_Track3.srt tem 1 fala"));
+        assertEquals("[JÁ EXISTE] Ep01.mkv -> Ep01_Track3.sup", tela(base, rel, FormatoLegenda.PGS, pgs));
+    }
+
+    private static FaixaLegenda declarando(int falas) {
+        return new FaixaLegenda(3, "subtitles", "ass", "", "eng", "", false, false, falas);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: "confira a legenda" só vale para legenda que está na pasta.
      *
      * <p>INVARIANTES DO DOMÍNIO: o vídeo que falhou e o que colidiu com outro de mesmo nome já têm o seu
@@ -508,8 +566,10 @@ class ExtrairLegendaUseCaseTest {
             faixa(2, "HDMV PGS", "jpn", ""), faixa(3, "ass", "eng", ""), faixa(4, "mov_text", "und", "")));
         assertEquals("[SEM FAIXA ASS] Ep01.mkv: este vídeo tem 1 faixa mov_text (inglês). A extração ainda não grava este "
             + "formato.", tela(base.resolve("b"), rel, FormatoLegenda.ASS, faixa(2, "mov_text", "eng", "")));
+        assertEquals(0, rel[0].getSemFaixaNenhuma());
         assertEquals("[SEM FAIXA ASS] Ep01.mkv: este vídeo não tem faixa de legenda.",
             tela(base.resolve("c"), rel, FormatoLegenda.ASS));
+        assertEquals(1, rel[0].getSemFaixaNenhuma());
     }
 
     @Test

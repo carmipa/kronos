@@ -38,7 +38,7 @@ class MkvToolNixAdapterTest {
               {"id":1,"type":"audio","codec":"FLAC","properties":{"language":"jpn"}},
               {"id":2,"type":"subtitles","codec":"SubStationAlpha",
                "properties":{"codec_id":"S_TEXT/ASS","language":"eng","track_name":"Full",
-                             "default_track":true,"forced_track":false}},
+                             "default_track":true,"forced_track":false,"tag_number_of_frames":"3740"}},
               {"id":3,"type":"subtitles","codec":"HDMV PGS",
                "properties":{"codec_id":"S_HDMV/PGS","language":"por","forced_track":true}}
             ]}
@@ -55,12 +55,14 @@ class MkvToolNixAdapterTest {
         assertEquals("Full", ass.nome());
         assertTrue(ass.isDefault());
         assertFalse(ass.isForced());
+        assertEquals(3740, ass.falasDeclaradas());
 
         FaixaLegenda pgs = faixas.get(1);
         assertEquals("S_HDMV/PGS", pgs.codecId());
         assertEquals("por", pgs.idioma());
         assertTrue(pgs.isForced());
         assertEquals("", pgs.nome()); // track_name ausente
+        assertEquals(0, pgs.falasDeclaradas()); // não declarado
     }
 
     @Test

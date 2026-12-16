@@ -11,6 +11,7 @@ import org.traducao.projeto.legendasExtracao.application.ExtrairLegendaUseCase;
 import org.traducao.projeto.legendasExtracao.domain.FormatoLegenda;
 import org.traducao.projeto.legendasExtracao.domain.RelatorioExtracao;
 import org.traducao.projeto.legendasExtracao.presentation.ui.ConsoleExtratorLogger;
+import org.traducao.projeto.legendasExtracao.presentation.ui.FechamentoExtracaoRenderer;
 import org.traducao.projeto.legendasExtracao.presentation.ui.TabelaExtracaoRenderer;
 
 import java.nio.file.Files;
@@ -41,7 +42,7 @@ public class ExtratorCLI implements ExecucaoCli {
     Optional<String> diretorioEntrada;
 
     @Value("${extrator.formato:ASS}")
-    private String formatoConfigurado;
+    String formatoConfigurado;
 
     public ExtratorCLI(ExtrairLegendaUseCase extrairLegendaUseCase, ConsoleExtratorLogger logger) {
         this.extrairLegendaUseCase = extrairLegendaUseCase;
@@ -52,7 +53,8 @@ public class ExtratorCLI implements ExecucaoCli {
      * PROPÓSITO DE NEGÓCIO: coleta a pasta de vídeos configurada, executa a extração
      * no formato solicitado e apresenta o relatório consolidado.
      * <p>INVARIANTES DO DOMÍNIO: só prossegue com uma pasta de entrada válida; o
-     * formato vem de {@code extrator.formato} (padrão ASS), independente da traducao.
+     * formato vem de {@code extrator.formato} (padrão ASS), independente da traducao. O quadro final é o
+     * mesmo da tela: só termina em verde quando nenhum vídeo falhou.
      * <p>COMPORTAMENTO EM CASO DE FALHA: entrada ausente/vazia/blank ou pasta
      * inexistente encerram o fluxo sem anunciar sucesso.
      */
@@ -81,27 +83,7 @@ public class ExtratorCLI implements ExecucaoCli {
             System.out.println(AnsiCores.colorir(tabela, AnsiCores.CYAN));
         }
 
-        logger.cabecalho("RELATÓRIO DE EXTRAÇÃO");
-        System.out.printf("  Total de arquivos de vídeo detectados : %d%n", relatorio.getArquivosDetectados());
-        System.out.printf("  Faixas de legenda encontradas         : %d%n", relatorio.getFaixasEncontradas());
-        System.out.printf("  Arquivos sem legendas %-3s         : %s%n", formato.name(),
-            AnsiCores.colorir(String.valueOf(relatorio.getArquivosSemLegenda()), AnsiCores.YELLOW));
-        System.out.printf("  Legendas extraídas com sucesso    : %s%n",
-            AnsiCores.colorir(String.valueOf(relatorio.getLegendasExtraidas()), AnsiCores.GREEN));
-        if (relatorio.getArquivosJaExistentes() > 0) {
-            System.out.printf("  Preservados (já existiam)         : %s%n",
-                AnsiCores.colorir(String.valueOf(relatorio.getArquivosJaExistentes()), AnsiCores.YELLOW));
-        }
-        if (relatorio.getFalhasInesperadas() > 0) {
-            System.out.printf("  Falhas de extração                : %s%n",
-                AnsiCores.colorir(String.valueOf(relatorio.getFalhasInesperadas()), AnsiCores.RED));
-        }
-        if (relatorio.getTimeouts() > 0) {
-            System.out.printf("  Timeouts                          : %s%n",
-                AnsiCores.colorir(String.valueOf(relatorio.getTimeouts()), AnsiCores.RED));
-        }
-        System.out.println("=".repeat(80));
-        logger.sucesso("Processamento finalizado!");
+        System.out.print(FechamentoExtracaoRenderer.render(relatorio, pastaVideos));
     }
 
     /**

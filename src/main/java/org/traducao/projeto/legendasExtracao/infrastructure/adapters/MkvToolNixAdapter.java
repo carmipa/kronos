@@ -110,7 +110,8 @@ public class MkvToolNixAdapter implements ExtratorVideoPort {
                         boolean isDefault = props.path("default_track").asBoolean(false);
                         boolean isForced = props.path("forced_track").asBoolean(false);
 
-                        faixas.add(new FaixaLegenda(id, "subtitles", codec, codecId, idioma, nome, isDefault, isForced));
+                        faixas.add(new FaixaLegenda(id, "subtitles", codec, codecId, idioma, nome, isDefault, isForced,
+                            props.path("tag_number_of_frames").asInt(0)));
                     }
                 }
             }

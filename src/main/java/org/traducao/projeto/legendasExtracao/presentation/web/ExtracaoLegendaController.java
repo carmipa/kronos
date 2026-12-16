@@ -11,6 +11,7 @@ import org.traducao.projeto.legendasExtracao.application.ExtrairLegendaUseCase;
 import org.traducao.projeto.legendasExtracao.domain.FormatoLegenda;
 import org.traducao.projeto.legendasExtracao.domain.RelatorioExtracao;
 import org.traducao.projeto.legendasExtracao.domain.exceptions.FormatoLegendaInvalidoException;
+import org.traducao.projeto.legendasExtracao.presentation.ui.FechamentoExtracaoRenderer;
 import org.traducao.projeto.legendasExtracao.presentation.ui.TabelaExtracaoRenderer;
 import org.traducao.projeto.core.presentation.web.PipelineWebSupport;
 import org.traducao.projeto.core.presentation.web.RespostaPadrao;
@@ -67,8 +68,8 @@ public class ExtracaoLegendaController {
      * resultado aparece no console web, com a tabela por vídeo e um banner de fechamento.
      *
      * <p>INVARIANTES DO DOMÍNIO: caminho vazio, formato inválido ou pasta inexistente são recusados
-     * ANTES de enfileirar; o banner só diz SUCESSO quando houve extração sem falha nem timeout — com
-     * qualquer um dos dois o título é ATENÇÃO, e os MKVs publicados que a extração pulou são contados.
+     * ANTES de enfileirar; o título do fechamento, inclusive quando ele pode dizer SUCESSO, é do
+     * {@link FechamentoExtracaoRenderer}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: entrada inválida devolve 400 com a mensagem; erro dentro do
      * job vira linha de ERRO no console e no log, sem derrubar a fila.
@@ -111,81 +112,11 @@ public class ExtracaoLegendaController {
                     System.out.print("\u001B[36m" + tabela + "\u001B[0m");
                 }
 
-                if (rel.isInterrompidoPeloOperador()) {
-                    // Parada não é sucesso nem falha: antes caía no ramo SUCESSO com centenas de
-                    // "Falhas de Processamento" que eram só os vídeos que a parada não deixou rodar.
-                    System.out.println("\n\u001B[33m========================================================================\u001B[0m");
-                    System.out.println("\u001B[33m  ⏹ [PARADO] EXTRAÇÃO INTERROMPIDA PELO OPERADOR\u001B[0m");
-                    System.out.println("\u001B[33m========================================================================\u001B[0m");
-                    System.out.println("\u001B[36m  • Faixas Extraídas antes da parada : " + rel.getLegendasExtraidas() + " [" + formato.name() + "]\u001B[0m");
-                    System.out.println("\u001B[33m  • Vídeos não processados           : " + rel.getNaoProcessadosPorParada() + "\u001B[0m");
-                    if (rel.getFalhasInesperadas() > 0) {
-                        System.out.println("\u001B[31m  • Falhas reais antes da parada     : " + rel.getFalhasInesperadas() + "\u001B[0m");
-                    }
-                    System.out.println("\u001B[33m  💡 Rode de novo para continuar: o que já foi extraído é preservado (JÁ EXISTE).\u001B[0m");
-                    System.out.println("\u001B[33m========================================================================\n\u001B[0m");
-                    log.info("[PARADO] Extração interrompida pelo operador. Extraídas: {}, não processados: {}",
-                        rel.getLegendasExtraidas(), rel.getNaoProcessadosPorParada());
-                } else if (rel.getArquivosDetectados() == 0) {
-                    System.out.println("\n\u001B[33m========================================================================\u001B[0m");
-                    System.out.println("\u001B[33m  ⚠️ [AVISO] NENHUM ARQUIVO DE VÍDEO SUPORTADO FOI ENCONTRADO!\u001B[0m");
-                    System.out.println("\u001B[33m========================================================================\u001B[0m");
-                    System.out.println("\u001B[36m  • Caminho informado : " + pathEntrada + "\u001B[0m");
-                    System.out.println("\u001B[33m  • Formatos suportados: .mkv/.webm (MKVToolNix) e .mp4/.m4v/.mov/.avi/.ts/.m2ts/.flv/.wmv (ffmpeg).\u001B[0m");
-                    System.out.println("\u001B[33m========================================================================\n\u001B[0m");
-                    log.warn("[AVISO] Nenhum arquivo de vídeo suportado foi encontrado no caminho: {}", pathEntrada);
-                } else if (rel.getLegendasExtraidas() == 0) {
-                    System.out.println("\n\u001B[33m========================================================================\u001B[0m");
-                    System.out.println("\u001B[33m  ⚠️ [ALERTA] NENHUMA LEGENDA [" + formato.name() + "] FOI EXTRAÍDA!\u001B[0m");
-                    System.out.println("\u001B[33m========================================================================\u001B[0m");
-                    System.out.println("\u001B[36m  • Arquivos de Vídeo Analisados : " + rel.getArquivosDetectados() + "\u001B[0m");
-                    System.out.println("\u001B[31m  • Faixas Extraídas com Sucesso : 0 [" + formato.name() + "]\u001B[0m");
-                    System.out.println("\u001B[33m  • Vídeos sem Faixa " + formato.name() + "        : " + rel.getArquivosSemLegenda() + "\u001B[0m");
-                    if (rel.getFalhasInesperadas() > 0) {
-                        System.out.println("\u001B[31m  • Falhas de Processamento     : " + rel.getFalhasInesperadas() + "\u001B[0m");
-                    }
-                    if (rel.getSemFaixaComTextoNaoSuportado() > 0) {
-                        System.out.println("\u001B[33m  💡 " + rel.getSemFaixaComTextoNaoSuportado() + " vídeo(s) TÊM legenda de texto, "
-                            + "mas em formato que a extração ainda não converte (mov_text do MP4, WebVTT) — não é hardsub.\u001B[0m");
-                    } else {
-                        System.out.println("\u001B[33m  💡 Dica: Verifique se o vídeo possui legendas em outro formato (ex: PGS ou SRT) ou se a legenda está queimada na imagem (Hardsub).\u001B[0m");
-                    }
-                    System.out.println("\u001B[33m========================================================================\n\u001B[0m");
-                    log.warn("[ALERTA] Extração finalizada sem faixas geradas. 0 de {} vídeos possuíam faixa {}", rel.getArquivosDetectados(), formato.name());
-                } else {
-                    // Com falha ou timeout o lote NÃO terminou com sucesso: o Gundam ZZ de 14/10/2026 saiu
-                    // "[SUCESSO] Extraídas: 92 de 95" com o episódio 28 corrompido no meio. A contagem em
-                    // vermelho existia, mas o título dizia o contrário — e é o título que se lê.
-                    boolean comFalha = rel.getFalhasInesperadas() > 0 || rel.getTimeouts() > 0;
-                    String cor = comFalha ? "\u001B[33m" : "\u001B[32m";
-                    System.out.println("\n" + cor + "========================================================================\u001B[0m");
-                    System.out.println(comFalha
-                        ? cor + "  ⚠️ [ATENÇÃO] EXTRAÇÃO FINALIZADA COM FALHA — confira os itens em vermelho\u001B[0m"
-                        : cor + "  🎉 [SUCESSO] EXTRAÇÃO DE LEGENDAS FINALIZADA COM SUCESSO!\u001B[0m");
-                    System.out.println(cor + "========================================================================\u001B[0m");
-                    System.out.println("\u001B[36m  • Arquivos de Vídeo Analisados : " + rel.getArquivosDetectados() + "\u001B[0m");
-                    System.out.println("\u001B[32m  • Faixas Extraídas com Sucesso : " + rel.getLegendasExtraidas() + " [" + formato.name() + "]\u001B[0m");
-                    if (rel.getArquivosSemLegenda() > 0) {
-                        System.out.println("\u001B[33m  • Vídeos sem Faixa " + formato.name() + "        : " + rel.getArquivosSemLegenda() + "\u001B[0m");
-                    }
-                    if (rel.getSaidasDoRemuxIgnoradas() > 0) {
-                        System.out.println("\u001B[33m  • MKVs publicados ignorados   : " + rel.getSaidasDoRemuxIgnoradas()
-                            + " (_PTBR.mkv; a pasta tem os originais)\u001B[0m");
-                    }
-                    if (rel.getFalhasInesperadas() > 0) {
-                        System.out.println("\u001B[31m  • Falhas de Processamento     : " + rel.getFalhasInesperadas() + "\u001B[0m");
-                    }
-                    if (rel.getTimeouts() > 0) {
-                        System.out.println("\u001B[31m  • Tempo Esgotado              : " + rel.getTimeouts() + "\u001B[0m");
-                    }
-                    System.out.println(cor + "========================================================================\n\u001B[0m");
-                    if (comFalha) {
-                        log.warn("[ATENÇÃO] Extração de legendas finalizada com falha. Extraídas: {} de {}, falhas: {}, timeouts: {}",
-                            rel.getLegendasExtraidas(), rel.getArquivosDetectados(), rel.getFalhasInesperadas(), rel.getTimeouts());
-                    } else {
-                        log.info("[SUCESSO] Extração de legendas finalizada. Extraídas: {} de {}", rel.getLegendasExtraidas(), rel.getArquivosDetectados());
-                    }
-                }
+                System.out.print(FechamentoExtracaoRenderer.render(rel, pathEntrada));
+                log.info("Extração {} encerrada em {}: {} vídeo(s), {} extraída(s), {} já existia(m), {} falha(s), "
+                    + "{} tempo(s) esgotado(s), {} não processado(s)", formato.name(), pathEntrada,
+                    rel.getArquivosDetectados(), rel.getLegendasExtraidas(), rel.getArquivosJaExistentes(),
+                    rel.getFalhasInesperadas(), rel.getTimeouts(), rel.getNaoProcessadosPorParada());
             } catch (Exception e) {
                 log.error("Erro na extração de legendas em background", e);
                 System.out.println("\u001B[31m[ERRO] Falha na extração: " + e.getMessage() + "\u001B[0m");

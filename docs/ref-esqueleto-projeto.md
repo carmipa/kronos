@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **578** |
-| classes em `src/test` | **608** |
+| classes em `src/main` | **580** |
+| classes em `src/test` | **609** |
 
 ---
 
@@ -35,7 +35,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 ```mermaid
 graph TB
-    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (26)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
+    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (28)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (88)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
@@ -99,7 +99,7 @@ analisadorMidia/
     └── AnalisadorMidiaCLI.java
 ```
 
-#### `legendasExtracao` — 26 classes
+#### `legendasExtracao` — 28 classes
 
 ```text
 legendasExtracao/
@@ -110,6 +110,7 @@ legendasExtracao/
 │   │   ├── ExtratorSrtStrategy.java
 │   │   ├── ExtratorStrategy.java
 │   │   └── FaixaDeLetreiro.java
+│   ├── ConferenciaDeFalas.java
 │   ├── ExtrairLegendaUseCase.java
 │   ├── TextoDaFaixa.java
 │   └── ValidadorSaidaExtracao.java
@@ -135,6 +136,7 @@ legendasExtracao/
 └── presentation/
     ├── ui/
     │   ├── ConsoleExtratorLogger.java
+    │   ├── FechamentoExtracaoRenderer.java
     │   └── TabelaExtracaoRenderer.java
     ├── web/
     │   ├── ExtracaoLegendaController.java
@@ -998,7 +1000,7 @@ core/
 
 ---
 
-## Testes — 608 classes
+## Testes — 609 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1265,7 +1267,7 @@ legenda/
     └── QuebraCruaNaGravacaoTest.java
 ```
 
-#### `legendasExtracao` — 9 classes
+#### `legendasExtracao` — 10 classes
 
 ```text
 legendasExtracao/
@@ -1284,6 +1286,8 @@ legendasExtracao/
 │   └── config/
 │       └── ExtratoresInjecaoIT.java
 └── presentation/
+    ├── ui/
+    │   └── FechamentoExtracaoRendererTest.java
     └── ExtratorCLITest.java
 ```
 
