@@ -438,8 +438,8 @@ public class ProcessarArquivoUseCase {
 
     /**
      * PROPÓSITO DE NEGÓCIO: publica no painel e no log da execução a mesma linha de fechamento do
-     * registro do cache (resumo do arquivo e excedente do painel), para quem só tem o log achar as
-     * duas pela mesma marca.
+     * registro do cache (resumo do arquivo, excedente do painel e entradas que saíram na gravação), para
+     * quem só tem o log achar todas pela mesma marca.
      *
      * <p>INVARIANTES DO DOMÍNIO: mesma marca {@code [ CACHE ]} e mesmo texto nos dois canais; nunca
      * entra em 'avisos'.
@@ -752,6 +752,8 @@ public class ProcessarArquivoUseCase {
             ? politicaBackup.arquivarCacheAntesDaRetraducao(arquivoCache, propriedades.reusoEntreModelos())
             : cacheService.carregar(arquivoCache, proveniencia, propriedades.reusoEntreModelos());
         Map<String, String> cacheExistente = carga.mapaSemRevisoes();
+        EntradasDeAntes entradasDeAntes = new EntradasDeAntes(carga.entradas(), carga.entradasPorEvento(),
+            cacheExistente, carga.falasDoArquivo());
 
         // Herdou de outro modelo? Então o carimbo tem de dizer isso. Gravar a proveniência SEM a
         // herança faria o arquivo afirmar que o modelo atual produziu falas que ele apenas
@@ -1042,7 +1044,6 @@ public class ProcessarArquivoUseCase {
                     }
                 }
 
-                Map<Integer, EntradaCache> entradasAnteriores = carga.entradasPorEvento();
                 List<EntradaCache> entradasCacheParcial = new ArrayList<>();
                 for (EventoLegenda evento : documento.eventos()) {
                     if (revisoes.para(evento) != null) {
@@ -1052,22 +1053,8 @@ public class ProcessarArquivoUseCase {
                         if (txtFinal != null && desfecho.traduzidasPorSegundaOpiniao().contains(evento.texto())) {
                             txtFinal = null;
                         }
-                        // Só tradução nova aceita substitui o que o cache já tinha: sem ela, a entrada
-                        // anterior continua como estava, mesmo recusada, e a próxima execução a julga de novo.
-                        // Fala repetida pode ter valores diferentes (corrigida à mão numa das vezes): vale o
-                        // da própria entrada, e o do texto só quando o evento não tem entrada.
-                        String anterior = cacheExistente.get(evento.texto());
-                        boolean semTraducao = txtFinal == null || txtFinal.isBlank();
-                        if (anterior != null && (semTraducao || txtFinal.equals(anterior))) {
-                            EntradaCache propria = entradasAnteriores.get(evento.indice());
-                            boolean mesmaFala = propria != null && evento.texto().equals(propria.original())
-                                && propria.traduzido() != null;
-                            if (mesmaFala && (semTraducao || !propria.traduzido().isBlank())) {
-                                txtFinal = propria.traduzido();
-                            } else {
-                                txtFinal = anterior;
-                            }
-                        }
+                        // Só tradução nova aceita substitui o que o cache já tinha.
+                        txtFinal = entradasDeAntes.valorPara(evento.indice(), evento.texto(), txtFinal);
                         if (txtFinal != null) {
                             entradasCacheParcial.add(new EntradaCache(
                                 evento.indice(), evento.estilo(), evento.texto(), txtFinal,
@@ -1082,8 +1069,9 @@ public class ProcessarArquivoUseCase {
                     // para nenhuma tela contar como salvas as linhas que ficaram só na memória. O cache
                     // continua com a data que tinha: com a de agora, a revisão de legendas o tomaria por
                     // mais novo que a legenda e trocaria correções feitas nela.
+                    Path versaoSubstituida = null;
                     try {
-                        politicaBackup.salvarCacheDaExecucaoInterrompida(
+                        versaoSubstituida = politicaBackup.salvarCacheDaExecucaoInterrompida(
                             arquivoCache, proveniencia, entradasCacheParcial, "traducao-parcial", copiaJaFeita,
                             carga.versaoLida());
                     } catch (RuntimeException falhaAoGuardar) {
@@ -1092,6 +1080,8 @@ public class ProcessarArquivoUseCase {
                         log.error("As traducoes parciais de {} nao puderam ser guardadas no cache: {}",
                             arquivoEntrada.getFileName(), falhaAoGuardar.getMessage());
                     }
+                    entradasDeAntes.avisoDoQueSaiu(String.valueOf(arquivoEntrada.getFileName()), entradasCacheParcial,
+                        versaoSubstituida, true).ifPresent(this::registrarFechamentoDoCache);
                 }
             }
             throw e;
@@ -1684,8 +1674,10 @@ public class ProcessarArquivoUseCase {
         // de lore/modelo), com os mesmos bytes, é esse backup — a geração não é copiada duas vezes.
         // Se alguém mexeu no cache enquanto o modelo trabalhava, a troca não acontece e o episódio para
         // aqui, antes de publicar uma legenda sem a correção.
-        politicaBackup.salvarCacheDaExecucao(arquivoCache, proveniencia, entradasParaCache,
+        Path versaoSubstituida = politicaBackup.salvarCacheDaExecucao(arquivoCache, proveniencia, entradasParaCache,
             "traducao-fim", copiaJaFeita, carga.versaoLida());
+        entradasDeAntes.avisoDoQueSaiu(String.valueOf(arquivoEntrada.getFileName()), entradasParaCache,
+            versaoSubstituida, false).ifPresent(this::registrarFechamentoDoCache);
 
         // Registro do que o cache gerou nesta publicação: é a BASE da mesclagem de três vias da
         // próxima reexecução. Mora ao lado do cache da obra, fora da pasta de saída — nada ali pode

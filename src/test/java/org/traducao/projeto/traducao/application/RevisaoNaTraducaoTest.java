@@ -316,7 +316,8 @@ class RevisaoNaTraducaoTest {
      * some calada.
      *
      * <p>INVARIANTES DO DOMÍNIO: a fala nova vai ao modelo; antes disso o console diz qual revisão ficou de fora
-     * e em que cópia ela está, e a cópia a tem. O aviso entra no resultado do episódio.
+     * e em que cópia ela está, e a cópia a tem. O aviso entra no resultado do episódio, e a gravação do fim não
+     * o repete entre as entradas do programa que saíram.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: revisão perdida sem aviso, aviso tardio ou cópia sem ela reprova.
      */
@@ -341,6 +342,7 @@ class RevisaoNaTraducaoTest {
         assertTrue(consoleAntesDoModelo.stream().anyMatch(linha -> linha.contains(LORE_REVISADA)),
             "a revisão é mostrada");
         assertEquals(1, resultado.avisos(), "o resultado do episódio diz que há algo a conferir");
+        assertEquals(0, linhasCom("saíram na gravação"), "um aviso só");
     }
 
     /**

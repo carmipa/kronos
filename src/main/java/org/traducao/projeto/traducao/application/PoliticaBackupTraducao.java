@@ -153,15 +153,16 @@ public class PoliticaBackupTraducao {
      * @param motivo operação que grava, registrada no nome do backup e no manifesto
      * @param copiaJaFeita cópia do cache ativo feita no início do episódio, ou {@code null}
      * @param versaoLida a versão do cache que a carga deste episódio leu
+     * @return a cópia da versão que esta gravação substituiu, ou {@code null} se ela não substituiu nenhuma
      */
-    public void salvarCacheDaExecucao(
+    public Path salvarCacheDaExecucao(
             Path arquivoCache,
             ProvenienciaCache proveniencia,
             List<EntradaCache> entradas,
             String motivo,
             Path copiaJaFeita,
             CacheTraducaoService.VersaoLida versaoLida) {
-        cacheService.salvar(arquivoCache, proveniencia, entradas, motivo, copiaJaFeita, versaoLida);
+        return cacheService.salvar(arquivoCache, proveniencia, entradas, motivo, copiaJaFeita, versaoLida);
     }
 
     /**
@@ -178,15 +179,16 @@ public class PoliticaBackupTraducao {
      * @param motivo operação que grava, registrada no nome do backup e no manifesto
      * @param copiaJaFeita cópia do cache ativo feita no início do episódio, ou {@code null}
      * @param versaoLida a versão do cache que a carga deste episódio leu
+     * @return a cópia da versão que esta gravação substituiu, ou {@code null} se ela não substituiu nenhuma
      */
-    public void salvarCacheDaExecucaoInterrompida(
+    public Path salvarCacheDaExecucaoInterrompida(
             Path arquivoCache,
             ProvenienciaCache proveniencia,
             List<EntradaCache> entradas,
             String motivo,
             Path copiaJaFeita,
             CacheTraducaoService.VersaoLida versaoLida) {
-        cacheService.salvarExecucaoInterrompida(arquivoCache, proveniencia, entradas, motivo, copiaJaFeita,
+        return cacheService.salvarExecucaoInterrompida(arquivoCache, proveniencia, entradas, motivo, copiaJaFeita,
             versaoLida);
     }
 

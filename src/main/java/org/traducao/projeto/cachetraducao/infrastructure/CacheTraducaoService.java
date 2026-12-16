@@ -1041,10 +1041,12 @@ public class CacheTraducaoService {
      * @param motivo operação que grava, usada no nome do backup e no manifesto
      * @param copiaJaFeita cópia do estado atual que quem chama já fez, ou {@code null}
      * @param versaoLida a de {@link ResultadoCarga#versaoLida} da carga desta execução
+     * @return a cópia da versão que esta gravação substituiu, ou {@code null} se não havia versão anterior ou se
+     *     o conteúdo já era este
      */
-    public void salvar(Path arquivoCache, ProvenienciaCache proveniencia, List<EntradaCache> entradas,
+    public Path salvar(Path arquivoCache, ProvenienciaCache proveniencia, List<EntradaCache> entradas,
             String motivo, Path copiaJaFeita, VersaoLida versaoLida) {
-        gravarDocumento(arquivoCache, proveniencia, entradas, versaoLida,
+        return gravarDocumento(arquivoCache, proveniencia, entradas, versaoLida,
             bytes -> gravacao.gravar(arquivoCache, bytes, motivo, copiaJaFeita, versaoLida));
     }
 
@@ -1064,10 +1066,11 @@ public class CacheTraducaoService {
      * @param motivo operação que grava, usada no nome do backup e no manifesto
      * @param copiaJaFeita cópia do estado atual que quem chama já fez, ou {@code null}
      * @param versaoLida a de {@link ResultadoCarga#versaoLida} da carga desta execução
+     * @return a cópia da versão que esta gravação substituiu, como em {@code salvar}
      */
-    public void salvarExecucaoInterrompida(Path arquivoCache, ProvenienciaCache proveniencia,
+    public Path salvarExecucaoInterrompida(Path arquivoCache, ProvenienciaCache proveniencia,
             List<EntradaCache> entradas, String motivo, Path copiaJaFeita, VersaoLida versaoLida) {
-        gravarDocumento(arquivoCache, proveniencia, entradas, versaoLida,
+        return gravarDocumento(arquivoCache, proveniencia, entradas, versaoLida,
             bytes -> gravacao.gravarMantendoAData(arquivoCache, bytes, motivo, copiaJaFeita, versaoLida));
     }
 
@@ -1094,22 +1097,25 @@ public class CacheTraducaoService {
      * <p>COMPORTAMENTO EM CASO DE FALHA: conflito vira {@link CacheEmConflitoException}; o resto,
      * {@link ArquivoLegendaException}, com a mensagem da porta; revisão que falta também, com o cache intacto
      * e o conteúdo novo ao lado dele.
+     *
+     * @return a cópia da versão substituída, ou {@code null} quando a porta não substituiu nenhuma
      */
-    private void gravarDocumento(Path arquivoCache, ProvenienciaCache proveniencia, List<EntradaCache> recebidas,
+    private Path gravarDocumento(Path arquivoCache, ProvenienciaCache proveniencia, List<EntradaCache> recebidas,
             VersaoLida versaoLida, PortaDeGravacao porta) {
         List<EntradaCache> entradas = versaoLida.comAutoriaConhecida(recebidas);
         try {
             byte[] bytes = objectMapper.writerWithDefaultPrettyPrinter()
                 .writeValueAsBytes(new CacheDocumento(proveniencia, entradas));
             exigirRevisoes(arquivoCache, versaoLida.exigidasQueFaltamEm(entradas), bytes);
-            boolean gravou = porta.gravar(bytes).gravou();
+            GravacaoSeguraCache.Resultado resultado = porta.gravar(bytes);
             versaoLida.falas = versaoLida.falas == null ? null : entradas;
-            if (gravou) {
+            if (resultado.gravou()) {
                 log.info("Cache de traducao salvo em {} ({} entradas, contexto {}, modelo {})",
                     arquivoCache, entradas.size(),
                     proveniencia != null ? proveniencia.contextoId() : "?",
                     proveniencia != null ? proveniencia.modeloLlm() : "?");
             }
+            return resultado.backup();
         } catch (GravacaoSeguraCache.CacheEmConflito e) {
             throw new CacheEmConflitoException(mensagemDeConflito(e, proveniencia, versaoLida), e);
         } catch (IOException e) {

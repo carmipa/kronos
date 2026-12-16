@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **529** |
-| classes em `src/test` | **530** |
+| classes em `src/main` | **530** |
+| classes em `src/test` | **531** |
 
 ---
 
@@ -36,7 +36,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (82)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (58)<br/>revisaoLore (23)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (33)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
@@ -217,7 +217,7 @@ auditorConteudoLegendas/
 
 ### Tradução
 
-#### `traducao` — 81 classes
+#### `traducao` — 82 classes
 
 ```text
 traducao/
@@ -230,6 +230,7 @@ traducao/
 │   ├── DetectorCorrenteFrasePartida.java
 │   ├── DetectorIdiomaFonteService.java
 │   ├── EnforcadorGlossarioFala.java
+│   ├── EntradasDeAntes.java
 │   ├── FalaDeLocutores.java
 │   ├── GuardaContextoObraTraducao.java
 │   ├── GuardaCorrenteTraduzida.java
@@ -949,7 +950,7 @@ core/
 
 ---
 
-## Testes — 530 classes
+## Testes — 531 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1582,7 +1583,7 @@ telemetria/
 └── TelemetriaServiceRevisaoLoreTest.java
 ```
 
-#### `traducao` — 77 classes
+#### `traducao` — 78 classes
 
 ```text
 traducao/
@@ -1597,6 +1598,7 @@ traducao/
 │   ├── DetectorCorrenteFrasePartidaTest.java
 │   ├── DetectorIdiomaFonteServiceTest.java
 │   ├── EnforcadorGlossarioFalaTest.java
+│   ├── EntradasDeAntesTest.java
 │   ├── ExemploDoPromptCopiadoComLoreRealTest.java
 │   ├── FalaDeLocutoresTest.java
 │   ├── FonteFrancesaNaoEhPortuguesTest.java

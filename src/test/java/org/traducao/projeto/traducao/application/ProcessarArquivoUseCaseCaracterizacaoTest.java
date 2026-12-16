@@ -5253,11 +5253,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         Path entrada = escreverAss("ep.ass", IGUAL_NO_CACHE, VOLTA_REPROVADA, NAO_VOLTOU);
         semearCacheDeFalas(IGUAL_NO_CACHE, "O navio parte ao amanhecer.", NAO_VOLTOU, "O portão 45 está aberto.");
         if (!retraducao) {
-            String gravado = Files.readString(cacheDoEpisodio(), StandardCharsets.UTF_8);
-            String deOutraLore = gravado.replaceFirst("(\"contextoHash\"\\s*:\\s*)\"[^\"]*\"",
-                "$1\"" + "0".repeat(64) + "\"");
-            assertNotEquals(gravado, deOutraLore, "pre-condicao: o cache passa a ser de outra lore");
-            Files.writeString(cacheDoEpisodio(), deOutraLore, StandardCharsets.UTF_8);
+            carimbarComOutraLore();
         }
 
         pararNoMeio(entrada, retraducao, FakeLlmPort.queCaiNaChamada(CHAMADA_DA_TERCEIRA_FALA),
@@ -5265,6 +5261,187 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
         assertEquals(java.util.Map.of(IGUAL_NO_CACHE, "fala traduzida", VOLTA_REPROVADA, ""), entradasGravadas());
         assertEquals(DATA_DO_CACHE, Files.getLastModifiedTime(cacheDoEpisodio()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as linhas em que o console diz que entradas do cache saíram na gravação.
+     * <p>INVARIANTES DO DOMÍNIO: só essas linhas, na ordem; as recusas e o resumo não entram.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem aviso, devolve lista vazia.
+     */
+    private static List<String> avisosDeSaida(LoggerCapturador console) {
+        return console.mensagens.stream().filter(l -> l.contains("nesta cópia")).toList();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: segue o caminho que o aviso deu e lê a cópia do cache que está lá.
+     * <p>INVARIANTES DO DOMÍNIO: o caminho é o fim da linha, com barras normais.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: caminho que não abre lança {@link IOException} e reprova.
+     */
+    private static String copiaCitada(String aviso) throws IOException {
+        String caminho = aviso.substring(aviso.lastIndexOf(": ") + 2);
+        assertFalse(caminho.contains("\\"), aviso);
+        return Files.readString(Path.of(caminho), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: põe no cache de teste o carimbo de outra lore.
+     * <p>INVARIANTES DO DOMÍNIO: muda só o resumo do prompt; as entradas não mudam.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache sem o campo reprova, porque o cenário não existiria.
+     */
+    private void carimbarComOutraLore() throws IOException {
+        String gravado = Files.readString(cacheDoEpisodio(), StandardCharsets.UTF_8);
+        String deOutraLore = gravado.replaceFirst("(\"contextoHash\"\\s*:\\s*)\"[^\"]*\"",
+            "$1\"" + "0".repeat(64) + "\"");
+        assertNotEquals(gravado, deOutraLore, "pre-condicao: o cache passa a ser de outra lore");
+        Files.writeString(cacheDoEpisodio(), deOutraLore, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a entrada vazia é uma fala pendente, que as telas de correção do cache listam e que
+     * o operador pode preencher à mão. Parar a tradução antes de chegar nela não pode tirá-la do arquivo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a vazia que não ganhou tradução continua vazia; a que ganhou recebe a tradução;
+     * a fala que nunca teve entrada e não foi alcançada continua sem entrada. Parar de novo, sem nada traduzido,
+     * não regrava.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada vazia perdida, ou entrada inventada, reprova.
+     */
+    @Test
+    @DisplayName("parada no meio: a entrada que ja estava vazia continua no cache, vazia")
+    void paradaMantemVaziaAEntradaQueJaEstavaVazia() throws Exception {
+        Path entrada = escreverAss("ep.ass", IGUAL_NO_CACHE, NAO_VOLTOU, SEM_ENTRADA, ACEITA);
+        semearCacheDeFalas(IGUAL_NO_CACHE, "", NAO_VOLTOU, "", ACEITA, "Bom dia, meu amigo.");
+
+        pararNoMeio(entrada, false, FakeLlmPort.queCaiNaChamada(2), new LoggerCapturador());
+
+        java.util.Map<String, String> esperado = new java.util.LinkedHashMap<>();
+        esperado.put(IGUAL_NO_CACHE, "fala traduzida");
+        esperado.put(NAO_VOLTOU, "");
+        esperado.put(ACEITA, "Bom dia, meu amigo.");
+        assertEquals(esperado, entradasGravadas());
+
+        byte[] depoisDaPrimeira = Files.readAllBytes(cacheDoEpisodio());
+        pararNoMeio(entrada, false, FakeLlmPort.queCaiNaChamada(1), new LoggerCapturador());
+        org.junit.jupiter.api.Assertions.assertArrayEquals(depoisDaPrimeira, Files.readAllBytes(cacheDoEpisodio()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a legenda foi refeita, ou o estilo de uma fala passou a ser ignorado, e o cache tem
+     * traduções que não servem mais a ela. A gravação as tira, e o operador precisa saber quantas foram e onde
+     * estão, porque pode ter rodado o arquivo errado.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: vale para a execução que termina e para a que para no meio; uma linha só, com o
+     * número de entradas com tradução e o caminho de uma cópia que as tem; a entrada vazia não conta. A execução
+     * seguinte, sem nada a tirar, não avisa.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: saída calada, número errado, caminho que não abre ou aviso repetido
+     * reprova.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @DisplayName("entrada do cache que nao tem mais fala na legenda sai com aviso: quantas e em que copia")
+    void entradaQueNaoTemMaisFalaNaLegendaSaiComAviso(boolean parou) throws Exception {
+        Path entrada = escreverAss("ep.ass", ACEITA, IGUAL_NO_CACHE, NAO_VOLTOU);
+        semearCacheDeFalas(ACEITA, "Bom dia, meu amigo.", "An old line.", "Uma fala antiga.",
+            "Another old line.", "Outra fala antiga.", "A pending old line.", "");
+        LoggerCapturador console = new LoggerCapturador();
+
+        if (parou) {
+            pararNoMeio(entrada, false, FakeLlmPort.queCaiNaChamada(2), console);
+        } else {
+            montar(new FakeLlmPort(), console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        }
+
+        assertEquals(parou ? Set.of(ACEITA, IGUAL_NO_CACHE) : Set.of(ACEITA, IGUAL_NO_CACHE, NAO_VOLTOU),
+            entradasGravadas().keySet(), "as antigas sairam do cache");
+        List<String> avisos = avisosDeSaida(console);
+        assertEquals(1, avisos.size(), () -> todoOConsole(console));
+        assertTrue(avisos.getFirst().startsWith("[ CACHE ] ep.ass: 2 entrada(s) do cache saíram na gravação"),
+            avisos.getFirst());
+        String copia = copiaCitada(avisos.getFirst());
+        assertTrue(copia.contains("Uma fala antiga.") && copia.contains("Outra fala antiga."), copia);
+
+        LoggerCapturador segunda = new LoggerCapturador();
+        montar(new FakeLlmPort(), segunda).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        assertEquals(List.of(), avisosDeSaida(segunda));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: os casos parecidos em que nada saiu do cache, e um aviso assustaria à toa: a fala só
+     * mudou de número na legenda, ganhou uma tradução melhor, ficou pendente (a recusa já mostrou o valor que ela
+     * tinha), ou a gravação falhou e o cache ficou como estava.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: nenhuma linha de saída no console.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aviso sem entrada perdida reprova.
+     */
+    @Test
+    @DisplayName("fala renumerada, trocada ou pendente e gravacao que falhou nao geram aviso de saida")
+    void semEntradaPerdidaNaoHaAvisoDeSaida() throws Exception {
+        Path entrada = escreverAss("ep.ass", SEM_ENTRADA, ACEITA, IGUAL_NO_CACHE, VOLTA_REPROVADA);
+        semearCacheDeFalas(ACEITA, "Bom dia, meu amigo.", IGUAL_NO_CACHE, IGUAL_NO_CACHE,
+            VOLTA_REPROVADA, "Fique na sala 21.");
+        LoggerCapturador console = new LoggerCapturador();
+        montar(new FakeLlmPort(), console).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+        assertEquals("Bom dia, meu amigo.", entradasGravadas().get(ACEITA));
+        assertEquals("", entradasGravadas().get(VOLTA_REPROVADA), "pre-condicao: a fala ficou pendente");
+        assertTrue(todoOConsole(console).contains("Valor do cache: \"Fique na sala 21.\""), todoOConsole(console));
+        assertEquals(List.of(), avisosDeSaida(console));
+
+        Files.delete(cacheDoEpisodio());
+        cacheTeste = org.traducao.projeto.cachetraducao.infrastructure.CacheEmVolumeSemData.servico();
+        semearCacheDeFalas("An old line.", "Uma fala antiga.");
+        LoggerCapturador semGravar = new LoggerCapturador();
+        TraducaoParcialException parada =
+            pararNoMeio(entrada, false, FakeLlmPort.queCaiNaChamada(2), semGravar);
+        assertTrue(parada.falhaAoGuardarNoCache(), "pre-condicao: a gravacao falhou");
+        assertEquals(java.util.Map.of("An old line.", "Uma fala antiga."), entradasGravadas());
+        assertEquals(List.of(), avisosDeSaida(semGravar));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: trocar a lore, ou pedir para refazer, descarta a tradução anterior; se a execução
+     * para no meio, o cache fica só com o pedaço novo. Quem abre o cache em seguida precisa saber que o resto não
+     * se perdeu, e onde está.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: uma linha, no fim, com quantas entradas com tradução da versão anterior não têm
+     * tradução nova e o caminho da cópia que as tem; a mesma execução, quando termina, não avisa, porque a
+     * linha do começo já disse onde ficou a versão anterior.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: parada calada, número errado, caminho que não abre, ou aviso na execução
+     * completa reprova.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("parada depois de descartar o cache anterior diz quantas entradas ficaram so na copia")
+    void paradaComOCacheAnteriorDescartadoDizOndeEleEsta(boolean retraducao) throws Exception {
+        Path entrada = escreverAss("ep.ass", IGUAL_NO_CACHE, VOLTA_REPROVADA, NAO_VOLTOU, ACEITA);
+        for (boolean parou : List.of(true, false)) {
+            Files.deleteIfExists(cacheDoEpisodio());
+            semearCacheDeFalas(IGUAL_NO_CACHE, "O navio parte ao amanhecer.", VOLTA_REPROVADA, "Fique na sala 12.",
+                NAO_VOLTOU, "O portão 45 está aberto.", ACEITA, "");
+            if (!retraducao) {
+                carimbarComOutraLore();
+            }
+            LoggerCapturador console = new LoggerCapturador();
+
+            if (parou) {
+                pararNoMeio(entrada, retraducao, FakeLlmPort.queCaiNaChamada(CHAMADA_DA_TERCEIRA_FALA), console);
+            } else {
+                montar(new FakeLlmPort(), console).processar(entrada, retraducao, gerenciadorMontado.snapshotAtivo());
+            }
+
+            List<String> avisos = avisosDeSaida(console);
+            if (!parou) {
+                assertEquals(List.of(), avisos);
+                continue;
+            }
+            assertEquals(1, avisos.size(), () -> todoOConsole(console));
+            assertTrue(avisos.getFirst().startsWith("[ CACHE ] ep.ass: a execução parou antes de refazer tudo. "
+                + "2 entrada(s)"), avisos.getFirst());
+            String copia = copiaCitada(avisos.getFirst());
+            assertTrue(copia.contains("Fique na sala 12.") && copia.contains("O portão 45 está aberto."), copia);
+        }
     }
 
     /**
