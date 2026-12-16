@@ -17,10 +17,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -31,13 +33,17 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * <h2>As duas invariantes que vieram junto</h2>
  * <ul>
- *   <li><b>Proveniencia divergente descarta TUDO.</b> Contexto ou modelo diferentes significam
+ *   <li><b>Proveniencia divergente descarta tudo o que o programa traduziu.</b> Contexto ou modelo diferentes significam
  *       que aquelas traducoes nasceram sob outra lore — reaproveita-las e propagar o erro. O
  *       cache antigo e COPIADO antes para {@code backups/traducao-cache}, nunca apagado, e o
  *       sinal sobe para o manifesto:
  *       descartar cache multiplica tempo e chamadas ao LLM, e sem aviso o pico aparece no
  *       historico sem explicacao.</li>
- *   <li><b>Grava-se so o que foi APLICADO.</b> E por isso que a limpeza do cache e automatica:
+ *   <li><b>A letra revisada por uma pessoa nao sai do cache nem muda.</b> Vale com outra lore, outro
+ *       modelo, parada no meio e legenda errada; a gravacao sem ela e recusada pelo servico. A que nao
+ *       tem linha nesta legenda fica guardada: a chave do karaoke e o texto, entao ela volta a valer
+ *       sozinha quando a linha voltar.</li>
+ *   <li><b>Do que o programa traduziu, grava-se so o que foi APLICADO.</b> E por isso que a limpeza do cache e automatica:
  *       o que o criterio novo tornou inalcancavel simplesmente nao volta para o arquivo. Em
  *       2026-08-19 isso passou a ser CONTADO ({@code entradasCacheDescartadas}), porque cache
  *       que encolhe sem numero e indistinguivel de perda de dado. Vale para a execucao que TERMINA:
@@ -130,7 +136,10 @@ public class CacheDoArquivo {
      * a cópia do cache recusado, para a gravação do fim não copiar a mesma geração de novo.
      * {@code versaoLida} sai com a versão do arquivo que esta carga leu, e as gravações da mesma
      * execução a devolvem, para uma correção feita no meio não ser substituída; ela diz que aqui o
-     * formato antigo não é aproveitado, para a mensagem de um conflito não mandar só rodar de novo.
+     * formato antigo não é aproveitado, para a mensagem de um conflito não mandar só rodar de novo. As
+     * letras revisadas por uma pessoa não vêm no mapa nem nas suspeitas, porque o que sai daqui passa pelo
+     * modelo e pelos corretores: elas estão em {@code versaoLida}, também quando o resto foi recusado, e
+     * não contam como ignoradas.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: simulação devolve mapa vazio sem ler nada e deixa
      * {@code versaoLida} sem valor, porque também não grava; cache que não
@@ -148,11 +157,15 @@ public class CacheDoArquivo {
         CacheTraducaoService.ResultadoCarga carga = cacheService.carregar(arquivoCache, proveniencia);
         copiaDaGeracao.set(carga.copiaDaGeracao());
         versaoLida.set(carga.versaoLida().semAceitarListaAntiga(carga.migrado()));
-        if (!carga.migrado() && carga.invalidadas() > 0) {
+        int doPrograma = carga.invalidadas() - carga.revisoes().size();
+        String revisadas = carga.revisoes().isEmpty() ? "" : " As " + carga.revisoes().size()
+            + " letra(s) que o cache registra como revisada(s) por você foram mantidas.";
+        if (!carga.migrado() && doPrograma > 0) {
             cacheIgnorado.set(true);
             logStream.publicarLog(CANAL_LOG, "   [CACHE IGNORADO] a lore, o prompt ou o modelo mudaram: "
-                + carga.invalidadas() + " entrada(s) da geração anterior não serão usadas e as letras serão "
-                + "retraduzidas. Uma correção feita à mão no cache está na cópia: "
+                + doPrograma + " entrada(s) da geração anterior não serão usadas e as letras serão "
+                + "retraduzidas." + revisadas + (revisadas.isEmpty() ? " Uma correção feita à mão no cache"
+                    : " Outra correção feita à mão") + " está na cópia: "
                 + paraTela(carga.copiaDaGeracao()));
         }
         if (carga.migrado()) {
@@ -161,11 +174,11 @@ public class CacheDoArquivo {
             // esse sinal o pico aparece no histórico sem explicação nenhuma.
             cacheIgnorado.set(true);
             logStream.publicarLog(CANAL_LOG,
-                "   [CACHE IGNORADO] cache antigo sem contexto/lore; linhas serão retraduzidas e carimbadas. "
-                    + "Cópia dele: " + paraTela(copiaDaGeracao.get()));
+                "   [CACHE IGNORADO] cache antigo sem contexto/lore; linhas serão retraduzidas e carimbadas."
+                    + revisadas + " Cópia dele: " + paraTela(copiaDaGeracao.get()));
             return Map.of();
         }
-        return semVersoPerdido(carga.mapa(), suspeitas);
+        return semVersoPerdido(carga.mapaSemRevisoes(), suspeitas);
     }
 
     /**
@@ -224,8 +237,8 @@ public class CacheDoArquivo {
      * cache do arquivo, preservando o fluxo de correção manual: o operador edita o JSON e a
      * reexecução respeita a edição.
      *
-     * <p>INVARIANTES DO DOMÍNIO: grava-se só o que foi aplicado, uma entrada por original; a versão
-     * anterior do arquivo vai para backup antes da troca, salvo quando {@code copiaJaFeita} já a
+     * <p>INVARIANTES DO DOMÍNIO: grava-se só o que foi aplicado, uma entrada por original, e as letras
+     * revisadas por uma pessoa que não têm linha nesta legenda; a versão anterior do arquivo vai para backup antes da troca, salvo quando {@code copiaJaFeita} já a
      * guarda, e conteúdo idêntico não regrava; arquivo que não é mais {@code versaoLida} não é
      * trocado.
      *
@@ -239,7 +252,8 @@ public class CacheDoArquivo {
     public void salvar(Path arquivoCache, DocumentoLegenda documento, Map<String, String> traducoes,
                              ProvenienciaCache proveniencia, Path copiaJaFeita,
                              CacheTraducaoService.VersaoLida versaoLida) {
-        gravar(arquivoCache, documento, traducoes, proveniencia, "karaoke", copiaJaFeita, versaoLida, List.of());
+        gravar(arquivoCache, documento, traducoes, proveniencia, "karaoke", copiaJaFeita, versaoLida,
+            versaoLida.revisoes());
     }
 
     /**
@@ -250,9 +264,12 @@ public class CacheDoArquivo {
      * {@code application.yml}, com {@code en}/{@code pt-br} quando ausentes ou em branco; a
      * {@code versaoLida} segue para o serviço e avança a cada gravação. A entrada de {@code aManter}
      * cujo original não foi gravado entra inteira, sem campo nenhum mudado, na ordem dos índices: a
-     * que já estava no arquivo fica na mesma posição, e gravar de novo o mesmo conteúdo não regrava.
+     * que já estava no arquivo fica na mesma posição, e gravar de novo o mesmo conteúdo não regrava. A
+     * segunda revisão de uma letra, num arquivo editado à mão, também fica. Toda letra revisada é exigida
+     * na gravação com o texto que a pessoa escreveu.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: mapa vazio não grava; erro de gravação propaga.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mapa vazio não grava; erro de gravação propaga; conteúdo sem uma
+     * das revisões é recusado pelo serviço, com o cache como estava.
      *
      * @param aManter entradas que estavam no cache e ficam nele mesmo sem linha na legenda
      */
@@ -272,8 +289,19 @@ public class CacheDoArquivo {
                     idiomaTraduzido.filter(s -> !s.isBlank()).orElse("pt-br")));
             }
         }
+        Map<String, EntradaCache> vigentes = LetrasRevisadas.vigentes(versaoLida.revisoes());
+        List<EntradaCache> outrasRevisoes = versaoLida.revisoes().stream()
+            .filter(r -> !r.traduzido().equals(vigentes.get(r.original()).traduzido())).toList();
+        List<EntradaCache> exigidas = new ArrayList<>(outrasRevisoes);
+        for (EntradaCache r : vigentes.values()) {
+            int posicao = porOriginal.getOrDefault(r.original(), r).indice();
+            exigidas.add(new EntradaCache(posicao, r.estilo(), r.original(), r.traduzido(), r.idiomaOriginal(),
+                r.idiomaTraduzido(), r.origem(), r.impressao()));
+        }
+        versaoLida.exigirNaGravacao(exigidas);
         List<EntradaCache> entradas = new ArrayList<>(porOriginal.values());
-        aManter.stream().filter(entrada -> !porOriginal.containsKey(entrada.original())).forEach(entradas::add);
+        aManter.stream().filter(entrada -> !porOriginal.containsKey(entrada.original())
+            || outrasRevisoes.contains(entrada)).forEach(entradas::add);
         if (entradas.size() > porOriginal.size()) {
             entradas.sort(Comparator.comparingInt(EntradaCache::indice));
         }
@@ -287,7 +315,8 @@ public class CacheDoArquivo {
      * a tradução do resto do episódio. Ficam também as que não têm linha nesta legenda: o cache é
      * achado pelo nome do arquivo, e parar no arquivo errado apagaria as letras do certo.
      *
-     * <p>INVARIANTES DO DOMÍNIO: a tradução desta execução vence a do cache para o mesmo original;
+     * <p>INVARIANTES DO DOMÍNIO: a tradução desta execução vence a do cache para o mesmo original, e a
+     * letra revisada por uma pessoa vence as duas, também quando o resto do cache foi recusado;
      * nenhum original que estava no cache aproveitado é perdido, e o que a legenda não tem fica como
      * estava — quem o tira é a execução que termina, que conta e avisa; de um cache recusado (outra
      * lore, outro modelo, sem lore registrada) nada entra; a versão anterior vai para backup com o
@@ -305,7 +334,10 @@ public class CacheDoArquivo {
                               Path copiaJaFeita, CacheTraducaoService.VersaoLida versaoLida) {
         Map<String, String> unido = new LinkedHashMap<>(cacheExistente);
         unido.putAll(traducoes);
+        LetrasRevisadas.vigentes(versaoLida.revisoes()).forEach((letra, revisao) -> unido.put(letra, revisao.traduzido()));
+        Set<EntradaCache> aManter = new LinkedHashSet<>(versaoLida.entradasAproveitadas());
+        aManter.addAll(versaoLida.revisoes());
         gravar(arquivoCache, documento, unido, proveniencia, "karaoke-parcial", copiaJaFeita, versaoLida,
-            versaoLida.entradasAproveitadas());
+            List.copyOf(aManter));
     }
 }

@@ -293,7 +293,7 @@ public class CacheTraducaoService {
          *
          * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo ausente ou falas desconhecidas devolvem lista vazia.
          */
-        private List<EntradaCache> revisoes() {
+        public List<EntradaCache> revisoes() {
             return falas == null ? List.of()
                 : falas.stream().filter(fala -> AutoriaDaFala.de(fala).revisao()).toList();
         }
@@ -328,7 +328,7 @@ public class CacheTraducaoService {
 
         /**
          * PROPÓSITO DE NEGÓCIO: as entradas a gravar, cada uma com o registro de quem a escreveu. A fala que já
-         * estava no arquivo mantém o registro que tinha: quem regrava o cache sem saber de autoria, como o
+         * estava no arquivo mantém o registro que tinha: quem regrava o cache sem repassar a autoria, como o
          * karaokê, não tira a marca de uma revisão que só devolveu como estava. A tradução que não estava lá foi
          * escrita por esta execução e leva a impressão do programa, para a edição feita depois por uma pessoa
          * ser reconhecida.
@@ -856,7 +856,8 @@ public class CacheTraducaoService {
             + "o que o cache não registra como revisão sua."),
         NAO_SERVE("O cache de agora não registra a mesma lore, o mesmo modelo e os mesmos idiomas desta execução, e "
             + "por isso não é aproveitado: rodar de novo assim refaz a tradução no modelo, e o que mudou nele fica só "
-            + "na pasta de backups (a Tradução Local ainda mantém a fala que ele registra como revisão sua)."),
+            + "na pasta de backups (a Tradução Local e a Tradução de Karaokê ainda mantêm a fala que ele registra "
+            + "como revisão sua)."),
         NAO_ABRE("O cache de agora não abre, e por isso não dá para dizer se rodar de novo o aproveita.");
 
         private final String consequencia;

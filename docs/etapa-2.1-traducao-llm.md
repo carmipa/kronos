@@ -146,7 +146,7 @@ O aviso não muda nada: se a fala está como você quer, deixe. Revisão sem lug
 
 - O itálico continua saindo da legenda, como em toda fala da 2.1. No cache ele fica.
 - Se a mesma linha foi corrigida direto no `.ass` publicado e também mudou no cache, vale a do arquivo, com aviso `[ MESCLA ]`.
-- A revisão vale na 2.1 e na [2.2](etapa-2.2-traducao-sem-lore.md), cada uma no seu cache. A [correção de cache (2.3)](etapa-2.3-correcao-revisao.md#falas-que-você-revisou), a [Revisão de Legendas (3.1)](etapa-3.1-revisao-legendas.md#falas-que-você-revisou) e a [Revisão de Lore (3.2)](etapa-3.2-revisao-lore.md#falas-que-você-revisou) também a respeitam. A [Revisão de Concordância (3.3)](etapa-3.3-revisao-concordancia.md) e o karaokê ainda tratam a fala revisada como as outras.
+- A revisão vale na 2.1 e na [2.2](etapa-2.2-traducao-sem-lore.md), cada uma no seu cache. A [correção de cache (2.3)](etapa-2.3-correcao-revisao.md#falas-que-você-revisou), a [Revisão de Legendas (3.1)](etapa-3.1-revisao-legendas.md#falas-que-você-revisou) e a [Revisão de Lore (3.2)](etapa-3.2-revisao-lore.md#falas-que-você-revisou) também a respeitam, e o [karaokê (4.1)](etapa-4.1-traducao-karaoke.md#letras-que-você-revisou-no-cache) respeita a letra revisada, com regras próprias para as camadas da música. A [Revisão de Concordância (3.3)](etapa-3.3-revisao-concordancia.md) ainda trata a fala revisada como as outras.
 - Todo KRONOS que abre esta pasta de cache precisa ser desta versão em diante. Um mais antigo não conhece os campos novos: conforme a versão, ele para naquele episódio ou põe o arquivo de lado e traduz tudo de novo.
 
 ### Quando o console mostra `[CACHE ILEGÍVEL]`

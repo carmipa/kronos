@@ -25,6 +25,7 @@ O problema central que o módulo resolve: **cantores japoneses misturam inglês 
 |--------|-------|
 | `ClassificadorLetraKaraokeService` (`application`) | O coração do módulo: decide por linha se é letra original (preservar), tradução em inglês (traduzir), já PT-BR ou efeito KFX |
 | `TraduzirKaraokeUseCase` (`application`) | Orquestra: classifica, consulta cache, chama o LLM linha a linha, grava a saída |
+| `LetrasRevisadas` (`application`) | Que texto cada letra recebe das correções que uma pessoa fez no cache, e os avisos sobre elas |
 | `ClasseLinhaKaraoke` (`domain`) | Enum das 5 classes de linha |
 | `ResultadoTraducaoKaraoke` (`domain`) | Métricas por arquivo (preservadas, traduzidas, cache, sem tradução) |
 | `TraducaoKaraokePersistencia` (`infrastructure`) | Manifesto de auditoria em `logs/traducao-karaoke/manifestos/` |
@@ -114,9 +115,9 @@ sequenceDiagram
 ## Garantias de segurança
 
 - **Entrada intocada**: a saída vai para a pasta irmã `<entrada>-karaoke-ptbr`, com o **mesmo nome de arquivo** (o pareamento do [Remuxer](etapa-5.1-remuxer.md) continua funcionando).
-- **Cache editável por arquivo, chaveado pelo NOME**: `<dir-cache>/karaoke/<nome sem .ass>.cache.json` — mesmo fluxo de correção manual da [Tradução Local](etapa-2.1-traducao-llm.md); refrão repetido gasta **uma** chamada de LLM. Como a chave é só o nome, arquivos **homônimos de pastas diferentes dividem o mesmo cache**. Proveniência divergente (outra lore, modelo ou idiomas) **arquiva** o cache antigo, sem apagar, e retraduz tudo; entrada com **verso perdido** é retraduzida. O simular não lê nem grava cache.
+- **Cache editável por arquivo, chaveado pelo NOME**: `<dir-cache>/karaoke/<nome sem .ass>.cache.json` — mesmo fluxo de correção manual da [Tradução Local](etapa-2.1-traducao-llm.md); refrão repetido gasta **uma** chamada de LLM. Como a chave é só o nome, arquivos **homônimos de pastas diferentes dividem o mesmo cache**. Proveniência divergente (outra lore, modelo ou idiomas) **arquiva** o cache antigo, sem apagar, e retraduz tudo, menos as [letras que você revisou](#letras-que-você-revisou-no-cache); entrada com **verso perdido** é retraduzida, se não for revisão sua. O simular não lê nem grava cache.
 - Recusa, resposta inválida ou alucinação do LLM numa linha **mantém a linha original** com aviso **e a causa** que o adaptador deu (resposta truncada, recusa do pedido). **Servidor fora do ar no meio** (falha que o adaptador não classifica como recusa) **para a execução** (`ABORTADA`) em vez de gravar o resto da pasta em inglês; o que já foi traduzido fica no cache (desde 28/10/2026).
-- **"Parar" dentro de um arquivo** fecha a execução `INTERROMPIDA`, **sem gravar** aquele arquivo (sairia meio em inglês) e com o que o LLM já devolveu guardado no cache — antes fechava `COMPLETA` com `[SUCESSO]`. As letras do cache que não estão nesta legenda também ficam, como estavam (16/12/2026): como o cache é achado só pelo nome, parar depois de abrir o arquivo errado esvaziava o cache do certo. Elas só saem quando a execução termina, com o aviso que diz quantas foram.
+- **"Parar" dentro de um arquivo** fecha a execução `INTERROMPIDA`, **sem gravar** aquele arquivo (sairia meio em inglês) e com o que o LLM já devolveu guardado no cache — antes fechava `COMPLETA` com `[SUCESSO]`. As letras do cache que não estão nesta legenda também ficam, como estavam (16/12/2026): como o cache é achado só pelo nome, parar depois de abrir o arquivo errado esvaziava o cache do certo. As do programa só saem quando a execução termina, com o aviso que diz quantas foram; as que você revisou não saem.
 - O banner final só diz `[SUCESSO]` quando nenhuma linha de música ficou sem tradução; senão é `[ATENÇÃO]`.
 - O **cache é gravado antes** da legenda (falha ao gravar o `.ass` não joga fora o trabalho do LLM), e a pasta `-karaoke-ptbr` só nasce depois de o LLM responder.
 - Lore, prompt ou modelo trocados **avisam no console** e marcam `cacheIgnorado` no manifesto (a geração anterior do cache fica copiada em `backups/traducao-cache/`, e o console diz o caminho). Cache que existe e **não abre** para só aquele arquivo, antes do modelo, com `[CACHE ILEGÍVEL]` e [o que fazer](etapa-2.1-traducao-llm.md#quando-o-console-mostra-cache-ilegível); os outros seguem. Cache que **mudou durante a tradução** (letra corrigida à mão, outra janela) não é substituído (15/12/2026): a letra corrigida fica, o que esta execução ia gravar vai para um `.conflito_<instante UTC>.json` ao lado, a legenda daquele arquivo não é gravada e o resumo mostra `[CACHE EM CONFLITO]` com [o que fazer](etapa-2.1-traducao-llm.md#quando-o-console-mostra-cache-em-conflito). Siga os passos do aviso: se o cache ainda serve, rodar de novo aproveita a correção; se ele é de outra lore ou modelo, ou do formato antigo sem lore registrada, a correção vai para o arquivo de conflito, que toma o lugar do cache. Só apague o `.conflito_` depois de conferir a letra na legenda. Entrada suspeita de verso perdido cuja retradução falha **continua valendo** — vale a tradução do cache, não o inglês.
@@ -130,6 +131,37 @@ sequenceDiagram
 - Cache, manifesto e telemetria registram o ID e a proveniência do contexto usado; cache legado sem carimbo não é reaproveitado automaticamente.
 - Pasta **sem `.ass`/`.ssa`** não cria a pasta de destino e fecha com **"NADA A FAZER"**; se houver `.srt`, o console avisa que SRT não tem camada de karaokê.
 - 🚫 **Fonte vietnamita antiga reprova o arquivo** (desde 14/10/2026, Gundam ZZ): `.VnBook-Antiqua`, `VnBook-Antiqua`, `.VnTime`, `VNI-Times` e afins em **qualquer** estilo do cabeçalho (usado ou não) ou em `\fn` de fala ou comentário. A reprovação vem logo depois de ler o arquivo — antes de cache e LLM, sem gravar nada — e vale **também no simular**; no aplicar ela fica registrada no manifesto pedindo a [1.3 Troca Tipo Legenda](etapa-1.3-troca-tipo-legenda.md). A regra é a única do kernel (`FonteVietnamitaLegada`), a mesma do 5.1 e da 1.3.
+
+---
+
+## Letras que você revisou no cache
+
+Desde 16/12/2026 a letra que uma pessoa corrigiu no cache do karaokê vence o programa. Antes ela só valia se estivesse na primeira camada da música, e sumia quando a lore mudava ou quando a 4.1 rodava com outra legenda de mesmo nome.
+
+Corrigir é o mesmo que na 2.1: abra `<dir-cache>/karaoke/<nome sem .ass>.cache.json`, mude o texto de `traduzido` e salve. A entrada gravada antes de 16/12/2026 não tem `impressao`, e nela é preciso acrescentar `"origem" : "REVISAO_HUMANA"`: [como marcar](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache).
+
+| Situação | O que a 4.1 faz |
+|---|---|
+| Rodar de novo, trocar a lore ou o modelo, parar no meio | a letra revisada continua como está, no cache e na legenda. Não passa pelo modelo, pela conferência de verso perdido nem pelo corretor de acento |
+| Você corrigiu uma camada só | as outras camadas com a mesma letra recebem a correção, cada uma na marcação dela. No cache elas continuam como do programa, e a próxima correção chega a elas de novo |
+| Duas camadas têm correções suas diferentes | cada uma fica com a dela, e a tela mostra os dois textos. A camada sem correção recebe a primeira do arquivo |
+| A letra não está nesta legenda, ou a linha não foi tratada como letra a traduzir | a correção fica guardada no cache, sem uso, e volta a valer quando a linha voltar. A tela diz onde ela está |
+| A mesma letra aparece duas vezes no arquivo, com correções diferentes | vale a primeira, com aviso; a outra continua no arquivo |
+| Você apagou o texto de `traduzido` | a letra volta ao modelo, com ou sem a marca |
+
+**O que aparece no console:**
+
+```text
+   [REVISÃO] mantida: Ó velhos terráqueos
+   [REVISÃO] a mesma letra em outra camada recebeu a sua revisão: Ó velhos terráqueos
+   [REVISÃO] 12 letra(s) revisada(s) por você mantida(s) como estão no cache, sem passar pelo modelo, pela lore nem pelos corretores.
+   [REVISÃO] a letra revisada por você foi mantida, mas confira: o número de versos não é o do original. Revisão: "Faça uma pausa". Original: "Have a little break We're running through the lights"
+   [REVISÃO] 1 letra(s) revisada(s) por você não foram usadas nesta legenda: a linha não está nela, ou não foi tratada como letra a traduzir. Se a legenda é outra com o mesmo nome, deixe como está: nada se perde. Se não servem mais, apague essas entradas no arquivo. Elas continuam no cache: D:/kronos/cache/karaoke/ep05.cache.json
+```
+
+O aviso não muda nada: se a letra está como você quer, deixe. A tela mostra até 5 avisos de cada tipo por arquivo, e o manifesto recebe todos. O aviso da letra guardada se repete a cada execução até a linha voltar ou você apagar a entrada.
+
+A marcação de uma linha às vezes não deixa encaixar o texto corrigido em outra camada: cor no meio da frase junto com quebra de verso, por exemplo. Nesse caso a outra camada segue o caminho comum, e a tela avisa. A correção com uma chave `{` ou `}` sobrando, ou sem texto, vale só na linha dela.
 
 ---
 

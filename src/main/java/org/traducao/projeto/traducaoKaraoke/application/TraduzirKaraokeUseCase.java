@@ -429,7 +429,8 @@ public class TraduzirKaraokeUseCase {
      *
      * <p>INVARIANTES DO DOMÍNIO: o arquivo de entrada nunca é alterado; falas repetidas gastam
      * uma só tradução (dedup por texto original); em dry-run nenhuma linha vai ao LLM e nada é
-     * gravado. O {@code sequencialLote} recebido é o contador local da execução, repassado ao
+     * gravado. A letra que uma pessoa revisou no cache vence a camada irmã, o resto do cache e o modelo, e
+     * nenhum corretor toca nela ({@link LetrasRevisadas}). O {@code sequencialLote} recebido é o contador local da execução, repassado ao
      * LLM para numerar os lotes desta run.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: falha/alucinação do LLM numa linha mantém o texto
@@ -540,6 +541,12 @@ public class TraduzirKaraokeUseCase {
         int soPortuguesPelaLista = 0;
 
         List<EventoLegenda> eventos = documento.eventos();
+        // A letra que uma pessoa revisou no cache vence tudo o que vem abaixo. A simulação não lê o cache.
+        LetrasRevisadas revisadas = LetrasRevisadas.nasLinhas(
+            versaoLida.get() == null ? List.of() : versaoLida.get().revisoes(),
+            java.util.stream.IntStream.range(0, eventos.size())
+                .filter(i -> plano.classeNaPosicao(i) == ClasseLinhaKaraoke.TRADUZIVEL_INGLES)
+                .mapToObj(i -> eventos.get(i).texto()).toList());
         for (int posicao = 0; posicao < eventos.size(); posicao++) {
             EventoLegenda evento = eventos.get(posicao);
             ClasseLinhaKaraoke classe = plano.classeNaPosicao(posicao);
@@ -563,8 +570,9 @@ public class TraduzirKaraokeUseCase {
                 case TRADUZIVEL_INGLES -> {
                     paraTraduzir++;
                     String original = evento.texto();
-                    String traduzido = traducoes.get(original);
-                    boolean veioDoCache = false;
+                    LetrasRevisadas.Letra revisada = revisadas.para(original);
+                    String traduzido = revisada != null ? revisada.texto() : traducoes.get(original);
+                    boolean veioDoCache = revisada != null;
 
                     // Mesma letra, moldura diferente: reaproveita a tradução já obtida e veste-a
                     // com a tag DESTA camada. Evita a segunda chamada ao LLM e, sobretudo, evita
@@ -640,20 +648,26 @@ public class TraduzirKaraokeUseCase {
                     // traduzidas (ED - EN com 11, ED2 com 77) — 'tras', 'mascara', 'nao', 'voce'.
                     traducoes.put(original, traduzido);
                     // Registra pelo texto VISÍVEL para que a próxima camada com a mesma letra
-                    // reaproveite em vez de gastar outra chamada e divergir.
-                    TextoSemTags.decompor(traduzido).ifPresent(t ->
-                        traducaoPorTextoVisivel.putIfAbsent(
-                            TextoSemTags.decompor(original).map(TextoSemTags::textoLimpo).orElse(original),
-                            t.textoLimpo()));
+                    // reaproveite em vez de gastar outra chamada e divergir. A revisada fica de fora: quem a
+                    // leva às outras camadas é LetrasRevisadas, que não espalha a que tem engano de digitação.
+                    if (revisada == null) {
+                        TextoSemTags.decompor(traduzido).ifPresent(t ->
+                            traducaoPorTextoVisivel.putIfAbsent(
+                                TextoSemTags.decompor(original).map(TextoSemTags::textoLimpo).orElse(original),
+                                t.textoLimpo()));
+                    }
                     // AQUI e nao no traducoes.put(): por este ponto passa TUDO que vai para o arquivo,
                     // inclusive o que veio do CACHE. Plugado na origem, a rodada de 13/08 17:53 saiu sem
                     // correcao nenhuma — 40x 'nao', 13x 'voce', 7x 'tras' — porque o karaoke reaproveitou
                     // cache e a traducao nem passou pelo ponto que eu tinha escolhido.
-                    String comAcento = montador.corrigirAcentos(traduzido);
+                    // A letra revisada não passa por corretor nem por conferência: sai como foi escrita.
+                    String comAcento = revisada != null ? traduzido : montador.corrigirAcentos(traduzido);
                     if (!comAcento.equals(traduzido)) {
                         acentosRepostos++;
                     }
-                    traduzidasNoArquivo.putIfAbsent(original, comAcento);
+                    if (revisada == null) {
+                        traduzidasNoArquivo.putIfAbsent(original, comAcento);
+                    }
                     boolean kfxSoPortugues = !plano.silabasDaFrase(posicao).isEmpty();
                     if (!kfxSoPortugues && plano.temOriginalEmSilabasNaPosicao(posicao)
                         && !plano.temOriginalPreservadaNoInstante(evento)) {
@@ -675,7 +689,12 @@ public class TraduzirKaraokeUseCase {
                             + RegistroDaExecucao.resumidoParaTela(comAcento) + " ("
                             + plano.silabasDaFrase(posicao).size() + " palavra(s) do efeito saem da tela)");
                     }
-                    if (veioDoCache) {
+                    if (revisada != null) {
+                        doCache++;
+                        logStream.publicarLog(CANAL_LOG, "   [REVISÃO] " + (revisada.deOutraCamada()
+                            ? "a mesma letra em outra camada recebeu a sua revisão: " : "mantida: ")
+                            + RegistroDaExecucao.resumidoParaTela(traduzido));
+                    } else if (veioDoCache) {
                         doCache++;
                         logStream.publicarLog(CANAL_LOG, "   [CACHE] reaproveitada: " + RegistroDaExecucao.resumidoParaTela(traduzido));
                     } else {
@@ -753,6 +772,7 @@ public class TraduzirKaraokeUseCase {
             nomeDestino = destino.toString();
             logStream.publicarLog(CANAL_LOG, "   [GRAVADO] " + destino);
         }
+        revisadas.avisar(arquivoCache, linha -> logStream.publicarLog(CANAL_LOG, linha), avisos);
 
         if (soPortuguesPelaLista > 0) {
             logStream.publicarLog(CANAL_LOG, "   [CAMADA ÚNICA] " + soPortuguesPelaLista + " linha(s) sem o inglês empilhado: "

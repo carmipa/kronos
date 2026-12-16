@@ -66,8 +66,8 @@ class CacheQueMudouNoMeioTest {
         + "modelo tudo o que o cache não registra como revisão sua.";
     private static final String NAO_SERVE = "O cache de agora não registra a mesma lore, o mesmo modelo e os mesmos "
         + "idiomas desta execução, e por isso não é aproveitado: rodar de novo assim refaz a tradução no modelo, e "
-        + "o que mudou nele fica só na pasta de backups (a Tradução Local ainda mantém a fala que ele registra como "
-        + "revisão sua).";
+        + "o que mudou nele fica só na pasta de backups (a Tradução Local e a Tradução de Karaokê ainda mantêm a fala "
+        + "que ele registra como revisão sua).";
     private static final String NAO_ABRE = "O cache de agora não abre, e por isso não dá para dizer se rodar de novo o "
         + "aproveita.";
 

@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **533** |
-| classes em `src/test` | **537** |
+| classes em `src/main` | **534** |
+| classes em `src/test` | **538** |
 
 ---
 
@@ -38,7 +38,7 @@ graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (82)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (59)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
-    G3["<b>Karaokê</b><br/>traducaoKaraoke (33)<br/>novoKaraoke (11)"]:::fatia
+    G3["<b>Karaokê</b><br/>traducaoKaraoke (34)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
     PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (8)<br/>legenda (15)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (17)"]:::peer
@@ -536,13 +536,14 @@ revisaoConcordancia/
 
 ### Karaokê
 
-#### `traducaoKaraoke` — 33 classes
+#### `traducaoKaraoke` — 34 classes
 
 ```text
 traducaoKaraoke/
 ├── application/
 │   ├── CacheDoArquivo.java
 │   ├── ClassificadorLetraKaraokeService.java
+│   ├── LetrasRevisadas.java
 │   ├── LocalizadorDoVideoDeOrigem.java
 │   ├── MontadorEventoFinal.java
 │   ├── PalavrasForaDoDicionario.java
@@ -953,7 +954,7 @@ core/
 
 ---
 
-## Testes — 537 classes
+## Testes — 538 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1698,7 +1699,7 @@ traducaoCorrige/
 └── RegistrarRevisoesCLITest.java
 ```
 
-#### `traducaoKaraoke` — 37 classes
+#### `traducaoKaraoke` — 38 classes
 
 ```text
 traducaoKaraoke/
@@ -1716,6 +1717,7 @@ traducaoKaraoke/
 │   ├── KfxSoPortuguesNoLugarTest.java
 │   ├── LatentesDaAuditoria41Test.java
 │   ├── LetraJaEmPortuguesNaoVaiAoLlmTest.java
+│   ├── LetraRevisadaNaTraducaoDeKaraokeTest.java
 │   ├── LocalizadorDoVideoDeOrigemTest.java
 │   ├── PalavrasForaDoDicionarioTest.java
 │   ├── PlanoDeClassificacaoTest.java

@@ -9,6 +9,7 @@ import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
+import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 
@@ -29,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -368,16 +370,16 @@ class CacheDoArquivoBackupTest {
     /**
      * PROPÓSITO DE NEGÓCIO: os casos vizinhos em que a letra de fora da legenda não pode ficar no cache: a
      * execução que termina a tira, e a parada depois de trocar a lore, ou sobre um cache sem lore registrada,
-     * não leva nada da tradução recusada para o cache novo.
+     * não leva nada da tradução recusada para o cache novo. A exceção é a letra que uma pessoa revisou.
      *
-     * <p>INVARIANTES DO DOMÍNIO: no cache ficam só as letras desta execução; a versão anterior está na cópia,
-     * byte a byte.
+     * <p>INVARIANTES DO DOMÍNIO: no cache ficam só as letras desta execução e a revisada, como estava; a versão
+     * anterior está na cópia, byte a byte.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: letra de outra lore com o carimbo da atual, ou letra de fora depois
      * de uma execução completa, reprova.
      */
     @Test
-    void execucaoCompletaELoreTrocadaContinuamSemALetraDeForaDaLegenda() throws Exception {
+    void execucaoCompletaELoreTrocadaSoMantemDeForaDaLegendaALetraRevisada() throws Exception {
         ProvenienciaCache outraLore =
             new ProvenienciaCache(ProvenienciaCache.SCHEMA_ATUAL, "obra", "outro-hash", "aya", "en", "pt-br");
         for (String caso : List.of("terminou", "lore trocada", "sem lore registrada")) {
@@ -394,13 +396,40 @@ class CacheDoArquivoBackupTest {
             carregarEGravar(arquivo, caso.equals("lore trocada") ? outraLore : prov(),
                 Map.of("Stay here", "Fique aqui"), !caso.equals("terminou"));
 
-            assertEquals(List.of("Stay here"),
-                noDisco(arquivo).stream().map(e -> e.get("original").asText()).toList(), caso);
+            assertEquals(List.of("Reviewed verse => [ Verso  revisado]", "Stay here => [Fique aqui]"),
+                noDisco(arquivo).stream().map(e -> e.get("original").asText() + " => ["
+                    + e.get("traduzido").asText() + "]").toList(), caso);
+            assertEquals("REVISAO_HUMANA", noDisco(arquivo).getFirst().get("origem").asText(), caso);
             List<Path> copias = copias(DiretorioBaseKronos.resolver(
                 "backups", "traducao-cache", pastaObra, "Ep07_PT-BR.versoes"));
             assertEquals(1, copias.size(), caso);
             assertArrayEquals(antes, Files.readAllBytes(copias.getFirst()), caso);
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: se um passo novo da tradução trocar o texto de uma letra revisada, a gravação não
+     * acontece, em vez de a correção sumir calada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: vale no fim da execução; o cache fica byte a byte como estava, e o que ia ser
+     * gravado fica ao lado dele. Com o texto da pessoa, a mesma gravação acontece.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache gravado sem a revisão reprova.
+     */
+    @Test
+    void gravacaoQueTrocariaUmaLetraRevisadaERecusada() throws Exception {
+        Path arquivo = dir.resolve("karaoke-" + UUID.randomUUID()).resolve("Ep08_PT-BR.cache.json");
+        new CacheTraducaoService(new ObjectMapper()).salvar(arquivo, prov(), List.of(
+            new EntradaCache(0, "OP", "Fly away", "Voe, voe longe", "en", "pt-br", "REVISAO_HUMANA", null)));
+        byte[] antes = Files.readAllBytes(arquivo);
+
+        ArquivoLegendaException recusa = assertThrows(ArquivoLegendaException.class, () ->
+            carregarEGravar(arquivo, prov(), Map.of("Fly away", "Voe longe", "Stay here", "Fique aqui"), false));
+
+        assertTrue(recusa.getMessage().contains("[REVISÃO AUSENTE]"), recusa.getMessage());
+        assertArrayEquals(antes, Files.readAllBytes(arquivo));
+        carregarEGravar(arquivo, prov(), Map.of("Fly away", "Voe, voe longe", "Stay here", "Fique aqui"), false);
+        assertEquals(2, noDisco(arquivo).size());
     }
 
     /**

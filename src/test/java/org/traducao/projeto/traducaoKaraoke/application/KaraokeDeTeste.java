@@ -3,6 +3,7 @@ package org.traducao.projeto.traducaoKaraoke.application;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
@@ -38,6 +39,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * PROPÓSITO DE NEGÓCIO: a tradução de karaokê montada inteira numa pasta descartável, com as classes de
@@ -115,7 +118,8 @@ final class KaraokeDeTeste {
 
     /**
      * PROPÓSITO DE NEGÓCIO: os dicionários da classificação, sem depender do hunspell da máquina: a palavra de uma
-     * linha inglesa da legenda é inglês, as listadas em {@link #romaji} são japonês e o resto é português.
+     * linha inglesa da legenda é inglês, as listadas em {@link #romaji} são japonês, as de {@link #inventadas} não
+     * existem e o resto é português.
      *
      * <p>INVARIANTES DO DOMÍNIO: com {@link #instalado} falso, responde como o dicionário de produção sem o
      * hunspell: nada verificado, e nenhum texto muda.
@@ -125,6 +129,7 @@ final class KaraokeDeTeste {
     static final class Dicionario extends CorretorOrtograficoLegenda {
         final Set<String> inglesas = new HashSet<>();
         final Set<String> romaji = new HashSet<>(Set.of("kimi", "no", "ni"));
+        final Set<String> inventadas = new HashSet<>();
         boolean instalado = true;
 
         @Override
@@ -132,6 +137,7 @@ final class KaraokeDeTeste {
             Map<String, VeredictoPalavra> veredictos = new HashMap<>();
             palavras.forEach(p -> veredictos.put(p, !instalado ? VeredictoPalavra.NAO_VERIFICADO
                 : romaji.contains(p) ? VeredictoPalavra.ROMAJI
+                : inventadas.contains(p) ? VeredictoPalavra.DESCONHECIDA
                 : inglesas.contains(p) ? VeredictoPalavra.RESIDUO_INGLES : VeredictoPalavra.PORTUGUES_OK));
             return veredictos;
         }
@@ -267,6 +273,26 @@ final class KaraokeDeTeste {
 
     static EntradaCache revisada(int indice, String original, String traduzido) {
         return new EntradaCache(indice, "OP - English", original, traduzido, "en", "pt-br", "REVISAO_HUMANA", null);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: corrige uma letra como a pessoa corrige: abre o JSON, troca o texto e salva.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só o campo {@code traduzido} da letra muda; a marca do programa, se havia, fica.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: letra que não está no cache reprova o teste.
+     */
+    void editarNoCache(String original, String novoTexto) throws IOException {
+        JsonNode documento = JSON.readTree(arquivoDoCache().toFile());
+        boolean achou = false;
+        for (JsonNode e : documento.get("entradas")) {
+            if (e.get("original").asText().equals(original)) {
+                ((ObjectNode) e).put("traduzido", novoTexto);
+                achou = true;
+            }
+        }
+        assertTrue(achou, "letra fora do cache: " + original);
+        Files.write(arquivoDoCache(), JSON.writerWithDefaultPrettyPrinter().writeValueAsBytes(documento));
     }
 
     List<ResultadoTraducaoKaraoke> aplicar(String lore) {
