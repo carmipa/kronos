@@ -474,7 +474,7 @@ public class TraduzirKaraokeUseCase {
         }
         // As entradas que o cache deixou de reaproveitar por suspeita de verso perdido ficam à mão:
         // se a retradução falhar ou continuar curta, vale a tradução antiga, nunca o inglês (C5, 28/10/2026).
-        Map<String, String> suspeitasDoCache = new HashMap<>();
+        Map<String, String> suspeitasDoCache = new java.util.LinkedHashMap<>();
         // Cópia do cache que a troca de lore ou modelo recusou: vale como backup das gravações abaixo.
         java.util.concurrent.atomic.AtomicReference<Path> copiaDaGeracao =
             new java.util.concurrent.atomic.AtomicReference<>();
@@ -641,24 +641,32 @@ public class TraduzirKaraokeUseCase {
                                     proveniencia, copiaDaGeracao.get(), versaoLida.get());
                             }
                             String suspeita = suspeitasDoCache.get(original);
-                            if (VersosDaLetra.suspeitaDeVersoPerdido(original, traduzido)) {
+                            boolean curta = VersosDaLetra.suspeitaDeVersoPerdido(original, traduzido);
+                            if (curta) {
                                 String aviso = "A resposta juntou os versos e ficou curta, e refazer verso a verso não "
                                     + "deu certo; confira se falta um verso: "
                                     + ClassificadorLetraKaraokeService.extrairTextoVisivel(original) + " => "
                                     + ClassificadorLetraKaraokeService.extrairTextoVisivel(traduzido);
                                 avisos.add(aviso);
                                 logStream.publicarLog(CANAL_LOG, "   [AVISO] " + TextoEmUmaLinha.semControles(aviso));
-                                // Curta por curta, fica a que já estava na tela: a nova não provou ser melhor.
-                                if (suspeita != null) {
-                                    traduzido = null;
-                                }
                             }
-                            if (traduzido == null && suspeita != null) {
-                                // Letra cortada de versões antigas pode terminar numa barra, que a tela desenharia.
-                                traduzido = VersosDaLetra.semBarraSolta(suspeita);
-                                veioDoCache = true;
-                                avisos.add("Retradução da letra suspeita de verso perdido falhou; mantida a "
-                                    + "tradução do cache: " + RegistroDaExecucao.visivelResumido(traduzido));
+                            if (curta || (traduzido == null && suspeita != null)) {
+                                // Curta por curta, fica a que já estava na tela: a nova não provou ser melhor. O que
+                                // ficar aqui vai também para as outras camadas da letra, então a inteira que uma
+                                // delas tem no cache vem primeiro.
+                                Optional<String> deOutra = CacheDoArquivo.deOutraCamada(original, cacheExistente);
+                                if (deOutra.isEmpty() && suspeita == null) {
+                                    deOutra = CacheDoArquivo.deOutraCamada(original, suspeitasDoCache);
+                                }
+                                if (deOutra.isPresent() || suspeita != null) {
+                                    // Letra cortada de versões antigas pode terminar numa barra, que a tela desenharia.
+                                    traduzido = deOutra.orElseGet(() -> VersosDaLetra.semBarraSolta(suspeita));
+                                    veioDoCache = true;
+                                    avisos.add((deOutra.isPresent()
+                                        ? "Usada a tradução que o cache tem para a mesma letra em outra camada: "
+                                        : "Retradução da letra suspeita de verso perdido falhou; mantida a "
+                                            + "tradução do cache: ") + RegistroDaExecucao.visivelResumido(traduzido));
+                                }
                             }
                         }
                     }

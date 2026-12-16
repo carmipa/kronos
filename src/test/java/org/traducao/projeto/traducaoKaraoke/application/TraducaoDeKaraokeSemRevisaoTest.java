@@ -4,6 +4,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
+import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.traducaoKaraoke.domain.ResultadoTraducaoKaraoke;
 
 import java.io.IOException;
@@ -12,6 +14,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -366,6 +369,95 @@ class TraducaoDeKaraokeSemRevisaoTest {
         assertEquals(List.of(), karaoke.aplicar(KaraokeDeTeste.LORE).getFirst().avisos());
         assertEquals(List.of(), karaoke.modelo.pedidos);
         assertEquals(cache, karaoke.cacheNoDisco());
+    }
+
+    private static final String DOIS_VERSOS =
+        "Have a little break\\NWe're running through the lights of the city";
+    private static final String INTEIRA = "Faça uma pausa\\NCorremos pelas luzes da cidade";
+    private static final String CURTA_DO_CACHE = "Retradução da letra suspeita de verso perdido falhou; mantida a "
+        + "tradução do cache: ";
+    private static final String DE_OUTRA_CAMADA = "Usada a tradução que o cache tem para a mesma letra em outra "
+        + "camada: ";
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: traduz duas camadas da mesma letra com o cache dado e com um modelo que não responde aos
+     * versos separados.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: devolve o que ficou no cache, uma tradução por camada, quantas contaram como do
+     * cache e os avisos do manifesto, fora o que cita a resposta curta; confere que a legenda publicada mostra as
+     * mesmas traduções.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: propaga a exceção da tradução.
+     *
+     * @param resposta o que o modelo devolve para a letra inteira, ou nulo para a recusa
+     */
+    private List<String> duasCamadas(String resposta, EntradaCache... cache) throws IOException {
+        karaoke.legenda("01:00,01:05,OP - Romaji,kimi no heart ni fly away",
+            "01:00,01:05,OP - English,{\\fad(100,100)}" + DOIS_VERSOS,
+            "01:00,01:05,OP - English,{\\fad(200,200)}" + DOIS_VERSOS);
+        karaoke.cache(cache);
+        karaoke.modelo.respostas.put(DOIS_VERSOS, resposta);
+        ResultadoTraducaoKaraoke resultado = karaoke.aplicar(KaraokeDeTeste.LORE).getFirst();
+        List<String> saida = new ArrayList<>(
+            karaoke.cacheNoDisco().stream().map(l -> l.replaceAll("^.* => | #\\w+$", "")).toList());
+        assertEquals(saida, karaoke.legendaPublicada().subList(1, 3), "a legenda mostra o que o cache tem");
+        saida.add(resultado.reaproveitadasCache() + " do cache");
+        resultado.avisos().stream().filter(a -> !a.startsWith("A resposta juntou os versos")).forEach(saida::add);
+        return saida;
+    }
+
+    private static EntradaCache camada(int indice, String moldura, String traduzido) {
+        return new EntradaCache(indice, "OP - English", moldura + DOIS_VERSOS, moldura + traduzido, "en", "pt-br", null,
+            AutoriaDaFala.impressaoDe(moldura + DOIS_VERSOS, moldura + traduzido));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mesma letra aparece em mais de uma camada da música, e a tradução da primeira vai para
+     * as outras. Quando só uma camada estava no cache e o modelo juntava os versos, a letra curta nova tomava o
+     * lugar da inteira que já estava na tela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: com a resposta curta, vale primeiro a letra inteira que outra camada tem no cache,
+     * depois a curta da própria camada, depois a curta de outra; a recusa do modelo também não espalha a curta por
+     * cima da inteira. A resposta inteira continua valendo para todas, e a entrada sem texto do cache não serve.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra as traduções e os avisos que saíram.
+     */
+    @Test
+    void respostaCurtaNaoTomaOLugarDaLetraQueOutraCamadaTemNoCache() throws IOException {
+        EntradaCache inteiraNaSegunda = camada(2, "{\\fad(200,200)}", INTEIRA);
+        EntradaCache curtaNaPrimeira = camada(1, "{\\fad(100,100)}", "Tire uma folga");
+        EntradaCache curtaNaSegunda = camada(2, "{\\fad(200,200)}", "Faça uma pausa \\");
+        String primeira = "{\\fad(100,100)}";
+        String segunda = "{\\fad(200,200)}";
+        String inteiraResumida = DE_OUTRA_CAMADA + "Faça uma pausa Corremos pelas luzes da cidade";
+        String nova = "Descanse um pouco\\NEstamos correndo pelas luzes";
+
+        List<String> soAInteira = duasCamadas("Pausa", inteiraNaSegunda);
+        List<String> curtaEInteira = duasCamadas("Pausa", curtaNaPrimeira, inteiraNaSegunda);
+        List<String> recusada = duasCamadas(null, curtaNaPrimeira, inteiraNaSegunda);
+        List<String> soACurta = duasCamadas("Pausa", curtaNaSegunda);
+        List<String> duasCurtas = duasCamadas("Pausa", curtaNaPrimeira, curtaNaSegunda);
+        List<String> respostaInteira = duasCamadas(nova, inteiraNaSegunda);
+        List<String> entradaVazia = duasCamadas("Pausa", camada(2, segunda, ""));
+        List<String> soABarra = duasCamadas("Pausa", camada(2, segunda, "\\"));
+
+        assertAll(
+            () -> assertEquals(List.of(primeira + INTEIRA, segunda + INTEIRA, "2 do cache", inteiraResumida),
+                soAInteira, "só a inteira no cache"),
+            () -> assertEquals(List.of(primeira + INTEIRA, segunda + INTEIRA, "2 do cache", inteiraResumida),
+                curtaEInteira, "a curta da camada e a inteira de outra"),
+            () -> assertEquals(List.of(primeira + INTEIRA, segunda + INTEIRA, "2 do cache",
+                "LLM não traduziu (o modelo recusou a letra); letra mantida: " + DOIS_VERSOS, inteiraResumida),
+                recusada, "recusa"),
+            () -> assertEquals(List.of(primeira + "Faça uma pausa", segunda + "Faça uma pausa", "2 do cache",
+                DE_OUTRA_CAMADA + "Faça uma pausa"), soACurta, "só a curta"),
+            () -> assertEquals(List.of(primeira + "Tire uma folga", segunda + "Tire uma folga", "2 do cache",
+                CURTA_DO_CACHE + "Tire uma folga"), duasCurtas, "duas curtas"),
+            () -> assertEquals(List.of(primeira + nova, segunda + nova, "0 do cache"), respostaInteira,
+                "resposta inteira"),
+            () -> assertEquals(List.of(primeira + "Pausa", segunda + "Pausa", "0 do cache"), entradaVazia,
+                "entrada vazia"),
+            () -> assertEquals(entradaVazia, soABarra, "entrada só com a barra solta"));
     }
 
     /**

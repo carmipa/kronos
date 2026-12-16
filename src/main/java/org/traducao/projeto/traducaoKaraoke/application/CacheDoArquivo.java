@@ -10,6 +10,7 @@ import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
+import org.traducao.projeto.core.texto.TextoSemTags;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.traducaoKaraoke.domain.VersosDaLetra;
@@ -257,6 +258,27 @@ public class CacheDoArquivo {
             }
         }
         return filtrado;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: acha no cache a tradução que a mesma letra já tem em outra camada da música, para a
+     * camada que faltava não sair com uma letra pior e ainda levá-la às outras.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a mesma letra é a de texto visível igual com as tags só na borda, como no
+     * reaproveitamento entre camadas; a tradução volta com as tags desta camada e sem a barra invertida solta no
+     * fim; com mais de uma, vale a primeira do cache.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nenhuma camada com tradução aproveitável devolve vazio. Nunca lança.
+     */
+    static Optional<String> deOutraCamada(String original, Map<String, String> doCache) {
+        return TextoSemTags.decompor(original).flatMap(molde -> doCache.entrySet().stream()
+            .filter(e -> TextoSemTags.decompor(e.getKey()).map(TextoSemTags::textoLimpo)
+                .filter(molde.textoLimpo()::equals).isPresent())
+            .flatMap(e -> TextoSemTags.decompor(e.getValue()).stream())
+            .map(traduzida -> VersosDaLetra.semBarraSolta(traduzida.textoLimpo()))
+            .filter(traduzida -> !traduzida.isBlank())
+            .findFirst()
+            .map(molde::recompor));
     }
 
     /**
