@@ -3,7 +3,6 @@ package org.traducao.projeto.traducaoCorrige.application;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService.DocumentoEditavel;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
@@ -28,8 +27,8 @@ import java.util.TreeMap;
  * ordem nem a data do arquivo. Só é marcada a fala cuja posição, original e tradução ainda são os da lista; a
  * que divergiu fica sem registro nenhum e sai no relatório. As falas fora da lista só são registradas como do
  * programa se o arquivo ainda é o que foi examinado: se mudou depois, não se sabe quem mexeu. Só mexe nos
- * caches de tradução citados na lista, com ou sem lore; o de karaokê fica fora. Rodar de novo não muda nada,
- * e uma lista maior marca o que faltava.
+ * caches citados na lista: o da tradução, com ou sem lore, e o do karaokê. Rodar de novo não muda nada, e uma
+ * lista maior marca o que faltava.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: lista com erro para tudo antes do primeiro cache; arquivo que não abre, não
  * existe ou mudou no meio fica como está, entra em {@link Relatorio#falhas()} e os outros seguem.
@@ -56,8 +55,9 @@ public class RegistrarRevisoesNoCacheUseCase {
     /**
      * PROPÓSITO DE NEGÓCIO: o que o operador lê antes de aplicar e depois de aplicado.
      *
-     * <p>INVARIANTES DO DOMÍNIO: uma contagem por obra, que é a primeira pasta do caminho; as divergências e as
-     * falhas são linhas únicas, prontas para a tela.
+     * <p>INVARIANTES DO DOMÍNIO: uma contagem por obra, que é a primeira pasta do caminho; os caches de karaokê,
+     * que não ficam separados por obra, somam numa linha só; as divergências e as falhas são linhas únicas,
+     * prontas para a tela.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: só carrega os valores.
      */
@@ -123,8 +123,7 @@ public class RegistrarRevisoesNoCacheUseCase {
     /**
      * PROPÓSITO DE NEGÓCIO: passa a operação por cada cache da lista e junta o relatório por obra.
      *
-     * <p>INVARIANTES DO DOMÍNIO: a lista é lida inteira antes; só entra cache de tradução que está debaixo da
-     * pasta; grava só o arquivo que mudou, e só quando é para aplicar. A divergência de um arquivo que falhou
+     * <p>INVARIANTES DO DOMÍNIO: a lista é lida inteira antes; só entra cache que está debaixo da pasta; grava só o arquivo que mudou, e só quando é para aplicar. A divergência de um arquivo que falhou
      * não é contada.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: ver a classe.
@@ -142,8 +141,8 @@ public class RegistrarRevisoesNoCacheUseCase {
             ContagemDeAutoria contagem;
             try {
                 Path arquivo = raiz.resolve(daLista.caminho()).normalize();
-                if (!ehCacheDeTraducao(raiz, arquivo)) {
-                    throw new IOException("não é um cache de tradução desta pasta");
+                if (!ehCache(raiz, arquivo)) {
+                    throw new IOException("não é um cache desta pasta");
                 }
                 List<String> doArquivo = new ArrayList<>();
                 DocumentoEditavel documento = manutencao.carregar(arquivo);
@@ -162,23 +161,15 @@ public class RegistrarRevisoesNoCacheUseCase {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: impede a lista de alcançar arquivo que não é cache de tradução de legenda.
+     * PROPÓSITO DE NEGÓCIO: impede a lista de alcançar arquivo que não é cache.
      *
-     * <p>INVARIANTES DO DOMÍNIO: o arquivo existe debaixo da pasta de caches; o da tradução sem lore entra, o do
-     * karaokê não.
+     * <p>INVARIANTES DO DOMÍNIO: o arquivo existe debaixo da pasta de caches e tem o nome de um; a cópia e o
+     * arquivo de conflito ao lado dele não entram.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: na dúvida, é falso; não lança.
      */
-    private static boolean ehCacheDeTraducao(Path raiz, Path arquivo) {
-        if (!arquivo.startsWith(raiz) || !arquivo.toString().endsWith(".cache.json") || !Files.isRegularFile(arquivo)) {
-            return false;
-        }
-        for (Path pasta : raiz.relativize(arquivo)) {
-            if (ProvenienciaCache.SUBPASTA_KARAOKE.equalsIgnoreCase(pasta.toString())) {
-                return false;
-            }
-        }
-        return true;
+    private static boolean ehCache(Path raiz, Path arquivo) {
+        return arquivo.startsWith(raiz) && arquivo.toString().endsWith(".cache.json") && Files.isRegularFile(arquivo);
     }
 
     /**

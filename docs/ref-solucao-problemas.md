@@ -58,7 +58,7 @@
 
 **Para que serve:** num acervo revisado antes de 16/12/2026, as entradas do cache não dizem quem as escreveu. A ferramenta `RegistrarRevisoesCLI` lê uma lista das falas que se sabe terem sido revisadas e as marca com `"origem" : "REVISAO_INFERIDA"`. As outras falas dos mesmos arquivos recebem a assinatura do programa, e a partir daí qualquer correção nelas é reconhecida sozinha.
 
-**O que ela não faz:** não muda tradução, original, posição nem ordem, e mantém a data do arquivo, para a [Revisão de Legendas (3.1)](etapa-3.1-revisao-legendas.md) não passar a ver o cache como mais novo que a legenda. Não mexe nos caches de karaokê nem nos que não estão na lista.
+**O que ela não faz:** não muda tradução, original, posição nem ordem, e mantém a data do arquivo, para a [Revisão de Legendas (3.1)](etapa-3.1-revisao-legendas.md) não passar a ver o cache como mais novo que a legenda. Só mexe nos caches que estão na lista, e os de karaokê também podem estar nela.
 
 **Antes de aplicar:**
 
@@ -84,7 +84,7 @@ Ele mostra, por obra, quantas falas seriam marcadas e quantas registradas, e lis
 
 **Para voltar a uma versão anterior do KRONOS**, rode com `--desfazer` (ensaio) e `--desfazer --aplicar`. Isso tira as marcas e as assinaturas de todos os arquivos da lista, inclusive as que você pôs depois, e as falas revisadas perdem a proteção.
 
-**A lista** é uma tabela em UTF-8 separada por tabulação, com o cabeçalho `ARQUIVO`, `SHA256_DO_CACHE`, `INDICE`, `EVIDENCIA`, `ORIGINAL` e `VALOR`. O caminho é relativo à pasta `cache/`; os dois textos vão entre aspas, como no JSON. Um `-` em `INDICE` diz que o arquivo foi examinado e não tem revisão conhecida. Se o arquivo mudou depois de a lista ser feita, só as falas dela que continuam iguais são marcadas, e as outras ficam sem registro.
+**A lista** é uma tabela em UTF-8 separada por tabulação, com o cabeçalho `ARQUIVO`, `SHA256_DO_CACHE`, `INDICE`, `EVIDENCIA`, `ORIGINAL` e `VALOR`. O caminho é relativo à pasta `cache/` (o do karaokê começa com `karaoke/`, e no relatório todos eles somam numa linha só); os dois textos vão entre aspas, como no JSON. Um `-` em `INDICE` diz que o arquivo foi examinado e não tem revisão conhecida. Se o arquivo mudou depois de a lista ser feita, só as falas dela que continuam iguais são marcadas, e as outras ficam sem registro.
 
 ---
 

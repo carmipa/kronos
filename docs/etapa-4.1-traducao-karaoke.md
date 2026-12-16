@@ -139,7 +139,7 @@ sequenceDiagram
 
 Desde 16/12/2026 a letra que uma pessoa corrigiu no cache do karaokê vence o programa. Antes ela só valia se estivesse na primeira camada da música, e sumia quando a lore mudava ou quando a 4.1 rodava com outra legenda de mesmo nome.
 
-Corrigir é o mesmo que na 2.1: abra `<dir-cache>/karaoke/<nome sem .ass>.cache.json`, mude o texto de `traduzido` e salve. A entrada gravada antes de 16/12/2026 não tem `impressao`, e nela é preciso acrescentar `"origem" : "REVISAO_HUMANA"`: [como marcar](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache).
+Corrigir é o mesmo que na 2.1: abra `<dir-cache>/karaoke/<nome sem .ass>.cache.json`, mude o texto de `traduzido` e salve. A entrada gravada antes de 16/12/2026 não tem `impressao`, e nela é preciso acrescentar `"origem" : "REVISAO_HUMANA"`: [como marcar](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache). Se são muitas, dá para [marcar todas de uma vez](ref-solucao-problemas.md#marcar-de-uma-vez-as-revisões-antigas-do-cache).
 
 | Situação | O que a 4.1 faz |
 |---|---|
