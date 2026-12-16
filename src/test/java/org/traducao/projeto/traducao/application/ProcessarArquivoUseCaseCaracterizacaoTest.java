@@ -1787,28 +1787,25 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
     /**
      * No caminho da PARADA a guarda de deslocamento não rodava: a corrente reprovada ia para o
-     * cache parcial e era reaproveitada na retomada. Agora ela não é salva.
+     * cache parcial e era reaproveitada na retomada. Agora ela não é salva, e a fala aprovada antes dela é.
      */
     @Test
     @DisplayName("parada: corrente reprovada nao vai para o cache parcial")
     void paradaNaoSalvaCorrenteReprovadaNoCache() throws Exception {
         tamanhoLoteTeste = 1;
         agruparFraseTeste = true;
-        Path entrada = escreverAss("ep.ass", METADE_1, METADE_2, "Hello there.");
-        FakeLlmPort llm = new FakeLlmPort(true);
+        Path entrada = escreverAss("ep.ass", "Hello there.", METADE_1, METADE_2, "Good morning, everyone.");
+        // 1a chamada: a fala solta, aprovada; 2a: a corrente, que a guarda reprova; 3a: a parada.
+        FakeLlmPort llm = FakeLlmPort.queInterrompeNaChamada(3);
         try {
             assertThrows(TraducaoParcialException.class,
                 () -> montar(llm, new ConsoleUILoggerSilencioso()).processar(entrada, false, gerenciadorMontado.snapshotAtivo()));
         } finally {
             Thread.interrupted();
         }
-        Path cache;
-        try (var s = Files.walk(raiz)) {
-            cache = s.filter(p -> p.getFileName().toString().equals("ep.cache.json")).findFirst().orElse(null);
-        }
-        String conteudo = cache == null ? "" : Files.readString(cache, StandardCharsets.UTF_8);
-        assertFalse(conteudo.contains(METADE_1) && conteudo.contains("fala traduzida"),
-            "a corrente reprovada nao pode ir para o cache parcial:\n" + conteudo);
+        assertEquals(List.of(1, 2), llm.tamanhosDeLote.subList(0, 2), "a corrente voltou do modelo antes da parada");
+        assertEquals(java.util.Map.of("Hello there.", "fala traduzida"), entradasGravadas(),
+            "a fala aprovada fica guardada e a corrente reprovada nao");
     }
 
     /**
