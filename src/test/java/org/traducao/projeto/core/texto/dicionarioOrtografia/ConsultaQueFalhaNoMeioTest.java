@@ -222,7 +222,11 @@ class ConsultaQueFalhaNoMeioTest {
         });
 
         assertEquals("Um dia fatidico.", corretor.corrigir("Um dia fatidico."), "leitura cortada");
+        // A pergunta não cabe na entrada: quem escreve ainda está no meio quando ela é fechada.
+        int cabia = cabeNaEntrada;
+        cabeNaEntrada = 4;
         assertEquals("Um dia fatidico.", corretor.corrigir("Um dia fatidico."), "escrita cortada");
+        cabeNaEntrada = cabia;
         assertEquals("Um dia fatídico.", corretor.corrigir("Um dia fatidico."), "a terceira consulta responde");
         assertEquals(2, corretor.totalNaoVerificadas());
     }
