@@ -1424,6 +1424,43 @@ class TraduzirKaraokeUseCaseTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a letra inteira e enxuta que já está no cache é usada como está. No Break
+     * Blade ela voltava ao modelo a cada execução e podia ser trocada por outra.
+     * <p>INVARIANTES DO DOMÍNIO: nenhuma chamada ao modelo, nenhum aviso e a mesma letra na legenda.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra quantas chamadas houve ou a legenda que saiu.
+     */
+    @Test
+    void letraInteiraEEnxutaVemDoCacheSemChamada() throws IOException {
+        escreverLegendaCom("Dialogue: 0,0:01:00.00,0:01:05.00,OP - English,,0,0,0,,{\\fad(1,1)}I seek out the ones who\\Ntry to stomp on them");
+        usarLlm(new LlmPortFake() {
+            @Override
+            public TraducaoLote traduzir(Lote lote) {
+                return lote.linhasOriginais().getFirst().contains("\\N")
+                    ? new TraducaoLote(lote.idLote(), List.of("Busco aqueles que tentam pisar neles."), true, null)
+                    : TraducaoLote.recusadaPeloServidor(lote.idLote(), "recusado");
+            }
+        });
+        useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+        Path legenda = TraduzirKaraokeUseCase.resolverPastaSaida(pastaEntrada).resolve(NOME_ARQUIVO);
+        String antes = Files.readString(legenda, StandardCharsets.UTF_8);
+        assertTrue(antes.contains("Busco aqueles que tentam pisar neles."), "preparo: " + antes);
+
+        LlmPortFake outroDia = new LlmPortFake() {
+            @Override
+            public TraducaoLote traduzir(Lote lote) {
+                chamadasTraduzir++;
+                return new TraducaoLote(lote.idLote(), List.of("Eu procuro os que querem pisar em todos eles"), true, null);
+            }
+        };
+        usarLlm(outroDia);
+        List<String> avisos = useCase.aplicar(pastaEntrada, CONTEXTO_08TH).getFirst().avisos();
+
+        assertEquals(0, outroDia.chamadasTraduzir, "a letra pronta nao volta ao modelo");
+        assertEquals(List.of(), avisos);
+        assertEquals(antes, Files.readString(legenda, StandardCharsets.UTF_8));
+    }
+
+    /**
      * B2, decisão de Paulo (28/10/2026, "Música inteira"): quando UMA linha portuguesa da música
      * precisa da fonte do diálogo (a fonte estilizada não desenha o acento), a música INTEIRA troca —
      * inclusive a linha SEM acento que veio antes. Antes, linha a linha, a mesma música saía metade

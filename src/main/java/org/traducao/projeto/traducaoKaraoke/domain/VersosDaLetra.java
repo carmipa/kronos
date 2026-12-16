@@ -42,17 +42,22 @@ public final class VersosDaLetra {
 
     /**
      * Fração mínima do tamanho do original que uma tradução SEM quebra precisa ter para não ser
-     * suspeita de verso perdido. Medido no cache real do karaokê em 24/09/2026 (unidade: PAR
-     * original→tradução distinto): 14 pares de 9 letras de 2+ versos; os 7 truncados ficaram entre
-     * 0,33 e 0,73 do tamanho do original, e as 7 fusões legítimas dos versos numa frase entre 1,00
-     * e 1,23. (Uma primeira versão deste texto chamou os 14 PARES de "letras" — corrigido pela
-     * revisão adversarial.)
+     * suspeita de verso perdido. Medido em 16/12/2026 nos caches do karaokê e nas cópias deles
+     * (unidade: PAR original→tradução distinto): os 12 pares que perderam um verso vão de 0,328 a
+     * 0,761 do tamanho do original, e as frases que juntaram os versos sem perder nada começam em
+     * 0,841. O corte fica no meio do vão. O valor anterior, 0,85, era de 24/09/2026, quando a menor
+     * junção certa conhecida tinha 1,00: ele acusava "Busco aqueles que tentam pisar neles." (0,841),
+     * letra inteira, em 7 caches do Break Blade.
      *
-     * <p>LIMITAÇÃO DECLARADA: o limiar foi escolhido olhando esse MESMO conjunto — não havia
-     * amostra reservada. Por isso a suspeita nunca apaga nada: só faz retraduzir, e o custo de um
-     * falso positivo é uma chamada ao LLM.
+     * <p>Conferido fora do karaokê, nas falas de diálogo com quebra: das 3.023 que juntaram as linhas
+     * sem perder nada, o corte acusa 3,2% (com 0,85 eram 7,3%); tirando de propósito a última linha de
+     * 28.342 traduções, ele percebe 99,6% (com 0,85, 99,8%).
+     *
+     * <p>LIMITAÇÃO DECLARADA: o vão saiu de poucos pares, e a letra do Break Blade é um deles. A
+     * suspeita não apaga nada, mas um falso positivo não sai de graça: são 2 ou 3 chamadas ao modelo
+     * (a letra e cada verso), e a letra boa pode ser trocada pelo que ele responder.
      */
-    static final double FRACAO_MINIMA_SEM_QUEBRA = 0.85;
+    static final double FRACAO_MINIMA_SEM_QUEBRA = 0.80;
 
     private VersosDaLetra() {
     }

@@ -513,10 +513,9 @@ public class TradutorDeLetraKaraoke {
     /**
      * PROPÓSITO DE NEGÓCIO: refaz verso a verso a letra cuja resposta juntou os versos E encurtou —
      * a marca do verso perdido. Até 28/10/2026 essa marca só era conferida no REAPROVEITAMENTO do
-     * cache: o verso realmente perdido ia para a tela na primeira execução, e o falso positivo
-     * ("Busco aqueles que tentam pisar neles." para os dois versos do Break Blade 05) voltava ao LLM
-     * em TODA execução, com a mesma resposta, para sempre. Verso a verso, a resposta tem o mesmo
-     * número de linhas do original e deixa de ser suspeita.
+     * cache: o verso perdido ia para a tela na primeira execução, e a letra voltava ao LLM em TODA
+     * execução, com a mesma resposta, para sempre. Verso a verso, a resposta tem o mesmo número de
+     * linhas do original e deixa de ser suspeita.
      *
      * <p>INVARIANTES DO DOMÍNIO: cada verso vai sozinho; só aceita se TODOS voltarem, unidos por
      * {@code \N} na ordem. A letra montada passa depois pelo mesmo portão contra o original.

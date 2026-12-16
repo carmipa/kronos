@@ -181,17 +181,17 @@ class TradutorDeLetraDesfechoHonestoTest {
     @DisplayName("resposta que juntou os versos e encurtou é refeita verso a verso")
     void versoPerdidoNaTraducaoNova() {
         Map<String, String> respostas = Map.of(
-            "I seek out the ones who\\Ntry to stomp on them", "Busco aqueles que tentam pisar neles.",
-            "I seek out the ones who", "Eu procuro aqueles que",
-            "try to stomp on them", "tentam pisar neles");
+            "Where is my fragment?\\NLost in the moment", "Onde está o meu fragmento?",
+            "Where is my fragment?", "Onde está o meu fragmento?",
+            "Lost in the moment", "Perdido no momento");
         LlmScriptado llm = new LlmScriptado(e -> ok(respostas.getOrDefault(e, "(sem resposta)")));
         List<String> avisos = new ArrayList<>();
 
-        String saida = tradutor(llm).traduzirViaLlm(MOLDURA + "I seek out the ones who\\Ntry to stomp on them",
+        String saida = tradutor(llm).traduzirViaLlm(MOLDURA + "Where is my fragment?\\NLost in the moment",
             avisos, new AtomicInteger(), "p");
 
-        assertEquals(MOLDURA + "Eu procuro aqueles que\\Ntentam pisar neles", saida,
-            () -> "Break Blade 05: o falso positivo voltava ao LLM em toda execução. Avisos: " + avisos
+        assertEquals(MOLDURA + "Onde está o meu fragmento?\\NPerdido no momento", saida,
+            () -> "Unicorn: o segundo verso sumia da tela. Avisos: " + avisos
                 + " | recebidas: " + llm.recebidas);
     }
 
@@ -259,10 +259,10 @@ class TradutorDeLetraDesfechoHonestoTest {
         Rodada causa = rodada(MOLDURA + "Fly away",
             e -> TraducaoLote.recusadaPeloServidor(1, "resposta truncada: \"Voe" + PEDACO + "\""));
         Rodada linhasAMais = rodada(MOLDURA + "Fly away", e -> ok("Voe", "longe" + SEPARADOR + "daqui", "já"));
-        Rodada versos = rodada(MOLDURA + "I seek out the ones who\\Ntry to stomp on them", e -> ok(Map.of(
-            "I seek out the ones who\\Ntry to stomp on them", "Busco aqueles que tentam pisar neles.",
-            "I seek out the ones who", "Eu procuro" + SEPARADOR + "aqueles que",
-            "try to stomp on them", "não tentam pisar neles").getOrDefault(e, "(sem resposta)")));
+        Rodada versos = rodada(MOLDURA + "Where is my fragment?\\NLost in the moment", e -> ok(Map.of(
+            "Where is my fragment?\\NLost in the moment", "Onde está o meu fragmento?",
+            "Where is my fragment?", "Onde está" + SEPARADOR + "o meu fragmento?",
+            "Lost in the moment", "Perdido no momento").getOrDefault(e, "(sem resposta)")));
         StringBuilder pintada = new StringBuilder();
         for (String letra : List.of("N", "o", "t", "i", "c", "e" + SEPARADOR, "m", "e", "!", "!")) {
             pintada.append("{\\3c&HF4BDC").append(letra.charAt(0) % 10).append("&}").append(letra);
@@ -277,11 +277,11 @@ class TradutorDeLetraDesfechoHonestoTest {
             () -> assertEquals(List.of("   [AVISO] resposta do LLM com 3 linha(s) para 1 verso(s) — letra mantida "
                 + "no original: Fly away | recusada: Voe | longe" + SEPARADOR_NA_LINHA + "daqui | já"),
                 linhasAMais.painel(), "linhas a mais"),
-            () -> assertEquals(List.of("   [VERSO A VERSO] a resposta juntou os versos e encurtou; refeita: Eu procuro"
-                + SEPARADOR_NA_LINHA + "aqueles que\\Nnão tentam pisar neles"), versos.painel(), "verso a verso"),
+            () -> assertEquals(List.of("   [VERSO A VERSO] a resposta juntou os versos e encurtou; refeita: Onde está"
+                + SEPARADOR_NA_LINHA + "o meu fragmento?\\NPerdido no momento"), versos.painel(), "verso a verso"),
             () -> assertEquals(List.of("   [AVISO] Alucinação interceptada na letra — mantida sem tradução: Notice"
                 + SEPARADOR_NA_LINHA + "me!!"), gradiente.painel(), "letra pintada caractere a caractere"),
-            () -> assertEquals(MOLDURA + "Eu procuro" + SEPARADOR + "aqueles que\\Nnão tentam pisar neles",
+            () -> assertEquals(MOLDURA + "Onde está" + SEPARADOR + "o meu fragmento?\\NPerdido no momento",
                 versos.saida(), "a tradução devolvida guarda o texto real"),
             () -> assertTrue(causa.avisos().stream().anyMatch(a -> a.contains(PEDACO)),
                 () -> "o manifesto guarda a causa real: " + causa.avisos()),

@@ -83,4 +83,40 @@ class VersosDaLetraTest {
         assertFalse(VersosDaLetra.suspeitaDeVersoPerdido("Do you feel alone", "Só?"),
             "letra de UM verso nunca e suspeita, por mais curta que seja a traducao");
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a letra inteira que saiu enxuta em português não pode ser confundida com a
+     * que perdeu um verso. No Break Blade, "Busco aqueles que tentam pisar neles." voltava ao modelo em
+     * 4 filmes, e a mesma frase com "Eu" na frente não.
+     * <p>INVARIANTES DO DOMÍNIO: as frases inteiras do cache real passam; as que perderam um verso,
+     * com tamanho parecido, continuam suspeitas.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diz qual letra ficou do lado errado.
+     */
+    @Test
+    @DisplayName("frase inteira e enxuta passa; contra-caso: a que perdeu um verso, quase do mesmo tamanho, nao")
+    void fraseInteiraEnxutaNaoESuspeita() {
+        String buscando = "{\\be1}I seek out the ones who" + N + "try to stomp on them";
+        assertFalse(VersosDaLetra.suspeitaDeVersoPerdido(buscando, "{\\be1}Busco aqueles que tentam pisar neles."),
+            "0,84 do tamanho do original, com os dois versos dentro da frase");
+        assertFalse(VersosDaLetra.suspeitaDeVersoPerdido(buscando, "{\\be1}Eu busco aqueles que tentam pisar neles."),
+            "0,91: a mesma frase com o sujeito escrito");
+        assertTrue(VersosDaLetra.suspeitaDeVersoPerdido(
+            "We’re happier far than we’ve ever known" + N + "Maybe we’ll make it finally",
+            "Estamos mais felizes do que já soubemos alguma vez."), "0,76: o segundo verso sumiu");
+        assertTrue(VersosDaLetra.suspeitaDeVersoPerdido("Where is my fragment?" + N + "Lost in the moment",
+            "Onde está o meu fragmento?"), "0,65: o segundo verso sumiu");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: prende o corte no lugar em que ele foi medido.
+     * <p>INVARIANTES DO DOMÍNIO: 79 de 100 letras é suspeita; 80 de 100 não é.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diz de que lado do corte a conta errou.
+     */
+    @Test
+    @DisplayName("o corte: logo abaixo de 80% e suspeita, em 80% ja passa")
+    void corteDaSuspeita() {
+        String original = "a".repeat(49) + N + "b".repeat(50);
+        assertTrue(VersosDaLetra.suspeitaDeVersoPerdido(original, "c".repeat(79)), "79 de 100");
+        assertFalse(VersosDaLetra.suspeitaDeVersoPerdido(original, "c".repeat(80)), "80 de 100");
+    }
 }
