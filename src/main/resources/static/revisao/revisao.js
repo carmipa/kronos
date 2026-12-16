@@ -178,22 +178,29 @@ function lerCaminhoCacheValidado(inputCache) {
  * revisão de 50 episódios o operador sai de perto e volta sem saber se acabou, se falhou ou se
  * ainda está rodando — os três estados com a mesma cara.
  *
- * INVARIANTES DO DOMÍNIO: só retorna quando a fila reporta "livre"; nunca lança.
- * COMPORTAMENTO EM CASO DE FALHA: avisa no console e retorna, para a tela não travar por causa
- * do acompanhamento.
+ * INVARIANTES DO DOMÍNIO: devolve true SÓ quando a fila reporta "livre"; nunca lança.
+ * COMPORTAMENTO EM CASO DE FALHA: resposta de erro ou falha de rede avisam no console e devolvem false: a
+ * tela não trava, e não diz que terminou sem ter visto.
+ *
+ * @returns {Promise<boolean>} true quando a passada terminou de verdade
  */
 async function acompanharConclusao() {
     try {
         for (;;) {
             const resposta = await fetch('/api/pipeline/status', { cache: 'no-store' });
-            if (!resposta.ok) break;
+            if (!resposta.ok) {
+                logNoConsole('console-revisao',
+                    `Não foi possível acompanhar a fila (HTTP ${resposta.status}).`, 'aviso');
+                return false;
+            }
             const dados = await resposta.json();
-            if (dados.mensagem === 'livre') break;
+            if (dados.mensagem === 'livre') return true;
             await new Promise(resolve => setTimeout(resolve, 1000));
         }
     } catch (erro) {
         logNoConsole('console-revisao',
             `Não foi possível acompanhar o estado da fila: ${erro.message}`, 'aviso');
+        return false;
     }
 }
 
@@ -241,8 +248,9 @@ async function enviarRevisao(endpoint, payload, mensagemInicio) {
 /**
  * PROPÓSITO DE NEGÓCIO: põe a passada na fila do servidor, espera ela terminar e toca o aviso.
  *
- * INVARIANTES DO DOMÍNIO: o POST só enfileira; a volta desta função é o fim do trabalho de verdade.
- * COMPORTAMENTO EM CASO DE FALHA: pedido recusado lança com a mensagem do servidor.
+ * INVARIANTES DO DOMÍNIO: o POST só enfileira; o aviso só toca depois de a fila ter sido vista livre.
+ * COMPORTAMENTO EM CASO DE FALHA: pedido recusado lança com a mensagem do servidor. Fim que não deu para
+ * confirmar é dito em amarelo, sem som.
  */
 async function dispararEAcompanhar(endpoint, payload, mensagemInicio) {
     logNoConsole('console-revisao', mensagemInicio, 'info');
@@ -289,9 +297,14 @@ async function dispararEAcompanhar(endpoint, payload, mensagemInicio) {
     // cairia num contexto sem gesto e o som nao sairia.
     const estadoAviso = armarAvisoSonoro();
     logNoConsole('console-revisao', mensagemDoAviso(estadoAviso),
-        estadoAviso === 'ARMADO' ? 'info' : 'aviso');
-    await acompanharConclusao();
-    tocarAvisoSonoro();
+        estadoAviso === 'armado' ? 'info' : 'aviso');
+    if (await acompanharConclusao()) {
+        logNoConsole('console-revisao', 'Passada encerrada. O quadro acima diz como terminou.', 'info');
+        tocarAvisoSonoro();
+    } else {
+        logNoConsole('console-revisao', 'Fim da passada NÃO confirmado: ela pode continuar no servidor. '
+            + 'Espere o quadro final aparecer no console antes de começar outra.', 'aviso');
+    }
 }
 
 async function carregarContextos() {

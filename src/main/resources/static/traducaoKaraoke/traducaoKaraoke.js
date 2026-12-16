@@ -227,7 +227,7 @@ function vincularEventos() {
             if (aguardarFila) {
                 const estadoAviso = armarAvisoSonoro();
                 logNoConsole(CONSOLE_ID, mensagemDoAviso(estadoAviso),
-                    estadoAviso === 'ARMADO' ? 'info' : 'aviso');
+                    estadoAviso === 'armado' ? 'info' : 'aviso');
                 if (await acompanharConclusao()) {
                     logNoConsole(CONSOLE_ID, 'Passada concluída.', 'sucesso');
                     tocarAvisoSonoro();

@@ -366,7 +366,7 @@ vale para cache em dúvida (ver [Qual cache ela usa](#qual-cache-ela-usa-e-em-qu
 | `CatracaEscritaDeFalaVetaMusicaTest` | escrita em fala de estilo musical (música é da 4.1) |
 | `CatracaTokenDeControleEmTodaPortaLlmTest` | token de template do modelo vazar para a legenda |
 | `CatracaBordaAssincronaConfereCaminhoTest` | a borda dizer "iniciada" para pasta inexistente |
-| `CatracaAvisoSonoroNasTelasLongasTest` | o lote terminar em silêncio |
+| `CatracaAvisoSonoroNasTelasLongasTest` | o lote terminar em silêncio, ou o som de fim tocar sem a tela ter visto a fila livre |
 
 ---
 

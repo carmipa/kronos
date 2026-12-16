@@ -10,7 +10,7 @@ import { initAuditorConteudo } from '../auditorConteudoLegendas/auditorConteudoL
 import { initTraducao } from '../traducao/traducao.js?v=3.3';
 import { initTraducaoSemLore } from '../traducaoSemLore/traducaoSemLore.js?v=1.1';
 import { initCorrecao } from '../correcao/correcao.js?v=3.1';
-import { initRevisao } from '../revisao/revisao.js?v=3.6';
+import { initRevisao } from '../revisao/revisao.js?v=3.7';
 import { initCura } from '../cura/cura.js?v=3.0';
 import { initRevisaoLore } from '../revisaoLore/revisaoLore.js?v=3.5';
 import { initRevisaoConcordancia } from '../revisaoConcordancia/revisaoConcordancia.js?v=1.1';
@@ -28,7 +28,7 @@ import { initRenomearArquivos } from '../renomearArquivos/renomearArquivos.js?v=
 // 4.3 Karaokê Simples foi ABSORVIDO pela tela única 4.1 Karaokê em 21/09/2026: o achatamento virou
 // o Passo 2 da mesma tela (chama /api/novo-karaoke/* direto). O backend do achatador continua vivo;
 // só o módulo/tela frontend próprio deixou de existir. Ver traducaoKaraoke.js.
-import { initTraducaoKaraoke } from '../traducaoKaraoke/traducaoKaraoke.js?v=1.5';
+import { initTraducaoKaraoke } from '../traducaoKaraoke/traducaoKaraoke.js?v=1.6';
 import { initInicio } from '../inicio/inicio.js?v=1.1';
 import { inicializarI18n } from '../i18n/i18n.js?v=2.2';
 

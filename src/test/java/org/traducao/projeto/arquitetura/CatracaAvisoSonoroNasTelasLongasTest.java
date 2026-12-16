@@ -49,6 +49,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li><b>Alvo vazio é NÃO VERIFICADO, nunca aprovação:</b> se a varredura não encontrar
  *       nenhuma tela que espera a fila, o instrumento reprova em vez de devolver verde.</li>
  *   <li>A linha de base é CATRACA: só desce. Tela nova entra avisando, não entra na lista.</li>
+ *   <li>O estado do aviso que a tela compara é um dos que {@code armarAvisoSonoro} devolve, com a
+ *       mesma grafia.</li>
+ *   <li>Som de fim só depois de ver a fila livre: resposta de erro não é fim de trabalho.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
@@ -298,6 +301,129 @@ class CatracaAvisoSonoroNasTelasLongasTest {
 
         assertEquals(Set.of("telaMuda.js"), mudas,
             "o instrumento nao discrimina: ou deixou a tela muda passar, ou acusou a que avisa");
+    }
+
+    /**
+     * AS TELAS QUE TOCAM O FIM SEM CONFIRMAR — dívida declarada e congelada. Só desce.
+     *
+     * <p>Nas três, quando o servidor responde com erro à pergunta "a fila esvaziou?", a espera termina
+     * como se o trabalho tivesse acabado: a tela diz "finalizada" e toca. A 4.1 foi consertada em
+     * 24/09/2026 e a 3.1 em 16/12/2026.
+     */
+    private static final Set<String> TOCA_SEM_CONFIRMAR_LINHA_DE_BASE = Set.of(
+        "remuxer/remuxer.js", "revisaoConcordancia/revisaoConcordancia.js", "revisaoLore/revisaoLore.js");
+
+    private static final Pattern GUARDA_O_ESTADO = Pattern.compile("(?:const|let) (\\w+) = armarAvisoSonoro\\(\\)");
+    private static final Pattern ESTADO_ENTRE_ASPAS = Pattern.compile("'([a-z-]+)'");
+    private static final Pattern TOCA_CONFIRMADO = Pattern.compile(
+        "if \\(await acompanharConclusao\\(\\)\\) \\{[^}]*tocarAvisoSonoro\\(");
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a linha que diz "Aviso sonoro ARMADO" sai na cor de informação, e não na de
+     * alerta. Na 3.1 e na 4.1 ela saía sempre amarela, porque a tela comparava o estado com uma grafia que
+     * o módulo nunca devolve.
+     * <p>INVARIANTES DO DOMÍNIO: os estados são lidos do próprio {@code armarAvisoSonoro}; toda tela que
+     * guarda o estado tem de compará-lo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diz a tela e o valor. Módulo sem os três estados, ou nenhuma tela
+     * para olhar, reprova em vez de passar.
+     */
+    @Test
+    @DisplayName("a tela compara o estado do aviso com um valor que o modulo devolve")
+    void telaComparaEstadoQueExiste() throws IOException {
+        Set<String> estados = estadosDoAviso();
+        assertEquals(Set.of("armado", "nao-confirmado", "indisponivel"), estados, "estados que o módulo devolve");
+
+        Set<String> errados = new TreeSet<>();
+        int telas = 0;
+        for (Path js : todosOsJs()) {
+            String fonte = Files.readString(js, StandardCharsets.UTF_8);
+            Matcher guarda = GUARDA_O_ESTADO.matcher(fonte);
+            while (guarda.find()) {
+                telas++;
+                errados.addAll(comparacoesErradas(relativo(js), fonte, guarda.group(1), estados));
+            }
+        }
+        assertTrue(telas >= 6, "só achei " + telas + " tela(s) que guardam o estado do aviso; eram 6");
+        assertEquals(Set.of(), errados, "valor que armarAvisoSonoro nunca devolve");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: prova que a comparação acima separa a grafia errada da certa.
+     * <p>INVARIANTES DO DOMÍNIO: a certa passa, a errada e a comparação que sumiu reprovam.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diz qual dos três casos saiu trocado.
+     */
+    @Test
+    @DisplayName("controle: a grafia certa passa; a errada e a comparacao ausente reprovam")
+    void comparacaoDeEstadoDiscrimina() {
+        Set<String> estados = Set.of("armado", "indisponivel");
+        assertEquals(Set.of(), comparacoesErradas("t.js", "x === 'armado' ? 1 : 2", "x", estados), "grafia certa");
+        assertEquals(Set.of("t.js: 'ARMADO'"), comparacoesErradas("t.js", "x === 'ARMADO' ? 1 : 2", "x", estados), "errada");
+        assertEquals(Set.of("t.js: não compara x"), comparacoesErradas("t.js", "log(x)", "x", estados), "ausente");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o som e a frase de fim só saem quando a tela viu a fila livre. Com o servidor
+     * respondendo erro, o toque chamava a pessoa de volta no meio do trabalho.
+     * <p>INVARIANTES DO DOMÍNIO: vale para toda tela que espera a fila e toca; as três que ainda não
+     * confirmam estão na lista, que só desce.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diz a tela que tocaria sem confirmar.
+     */
+    @Test
+    @DisplayName("a tela so toca o fim depois de ver a fila livre (ou esta na linha de base)")
+    void soTocaDepoisDeConfirmar() throws IOException {
+        Set<String> semConfirmar = new TreeSet<>();
+        int confirmam = 0;
+        for (Path tela : telasQueEsperamAFila()) {
+            String fonte = Files.readString(tela, StandardCharsets.UTF_8);
+            if (!fonte.contains(CHAMADA_DO_AVISO)) {
+                continue;
+            }
+            boolean confirma = TOCA_CONFIRMADO.matcher(fonte).find()
+                && fonte.split(Pattern.quote(CHAMADA_DO_AVISO), -1).length == 2
+                && fonte.contains("if (dados.mensagem === 'livre') return true;");
+            if (confirma) {
+                confirmam++;
+            } else {
+                semConfirmar.add(relativo(tela));
+            }
+        }
+        assertEquals(new TreeSet<>(TOCA_SEM_CONFIRMAR_LINHA_DE_BASE), semConfirmar,
+            "tela que toca o fim sem ter visto a fila livre. Se uma passou a confirmar, RETIRE-A da lista.");
+        assertTrue(confirmam >= 2, "a 3.1 e a 4.1 confirmam; achei " + confirmam);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: lê do módulo os estados que ele devolve.
+     * <p>INVARIANTES DO DOMÍNIO: só olha as linhas de retorno de {@code armarAvisoSonoro}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: função ausente devolve vazio, e quem chama reprova.
+     */
+    private static Set<String> estadosDoAviso() throws IOException {
+        String modulo = Files.readString(RAIZ_ESTATICOS.resolve("js").resolve(MODULO_COMPARTILHADO), StandardCharsets.UTF_8);
+        int inicio = modulo.indexOf("export function armarAvisoSonoro()");
+        int fim = modulo.indexOf("\n}", Math.max(0, inicio));
+        Set<String> estados = new TreeSet<>();
+        if (inicio >= 0 && fim > inicio) {
+            modulo.substring(inicio, fim).lines().map(String::strip).filter(l -> l.contains("return "))
+                .map(l -> l.substring(l.indexOf("return ")).replaceAll("=== '[a-z-]+'", ""))
+                .forEach(l -> ESTADO_ENTRE_ASPAS.matcher(l).results().forEach(r -> estados.add(r.group(1))));
+        }
+        return estados;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as comparações de uma variável com valor que não está entre os estados.
+     * <p>INVARIANTES DO DOMÍNIO: variável que ninguém compara também é achado.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; devolve o que achou.
+     */
+    private static Set<String> comparacoesErradas(String tela, String fonte, String variavel, Set<String> estados) {
+        List<String> comparados = Pattern.compile("\\b" + variavel + " === '([^']*)'").matcher(fonte).results()
+            .map(r -> r.group(1)).toList();
+        Set<String> errados = new TreeSet<>();
+        if (comparados.isEmpty()) {
+            errados.add(tela + ": não compara " + variavel);
+        }
+        comparados.stream().filter(c -> !estados.contains(c)).forEach(c -> errados.add(tela + ": '" + c + "'"));
+        return errados;
     }
 
     private List<Path> telasQueEsperamAFila() throws IOException {
