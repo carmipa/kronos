@@ -86,6 +86,12 @@ class AcentoDoFuturoComOriginalTest {
         assertEquals("A GUERRA ACABARÁ UM DIA",
             corretor.corrigir("THE WAR WILL END SOMEDAY", "A GUERRA ACABARA UM DIA"),
             "legenda em caixa alta existe, e 'ACABARá' seria pior que o defeito");
+        assertEquals("A GUERRA COMEÇARÁ AMANHÃ",
+            corretor.corrigir("THE WAR WILL BEGIN TOMORROW", "A GUERRA COMEÇARA AMANHÃ"),
+            "o Ç maiúsculo é a mesma letra do ç");
+        assertEquals("A GUERRA COMEÇARA ONTEM",
+            corretor.corrigir("THE WAR BEGAN YESTERDAY", "A GUERRA COMEÇARA ONTEM"),
+            "sem futuro no inglês, a forma sem acento pode estar certa");
     }
 
     @ParameterizedTest(name = "[{index}] {1}")

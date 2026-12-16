@@ -273,6 +273,27 @@ class CorretorHomografoComOriginalTest {
             assertSame(sozinho, corretor.corrigir("A hundred soldiers are here.", sozinho));
         }
 
+        /**
+         * PROPÓSITO DE NEGÓCIO: depois de dezena ou centena, "um" pode ser o número ou o artigo, e só o inglês diz
+         * qual. "Vinte é uma boa idade" perdia o verbo a cada execução.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: com "one", "first" ou o algarismo no inglês, o reparo continua.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a fala que sairia.
+         */
+        @ParameterizedTest
+        @CsvSource(delimiter = '|', value = {
+            "Twenty is a good age.|Vinte é uma boa idade.|Vinte é uma boa idade.",
+            "A hundred is a good number.|Cem é um bom número.|Cem é um bom número.",
+            "She is twenty-one years old.|Ela tem vinte é um anos.|Ela tem vinte e um anos.",
+            "It is the twenty-first century.|É o século vinte é um.|É o século vinte e um.",
+            "There are 101 of them.|São cem é um deles.|São cento e um deles."
+        })
+        @DisplayName("FRONTEIRA: `Vinte é uma boa idade` fica; `vinte é um anos` e numero e volta a ter o `e`")
+        void umDepoisDeDezenaPodeSerArtigo(String original, String traduzido, String esperado) {
+            assertEquals(esperado, corretor.corrigir(original, traduzido));
+        }
+
         @Test
         @DisplayName("FRONTEIRA: `três é seis` nao tem estrutura de numeral e o `é` fica")
         void verboEntreNumeraisFica() {

@@ -185,7 +185,7 @@ public class CorretorHomografoComOriginal {
         FronteiraTermoAss.INICIO
             + "(durara|chegara|ficara|partira|acabara|voltara|escondera|começara|morrera|virara)"
             + FronteiraTermoAss.FIM,
-        Pattern.CASE_INSENSITIVE);
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     /**
      * PROPÓSITO DE NEGÓCIO: devolve a fala com {@code é} e {@code está} acentuados onde o
@@ -235,7 +235,7 @@ public class CorretorHomografoComOriginal {
         // O REPARO vem ANTES das trocas, e cada um mora na mesma regra da troca que o desfaz: a
         // 2.1 reaplica este corretor sobre o cache a cada execucao, e o cache guarda o que as
         // versoes anteriores escreveram. Sem o reparo, "Oitenta é Seis" ficava para sempre.
-        saida = repararCem(repararNumeralComposto(saida));
+        saida = repararCem(repararNumeralComposto(originalIngles, saida));
         if (podeTrocarE(originalIngles)) {
             saida = acentuarE(originalIngles, saida);
         }
@@ -332,6 +332,9 @@ public class CorretorHomografoComOriginal {
     private static final java.util.Set<String> UNIDADE = java.util.Set.of(
         "um", "uma", "dois", "duas", "três", "tres", "quatro", "cinco", "seis", "sete", "oito",
         "nove");
+
+    /** O inglês que diz o número 1, sozinho ou no fim de um composto: {@code twenty-one}, {@code 21st}. */
+    private static final Pattern UM_EM_INGLES = Pattern.compile("\\b(?:one|first)\\b|1", Pattern.CASE_INSENSITIVE);
 
     private static final java.util.Set<String> CENTENA = java.util.Set.of(
         "cento", "duzentos", "duzentas", "trezentos", "trezentas", "quatrocentos", "quatrocentas",
@@ -503,11 +506,13 @@ public class CorretorHomografoComOriginal {
      *
      * <p>INVARIANTES DO DOMÍNIO: só a ESTRUTURA do numeral autoriza — dezena seguida de unidade,
      * centena ou {@code mil} seguidos de numeral, hora seguida de {@code meia}. {@code "três é
-     * seis"} ({@code "three is six"}) não tem essa estrutura e fica como está.
+     * seis"} ({@code "three is six"}) não tem essa estrutura e fica como está. {@code um} e {@code uma}
+     * só são número quando o inglês o diz: em {@code "Vinte é uma boa idade"} são artigo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: nada casando devolve a mesma instância.
      */
-    private String repararNumeralComposto(String texto) {
+    private String repararNumeralComposto(String originalIngles, String texto) {
+        boolean umEhNumero = UM_EM_INGLES.matcher(originalIngles).find();
         Matcher m = E_ACENTUADO_SOLTO.matcher(texto);
         StringBuilder saida = null;
         int ultimo = 0;
@@ -518,6 +523,7 @@ public class CorretorHomografoComOriginal {
                 || (CENTENA.contains(antes) && NUMERAL_EXTENSO.contains(depois)
                     && !"meia".equals(depois))
                 || (HORA.contains(antes) && "meia".equals(depois));
+            composto &= umEhNumero || !(depois.equals("um") || depois.equals("uma"));
             if (!composto) {
                 continue;
             }
