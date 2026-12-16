@@ -35,7 +35,8 @@ public class NormalizadorAspasService {
 
     /**
      * PROPÓSITO DE NEGÓCIO: devolve o traduzido sem as aspas de borda espúrias.
-     * <p>INVARIANTES DO DOMÍNIO: descrito na classe — só age se o PT está envolto e o EN não.
+     * <p>INVARIANTES DO DOMÍNIO: descrito na classe — só age se o PT está envolto e o EN não. Se o EN
+     * tem uma aspa só, na borda, a citação continua em outra fala e a aspa desse lado fica.
      * <p>COMPORTAMENTO EM CASO DE FALHA: entrada intocável devolve o próprio traduzido.
      */
     public String normalizar(String original, String traduzido) {
@@ -51,11 +52,15 @@ public class NormalizadorAspasService {
         if (!envolvidoPorAspas(meio)) {
             return traduzido; // PT não está envolto por um par de aspas de borda
         }
-        if (original != null && envolvidoPorAspas(textoVisivel(original).strip())) {
+        String fonte = original == null ? "" : textoVisivel(original).strip();
+        if (envolvidoPorAspas(fonte)) {
             return traduzido; // a FONTE já citava: aspas legítimas, não remove
         }
+        boolean umaSo = contar(fonte, '"') + contar(fonte, '“') + contar(fonte, '”') == 1;
+        String abre = umaSo && (fonte.startsWith("\"") || fonte.startsWith("“")) ? meio.substring(0, 1) : "";
+        String fecha = umaSo && (fonte.endsWith("\"") || fonte.endsWith("”")) ? meio.substring(meio.length() - 1) : "";
         String semAspas = meio.substring(1, meio.length() - 1).strip();
-        return prefixo + semAspas + sufixo;
+        return prefixo + abre + semAspas + fecha + sufixo;
     }
 
     /**

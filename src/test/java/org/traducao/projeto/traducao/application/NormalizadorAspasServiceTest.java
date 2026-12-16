@@ -55,6 +55,32 @@ class NormalizadorAspasServiceTest {
         assertEquals("Um 'brinquedo'?!", norm.normalizar("A 'toy'?!", "\"Um 'brinquedo'?!\""));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a citação longa ocupa várias falas: a aspa abre numa e fecha em outra. O modelo fecha
+     * as duas em cada pedaço, e a limpeza tirava também a que o inglês tem: a citação abria e nunca fechava.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: fica a aspa do lado em que o inglês a tem, com as marcações no lugar; a que o
+     * modelo não escreveu não é inventada; aspa no meio do inglês não é pedaço de citação.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a fala que sairia.
+     */
+    @Test
+    @DisplayName("citação que continua em outra fala: fica a aspa do lado que o inglês tem")
+    void citacaoPartidaEntreFalasMantemAAspaDoLadoDela() {
+        assertEquals("\"Confie nas possibilidades,", norm.normalizar("\"Trust in the possibilities,",
+            "\"Confie nas possibilidades,\""));
+        assertEquals("foi só o começo!\"", norm.normalizar("was only the beginning!\"", "\"foi só o começo!\""));
+        assertEquals("{\\i1}“Não se esqueça:{\\i0}", norm.normalizar("{\\i1}“Do not forget:{\\i0}",
+            "{\\i1}“Não se esqueça:”{\\i0}"));
+        assertEquals("não vamos atacar.”", norm.normalizar("we won't attack.”", "“não vamos atacar.”"));
+
+        assertEquals("Confie nas possibilidades,", norm.normalizar("\"Trust in the possibilities,",
+            "Confie nas possibilidades,"), "o modelo não escreveu aspa: não se inventa");
+        assertEquals("É um Newtype.", norm.normalizar("He is a \"Newtype.", "\"É um Newtype.\""),
+            "aspa no meio do inglês não diz de que lado a citação está");
+        assertEquals("Newtype é isso.", norm.normalizar("\"Newtype\" is that.", "\"Newtype é isso.\""));
+    }
+
     @Test
     @DisplayName("remove aspas curvas de borda (“ ”) que a fonte não tinha")
     void removeAspasCurvas() {
