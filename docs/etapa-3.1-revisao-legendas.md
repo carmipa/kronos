@@ -80,9 +80,7 @@ nomes iguais ou quase.
 
 Só o modo **Ambos (EN + cache)** leva a correção: a fala da legenda que está diferente do cache mais novo
 é trocada. O modo **Cache (sem EN)** só restaura a fala que voltou ao inglês; a que está diferente do
-cache fica como está, marcada `SEM_REFERÊNCIA_SEGURA`. A marca de
-[fala revisada](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache) ainda não muda nada aqui: a 3.1
-trata todas as falas do cache do mesmo jeito.
+cache fica como está, marcada `SEM_REFERÊNCIA_SEGURA`.
 
 **Onde ela procura, nesta ordem:**
 
@@ -115,6 +113,19 @@ de linhas, mesmo tempo e mesmo texto) ou pelas falas vizinhas, quando a mudança
 
 No modo **Ambos**, a revisão segue sem o que está em dúvida. No modo **Cache**, a legenda fica bloqueada
 e não muda.
+
+### Falas que você revisou
+
+Desde 16/12/2026, a fala que uma pessoa [revisou no cache](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache) fica como está: nem a regra local, nem o modelo, nem o Google mudam o texto dela. A 3.1 a reconhece pela dupla inglês e português do cache do episódio; marcação, quebra de linha e espaço não contam. Vale nos dois botões e nos dois modos.
+
+```text
+[REVISADA] ep05_PT-BR.ass, evento 12: você revisou esta fala, e ela ficou como está. Para conferir: Tradução parece estar em inglês. Tradução: "Take this!". Original: "Take this!".
+Falas revisadas por você e mantidas como estão: 1. Para o programa refazer uma delas, apague a tradução dela no cache.
+```
+
+- A fala mantida não conta como problema, correção nem pendência; no relatório ela tem linha própria, `MANTIDA_REVISAO`. A revisada em que a tela não vê problema não aparece.
+- A limpeza de formato continua valendo para ela: sai o itálico e a chave aberta é fechada.
+- Se o cache do episódio falta, não abre ou está em dúvida, o modo Ambos segue sem ele. Nesse caso a tela avisa que as falas revisadas não puderam ser reconhecidas, e elas podem ser corrigidas como as outras. Para não correr esse risco, conserte o cache antes, ou use o modo Cache, que não mexe na legenda quando o cache não serve.
 
 ### Quando a legenda em inglês tem outra quantidade de linhas
 
@@ -319,6 +330,7 @@ vale para cache em dúvida (ver [Qual cache ela usa](#qual-cache-ela-usa-e-em-qu
 |---|---|
 | `CatracaCartaoDoAlvoTemDonoUnicoTest` | o cartão do alvo divergir entre as telas |
 | `CacheCertoNaRevisaoTest` | a legenda receber fala de outra obra, das letras de música ou da linha vizinha |
+| `FalaRevisadaNaRevisaoDeLegendasTest` | a fala revisada por uma pessoa ser trocada pela regra, pelo modelo ou pelo Google |
 | `LegendaComOutraQuantidadeDeLinhasTest` | a fala ser comparada com o inglês da vizinha quando as duas legendas têm quantidades diferentes de linhas |
 | `CatracaEscritaDeFalaVetaMusicaTest` | escrita em fala de estilo musical (música é da 4.1) |
 | `CatracaTokenDeControleEmTodaPortaLlmTest` | token de template do modelo vazar para a legenda |

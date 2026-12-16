@@ -60,6 +60,7 @@ public class SessaoRevisaoArquivo {
     private int pendentes;
     private int semReferenciaSegura;
     private int italicoRemovido;
+    private int mantidas;
     private boolean modificado;
 
     /**
@@ -69,6 +70,26 @@ public class SessaoRevisaoArquivo {
      */
     public void manter(EventoLegenda evento) {
         eventos.add(evento);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tela estranhou a fala, mas ela é a revisão de uma pessoa e fica.
+     * <p>INVARIANTES DO DOMÍNIO: registra o evento como está e conta à parte: não é problema, correção
+     * nem pendência.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    public void manterRevisada(EventoLegenda evento) {
+        eventos.add(evento);
+        mantidas++;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quantas falas revisadas por uma pessoa a tela estranhou e manteve.
+     * <p>INVARIANTES DO DOMÍNIO: consulta pura.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    public int mantidas() {
+        return mantidas;
     }
 
     /**

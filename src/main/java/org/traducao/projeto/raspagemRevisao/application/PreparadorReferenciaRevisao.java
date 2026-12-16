@@ -89,6 +89,9 @@ import java.util.stream.Collectors;
 @Service
 public class PreparadorReferenciaRevisao {
 
+    private static final String SEM_AS_REVISADAS = " As falas que você revisou não puderam ser reconhecidas nesta "
+        + "rodada e podem ser corrigidas como as outras.";
+
     /** O estado de quem não tem cache para usar: ausente, ilegível ou em dúvida. */
     private static final LeitorCacheReferenciaService.DocumentoReferencia SEM_CACHE =
         new LeitorCacheReferenciaService.DocumentoReferencia(List.of(), null);
@@ -172,7 +175,7 @@ public class PreparadorReferenciaRevisao {
         }
         if (defeitoDoCache != null) {
             out(AnsiCores.YELLOW + "  Aviso: a revisão segue só com a legenda inglesa, porque o cache não abriu. "
-                + defeitoDoCache + AnsiCores.RESET);
+                + defeitoDoCache + SEM_AS_REVISADAS + AnsiCores.RESET);
         }
 
         Path arquivoEn = referencia == ModoReferenciaRevisao.CACHE
@@ -191,7 +194,8 @@ public class PreparadorReferenciaRevisao {
             return new PreparacaoReferencia.Bloqueada(1, 1);
         }
         if (duvida != null) {
-            out(AnsiCores.YELLOW + "  Aviso: a revisão segue sem o cache, porque " + duvida + AnsiCores.RESET);
+            out(AnsiCores.YELLOW + "  Aviso: a revisão segue sem o cache, porque " + duvida
+                + SEM_AS_REVISADAS + AnsiCores.RESET);
         }
         List<EntradaCache> entradasCache = cache.entradas();
 
@@ -257,7 +261,7 @@ public class PreparadorReferenciaRevisao {
         } else if (defeitoDoCache == null && duvida == null) {
             out(AnsiCores.YELLOW + "  Aviso: cache EN não encontrado. Procurado em: "
                 + cacheDir.toAbsolutePath()
-                + " (esperado algo como " + cachePath.getFileName() + ")"
+                + " (esperado algo como " + cachePath.getFileName() + ")." + SEM_AS_REVISADAS
                 + AnsiCores.RESET);
         }
         if (documentoEn != null && !inglesDeOutroEpisodio && !originaisPorIndice.isEmpty()) {

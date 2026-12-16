@@ -14,7 +14,9 @@ import org.traducao.projeto.raspagemRevisao.domain.exceptions.RaspagemRevisaoExc
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
+import org.traducao.projeto.cachetraducao.domain.FalasRevisadas;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 
@@ -286,6 +288,9 @@ public class RevisarLegendasUseCase {
         }
         out("Falas com problemas detectados: " + lote.problemas());
         out("Falas ainda pendentes: " + lote.pendentes());
+        if (lote.mantidas() > 0) {
+            out(AnsiCores.CYAN + AutoriaDaFala.resumoDeMantidas(lote.mantidas()) + AnsiCores.RESET);
+        }
         if (modo == ModoRevisaoLegendas.LLM_CONCORDANCIA) {
             out("Falas corrigidas via LLM e salvas: " + lote.corrigidas());
         } else {
@@ -419,7 +424,9 @@ public class RevisarLegendasUseCase {
      *
      * <p>INVARIANTES DO DOMÍNIO: cache vazio nunca apaga fala; a proveniência
      * define a lore; cache mais antigo nunca sobrescreve revisão posterior;
-     * qualquer gravação cria backup e preserva tempos, estilos e estrutura ASS.
+     * qualquer gravação cria backup e preserva tempos, estilos e estrutura ASS;
+     * a fala igual à que uma pessoa revisou no cache do episódio só passa pela
+     * limpeza de formato: nem regra, nem modelo, nem Google mudam o texto dela.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: exceções de leitura/escrita interrompem
      * o arquivo atual sem produzir uma substituição parcial.
@@ -454,6 +461,7 @@ public class RevisarLegendasUseCase {
         List<EventoLegenda> eventosDoDisco = List.copyOf(documentoPt.eventos());
         Path cachePath = pronta.cachePath();
         List<EntradaCache> entradasCache = pronta.entradasCache();
+        FalasRevisadas revisadas = new FalasRevisadas(entradasCache);
         ContextoRevisao contexto = pronta.contexto();
         Path arquivoEn = pronta.arquivoEn();
         Map<Integer, String> originaisPorIndice = pronta.originaisPorIndice();
@@ -643,6 +651,18 @@ public class RevisarLegendasUseCase {
             ResultadoDeteccaoConcordancia auditoria =
                 ((TriagemFalaSuspeita.Resultado.Suspeita) triagem).auditoria();
 
+            // A revisao da pessoa vence qualquer fonte de correcao: a tela diz o que estranhou e segue.
+            if (revisadas.contem(originalEn, textoNormalizado)) {
+                sessao.manterRevisada(evento);
+                out("  " + AnsiCores.CYAN + AutoriaDaFala.avisoDeMantida(
+                    arquivoPt.getFileName() + ", evento " + evento.indice(),
+                    String.join("; ", auditoria.motivos()), originalEn, traducaoAtual) + AnsiCores.RESET);
+                detalhesRevisao.add(new DetalheRevisao(arquivoPt.getFileName().toString(), evento.indice(),
+                    evento.estilo(), "MANTIDA_REVISAO", auditoria.motivos(),
+                    "Uma pessoa revisou esta fala no cache; a tela não a troca.", originalEn, traducaoAtual, null));
+                continue;
+            }
+
             sessao.contarProblema();
 
             apresentacao.linhas(evento.indice(), evento.estilo(), originalEn, traducaoAtual,
@@ -697,6 +717,8 @@ public class RevisarLegendasUseCase {
         } else if (sessao.ficouCego()) {
             out(AnsiCores.YELLOW + "  -> Nenhuma fala auditada ("
                 + sessao.semOriginal() + " ignoradas por falta de original EN)." + AnsiCores.RESET);
+        } else if (sessao.mantidas() > 0) {
+            out("  -> Nenhuma fala trocada neste arquivo (" + sessao.auditadas() + " falas auditadas).");
         } else {
             out("  -> Nenhum problema detectado neste arquivo ("
                 + sessao.auditadas() + " falas auditadas).");

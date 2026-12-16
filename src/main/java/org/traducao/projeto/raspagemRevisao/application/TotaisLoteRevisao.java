@@ -34,6 +34,7 @@ public class TotaisLoteRevisao {
     private int pendentes;
     private int semReferenciaSegura;
     private int italicoRemovido;
+    private int mantidas;
 
     /**
      * Quantos arquivos saíram CEGOS — tinham fala para auditar e nenhuma foi comparada.
@@ -62,6 +63,7 @@ public class TotaisLoteRevisao {
         pendentes += sessao.pendentes();
         semReferenciaSegura += sessao.semReferenciaSegura();
         italicoRemovido += sessao.italicoRemovido();
+        mantidas += sessao.mantidas();
         // A única interpretação desta soma, e ela é DELEGADA: quem define cegueira é a sessão.
         if (sessao.ficouCego()) {
             arquivosCegos++;
@@ -110,6 +112,15 @@ public class TotaisLoteRevisao {
      */
     public int italicoRemovido() {
         return italicoRemovido;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quantas falas revisadas por uma pessoa o lote estranhou e manteve.
+     * <p>INVARIANTES DO DOMÍNIO: consulta pura; a soma acontece em {@link #somar}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    public int mantidas() {
+        return mantidas;
     }
 
     public int semReferenciaSegura() {
