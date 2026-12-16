@@ -95,6 +95,30 @@ class CadeiaDeCorretoresComLoreRealTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a conjunção e o pronome que já estavam certos saem da cadeia como entraram, e o verbo
+     * escrito sem acento ("Ele e o piloto") continua corrigido.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: vale para a fala do cache, que pode ter sido revisada à mão, e para a do modelo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a fala publicada no lugar da esperada.
+     */
+    @ParameterizedTest(name = "[{index}] {0}: {2} -> {3}")
+    @CsvSource(delimiter = '|', value = {
+        "dois plurais|I'm so happy you're back safe!|Estou tão feliz que vocês voltaram sãos e salvos!|Estou tão feliz que vocês voltaram sãos e salvos!",
+        "o verbo já está na fala|She's the first comrade I had who was always there for me.|Ela é a primeira companheira que tive e que sempre esteve ao meu lado.|Ela é a primeira companheira que tive e que sempre esteve ao meu lado.",
+        "pronome, não verbo|She should be at the plaza by now.|Ela já deveria estar na praça a esta altura.|Ela já deveria estar na praça a esta altura.",
+        "verbo sem acento|He's the pilot.|Ele e o piloto.|Ele é o piloto.",
+        "verbo sem acento depois de outro verbo|This is no time for jokes!|Este não e o momento para piadas!|Este não é o momento para piadas!",
+        "verbo estar sem acento|How's Bell doing?|Como esta Bell?|Como está Bell?",
+        "número estragado por versão antiga|One hundred twenty Gardes were destroyed!|Cem é vinte Gardes foram destruídos!|Cento e vinte Gardes foram destruídos!"
+    })
+    void conjuncaoFicaEVerboGanhaOAcento(String caso, String original, String traducao, String esperada)
+            throws Exception {
+        assertEquals(esperada, publicar("cache", original, traducao), "fala vinda do cache");
+        assertEquals(esperada, publicar("modelo", original, traducao), "fala vinda do modelo");
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: nenhuma obra do catálogo tem o plural de um nome seu trocado, e não só as que já deram
      * problema.
      *

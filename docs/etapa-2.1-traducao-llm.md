@@ -231,6 +231,14 @@ Para não passar por isso: feche o episódio no editor antes de mandar traduzir,
   ("informação\Nao controle" não vira "\Não controle"), e o homógrafo lê como coordenador o "and"
   colado na quebra `\N` do inglês. A linha `[ ORTOGRAFIA ]` sai sempre, com um de três estados:
   dicionário indisponível, 0 fala corrigida ou N falas corrigidas.
+- **Homógrafo (`e`/`é`, `esta`/`está`):** o dicionário não acusa "Ele e o piloto", porque "e" existe.
+  Quem responde é o inglês. O `e` vira `é` quando o inglês não tem `and`, vírgula nem outro sinal de
+  lista, **e** tem um verbo "to be" que a tradução ainda não escreveu. O mesmo vale para `esta`, quando
+  não há `this` nem parecido; antes de gerúndio ("esta saindo") ele é sempre verbo. Até 16/12/2026
+  bastava faltar o `and`, e falas certas eram estragadas a cada execução: "Ela é loira por dentro **é**
+  por fora". Hoje a conta segura: o inglês tem um verbo, e o português já tem o dele. O `e` também fica
+  quando o que está ao lado não aceita o verbo: "sãos e salvos", "e não se aproxima", "e me diga". Na
+  dúvida a fala fica como está, e a linha `[ HOMÓGRAFO  ]` conta as duas coisas.
 - **Alternativa inventada (08/10/2026):** "cansado(a)", "cansada/o", "Bomba(s)" ou nota do modelo
   ("(com tom sarcástico)") que o original não tem fazem a tentativa pedir outra temperatura. Na
   última tentativa a fala é aceita como veio (`[ ALTERNATIVA ]`) — nunca vira inglês. No cache, a

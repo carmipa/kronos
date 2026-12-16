@@ -1309,8 +1309,8 @@ public class ProcessarArquivoUseCase {
                 // HOMÓGRAFO, que nenhum dos de cima enxerga. `e` e `esta` são palavras válidas
                 // em português, então dicionário nenhum as acusa — está errado o SENTIDO, e o
                 // NormalizadorAcentosComuns as exclui de propósito por isso. Quem responde é o
-                // ORIGINAL, que aqui está em mãos: sem coordenador no inglês não há o que
-                // coordenar, e todo `e` solto é o verbo. Medido no acervo em 03/09/2026, depois
+                // ORIGINAL, que aqui está em mãos: o `e` solto é o verbo quando o inglês não tem
+                // coordenador e tem um verbo que a fala não escreveu. Medido em 03/09/2026, depois
                 // de a 3.3 já ter rodado em agosto: 371 falas com `e` por `é` e 195 com `esta`
                 // por `está`, o ZZ com 166. Roda DEPOIS do dicionário porque decide por contexto,
                 // não por grafia, e antes do glossário para o reforço ver a fala já acentuada.

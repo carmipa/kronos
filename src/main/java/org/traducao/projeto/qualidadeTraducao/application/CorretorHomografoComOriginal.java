@@ -20,14 +20,21 @@ import java.util.regex.Pattern;
  * <p>O contexto que falta está no original. Uma legenda é tradução de uma frase inglesa
  * conhecida, e o inglês responde as duas perguntas de forma verificável:
  * <ul>
- *   <li><b>{@code e} → {@code é}</b>: o português não pode ter mais conjunção {@code e} do que
- *       o inglês tem coordenador. Se o original não traz {@code and}, {@code &}, vírgula,
- *       ponto-e-vírgula nem dois-pontos, <b>não há o que coordenar</b> — e todo {@code e} solto
- *       da tradução é o verbo {@code ser}.</li>
- *   <li><b>{@code esta} → {@code está}</b>: {@code esta} só é demonstrativo se o original
- *       trouxer um demonstrativo ({@code this}, {@code that}, {@code these}, {@code those}).
- *       Sem ele e com o verbo {@code to be} presente, {@code esta} é o verbo {@code estar}.</li>
+ *   <li><b>{@code e} → {@code é}</b>: o original não traz {@code and}, {@code &}, vírgula,
+ *       ponto-e-vírgula nem dois-pontos, e tem um verbo {@code to be} que a tradução ainda não
+ *       escreveu. O {@code e} solto é esse verbo.</li>
+ *   <li><b>{@code esta} → {@code está}</b>: o original não traz demonstrativo ({@code this},
+ *       {@code that}, {@code these}, {@code those}) e tem um verbo {@code to be} que a tradução
+ *       ainda não escreveu. Antes de gerúndio, {@code esta} é sempre verbo.</li>
  * </ul>
+ *
+ * <h2>Por que contar os verbos</h2>
+ * O português usa {@code e} e {@code esta} por conta própria, sem {@code and} nem {@code this} no
+ * inglês: <i>"She's a blonde inside out"</i> vira <i>"Ela é loira por dentro e por fora"</i>. Só a
+ * falta do coordenador fazia aquele {@code e} virar {@code é}, e a 2.1 repetia a troca a cada
+ * execução, por cima da correção feita à mão no cache. Ali o inglês tem um verbo e o português já
+ * tem o dele: não falta nenhum. Medido em 15/12/2026 no cache: das 26 trocas que a regra antiga
+ * ainda faria, 1 era certa.
  *
  * <h2>Por que aqui, e não na fatia 3.3</h2>
  * A {@code RevisarConcordanciaUseCase} declara no próprio Javadoc que lê "o {@code .ass} PT-BR,
@@ -49,10 +56,13 @@ import java.util.regex.Pattern;
  *
  * <h2>Invariantes do domínio</h2>
  * <ul>
+ *   <li><b>Não escreve mais verbos do que o inglês tem.</b> A conta vale para a fala inteira: se
+ *       as trocas passam do que falta, nenhuma é feita, porque não há como saber qual delas é a
+ *       certa. O {@code é} é presente, e também não pode passar dos verbos no presente.</li>
  *   <li><b>Na dúvida, NÃO corrige.</b> Quando o inglês tem coordenador, qual {@code e} é o verbo
- *       vira adivinhação, e o serviço se abstém. Medido: a regra estrita alcança 350 das 371
- *       falas e recusa 21. Corretor que estraga texto certo é pior que corretor nenhum, e as 21
- *       ficam para a rota que consulta o LLM.</li>
+ *       vira adivinhação, e o serviço se abstém. Medido em 03/09/2026, antes da conta dos verbos:
+ *       a regra estrita alcançava 350 das 371 falas e recusava 21. Corretor que estraga texto certo
+ *       é pior que corretor nenhum, e as 21 ficam para a rota que consulta o LLM.</li>
  *   <li>Original ausente ou em branco NÃO autoriza palpite: devolve o texto intacto. É a mesma
  *       falha-fechada do resto do projeto — sem a prova, não há correção.</li>
  *   <li>Fronteira de termo pela {@link FronteiraTermoAss}: a quebra {@code \N} do ASS ocupa dois
@@ -69,14 +79,45 @@ import java.util.regex.Pattern;
 @Component
 public class CorretorHomografoComOriginal {
 
-    /** Formas de {@code to be} no original. Sem elas não há verbo para o {@code é} traduzir. */
+    /** O que separa duas palavras na legenda: espaço, quebra do ASS e tag. */
+    private static final String SEPARADOR = "(?:\\s|\\\\[Nnh]|\\{[^{}]*})+";
+
     /** {@code \N}, {@code \n} e {@code \h} do ASS no original ingles: separadores para a prova. */
     private static final Pattern QUEBRA_OU_ESPACO_ASS = Pattern.compile("\\\\[Nnh]");
 
+    /** Formas de {@code to be} no original. Sem elas não há verbo para o {@code é} traduzir. */
     private static final Pattern VERBO_SER_INGLES = Pattern.compile(
         "\\b(?:is|are|am|was|were|be|been|isn't|aren't|wasn't|weren't)\\b"
             + "|(?<=\\w)'s\\b|(?<=\\w)'re\\b|(?<=\\w)'m\\b",
         Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Verbos {@code to be} do inglês que o português escreve com uma forma conjugada de {@code ser} ou
+     * {@code estar}. O {@code be} sozinho fica fora, porque vira infinitivo ({@code "to be an
+     * adult"}, {@code "ser adulto"}); conta só depois de {@code will}, {@code would} e parecidos
+     * ({@code "It'll be"}, {@code "Será"}) e em {@code seems to be}.
+     */
+    private static final Pattern SER_CONJUGADO_INGLES = Pattern.compile(
+        "\\b(?:is|are|am|was|were|been|isn't|aren't|wasn't|weren't|ain't)\\b"
+            + "|(?<=\\w)'s\\b|(?<=\\w)'re\\b|(?<=\\w)'m\\b"
+            + "|\\b(?:seems?|appears?|seemed|appeared)\\s+to\\s+be\\b"
+            + "|(?:\\b(?:will|shall|would|won't)|'ll|'d)(?:\\s+not)?\\s+be\\b",
+        Pattern.CASE_INSENSITIVE);
+
+    /** Os verbos do inglês que {@code é} pode traduzir: presente, fora a primeira pessoa. */
+    private static final Pattern SER_PRESENTE_INGLES = Pattern.compile(
+        "\\b(?:is|are|isn't|aren't|ain't)\\b|(?<=\\w)'s\\b|(?<=\\w)'re\\b",
+        Pattern.CASE_INSENSITIVE);
+
+    /** Formas conjugadas de {@code ser} e {@code estar} já escritas na tradução, com o acento certo. */
+    private static final Pattern SER_OU_ESTAR_PORTUGUES = Pattern.compile(
+        FronteiraTermoAss.INICIO
+            + "(?:é|são|sou|somos|era|eram|éramos|foi|foram|fui|fomos|será|serão|serei|seremos|seria|"
+            + "seriam|seja|sejam|fosse|fossem|for|forem|está|estão|estou|estamos|estava|estavam|"
+            + "estávamos|esteve|estive|estiveram|estará|estarão|estaria|estariam|esteja|estejam|"
+            + "estivesse|estivessem|estiver|estiverem|tá|tô)"
+            + FronteiraTermoAss.FIM,
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     /**
      * O que pode virar {@code e} em português. A vírgula entra porque o português coordena com
@@ -181,14 +222,74 @@ public class CorretorHomografoComOriginal {
         // versoes anteriores escreveram. Sem o reparo, "Oitenta é Seis" ficava para sempre.
         saida = repararCem(repararNumeralComposto(saida));
         if (podeTrocarE(originalIngles)) {
-            saida = trocar(saida, E_SOLTO, "é", preservaAbertura(saida), this::eDeNumeralComposto);
+            saida = acentuarE(originalIngles, saida);
         }
         if (DEMONSTRATIVO_INGLES.matcher(originalIngles).find()) {
             saida = repararDemonstrativoAcentuado(saida);
         } else {
-            saida = trocar(saida, ESTA_SOLTO, "está", 0, this::estaSeguidaDeVerbo);
+            saida = acentuarEsta(originalIngles, saida);
         }
         return saida;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: troca {@code e} por {@code é} na fala em que o inglês tem um verbo que a
+     * tradução ainda não escreveu.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a fala não fica com mais verbos do que o inglês, nem com mais {@code
+     * é} do que ele tem no presente. Ou todas as trocas cabem, ou nenhuma é feita.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem verbo faltando, devolve a mesma instância.
+     */
+    private String acentuarE(String originalIngles, String texto) {
+        String comVerbo = trocar(texto, E_SOLTO, "é", preservaAbertura(texto), this::eNaoPodeSerVerbo);
+        int novos = contar(E_ACENTUADO_SOLTO, comVerbo) - contar(E_ACENTUADO_SOLTO, texto);
+        boolean cabem = novos <= verbosQueFaltam(originalIngles, texto)
+            && novos <= contar(SER_PRESENTE_INGLES, originalIngles);
+        return cabem ? comVerbo : texto;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: troca {@code esta} por {@code está} quando é o verbo: sempre antes de
+     * gerúndio ({@code "quem esta pilotando"}) e, nas outras posições, quando o inglês tem um verbo
+     * que a tradução ainda não escreveu.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: fora do gerúndio, ou todas as trocas cabem no que falta, ou nenhuma é
+     * feita. Quem chama já conferiu que o inglês não tem demonstrativo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem verbo faltando, devolve o texto só com as trocas antes de
+     * gerúndio; sem nenhuma, a mesma instância.
+     */
+    private String acentuarEsta(String originalIngles, String texto) {
+        String antesDeGerundio = trocar(texto, ESTA_SOLTO, "está", 0,
+            (fala, inicio, fim) -> !GERUNDIO.matcher(palavraDepois(fala, fim)).matches());
+        String comTodos = trocar(antesDeGerundio, ESTA_SOLTO, "está", 0, this::estaSeguidaDeVerbo);
+        int novos = contar(ESTA_SOLTO, antesDeGerundio) - contar(ESTA_SOLTO, comTodos);
+        return novos <= verbosQueFaltam(originalIngles, antesDeGerundio) ? comTodos : antesDeGerundio;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quantos verbos {@code to be} do inglês a tradução ainda não escreveu.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: conta formas conjugadas dos dois lados. Na dúvida erra para menos, o
+     * que deixa a fala como está: {@code foi} conta mesmo quando é do verbo {@code ir}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: tradução com mais verbos que o inglês dá número negativo, e
+     * nenhuma troca cabe.
+     */
+    private static int verbosQueFaltam(String originalIngles, String texto) {
+        return contar(SER_CONJUGADO_INGLES, originalIngles) - contar(SER_OU_ESTAR_PORTUGUES, texto);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quantas vezes o padrão aparece na fala.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: achados não se sobrepõem.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nada achado devolve zero.
+     */
+    private static int contar(Pattern padrao, String texto) {
+        return (int) padrao.matcher(texto).results().count();
     }
 
     /**
@@ -196,9 +297,9 @@ public class CorretorHomografoComOriginal {
      * {@code "cento e vinte"}, {@code "duas e meia"}, {@code "mil e quinhentos"}.
      *
      * <p>O inglês não coordena número com {@code and} ({@code "Eighty-Six"}, {@code "one hundred
-     * twenty"}, {@code "two thirty"}), então a prova da regra — "sem coordenador no inglês, todo
-     * {@code e} solto é verbo" — não vale entre dois numerais. Foi assim que a 2.1 publicou
-     * {@code "Setor Oitenta é Seis"} no 86 E01 e {@code "Cem é vinte Gardes"} no filme de Sidonia
+     * twenty"}, {@code "two thirty"}), então a falta do coordenador não prova nada entre dois
+     * numerais. Foi assim que a 2.1 publicou {@code "Setor Oitenta é Seis"} no 86 E01 e
+     * {@code "Cem é vinte Gardes"} no filme de Sidonia
      * (medido em 28/10/2026 no cache, 4 falas).
      */
     private static final java.util.Set<String> NUMERAL_EXTENSO = java.util.Set.of(
@@ -245,15 +346,39 @@ public class CorretorHomografoComOriginal {
             + "(Está|está)(\\s+(?:é|era|foi|será|seria)"
             + FronteiraTermoAss.FIM + ")");
 
+    /** Gerúndio: depois de {@code esta}, prova que é o verbo; depois de {@code e}, que não é. */
+    private static final Pattern GERUNDIO =
+        Pattern.compile("\\p{L}+(?:ando|endo|indo|ondo)", Pattern.CASE_INSENSITIVE);
+
     /**
      * O que vem DEPOIS de um {@code é} verbal nunca é gerúndio nem pretérito na 3ª do plural:
-     * {@code "é manipulando"} e {@code "é passaram"} não são português. Medido em 28/10/2026 no
+     * {@code "é manipulando"}, {@code "é transferindo-as"} e {@code "é passaram"} não são português.
+     * Medido em 28/10/2026 no
      * Unicorn: a fala inglesa da 2.1 é um PEDAÇO da frase ({@code "\Nis conspiring with General
      * Staff HQ"}), o {@code and} ficou no evento seguinte, e a regra concluiu que todo {@code e}
      * era verbo.
      */
     private static final Pattern NAO_SEGUE_VERBO_SER = Pattern.compile(
-        "[\\p{L}-]*(?:ando|endo|indo|ondo|aram|eram|iram)", Pattern.CASE_INSENSITIVE);
+        "[\\p{L}-]*(?:(?:ando|endo|indo|ondo)(?:-\\p{L}+)?|aram|eram|iram)", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * {@code não} ou pronome com verbo conjugado logo depois do {@code e}: {@code "e não se
+     * aproxima"}, {@code "e me diga"}. Depois do verbo {@code ser} só cabe o infinitivo ({@code "O
+     * segredo é não se aproximar"}), então ali o {@code e} é conjunção. {@code nos} fica fora,
+     * porque {@code "é nos fundos"} existe.
+     */
+    private static final Pattern NEGACAO_OU_PRONOME_COM_VERBO_CONJUGADO = Pattern.compile(
+        "^" + SEPARADOR + "(?:não" + SEPARADOR + "(?:(?:se|me|te|nos|lhe|lhes|o|a|os|as)" + SEPARADOR + ")?+"
+            + "|(?:me|te|lhe|lhes)" + SEPARADOR + ")(?!\\p{L}*r(?!\\p{L}))\\p{L}",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    /** Palavra interrompida no meio: {@code "Vinte e qua..."}, {@code "Vinte e qua-"}. */
+    private static final Pattern PALAVRA_INTERROMPIDA =
+        Pattern.compile("^" + SEPARADOR + "(\\p{L}{2,})(?:\\.\\.|…|-(?!\\p{L}))");
+
+    /** Palavras em "s" que não variam: {@code "Menos é mais"} e {@code "Inglês é simples"} existem. */
+    private static final java.util.Set<String> INVARIAVEL_EM_S = java.util.Set.of(
+        "mais", "menos", "demais", "antes", "depois", "atrás", "simples", "apenas", "jamais");
 
     /**
      * Binômios fixos: o inglês os diz numa palavra ({@code "Gentlemen!"}), o português com
@@ -277,14 +402,57 @@ public class CorretorHomografoComOriginal {
 
     /**
      * PROPÓSITO DE NEGÓCIO: diz se o {@code e} solto em {@code [inicio, fim)} NÃO pode ser o
-     * verbo — numeral composto, binômio fixo ou o que vem depois não admite {@code é}.
+     * verbo, pelo que está escrito dos dois lados dele.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só regras que valem para qualquer fala. O {@code é} não fica dentro de
+     * um número, não encosta em outro {@code é}, não liga dois plurais ({@code "sãos e salvos"} pediria
+     * {@code são}) e não vem antes de gerúndio, pretérito no plural ou verbo conjugado com
+     * {@code não} ou pronome.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: {@code e} no começo ou no fim da fala é comparado com texto
+     * vazio e nenhuma regra o segura.
      */
-    private boolean eDeNumeralComposto(String texto, int inicio, int fim) {
+    private boolean eNaoPodeSerVerbo(String texto, int inicio, int fim) {
         String antes = palavraAntes(texto, inicio);
         String depois = palavraDepois(texto, fim);
+        String resto = texto.substring(fim);
         return (NUMERAL_EXTENSO.contains(antes) && NUMERAL_EXTENSO.contains(depois))
+            || (DEZENA.contains(antes) && comecaUnidadeInterrompida(resto))
             || BINOMIO_FIXO.contains(antes + "|" + depois)
-            || NAO_SEGUE_VERBO_SER.matcher(depois).matches();
+            || "é".equals(antes) || "é".equals(depois)
+            || (plural(antes) && plural(depois))
+            || NAO_SEGUE_VERBO_SER.matcher(depois).matches()
+            || NEGACAO_OU_PRONOME_COM_VERBO_CONJUGADO.matcher(resto).find();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a fala corta ali o nome de uma unidade, como em {@code "Vinte e
+     * qua..."}, quando o personagem é interrompido no meio do número.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: exige o sinal do corte (reticências ou hífen solto). {@code "O Nível
+     * Vinte é do Bell"} não tem corte, e {@code do} não é tomado por {@code dois}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem palavra cortada, ou com começo que não é de número,
+     * devolve {@code false}.
+     */
+    private static boolean comecaUnidadeInterrompida(String resto) {
+        Matcher m = PALAVRA_INTERROMPIDA.matcher(resto);
+        return m.find() && UNIDADE.stream()
+            .anyMatch(unidade -> unidade.startsWith(m.group(1).toLowerCase(java.util.Locale.ROOT)));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a palavra, em minúsculas, tem cara de plural.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: verbo em {@code -mos} não é plural de nome ({@code "O que temos é
+     * problemas"}), nem palavra curta ou que não varia.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: singular em "s" ({@code inglês}, {@code país}) passa por
+     * plural; como os dois lados precisam ser plurais, o efeito é deixar a fala como está.
+     */
+    private static boolean plural(String palavra) {
+        return palavra.length() > 3 && palavra.endsWith("s") && !palavra.endsWith("mos")
+            && !INVARIAVEL_EM_S.contains(palavra);
     }
 
     /**
@@ -375,8 +543,8 @@ public class CorretorHomografoComOriginal {
 
     private static final Pattern PALAVRA_FINAL = Pattern.compile("([\\p{L}-]+)$");
     private static final Pattern PALAVRA_INICIAL = Pattern.compile("^([\\p{L}-]+)");
-    private static final Pattern SEPARADOR_FINAL = Pattern.compile("(?:\\s|\\\\[Nnh]|\\{[^{}]*})+$");
-    private static final Pattern SEPARADOR_INICIAL = Pattern.compile("^(?:\\s|\\\\[Nnh]|\\{[^{}]*})+");
+    private static final Pattern SEPARADOR_FINAL = Pattern.compile(SEPARADOR + "$");
+    private static final Pattern SEPARADOR_INICIAL = Pattern.compile("^" + SEPARADOR);
 
     /** A palavra imediatamente antes de {@code pos}, em minúsculas, saltando espaço, quebra e tag. */
     private static String palavraAntes(String texto, int pos) {
@@ -460,11 +628,13 @@ public class CorretorHomografoComOriginal {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: diz se o original permite afirmar que TODO {@code e} solto da
-     * tradução é o verbo.
+     * PROPÓSITO DE NEGÓCIO: diz se o inglês não tem coordenador, que é a primeira condição para
+     * um {@code e} solto ser o verbo. A segunda é a conta dos verbos, em {@link #acentuarE}.
      *
      * <p>INVARIANTES DO DOMÍNIO: um único coordenador no inglês já basta para a abstenção — não
      * há como saber QUAL {@code e} do português corresponde a ele.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: na dúvida devolve {@code false}, e nenhum {@code e} muda.
      */
     private boolean podeTrocarE(String originalIngles) {
         String semAbertura = ABERTURA_INGLES.matcher(originalIngles).replaceFirst("");
