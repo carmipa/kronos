@@ -30,28 +30,38 @@ async function carregarPainelHtml() {
 /**
  * PROPÓSITO DE NEGÓCIO: mantém o botão bloqueado enquanto o job está na fila/execução,
  * evitando duplo disparo (o POST só ENFILEIRA; o trabalho roda em segundo plano).
- * INVARIANTES DO DOMÍNIO: só retorna quando a fila reporta "livre".
- * COMPORTAMENTO EM CASO DE FALHA: loga aviso e retorna, liberando o botão.
+ * INVARIANTES DO DOMÍNIO: devolve true SÓ quando a fila reporta "livre".
+ * COMPORTAMENTO EM CASO DE FALHA: resposta de erro ou falha de rede avisam no console e devolvem
+ * false: a tela não trava, e não diz que terminou sem ter visto.
+ *
+ * @returns {Promise<boolean>} true quando a revisão terminou de verdade
  */
 async function acompanharConclusao() {
     try {
         for (;;) {
             const resposta = await fetch('/api/pipeline/status', { cache: 'no-store' });
-            if (!resposta.ok) break;
+            if (!resposta.ok) {
+                logNoConsole('console-revisao-concordancia',
+                    `Não foi possível acompanhar a fila (HTTP ${resposta.status}).`, 'aviso');
+                return false;
+            }
             const dados = await resposta.json();
-            if (dados.mensagem === 'livre') break;
+            if (dados.mensagem === 'livre') return true;
             await new Promise(resolve => setTimeout(resolve, 1000));
         }
     } catch (erro) {
         logNoConsole('console-revisao-concordancia', `Não foi possível acompanhar o estado da fila: ${erro.message}`, 'aviso');
+        return false;
     }
 }
 
 /**
  * PROPÓSITO DE NEGÓCIO: liga o formulário ao endpoint que corrige concordância de gênero na
  * pasta PT-BR, respeitando o dry-run.
- * INVARIANTES DO DOMÍNIO: a pasta PT-BR é obrigatória; aplicar = !simular.
- * COMPORTAMENTO EM CASO DE FALHA: exibe o erro no console e reabilita o botão.
+ * INVARIANTES DO DOMÍNIO: a pasta PT-BR é obrigatória; aplicar = !simular; a frase de fim e o som só
+ * saem depois de a fila ter sido vista livre.
+ * COMPORTAMENTO EM CASO DE FALHA: exibe o erro no console e reabilita o botão. Fim que não deu para
+ * confirmar é dito em amarelo, sem som.
  */
 function vincularEventos() {
     const btn = document.getElementById('btn-iniciar-revisao-concordancia');
@@ -103,12 +113,17 @@ function vincularEventos() {
             logNoConsole('console-revisao-concordancia', data.mensagem || 'Revisão de concordância iniciada.', 'sucesso');
             mostrarAlerta('Revisão de concordância iniciada! Acompanhe os logs.', 'sucesso');
 
-            await acompanharConclusao();
-            // O alerta VISUAL vem primeiro e sempre: som depende de permissão, volume e de a aba
-            // não estar no mudo. Se o som fosse a única rede, "terminou" ficaria indistinguível
-            // de "ainda rodando" justamente quando o navegador recusa.
-            mostrarAlerta('Revisão de concordância finalizada. Confira o status no console.', 'info');
-            tocarAvisoSonoro();
+            if (await acompanharConclusao()) {
+                // O alerta VISUAL vem primeiro e sempre: som depende de permissão, volume e de a aba
+                // não estar no mudo. Se o som fosse a única rede, "terminou" ficaria indistinguível
+                // de "ainda rodando" justamente quando o navegador recusa.
+                mostrarAlerta('Revisão de concordância finalizada. Confira o status no console.', 'info');
+                tocarAvisoSonoro();
+            } else {
+                logNoConsole('console-revisao-concordancia', 'Fim da passada NÃO confirmado: ela pode continuar no servidor. '
+                    + 'Espere o quadro final aparecer no console antes de começar outra.', 'aviso');
+                mostrarAlerta('Fim NÃO confirmado: o trabalho pode continuar no servidor. Veja o console.', 'aviso');
+            }
         } catch (err) {
             logNoConsole('console-revisao-concordancia', `Erro: ${err.message}`, 'erro');
             mostrarAlerta(err.message, 'erro');

@@ -39,6 +39,8 @@ Duas consequências que valem saber:
 
 O alerta visual vem **sempre**, e primeiro: som depende de permissão, de volume e de a aba não estar no mudo.
 
+**Sem confirmação, a tela não diz que acabou.** Se o servidor responde com erro ou some enquanto ela pergunta pela fila, sai um aviso amarelo — *"Fim da passada NÃO confirmado"* —, sem som: o lote pode continuar no servidor, e quem diz como terminou é o quadro final do console. Vale igual na 2.3, na 3.1, na 3.2, na 3.3 e na 4.1.
+
 ---
 
 ## Pacote e classes principais

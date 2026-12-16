@@ -14,19 +14,26 @@ import { armarAvisoSonoro, tocarAvisoSonoro, mensagemDoAviso } from '../js/aviso
  * saiu de perto, e o aviso sonoro tocaria no aceite da fila em vez de no fim do trabalho.
  *
  * COMPORTAMENTO EM CASO DE FALHA: rede caída ou status indisponível encerra a espera com aviso
- * no console e libera o botão — nunca prende o operador num botão morto.
+ * no console e devolve false: o botão é liberado e a tela não diz que o lote terminou.
+ *
+ * @returns {Promise<boolean>} true só quando a fila foi vista livre
  */
 async function acompanharConclusao() {
     try {
         for (;;) {
             const resposta = await fetch('/api/pipeline/status', { cache: 'no-store' });
-            if (!resposta.ok) break;
+            if (!resposta.ok) {
+                logNoConsole('console-remuxer',
+                    `Não foi possível acompanhar a fila (HTTP ${resposta.status}).`, 'aviso');
+                return false;
+            }
             const dados = await resposta.json();
-            if (dados.mensagem === 'livre') break;
+            if (dados.mensagem === 'livre') return true;
             await new Promise(resolve => setTimeout(resolve, 1000));
         }
     } catch (erro) {
         logNoConsole('console-remuxer', `Não foi possível acompanhar o estado da fila: ${erro.message}`, 'aviso');
+        return false;
     }
 }
 
@@ -186,16 +193,19 @@ export function initRemuxer() {
             }
 
             // Daqui até "livre" é o lote inteiro rodando: um MKV de gigabytes por episódio.
-            await acompanharConclusao();
-
-            // O alerta VISUAL vem primeiro e SEMPRE: som depende de permissão do navegador, de
-            // volume e de a aba não estar no mudo. Se o som fosse a única rede, "terminou"
-            // ficaria indistinguível de "ainda rodando" justamente quando o navegador recusa.
-            logNoConsole('console-remuxer',
-                'Remux do lote concluído — o último arquivo foi publicado. Confira o status acima.', 'sucesso');
-            mostrarAlerta('Remux finalizado! Confira o status no console.', 'info');
-            tocarAvisoSonoro();
-
+            if (await acompanharConclusao()) {
+                // O alerta VISUAL vem primeiro e SEMPRE: som depende de permissão do navegador, de
+                // volume e de a aba não estar no mudo. Se o som fosse a única rede, "terminou"
+                // ficaria indistinguível de "ainda rodando" justamente quando o navegador recusa.
+                logNoConsole('console-remuxer',
+                    'Remux do lote encerrado. O quadro acima diz o que foi publicado.', 'info');
+                mostrarAlerta('Remux finalizado! Confira o status no console.', 'info');
+                tocarAvisoSonoro();
+            } else {
+                logNoConsole('console-remuxer', 'Fim da passada NÃO confirmado: ela pode continuar no servidor. '
+                    + 'Espere o quadro final aparecer no console antes de começar outra.', 'aviso');
+                mostrarAlerta('Fim NÃO confirmado: o trabalho pode continuar no servidor. Veja o console.', 'aviso');
+            }
         } catch (err) {
             logNoConsole('console-remuxer', `Erro ao iniciar remuxer: ${err.message}`, 'erro');
         } finally {

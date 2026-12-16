@@ -296,7 +296,7 @@ revisaoConcordancia/                                         9 classes · 2.975 
 |---|---|
 | `CatracaTelaDestrutivaNasceEmDryRunTest` | tela destrutiva nascer gravando |
 | `CatracaEscritaDeFalaVetaMusicaConcordanciaTest` | a fatia escrever em fala de estilo musical |
-| `CatracaAvisoSonoroNasTelasLongasTest` | a tela terminar o lote em silêncio |
+| `CatracaAvisoSonoroNasTelasLongasTest` | o lote terminar em silêncio, ou o som de fim tocar sem a tela ter visto a fila livre |
 | `CatracaSeletorDeObraRegistradoTest` | o combo de obra abrir vazio |
 | `CatracaCartaoDoAlvoTemDonoUnicoTest` | o cartão do alvo divergir entre 3.1, 3.2, 3.3 e 4.1 |
 

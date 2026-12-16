@@ -1,4 +1,5 @@
-import { logNoConsole } from '../js/app.js';
+import { logNoConsole, mostrarAlerta } from '../js/app.js';
+import { armarAvisoSonoro, tocarAvisoSonoro, mensagemDoAviso } from '../js/avisoSonoro.js';
 
 export function initCorrecao() {
     const btnLimpar = document.getElementById('btn-limpar-cache');
@@ -103,9 +104,13 @@ export function initCorrecao() {
     /**
      * PROPÓSITO DE NEGÓCIO: evita cliques repetidos enquanto a manutenção aceita
      * ainda está na fila ou em execução.
-     * INVARIANTES DO DOMÍNIO: o "Aplicar" da terminologia NÃO é reabilitado em bloco — ele volta
-     * pela trava, senão o fim de qualquer operação destravaria o botão sem ensaio nenhum.
-     * COMPORTAMENTO EM CASO DE FALHA: reabilita os botões no bloco finally.
+     * INVARIANTES DO DOMÍNIO: devolve true SÓ quando a fila reporta "livre". O "Aplicar" da
+     * terminologia NÃO é reabilitado em bloco — ele volta pela trava, senão o fim de qualquer
+     * operação destravaria o botão sem ensaio nenhum.
+     * COMPORTAMENTO EM CASO DE FALHA: resposta de erro ou falha de rede avisam no console e devolvem
+     * false; os botões voltam no bloco finally.
+     *
+     * @returns {Promise<boolean>} true quando a operação terminou de verdade
      */
     const acompanharConclusao = async () => {
         [btnLimpar, btnScraping, btnRevisarCache, btnTermoEnsaio, btnTermoAplicar]
@@ -113,13 +118,18 @@ export function initCorrecao() {
         try {
             for (;;) {
                 const resposta = await fetch('/api/pipeline/status', { cache: 'no-store' });
-                if (!resposta.ok) break;
+                if (!resposta.ok) {
+                    logNoConsole('console-correcao',
+                        `Não foi possível acompanhar a fila (HTTP ${resposta.status}).`, 'aviso');
+                    return false;
+                }
                 const dados = await resposta.json();
-                if (dados.mensagem === 'livre') break;
+                if (dados.mensagem === 'livre') return true;
                 await new Promise(resolve => setTimeout(resolve, 1000));
             }
         } catch (erro) {
             logNoConsole('console-correcao', `Não foi possível acompanhar o estado da fila: ${erro.message}`, 'aviso');
+            return false;
         } finally {
             [btnLimpar, btnScraping, btnRevisarCache, btnTermoEnsaio]
                 .filter(Boolean).forEach(btn => { btn.disabled = false; });
@@ -128,11 +138,46 @@ export function initCorrecao() {
     };
 
     /**
+     * PROPÓSITO DE NEGÓCIO: prepara o som de fim no clique que dispara a operação e diz se dá para
+     * contar com ele. As quatro operações varrem o acervo e terminavam em silêncio.
+     * INVARIANTES DO DOMÍNIO: chamada dentro do clique, antes de qualquer espera: fora dele o navegador
+     * não libera o áudio.
+     * COMPORTAMENTO EM CASO DE FALHA: navegador sem áudio é dito no console; nunca lança.
+     */
+    const armarAviso = () => {
+        const estadoAviso = armarAvisoSonoro();
+        logNoConsole('console-correcao', mensagemDoAviso(estadoAviso),
+            estadoAviso === 'armado' ? 'info' : 'aviso');
+    };
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: espera a operação acabar e chama a pessoa de volta.
+     * INVARIANTES DO DOMÍNIO: a frase de fim e o som só saem depois de a fila ter sido vista livre.
+     * COMPORTAMENTO EM CASO DE FALHA: fim que não deu para confirmar é dito em amarelo, sem som, e
+     * devolve false.
+     *
+     * @returns {Promise<boolean>} true quando a operação terminou de verdade
+     */
+    const esperarEAvisar = async () => {
+        if (await acompanharConclusao()) {
+            mostrarAlerta('Operação no cache encerrada. O quadro no console diz como terminou.', 'info');
+            tocarAvisoSonoro();
+            return true;
+        }
+        logNoConsole('console-correcao', 'Fim da operação NÃO confirmado: ela pode continuar no servidor. '
+            + 'Espere o quadro final aparecer no console antes de começar outra.', 'aviso');
+        mostrarAlerta('Fim NÃO confirmado: o trabalho pode continuar no servidor. Veja o console.', 'aviso');
+        return false;
+    };
+
+    /**
      * PROPÓSITO DE NEGÓCIO: dispara o reforço de terminologia sobre o cache já gravado.
      * INVARIANTES DO DOMÍNIO: ensaio e aplicação são ROTAS distintas, não um parâmetro — a ação
      * que reescreve o acervo não pode depender de um booleano invertido por engano. A aplicação
-     * ainda pede confirmação explícita, porque age em lote sobre trabalho já pronto.
-     * COMPORTAMENTO EM CASO DE FALHA: registra o erro no console da página e reabilita os botões.
+     * ainda pede confirmação explícita, porque age em lote sobre trabalho já pronto. O "Aplicar" só é
+     * liberado pelo ensaio que a tela viu terminar.
+     * COMPORTAMENTO EM CASO DE FALHA: registra o erro no console da página e reabilita os botões. Ensaio
+     * sem fim confirmado deixa o "Aplicar" travado.
      */
     const dispararReforco = async (aplicar) => {
         if (aplicar && !confirmarAlvoRaiz('Aplicar a terminologia oficial ao cache já gravado.')) {
@@ -144,6 +189,7 @@ export function initCorrecao() {
             + 'Aplicar agora?')) {
             return;
         }
+        armarAviso();
         const body = montarRequisicao();
         const alvoDoDisparo = chaveAlvo();
         const rota = aplicar ? '/api/reforcar-terminologia-aplicar' : '/api/reforcar-terminologia-ensaio';
@@ -217,8 +263,12 @@ export function initCorrecao() {
             }
             const dados = await res.json();
             logNoConsole('console-correcao', dados.mensagem || 'Aceito pela fila.', 'sucesso');
-            await acompanharConclusao();
-            if (!aplicar) {
+            const terminou = await esperarEAvisar();
+            if (!aplicar && !terminou) {
+                logNoConsole('console-correcao',
+                    'O botão "Aplicar" desta caixa continua travado: ensaie de novo quando a fila estiver livre.', 'aviso');
+            }
+            if (!aplicar && terminou) {
                 // Destrava só DEPOIS que a fila esvaziou: o número medido já está no console,
                 // que é justamente o que o operador precisa ter visto antes de aplicar.
                 alvoEnsaiado = alvoDoDisparo;
@@ -241,6 +291,7 @@ export function initCorrecao() {
     if (btnLimpar) {
         btnLimpar.addEventListener('click', async () => {
             if (!confirmarAlvoRaiz('Limpar as falhas do cache de tradução.')) return;
+            armarAviso();
             const body = montarRequisicao();
             const entrada = body.entrada;
             logNoConsole('console-correcao', 'Disparando limpeza de cache de tradução...', 'info');
@@ -263,7 +314,7 @@ export function initCorrecao() {
                 if (data.mensagem) {
                     logNoConsole('console-correcao', data.mensagem, 'info');
                 }
-                await acompanharConclusao();
+                await esperarEAvisar();
             } catch (err) {
                 logNoConsole('console-correcao', `Erro na limpeza: ${err.message}`, 'erro');
             }
@@ -273,6 +324,7 @@ export function initCorrecao() {
     if (btnScraping) {
         btnScraping.addEventListener('click', async () => {
             if (!confirmarAlvoRaiz('Preencher as lacunas do cache via Google Tradutor.')) return;
+            armarAviso();
             const body = montarRequisicao();
             const entrada = body.entrada;
             logNoConsole('console-correcao', 'Disparando corretor via Scraping Google Tradutor...', 'info');
@@ -295,7 +347,7 @@ export function initCorrecao() {
                 if (data.mensagem) {
                     logNoConsole('console-correcao', data.mensagem, 'info');
                 }
-                await acompanharConclusao();
+                await esperarEAvisar();
             } catch (err) {
                 logNoConsole('console-correcao', `Erro no scraping: ${err.message}`, 'erro');
             }
@@ -305,6 +357,7 @@ export function initCorrecao() {
     if (btnRevisarCache) {
         btnRevisarCache.addEventListener('click', async () => {
             if (!confirmarAlvoRaiz('Revisar a concordância PT-BR do cache com o LLM local.')) return;
+            armarAviso();
             const body = montarRequisicao();
             const entrada = body.entrada;
             const contextoId = body.contextoId;
@@ -329,7 +382,7 @@ export function initCorrecao() {
                 if (data.mensagem) {
                     logNoConsole('console-correcao', data.mensagem, 'info');
                 }
-                await acompanharConclusao();
+                await esperarEAvisar();
             } catch (err) {
                 logNoConsole('console-correcao', `Erro na revisão do cache: ${err.message}`, 'erro');
             }

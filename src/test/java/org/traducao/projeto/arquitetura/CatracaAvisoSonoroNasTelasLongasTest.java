@@ -69,15 +69,10 @@ class CatracaAvisoSonoroNasTelasLongasTest {
     private static final String CHAMADA_DO_AVISO = "tocarAvisoSonoro(";
 
     /**
-     * LINHA DE BASE — dívida herdada, declarada e congelada. Só desce.
-     *
-     * <p>{@code correcao/correcao.js} espera a fila e não avisa. Ficou de fora do escopo do dia
-     * (Paulo pediu o som na 3.3, e ampliar por conta própria é o que a regra do Plano-Mestre
-     * proíbe), mas fica VISÍVEL aqui em vez de virar lacuna silenciosa. Quando alguém tocar
-     * naquela tela, o som entra junto e esta linha sai.
+     * LINHA DE BASE — vazia desde 16/12/2026, e só desce: toda tela que espera a fila avisa. A última a
+     * sair foi {@code correcao/correcao.js}, cujas operações varrem o acervo e terminavam em silêncio.
      */
-    private static final Set<String> SEM_AVISO_LINHA_DE_BASE = Set.of(
-        "correcao/correcao.js");
+    private static final Set<String> SEM_AVISO_LINHA_DE_BASE = Set.of();
 
     /**
      * LINHA DE BASE do critério novo — as telas que DISPARAM trabalho de fila e ainda não avisam.
@@ -92,7 +87,7 @@ class CatracaAvisoSonoroNasTelasLongasTest {
      */
     private static final Set<String> TELAS_DE_FILA_AINDA_MUDAS = new TreeSet<>(Set.of(
         "analise/analise.js",
-        "correcao/correcao.js",
+        // "correcao/correcao.js" SAIU em 2026-12-16, junto com a espera que confirma o fim.
         "cura/cura.js",
         "extracao/extracao.js",
         // "remuxer/remuxer.js" SAIU em 2026-09-02 — a catraca so desce. Paulo pediu o som na
@@ -303,20 +298,14 @@ class CatracaAvisoSonoroNasTelasLongasTest {
             "o instrumento nao discrimina: ou deixou a tela muda passar, ou acusou a que avisa");
     }
 
-    /**
-     * AS TELAS QUE TOCAM O FIM SEM CONFIRMAR — dívida declarada e congelada. Só desce.
-     *
-     * <p>Nas três, quando o servidor responde com erro à pergunta "a fila esvaziou?", a espera termina
-     * como se o trabalho tivesse acabado: a tela diz "finalizada" e toca. A 4.1 foi consertada em
-     * 24/09/2026 e a 3.1 em 16/12/2026.
-     */
-    private static final Set<String> TOCA_SEM_CONFIRMAR_LINHA_DE_BASE = Set.of(
-        "remuxer/remuxer.js", "revisaoConcordancia/revisaoConcordancia.js", "revisaoLore/revisaoLore.js");
-
     private static final Pattern GUARDA_O_ESTADO = Pattern.compile("(?:const|let) (\\w+) = armarAvisoSonoro\\(\\)");
     private static final Pattern ESTADO_ENTRE_ASPAS = Pattern.compile("'([a-z-]+)'");
     private static final Pattern TOCA_CONFIRMADO = Pattern.compile(
         "if \\(await acompanharConclusao\\(\\)\\) \\{[^}]*tocarAvisoSonoro\\(");
+    private static final Pattern IGNORA_A_RESPOSTA = Pattern.compile("(?m)^\\s*await acompanharConclusao\\(\\);");
+    private static final Pattern CORPO_DA_ESPERA = Pattern.compile("(?ms)^( *)(?:async function acompanharConclusao\\(\\)"
+        + "|const acompanharConclusao = async \\(\\) =>) \\{$(.*?)^\\1\\};?$");
+    private static final String FILA_LIVRE = "if (dados.mensagem === 'livre') return true;";
 
     /**
      * PROPÓSITO DE NEGÓCIO: a linha que diz "Aviso sonoro ARMADO" sai na cor de informação, e não na de
@@ -364,32 +353,80 @@ class CatracaAvisoSonoroNasTelasLongasTest {
     /**
      * PROPÓSITO DE NEGÓCIO: o som e a frase de fim só saem quando a tela viu a fila livre. Com o servidor
      * respondendo erro, o toque chamava a pessoa de volta no meio do trabalho.
-     * <p>INVARIANTES DO DOMÍNIO: vale para toda tela que espera a fila e toca; as três que ainda não
-     * confirmam estão na lista, que só desce.
+     * <p>INVARIANTES DO DOMÍNIO: vale para toda tela que espera a fila, sem exceção; ninguém descarta a
+     * resposta da espera.
      * <p>COMPORTAMENTO EM CASO DE FALHA: diz a tela que tocaria sem confirmar.
      */
     @Test
-    @DisplayName("a tela so toca o fim depois de ver a fila livre (ou esta na linha de base)")
+    @DisplayName("a tela so toca o fim depois de ver a fila livre")
     void soTocaDepoisDeConfirmar() throws IOException {
         Set<String> semConfirmar = new TreeSet<>();
         int confirmam = 0;
         for (Path tela : telasQueEsperamAFila()) {
             String fonte = Files.readString(tela, StandardCharsets.UTF_8);
-            if (!fonte.contains(CHAMADA_DO_AVISO)) {
-                continue;
-            }
             boolean confirma = TOCA_CONFIRMADO.matcher(fonte).find()
+                && !IGNORA_A_RESPOSTA.matcher(fonte).find()
                 && fonte.split(Pattern.quote(CHAMADA_DO_AVISO), -1).length == 2
-                && fonte.contains("if (dados.mensagem === 'livre') return true;");
+                && soConfirmaComFilaLivre(fonte);
             if (confirma) {
                 confirmam++;
             } else {
                 semConfirmar.add(relativo(tela));
             }
         }
-        assertEquals(new TreeSet<>(TOCA_SEM_CONFIRMAR_LINHA_DE_BASE), semConfirmar,
-            "tela que toca o fim sem ter visto a fila livre. Se uma passou a confirmar, RETIRE-A da lista.");
-        assertTrue(confirmam >= 2, "a 3.1 e a 4.1 confirmam; achei " + confirmam);
+        assertEquals(Set.of(), semConfirmar, "tela que diz que acabou sem ter visto a fila livre");
+        assertTrue(confirmam >= 6, "a 2.3, a 3.1, a 3.2, a 3.3, a 4.1 e a 5.1 confirmam; achei " + confirmam);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a espera da tela só responde "terminou" num caso, a fila livre.
+     * <p>INVARIANTES DO DOMÍNIO: um único {@code return true}, o da fila livre; erro do servidor e falha de
+     * rede devolvem {@code false}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: espera que não foi achada conta como quem não confirma.
+     */
+    private static boolean soConfirmaComFilaLivre(String fonte) {
+        Matcher espera = CORPO_DA_ESPERA.matcher(fonte.replace("\r\n", "\n"));
+        if (!espera.find()) {
+            return false;
+        }
+        String corpo = espera.group(2);
+        return corpo.contains(FILA_LIVRE)
+            && corpo.split("return true;", -1).length == 2
+            && corpo.split("return false;", -1).length == 3;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: prova que a leitura da espera separa a certa das que dizem "terminou" no erro.
+     * <p>INVARIANTES DO DOMÍNIO: só a primeira passa; erro que devolve true, erro que cala e espera ausente
+     * reprovam.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diz qual dos casos saiu trocado.
+     */
+    @Test
+    @DisplayName("controle: a espera certa passa; a que confirma no erro, a que cala e a ausente reprovam")
+    void esperaDiscrimina() {
+        String certa = "async function acompanharConclusao() {\n    if (!r.ok) {\n        return false;\n    }\n    "
+            + FILA_LIVRE + "\n    return false;\n}\n";
+        assertTrue(soConfirmaComFilaLivre(certa), "a certa");
+        assertTrue(soConfirmaComFilaLivre(certa.replace("\n", "\r\n")), "a certa, com fim de linha do Windows");
+        assertFalse(soConfirmaComFilaLivre(certa.replaceFirst("return false;", "return true;")), "confirma no erro");
+        assertFalse(soConfirmaComFilaLivre(certa.replaceFirst("return false;", "break;")), "cala no erro");
+        assertFalse(soConfirmaComFilaLivre("const outra = 1;"), "sem espera");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: na 2.3, o botão que reescreve o cache em lote só é liberado pelo ensaio que a
+     * tela viu terminar. Com o servidor respondendo erro, ele abria sem número nenhum no console.
+     * <p>INVARIANTES DO DOMÍNIO: há um só lugar que anota o alvo ensaiado, e ele depende do fim confirmado.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: reprova quando a anotação some, se repete ou sai da condição.
+     */
+    @Test
+    @DisplayName("2.3: o Aplicar da terminologia so destrava com o ensaio visto terminar")
+    void aplicarSoDestravaComEnsaioTerminado() throws IOException {
+        String fonte = Files.readString(RAIZ_ESTATICOS.resolve("correcao/correcao.js"), StandardCharsets.UTF_8);
+        assertEquals(2, fonte.split("alvoEnsaiado = alvoDoDisparo;", -1).length, "um só lugar anota o alvo ensaiado");
+        assertTrue(fonte.contains("const terminou = await esperarEAvisar();")
+                && Pattern.compile("if \\(!aplicar && terminou\\) \\{[^}]*alvoEnsaiado = alvoDoDisparo;").matcher(fonte).find(),
+            "o alvo do ensaio é anotado sem a tela ter visto a fila livre");
     }
 
     /**

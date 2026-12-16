@@ -27,30 +27,39 @@ async function carregarPainelHtml() {
  * PROPÓSITO DE NEGÓCIO: mantém o botão bloqueado enquanto a revisão de lore
  * ainda está na fila ou em execução no servidor, evitando duplo disparo do job
  * (o POST só ENFILEIRA — o trabalho real roda em segundo plano).
- * INVARIANTES DO DOMÍNIO: só retorna quando a fila do pipeline reporta "livre";
+ * INVARIANTES DO DOMÍNIO: devolve true SÓ quando a fila do pipeline reporta "livre";
  * o polling nunca interfere no stream SSE do console (canais independentes).
- * COMPORTAMENTO EM CASO DE FALHA: se o status da fila ficar indisponível, loga
- * um aviso e retorna, liberando o botão para nova tentativa.
+ * COMPORTAMENTO EM CASO DE FALHA: resposta de erro ou falha de rede avisam no console
+ * e devolvem false: a tela não trava, e não diz que terminou sem ter visto.
+ *
+ * @returns {Promise<boolean>} true quando a revisão terminou de verdade
  */
 async function acompanharConclusao() {
     try {
         for (;;) {
             const resposta = await fetch('/api/pipeline/status', { cache: 'no-store' });
-            if (!resposta.ok) break;
+            if (!resposta.ok) {
+                logNoConsole('console-revisao-lore',
+                    `Não foi possível acompanhar a fila (HTTP ${resposta.status}).`, 'aviso');
+                return false;
+            }
             const dados = await resposta.json();
-            if (dados.mensagem === 'livre') break;
+            if (dados.mensagem === 'livre') return true;
             await new Promise(resolve => setTimeout(resolve, 1000));
         }
     } catch (erro) {
         logNoConsole('console-revisao-lore', `Não foi possível acompanhar o estado da fila: ${erro.message}`, 'aviso');
+        return false;
     }
 }
 
 /**
  * PROPÓSITO DE NEGÓCIO: liga o formulário da opção 7 ao job assíncrono e
  * mantém o botão coerente com a fila real.
- * INVARIANTES DO DOMÍNIO: contexto e duas pastas são obrigatórios antes do POST.
- * COMPORTAMENTO EM CASO DE FALHA: exibe o erro no console e reabilita o botão.
+ * INVARIANTES DO DOMÍNIO: contexto e duas pastas são obrigatórios antes do POST; a
+ * frase de fim e o som só saem depois de a fila ter sido vista livre.
+ * COMPORTAMENTO EM CASO DE FALHA: exibe o erro no console e reabilita o botão. Fim que
+ * não deu para confirmar é dito em amarelo, sem som.
  */
 function vincularEventos() {
     const btnIniciar = document.getElementById('btn-iniciar-revisao-lore');
@@ -112,9 +121,14 @@ function vincularEventos() {
 
             // Botão permanece bloqueado até o job REAL terminar na fila; só então
             // liberamos e sinalizamos o fim (o status real fica no banner do console).
-            await acompanharConclusao();
-            mostrarAlerta('Revisão de lore finalizada. Confira o status e o resumo no console.', 'info');
-            tocarAvisoSonoro();
+            if (await acompanharConclusao()) {
+                mostrarAlerta('Revisão de lore finalizada. Confira o status e o resumo no console.', 'info');
+                tocarAvisoSonoro();
+            } else {
+                logNoConsole('console-revisao-lore', 'Fim da passada NÃO confirmado: ela pode continuar no servidor. '
+                    + 'Espere o quadro final aparecer no console antes de começar outra.', 'aviso');
+                mostrarAlerta('Fim NÃO confirmado: o trabalho pode continuar no servidor. Veja o console.', 'aviso');
+            }
             const btnRefresh = document.getElementById('btn-refresh-telemetria');
             if (btnRefresh) btnRefresh.click();
         } catch (err) {

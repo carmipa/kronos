@@ -86,7 +86,7 @@ graph TD
 `ReforcarTerminologiaCacheUseCase` aplica a terminologia da lore às traduções **já gravadas** no cache, sem retraduzir.
 
 - `POST /api/reforcar-terminologia-ensaio` percorre o cache e conta o que mudaria, por termo, **sem gravar nada**.
-- `POST /api/reforcar-terminologia-aplicar` grava, com backup e escrita atômica. Na tela, o botão **Aplicar** só destrava depois de um ensaio no mesmo alvo — trocar a pasta ou a obra trava de novo. No servidor, a rota responde `409` enquanto `correcao-cache.reforco-terminologia-aplicar-habilitado` estiver `false` (o padrão), sem ler nem escrever nada.
+- `POST /api/reforcar-terminologia-aplicar` grava, com backup e escrita atômica. Na tela, o botão **Aplicar** só destrava depois de um ensaio no mesmo alvo que a tela **viu terminar** — trocar a pasta ou a obra trava de novo, e ensaio sem fim confirmado não destrava. No servidor, a rota responde `409` enquanto `correcao-cache.reforco-terminologia-aplicar-habilitado` estiver `false` (o padrão), sem ler nem escrever nada.
 
 ---
 
