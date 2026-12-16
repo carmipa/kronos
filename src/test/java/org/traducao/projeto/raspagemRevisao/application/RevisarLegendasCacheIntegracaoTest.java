@@ -308,31 +308,62 @@ class RevisarLegendasCacheIntegracaoTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: quando a revisão desfaz chaves inventadas pelo modelo, a tela mostra a fala
-     * de antes e a de depois; com separador de linha de verdade na fala, as duas linhas partiam.
+     * PROPÓSITO DE NEGÓCIO: quando a revisão devolve a nota que o programa tinha acentuado, a tela mostra a
+     * fala de antes e a de depois; com separador de linha de verdade na fala, as duas linhas partiam.
      *
-     * <p>INVARIANTES DO DOMÍNIO: as duas saem inteiras, com a quebra da legenda (barra e N) como está; a
-     * legenda gravada guarda o separador, não o escape.
+     * <p>INVARIANTES DO DOMÍNIO: as duas saem inteiras, com o separador mostrado como texto; a legenda
+     * gravada guarda o separador, não o escape.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: linha partida ou legenda com escape reprova.
      */
     @Test
-    void falaComChaveDesfeitaCitadaNaTelaFicaNumaLinhaSo(@TempDir Path tempDir) throws IOException {
+    void falaComNotaDevolvidaCitadaNaTelaFicaNumaLinhaSo(@TempDir Path tempDir) throws IOException {
         Path pastaPt = Files.createDirectory(tempDir.resolve("pt"));
         Path pastaEn = Files.createDirectory(tempDir.resolve("en"));
         Path pastaCache = Files.createDirectory(tempDir.resolve("cache"));
         Path legenda = pastaPt.resolve("show_PT-BR.ass");
-        escreverAss(pastaEn.resolve("show_ENG.ass"), "Good morning, my friend.");
-        escreverAss(legenda, "Bom dia," + SEPARADOR + "{meu amigo}.");
+        escreverAss(pastaEn.resolve("show_ENG.ass"), "Good morning, my friend.{so much}");
+        escreverAss(legenda, "Bom dia," + SEPARADOR + "meu amigo.{só much}");
 
         try (SaidaCapturada saida = new SaidaCapturada(RevisarLegendasUseCase.class)) {
             useCase.executar(pastaPt, pastaEn, pastaCache, null, ModoRevisaoLegendas.GOOGLE, "danmachi",
                 ModoReferenciaRevisao.AMBOS);
 
-            assertEquals("     De : Bom dia," + SEPARADOR_NA_LINHA + "{meu amigo}.", saida.linha("     De : "));
-            assertEquals("     Para: Bom dia," + SEPARADOR_NA_LINHA + "\\Nmeu amigo.", saida.linha("     Para: "));
+            assertEquals("     De : Bom dia," + SEPARADOR_NA_LINHA + "meu amigo.{só much}", saida.linha("     De : "));
+            assertEquals("     Para: Bom dia," + SEPARADOR_NA_LINHA + "meu amigo.{so much}", saida.linha("     Para: "));
         }
         String gravada = Files.readString(legenda, StandardCharsets.UTF_8);
-        assertTrue(gravada.contains("Bom dia," + SEPARADOR + "\\Nmeu amigo."), gravada);
+        assertTrue(gravada.contains("Bom dia," + SEPARADOR + "meu amigo.{so much}"), gravada);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a nota de quem revisou a legenda aparecia na tela, porque não existe no inglês.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a nota dela fica, e a tela avisa qual texto está escondido: pode ser um
+     * pedaço da fala que o modelo prendeu nas chaves. Com ou sem o inglês da fala, a nota não vira texto. A
+     * nota que voltou a ser a do inglês não gera aviso.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: legenda alterada, ou aviso ausente, reprova.
+     */
+    @Test
+    void notaDeQuemRevisouNaoVaiParaATela(@TempDir Path tempDir) throws IOException {
+        Path pastaPt = Files.createDirectory(tempDir.resolve("pt"));
+        Path pastaCache = Files.createDirectory(tempDir.resolve("cache"));
+        Path legenda = pastaPt.resolve("show_PT-BR.ass");
+        Files.writeString(legenda, CABECALHO
+            + "Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,Bom dia.{rever}\n"
+            + "Dialogue: 0,0:00:04.00,0:00:06.00,Default,,0,0,0,,Até amanhã.{conferir}\n"
+            + "Dialogue: 0,0:00:07.00,0:00:09.00,Default,,0,0,0,,Boa noite.{só much}\n", StandardCharsets.UTF_8);
+        String antes = Files.readString(legenda, StandardCharsets.UTF_8);
+        escreverCache(pastaCache.resolve("show_ENG.cache.json"), "danmachi", List.of(
+            new EntradaCache(0, "Default", "Good morning.", "Bom dia.{rever}", "en", "pt"),
+            new EntradaCache(2, "Default", "Good night.{so much}", "Boa noite.{só much}", "en", "pt")));
+
+        String tela = telaDaRevisao(pastaPt, null, pastaCache, ModoReferenciaRevisao.AMBOS);
+
+        assertEquals(antes.replace("{só much}", "{so much}"), Files.readString(legenda, StandardCharsets.UTF_8), tela);
+        assertTrue(tela.contains("[AVISO] Linha 0: \"{rever}\" está entre chaves"), tela);
+        assertFalse(tela.contains("{conferir}"), "sem o inglês não há com o que comparar: " + tela);
+        assertFalse(tela.contains("[AVISO] Linha 2"), "a nota voltou a ser a do inglês: " + tela);
     }
 }

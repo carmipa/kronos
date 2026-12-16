@@ -39,7 +39,7 @@ Remuxer acopla a legenda final.
 - Relatorios de `86` mostraram que o pareamento precisava reconhecer `*_ENG.ass -> *_PT-BR.ass`.
 - Relatorios de Gundam 0083 e 08th MS Team mostraram que o corretor corrigiu tags reais sem erros quando encontrou pares.
 - Relatorio de Gundam Narrative mostrou que `semPar` precisa ser investigado antes de concluir que nao ha alteracoes a fazer.
-- O sanitizador deve reconhecer como tag ASS valida apenas prefixos `{\\...}` e `{=...}`; texto como `{pensamento}` deve ser preservado como conteudo, nao tratado como tag real.
+- O sanitizador deve reconhecer como tag ASS valida apenas prefixos `{\\...}` e `{=...}`; texto como `{pensamento}` conta como nota: so vai para a tela quando a fala ficaria sem texto nenhum (regra da [4.2](etapa-4.2-cura-tags.md)).
 
 ## Estado Atual Validado
 

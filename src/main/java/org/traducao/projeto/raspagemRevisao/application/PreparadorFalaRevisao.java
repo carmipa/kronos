@@ -6,19 +6,19 @@ import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
 import org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico;
 
+import java.util.List;
 import java.util.Map;
 
 /**
  * PROPÓSITO DE NEGÓCIO: deixa uma fala pronta para ser julgada — encontra o original inglês que
- * serve de referência e conserta tags de karaokê mutiladas, nessa ordem.
+ * serve de referência e conserta o que está entre chaves, nessa ordem.
  *
  * <h2>A ordem é a regra, não um detalhe</h2>
- * O original EN é resolvido ANTES do saneamento de karaokê, e isso não pode ser invertido por
+ * O original EN é resolvido ANTES do saneamento das chaves, e isso não pode ser invertido por
  * "organização". A busca por texto traduzido usa o texto COMO ESTÁ no cache (pré-correção); se o
  * saneamento rodar primeiro, a chave muda, o mapa devolve nada e a fala passa a ser tratada como
- * "sem original" — deixando de ser auditada. Além disso, o original serve de referência ao
- * sanitizador para preservar comentários legítimos entre chaves em vez de escapá-los como
- * alucinação.
+ * "sem original" — deixando de ser auditada. Além disso, é o original que diz ao sanitizador se a
+ * nota entre chaves é a dele.
  *
  * <h2>A guarda de integridade</h2>
  * Uma correção NUNCA pode apagar uma fala. Se o saneamento deixou o texto VISÍVEL vazio numa linha
@@ -36,8 +36,7 @@ import java.util.Map;
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
- * Sem original EN, o saneamento ainda roda — só perde a referência que preserva comentários. Nunca
- * lança.
+ * Sem original EN, as chaves ficam como estão: não há com o que comparar. Nunca lança.
  */
 @Service
 public class PreparadorFalaRevisao {
@@ -63,13 +62,14 @@ public class PreparadorFalaRevisao {
     /**
      * PROPÓSITO DE NEGÓCIO: o que a preparação apurou sobre a fala.
      *
-     * @param evento a fala, possivelmente com o karaokê já corrigido
+     * @param evento a fala, possivelmente com as chaves já corrigidas
      * @param originalEn o original inglês de referência, ou {@code null}
      * @param temOriginalEn se há original utilizável
      * @param karaokeCorrigido se o saneamento foi aplicado
      * @param karaokeRecusadoPorEsvaziamento se a guarda impediu o saneamento
      * @param textoAnterior o texto antes do saneamento, para a mensagem ao operador
      * @param italicoRemovido se a regra do itálico tirou a tag desta fala
+     * @param textoForaDoIngles o texto entre chaves que o inglês não tem, para avisar o operador
      */
     public record FalaPreparada(
         EventoLegenda evento,
@@ -78,15 +78,17 @@ public class PreparadorFalaRevisao {
         boolean karaokeCorrigido,
         boolean karaokeRecusadoPorEsvaziamento,
         String textoAnterior,
-        boolean italicoRemovido
+        boolean italicoRemovido,
+        List<String> textoForaDoIngles
     ) {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: resolve o original e sanea o karaokê, nessa ordem obrigatória.
+     * PROPÓSITO DE NEGÓCIO: resolve o original e conserta as chaves, nessa ordem obrigatória.
      *
      * <p>INVARIANTES DO DOMÍNIO: o original é buscado primeiro por ÍNDICE e, só se faltar, por
-     * texto traduzido — o índice é vínculo forte, o texto é heurística.
+     * texto traduzido — o índice é vínculo forte, o texto é heurística. O texto entre chaves que o
+     * inglês não tem vem da fala como ela ficou.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança.
      */
@@ -102,7 +104,7 @@ public class PreparadorFalaRevisao {
         }
         boolean temOriginalEn = originalEn != null && !originalEn.isBlank();
 
-        String corrigidoKaraoke = sanitizadorTags.escaparChavesInvalidas(textoAnterior, originalEn);
+        String corrigidoKaraoke = sanitizadorTags.consertarChaves(textoAnterior, originalEn);
         boolean esvaziaria = esvaziariaFala(textoAnterior, corrigidoKaraoke);
         String base = esvaziaria ? textoAnterior : corrigidoKaraoke;
         boolean karaokeCorrigido = !esvaziaria && !textoAnterior.equals(corrigidoKaraoke);
@@ -122,12 +124,14 @@ public class PreparadorFalaRevisao {
         boolean italicoRemovido = !base.equals(semItalico) && !esvaziariaFala(base, semItalico);
         String textoFinal = italicoRemovido ? semItalico : base;
 
+        List<String> foraDoIngles = temOriginalEn
+            ? sanitizadorTags.textoForaDaOriginal(textoFinal, originalEn) : List.of();
         if (karaokeCorrigido || italicoRemovido) {
             return new FalaPreparada(evento.comTexto(textoFinal), originalEn, temOriginalEn,
-                karaokeCorrigido, false, textoAnterior, italicoRemovido);
+                karaokeCorrigido, false, textoAnterior, italicoRemovido, foraDoIngles);
         }
         return new FalaPreparada(evento, originalEn, temOriginalEn, false, esvaziaria,
-            textoAnterior, false);
+            textoAnterior, false, foraDoIngles);
     }
 
     /**

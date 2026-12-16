@@ -708,10 +708,10 @@ public class RevisarLegendasUseCase {
                 continue;
             }
 
-            // Localiza o original EN ANTES da correção de karaokê: a busca por
-            // texto traduzido usa o texto como está no cache (pré-correção), e o
-            // original serve de referência para preservar comentários {...}
-            // A ORDEM (original EN antes do saneamento de karaoke) e a GUARDA de esvaziamento
+            // Localiza o original EN ANTES de consertar as chaves: a busca por
+            // texto traduzido usa o texto como está no cache (pré-correção), e é o
+            // original que diz se a nota {...} é dele.
+            // A ORDEM (original EN antes do conserto das chaves) e a GUARDA de esvaziamento
             // moraram aqui e agora vivem no preparador, com o porque escrito.
             PreparadorFalaRevisao.FalaPreparada preparo = preparadorFala.preparar(
                 evento, originaisPorIndice, originalPorTraduzido);
@@ -721,13 +721,19 @@ public class RevisarLegendasUseCase {
             boolean temOriginalEn = preparo.temOriginalEn();
             if (preparo.karaokeCorrigido()) {
                 sessao.contarCorrecaoJaAplicada();
-                out("  -> Karaoke corrigido na linha " + evento.indice() + ":");
+                out("  -> Nota entre chaves voltou a ser a do inglês na linha " + evento.indice() + ":");
                 out("     De : " + TextoEmUmaLinha.semControles(textoNormalizado));
                 out("     Para: " + TextoEmUmaLinha.semControles(evento.texto()));
             } else if (preparo.karaokeRecusadoPorEsvaziamento()) {
                 out("  [GUARDA] Linha " + evento.indice()
                     + " preservada: o saneamento de tags esvaziaria a fala \""
                     + TextoEmUmaLinha.semControles(textoNormalizado) + "\".");
+            }
+            if (!preparo.textoForaDoIngles().isEmpty()) {
+                out("  " + AnsiCores.YELLOW + "[AVISO] Linha " + evento.indice() + ": \""
+                    + TextoEmUmaLinha.semControles(String.join(" ", preparo.textoForaDoIngles()))
+                    + "\" está entre chaves, não aparece na tela e não existe no inglês. Se for parte da fala, "
+                    + "tire as chaves na legenda." + AnsiCores.RESET);
             }
             if (preparo.italicoRemovido()) {
                 // VERDE: e alteracao concluida na legenda. Padrao de cores do Paulo (17/08):

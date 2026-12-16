@@ -78,6 +78,11 @@ class MarcacaoNaCorrecaoTest {
         itálico tirado de um bloco com posição¦Default¦{\\an8\\i1}Hi¦{\\an8}Oi
         recuo invisível tirado antes de traduzir¦Default¦{\\fscx60\\alpha&HFF&}...{\\r}Bell... and everyone...¦Bell... e todos...
         comentário antes da posição¦Default¦{nota}{\\an8}Hi¦{\\an8}Oi
+        nota de quem revisou¦Default¦Hi¦Oi{rever}
+        nota de quem revisou no lugar da original¦Default¦Hi{rest}¦Oi{rever}
+        nota da original traduzida¦Default¦Hi{much jelly}¦Oi{muita inveja}
+        fala curta sem letra nenhuma¦Default¦...¦...{rever}
+        linha que é só nota nas duas¦Default¦{part B}¦{parte B}
         marca levada para o meio da fala¦Default¦{\\pos(1,1)}MC:¦MC: {\\pos(1,1)}
         mesmas marcas em outra ordem¦Default¦{\\fad(1,1)}{\\an8}Hi¦{\\an8\\fad(1,1)}Oi
         espaço depois da marca¦Default¦{\\an8}Hi¦{\\an8} Oi\s
@@ -109,10 +114,36 @@ class MarcacaoNaCorrecaoTest {
         marca inventada ao lado da verdadeira¦Default¦{\\an8}Hi¦{\\an8\\bord2}Oi¦{\\an8}Oi
         marca inventada depois de um comentário¦Default¦{nota}Hi¦{nota}{\\pos(1,1)}Oi¦{nota}Oi
         marcador antigo estragado¦Default¦{=3}{\\an8}Hi¦\\N=3{\\an8}Oi¦{=3}{\\an8}Oi
-        pensamento entre chaves¦Default¦Hi¦{pensa} Oi¦\\Npensa Oi
+        fala inteira entre chaves¦Default¦{\\an8}Good morning{note}¦{\\an8}{Bom dia}{note}¦{\\an8}Bom dia{note}
+        fala entre chaves com o ponto de fora¦Default¦Good morning.¦{Bom dia}.¦Bom dia.
+        fala em duas linhas entre chaves¦Default¦Hi,\\Nfriend¦{Oi,}\\N{amigo}¦Oi,\\Namigo
+        nota da original com acento posto pelo programa¦Default¦Hi{so much}¦Oi{Só much}¦Oi{so much}
         """)
     void marcaPerdidaVolta(String caso, String estilo, String original, String traduzida, String esperada) throws IOException {
         assertEquals(esperada, corrigida(estilo, original, traduzida), caso);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o texto entre chaves que não existe na original pode ser nota de quem revisou ou pedaço
+     * da fala que o modelo prendeu ali. O programa não tem como saber, então não mexe e avisa.
+     * <p>INVARIANTES DO DOMÍNIO: a nota da original e a marcação não geram aviso.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aviso que falta, ou aviso à toa, reprova.
+     */
+    @ParameterizedTest(name = "{0}: {1}")
+    @DisplayName("texto entre chaves que não está na original: avisa uma vez por fala")
+    @CsvSource(delimiter = '¦', textBlock = """
+        1¦Good morning, my friend.¦Bom dia,{meu amigo}.
+        0¦{\\an8}Hi{note}¦{\\an8}Oi{note}
+        0¦Hi{so much}¦Oi{só much}
+        """)
+    void textoPresoNasChavesEAvisado(int avisos, String original, String traduzida) throws IOException {
+        CenaDaCorrecao.gravar(cena.original.resolve("ep01.ass"), original);
+        CenaDaCorrecao.gravar(cena.traduzida.resolve("ep01_PT-BR.ass"), traduzida);
+
+        String console = cena.rodar().console();
+
+        assertEquals(avisos, console.lines().filter(linha -> linha.contains("entre chaves")).count(), console);
+        assertEquals(avisos == 1, console.contains("Fala 1: \"{meu amigo}\" está entre chaves"), console);
     }
 
     /**

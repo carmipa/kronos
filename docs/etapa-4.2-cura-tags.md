@@ -100,7 +100,7 @@ Regras principais:
 1. A marcação que vem antes do texto visível (`{\...}`, `{=...}` ou `{*...}`) é comparada com a da original. O que falta na tradução volta; o que foi trocado volta ao valor da original.
 2. Marcação inventada pela tradução sai do diálogo, mesmo quando a original já tem outra marca.
 3. Corrupcoes legadas `\N=X` sao revertidas para `{=X}`.
-4. Chaves invalidas que carregam texto, como `{pensamento}`, nao sao tratadas como tag ASS valida; o texto interno e preservado como conteudo seguro.
+4. `{texto}` sem `\`, `=` ou `*` na frente é nota, e nota não aparece na tela. A fala **inteira** entre chaves volta a aparecer (`{Bom dia}` → `Bom dia`), porque a original tem fala e a legenda ficaria vazia. A nota da original em que o programa mexeu no acento volta a ser a da original. Qualquer outra fica como está, com um aviso que mostra o texto: pode ser nota sua ou um pedaço da fala que o modelo prendeu ali.
 5. Espaco em branco apos `}` **nao** e removido — falas de karaoke (OP/ED) usam tags validas no meio da linha, uma por silaba/palavra (ex.: `{\k50}Ka {\k30}ra`), e uma limpeza de espaco pos-`}` gruda as palavras entre si.
 6. Se a original tem fala real (`isDialogo` + texto nao vazio) mas a traducao pareada chegou vazia, o arquivo **nao** e "corrigido" com um texto em branco — o evento e mantido como esta, contado a parte (`traducaoAusente`) e reportado como pendencia de revisao manual, em vez de mascarar uma falha de traducao anterior como sucesso.
 

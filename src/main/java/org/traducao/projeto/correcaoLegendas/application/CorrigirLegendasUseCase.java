@@ -17,6 +17,7 @@ import org.traducao.projeto.legenda.infrastructure.CopiaDaLegenda;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.legenda.application.LetraTraduzidaService;
 import org.traducao.projeto.legenda.application.LetraTraduzidaService.Destino;
@@ -321,6 +322,15 @@ public class CorrigirLegendasUseCase {
                                 cacheCorrecaoMasc.put(textoMascOriginal, textoMascOriginal);
                             }
                         }
+                    }
+
+                    List<String> foraDaOriginal = sanitizador.textoForaDaOriginal(textoCurado, textoOriginal);
+                    if (!foraDaOriginal.isEmpty()) {
+                        out(eventos, "WARN", arqTraduzido.getFileName().toString(),
+                            "Fala " + (i + 1) + ": \"" + TextoEmUmaLinha.semControles(String.join(" ", foraDaOriginal))
+                                + "\" está entre chaves, não aparece na tela e não existe na original. Se for parte da "
+                                + "fala, tire as chaves na legenda.",
+                            AnsiCores.YELLOW);
                     }
 
                     if (!textoPtBrAntigo.equals(textoCurado)) {

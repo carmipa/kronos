@@ -339,8 +339,19 @@ sequenceDiagram
 
 Só falta de tradução com suspeita real vira chamada ao modelo — é o que mantém o custo baixo.
 
-O mesmo caso de uso conserta **"karaokê quebrado"** (chaves `{texto}` sem `\` ou `=` na frente) por
-regex, antes de qualquer chamada externa.
+### Texto entre chaves que o inglês não tem
+
+`{texto}` sem `\` ou `=` na frente é nota, e nota não aparece na tela. A 3.1 não a põe na tela: ela pode
+ser de quem fez a legenda ou sua. Antes, qualquer nota diferente da do inglês virava texto:
+`Bom dia.{rever}` saía com "rever" na segunda linha.
+
+| o que está entre chaves | o que acontece |
+|---|---|
+| nota igual à do inglês | fica, sem aviso |
+| nota do inglês em que o programa mexeu no acento (`{so much}` → `{só much}`) | volta a ser a do inglês |
+| outra coisa | fica, e sai um `[AVISO]` com o texto: pode ser um pedaço da fala que o modelo prendeu ali, e só você sabe |
+
+Sem o inglês da fala não há com o que comparar, e a nota fica sem aviso.
 
 ### O catálogo de lore que a revisão usa
 
