@@ -140,8 +140,9 @@ public class RevisarLegendasUseCase {
                         + "Informe a pasta com os arquivos de legenda traduzidos (.ass), por exemplo: "
                         + "E:\\animes\\DANMACHI\\temporada_5\\legendas_extraidas_ass.");
             }
-            return Optional.of(
-                "Nenhum arquivo .ass/.ssa encontrado em: " + pasta.toAbsolutePath());
+            int srt = resolvedorArtefatos.foraDoAlcance(arquivos).srt();
+            return Optional.of("Nenhum arquivo .ass/.ssa encontrado em: " + pasta.toAbsolutePath()
+                + (srt > 0 ? ". Há " + srt + " legenda(s) _PT-BR.srt nela, e a 3.1 só lê .ass e .ssa." : ""));
         } catch (IOException e) {
             return Optional.of("Erro ao ler pasta: " + e.getMessage());
         }
@@ -206,7 +207,8 @@ public class RevisarLegendasUseCase {
      * falha de listagem lança exceção de domínio sem alterar legendas. Legenda que
      * não abre ou não grava vira falha daquele arquivo: nada dele é gravado, e os
      * outros seguem. Obra desconhecida ou incompatível encerra o lote, porque
-     * vale para todos os arquivos.
+     * vale para todos os arquivos. Encerrado por ela ou pela pessoa, o lote ainda
+     * imprime o resumo, grava o relatório e diz pelo nome o que não foi verificado.
      */
     public ResultadoRevisaoLegendas executar(
         Path pastaLegendasPt,
@@ -227,7 +229,8 @@ public class RevisarLegendasUseCase {
 
         if (!Files.isDirectory(pastaLegendasPt)) {
             out(AnsiCores.RED + "Erro: pasta de legendas traduzidas inválida." + AnsiCores.RESET);
-            return new ResultadoRevisaoLegendas(0, 0, 0, 0, 0, 0);
+            return ResultadoRevisaoLegendas.nadaARevisar(
+                "Pasta não encontrada: " + pastaLegendasPt.toAbsolutePath(), ArquivosForaDoAlcance.NENHUM);
         }
 
         Path pastaEn = pastaLegendasEn != null ? pastaLegendasEn : pastaLegendasPt;
@@ -238,22 +241,29 @@ public class RevisarLegendasUseCase {
 
         TotaisLoteRevisao lote = new TotaisLoteRevisao();
         List<DetalheRevisao> detalhesRevisao = new ArrayList<>();
+        ArquivosForaDoAlcance foraDoAlcance;
+        String motivoDaParada = null;
 
         try (Stream<Path> stream = Files.list(pastaLegendasPt)) {
-            List<Path> arquivos = stream
+            List<Path> daPasta = stream
                 .filter(Files::isRegularFile)
-                .filter(resolvedorArtefatos::eArquivoARevisar)
                 .sorted(Comparator.comparing(p -> p.getFileName().toString()))
                 .toList();
+            List<Path> arquivos = daPasta.stream().filter(resolvedorArtefatos::eArquivoARevisar).toList();
+            foraDoAlcance = resolvedorArtefatos.foraDoAlcance(daPasta);
 
             if (arquivos.isEmpty()) {
-                Optional<String> erro = validarPastaEntrada(pastaLegendasPt);
-                out(AnsiCores.YELLOW + erro.orElse("Nenhum arquivo .ass/.ssa traduzido encontrado na pasta.")
+                String motivo = porQueNaoHaOQueRevisar(pastaLegendasPt, foraDoAlcance);
+                out(AnsiCores.YELLOW + motivo + AnsiCores.RESET);
+                ResultadoRevisaoLegendas nada = ResultadoRevisaoLegendas.nadaARevisar(motivo, foraDoAlcance);
+                out("Relatório salvo em: " + relatorio.registrar(pastaLegendasPt,
+                    System.currentTimeMillis() - inicioMs, nada, 0, 0, 0, modo, contextoId, detalhesRevisao));
+                return nada;
+            }
+            if (foraDoAlcance.total() > 0) {
+                out(AnsiCores.YELLOW + "[AVISO] Fora do alcance, não serão revisados: " + foraDoAlcance.descricao()
+                    + (foraDoAlcance.parciais() > 0 ? ". Termine a incompleta na 2.1 ou na 2.3." : ".")
                     + AnsiCores.RESET);
-                out("Relatório salvo em: " + relatorio.registrar(
-                    pastaLegendasPt, System.currentTimeMillis() - inicioMs,
-                    0, 0, 0, 0, 0, 0, 0, 0, modo, contextoId, detalhesRevisao));
-                return new ResultadoRevisaoLegendas(0, 0, 0, 0, 0, 0);
             }
 
             out("Originais EN: .ass em " + pastaEn.toAbsolutePath()
@@ -265,6 +275,7 @@ public class RevisarLegendasUseCase {
                 if (Thread.currentThread().isInterrupted()) {
                     out(AnsiCores.YELLOW + "Revisão interrompida pelo usuário — "
                         + "arquivos restantes não foram processados." + AnsiCores.RESET);
+                    lote.deixarSemVerificar(arquivos.subList(arquivos.indexOf(arquivoPt), arquivos.size()));
                     break;
                 }
                 int detalhesAntes = detalhesRevisao.size();
@@ -277,6 +288,14 @@ public class RevisarLegendasUseCase {
                     detalhesRevisao.subList(detalhesAntes, detalhesRevisao.size()).clear();
                     detalhesRevisao.add(avisarFalhaDoArquivo(arquivoPt, e));
                     lote.somarFalha();
+                } catch (RaspagemRevisaoException e) {
+                    // A obra errada vale para todos: para aqui, e o que já foi feito ainda vai ao relatório.
+                    detalhesRevisao.subList(detalhesAntes, detalhesRevisao.size()).clear();
+                    List<Path> faltam = arquivos.subList(arquivos.indexOf(arquivoPt), arquivos.size());
+                    lote.deixarSemVerificar(faltam);
+                    motivoDaParada = arquivoPt.getFileName() + ": " + RelatorioRevisaoService.mensagemFalha(e);
+                    avisarParadaDoLote(motivoDaParada, lote.arquivos(), faltam.size());
+                    break;
                 }
             }
         } catch (IOException e) {
@@ -284,7 +303,18 @@ public class RevisarLegendasUseCase {
             throw new RaspagemRevisaoException("Falha ao listar legendas em: " + pastaLegendasPt, e);
         }
 
+        ResultadoRevisaoLegendas resultado = lote.resultado(foraDoAlcance, motivoDaParada);
         out("Arquivos analisados: " + lote.arquivos());
+        if (resultado.arquivosNaoVerificados() > 0) {
+            out(AnsiCores.YELLOW + "Arquivos não verificados: " + resultado.arquivosNaoVerificados()
+                + ". A revisão foi parada antes deles: " + String.join(", ", resultado.nomesNaoVerificados())
+                + AnsiCores.RESET);
+        }
+        if (resultado.falasNaoVerificadas() > 0) {
+            out(AnsiCores.YELLOW + "Falas não verificadas: " + resultado.falasNaoVerificadas()
+                + ", do episódio em que a revisão foi parada. O que já estava corrigido nele foi gravado."
+                + AnsiCores.RESET);
+        }
         if (lote.arquivosComFalha() > 0) {
             out(AnsiCores.RED + "Arquivos com falha: " + lote.arquivosComFalha() + " de " + lote.arquivos()
                 + ". Nada foi gravado neles. O motivo de cada um está acima, na linha [FALHA]."
@@ -314,13 +344,34 @@ public class RevisarLegendasUseCase {
             out("Falas corrigidas via Google e salvas: " + lote.corrigidas());
         }
         out("Relatório salvo em: " + relatorio.registrar(
-            pastaLegendasPt, System.currentTimeMillis() - inicioMs,
-            lote.arquivos(), lote.problemas(), lote.corrigidas(), lote.auditadas(),
-            lote.semOriginal(), lote.pendentes(), lote.italicoRemovido(), lote.arquivosComFalha(),
-            modo, contextoId, detalhesRevisao));
-        return new ResultadoRevisaoLegendas(
-            lote.arquivos(), lote.corrigidas(), lote.problemas(), lote.pendentes(),
-            lote.arquivosCegos(), lote.arquivosComFalha());
+            pastaLegendasPt, System.currentTimeMillis() - inicioMs, resultado, lote.auditadas(),
+            lote.semOriginal(), lote.italicoRemovido(), modo, contextoId, detalhesRevisao));
+        return resultado;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz por que a pasta não tem nada que a 3.1 possa revisar, em vez de chamá-la de vazia.
+     * <p>INVARIANTES DO DOMÍNIO: a frase da tradução incompleta é a mesma da Revisão de Concordância.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não pôde ser lida sai com o erro da leitura.
+     */
+    private String porQueNaoHaOQueRevisar(Path pasta, ArquivosForaDoAlcance foraDoAlcance) {
+        if (foraDoAlcance.parciais() > 0 && foraDoAlcance.srt() == 0) {
+            return "Só há tradução incompleta (.parcial) em " + pasta + ". Termine na 2.1 ou na 2.3";
+        }
+        return validarPastaEntrada(pasta).orElseGet(() -> "Nenhuma legenda traduzida (_PT-BR.ass ou _PT-BR.ssa) em "
+            + pasta + (foraDoAlcance.total() > 0 ? ". Fora do alcance: " + foraDoAlcance.descricao() : ""));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz em que arquivo o lote parou, por quê, o que já foi feito e quantos faltam.
+     * <p>INVARIANTES DO DOMÍNIO: a linha começa por {@code [ERRO]}, que é o que a tela mostra como aviso; sai numa
+     * linha só. O motivo já traz o que fazer com a obra.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só imprime; nunca lança.
+     */
+    private void avisarParadaDoLote(String motivo, int revisados, int faltam) {
+        out(AnsiCores.RED + TextoEmUmaLinha.semControles("[ERRO] A revisão parou em " + motivo
+            + (motivo.endsWith(".") ? "" : ".") + " Nada deste arquivo foi gravado. Arquivos que já tinham terminado: "
+            + revisados + ". Faltam " + faltam + ", contando este. Resolva isso e rode de novo.") + AnsiCores.RESET);
     }
 
     /**
@@ -549,7 +600,7 @@ public class RevisarLegendasUseCase {
             out(AnsiCores.CYAN + "  Cache corrigido é mais novo que a legenda; "
                 + "sincronizando traduções antes da revisão." + AnsiCores.RESET);
             for (Integer indice : sincronizacao.indicesSincronizados()) {
-                out("  [CACHE] Evento " + indice + " sincronizado com a correção da Opção 5.");
+                out("  [CACHE] Evento " + indice + " sincronizado com a correção feita no cache.");
             }
         }
         // No modo Cache estas falas já saíram na tela como SEM_REFERÊNCIA_SEGURA.
@@ -592,8 +643,8 @@ public class RevisarLegendasUseCase {
             out(AnsiCores.RED + "  [BLOQUEADO] A entrada ainda possui "
                 + diagnosticoRetraducao.falasNaoTraduzidas() + " de "
                 + diagnosticoRetraducao.falasAuditaveis()
-                + " falas auditáveis iguais ao inglês. A Opção 6 revisa traduções; "
-                + "não fará retradução em massa. Regenere pela Opção 4 ou corrija o cache."
+                + " falas auditáveis iguais ao inglês. A 3.1 revisa traduções; "
+                + "não fará retradução em massa. Traduza de novo na 2.1 ou corrija o cache na 2.3."
                 + AnsiCores.RESET);
             detalhesRevisao.add(new DetalheRevisao(
                 arquivoPt.getFileName().toString(), -1, "ARQUIVO", "BLOQUEADO_RETRADUCAO_EM_MASSA",
@@ -632,6 +683,10 @@ public class RevisarLegendasUseCase {
                         + "[STOP] Interrompido pelo usuário — falas restantes mantidas como estão."
                         + AnsiCores.RESET);
                     interrompido = true;
+                }
+                if (!filtroAuditoria.deveIgnorarLinha(evento)
+                        && !indicesSemReferenciaSegura.contains(evento.indice())) {
+                    sessao.contarNaoVerificada();
                 }
                 sessao.manter(evento);
                 continue;

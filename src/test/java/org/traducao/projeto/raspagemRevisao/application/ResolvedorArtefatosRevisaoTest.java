@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -258,6 +259,27 @@ class ResolvedorArtefatosRevisaoTest {
             "o original ingles nunca entra como legenda traduzida");
         assertTrue(resolvedor.eLegendaParcial(temp.resolve("x_PT-BR.parcial.ass")));
         assertFalse(resolvedor.eLegendaParcial(temp.resolve("x_PT-BR.ass")));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tradução que a tela deixa de fora precisa ser dita, e o original em inglês, que fica
+     * na mesma pasta, não é tradução pulada.
+     * <p>INVARIANTES DO DOMÍNIO: só conta {@code _PT-BR}; o que é revisado, o inglês e o que não é legenda ficam
+     * fora da conta.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: contar o inglês, ou calar a parcial ou o {@code .srt}, reprova.
+     */
+    @Test
+    @DisplayName("fora do alcance conta a parcial e o .srt traduzidos, e não o original em inglês")
+    void foraDoAlcanceContaSoTraducao() {
+        List<Path> pasta = Stream.of("ep01_PT-BR.ass", "ep02_PT-BR.parcial.ass", "ep03_PT-BR.parcial.ssa",
+            "ep04_PT-BR.srt", "ep01_ENG.ass", "ep04_ENG.srt", "ep05_PT-BR.txt").map(temp::resolve).toList();
+
+        assertEquals(new ArquivosForaDoAlcance(2, 1), resolvedor.foraDoAlcance(pasta));
+        assertEquals("2 .parcial, tradução incompleta; 1 .srt, que a 3.1 não lê",
+            resolvedor.foraDoAlcance(pasta).descricao());
+        assertEquals(ArquivosForaDoAlcance.NENHUM, resolvedor.foraDoAlcance(List.of(temp.resolve("ep01_PT-BR.ass"),
+            temp.resolve("ep01_ENG.srt"))));
+        assertEquals("", ArquivosForaDoAlcance.NENHUM.descricao());
     }
 
     // ---------- pareamento no disco ----------

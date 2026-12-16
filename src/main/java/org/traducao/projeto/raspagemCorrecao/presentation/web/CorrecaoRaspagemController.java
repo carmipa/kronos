@@ -133,7 +133,7 @@ public class CorrecaoRaspagemController {
         }
         if (resultado.arquivosAlterados() > 0) {
             System.out.println(AnsiCores.CYAN
-                + "[PRÓXIMO PASSO] Avance para a Opção 6. Ela sincronizará este cache mais novo no ASS antes da revisão."
+                + "[PRÓXIMO PASSO] Avance para a 3.1. Ela sincronizará este cache mais novo no ASS antes da revisão."
                 + AnsiCores.RESET);
         }
     }

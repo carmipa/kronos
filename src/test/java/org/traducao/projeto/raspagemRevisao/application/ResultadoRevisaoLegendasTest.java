@@ -1,6 +1,9 @@
 package org.traducao.projeto.raspagemRevisao.application;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -73,5 +76,33 @@ class ResultadoRevisaoLegendasTest {
         assertEquals("CONCLUIDO_COM_FALHAS", new ResultadoRevisaoLegendas(3, 0, 1, 1, 1, 1).status());
         assertEquals("FALHOU", new ResultadoRevisaoLegendas(3, 0, 0, 0, 0, 3).status());
         assertEquals("SEM_ARQUIVOS", new ResultadoRevisaoLegendas(0, 0, 0, 0, 0, 0).status());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: lote que parou no meio não foi concluído, por melhor que tenha sido o que deu tempo de
+     * fazer.
+     * <p>INVARIANTES DO DOMÍNIO: a obra errada vence o resto; sobrar arquivo ou sobrar fala é parada, mesmo sem
+     * nenhum arquivo analisado; nada sobrando, o estado é o de sempre, inclusive com arquivo fora do alcance.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: estado de conclusão com arquivo ou fala sem olhar reprova.
+     */
+    @Test
+    @DisplayName("lote que parou não sai como concluído, nem como pasta vazia")
+    void loteParadoTemEstadoProprio() {
+        assertEquals("PARADO", parado(List.of("ep02.ass"), 0, null).status());
+        assertEquals("PARADO", parado(List.of(), 3, null).status());
+        assertEquals("PARADO_COM_ERRO", parado(List.of("ep02.ass"), 0, "ep02.ass: obra errada").status());
+        assertEquals("CONCLUIDO", parado(List.of(), 0, null).status());
+        assertEquals("PARADO", new ResultadoRevisaoLegendas(0, 0, 0, 0, 0, 0, null, List.of("ep01.ass"), 0, null, null)
+            .status());
+        assertEquals("SEM_ARQUIVOS", ResultadoRevisaoLegendas.nadaARevisar("vazia", null).status());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: um episódio revisado sem problema nenhum, e o que sobrou do lote.
+     * <p>INVARIANTES DO DOMÍNIO: sempre há arquivo fora do alcance, que não pode mudar o estado.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica.
+     */
+    private static ResultadoRevisaoLegendas parado(List<String> faltam, int falas, String motivo) {
+        return new ResultadoRevisaoLegendas(1, 0, 0, 0, 0, 0, new ArquivosForaDoAlcance(2, 1), faltam, falas, motivo, null);
     }
 }

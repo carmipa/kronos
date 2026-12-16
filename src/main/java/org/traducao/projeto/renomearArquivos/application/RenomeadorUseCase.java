@@ -929,7 +929,7 @@ public class RenomeadorUseCase {
         ReentrantLock bloqueio = BLOQUEIOS_POR_PASTA.computeIfAbsent(chave, ignorada -> new ReentrantLock());
         if (!bloqueio.tryLock()) {
             throw new OperacaoRenomeacaoEmAndamentoException(
-                "Já existe uma operação da opção 13 em andamento nesta pasta. Aguarde a conclusão exibida no console.");
+                "Já existe uma operação da 5.2 em andamento nesta pasta. Aguarde a conclusão exibida no console.");
         }
         try {
             return acao.get();

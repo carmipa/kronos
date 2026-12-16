@@ -196,7 +196,27 @@ Ela não para o lote. Nada dela é gravado, a tela mostra `[FALHA]` com o arquiv
 outras seguem. O resumo e o relatório dizem quantos arquivos falharam, e o quadro final não sai como sucesso:
 `CONCLUIDO_COM_FALHAS`, em amarelo, quando foram alguns; `FALHOU`, em vermelho, quando foram todos.
 
-Obra desconhecida, ou cache de outra obra, continua encerrando o lote: vale para todos os arquivos.
+## Quando o lote para antes do fim
+
+Obra desconhecida, ou cache de outra obra, encerra o lote: vale para todos os arquivos. O botão **Parar** também.
+Nos dois casos o resumo sai, o relatório é gravado com o que já foi feito, e os arquivos que faltaram aparecem pelo
+nome:
+
+| Estado | Cor | Quando |
+|---|---|---|
+| `PARADO_COM_ERRO` | vermelho | a obra errada encerrou o lote; a linha `[ERRO]` diz o arquivo, o motivo e quantos faltam |
+| `PARADO` | amarelo | a pessoa parou; conta os arquivos e as falas do episódio em andamento que ninguém olhou |
+
+O que já estava corrigido no episódio em andamento é gravado. Pedido de parada que chega depois da última fala não
+muda nada. Na linha de comando, a obra errada termina com erro.
+
+## O que a pasta tem e a 3.1 não revisa
+
+Tradução incompleta (`.parcial`) e `_PT-BR.srt` não são revisados, e a tela, o quadro e o relatório dizem quantos
+há ("Fora do alcance"). Isso não é falha e não muda a cor. Pasta só com tradução incompleta sai como `NÃO
+VERIFICADO`, com onde terminá-la: na 2.1 ou na 2.3.
+
+---
 
 Enquanto uma passada roda, os dois botões ficam desligados e a dica diz por quê. Recarregar a página os
 religa: a tela não pergunta ao servidor se já há uma revisão em andamento.
@@ -360,7 +380,7 @@ vale para cache em dúvida (ver [Qual cache ela usa](#qual-cache-ela-usa-e-em-qu
 | `CacheCertoNaRevisaoTest` | a legenda receber fala de outra obra, das letras de música ou da linha vizinha |
 | `FalaRevisadaNaRevisaoDeLegendasTest` | a fala revisada por uma pessoa ser trocada pela regra, pelo modelo ou pelo Google |
 | `TraducaoRecusadaNaoVaiParaALegendaTest` | a tradução que a 2.1 recusaria, ou com o número trocado, ir do cache para a legenda |
-| `ArquivoComFalhaNaoParaOLoteTest` | uma legenda quebrada deixar as outras sem revisão, ou o lote com falha sair como sucesso |
+| `ArquivoComFalhaNaoParaOLoteTest` | uma legenda quebrada deixar as outras sem revisão, o lote com falha ou parado sair como sucesso, e a parada perder o resumo e o relatório do que já foi feito |
 | `CatracaBotoesDesligadosNaRevisaoTest` | um segundo clique pôr outra passada na fila no meio da primeira |
 | `LegendaComOutraQuantidadeDeLinhasTest` | a fala ser comparada com o inglês da vizinha quando as duas legendas têm quantidades diferentes de linhas |
 | `CatracaEscritaDeFalaVetaMusicaTest` | escrita em fala de estilo musical (música é da 4.1) |

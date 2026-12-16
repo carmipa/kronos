@@ -341,7 +341,8 @@ class RevisarLoreUseCaseTest {
      * PROPÓSITO DE NEGÓCIO: a tela não pode fechar VERDE quando a pasta está predominantemente
      * NÃO traduzida — mas ALGUMAS falas não traduzidas continuam verde (decisão de 17/08).
      * <p>INVARIANTES DO DOMÍNIO: 100% idênticas = CEGO; maioria (mais da metade) = aviso; metade
-     * ou menos = sem aviso; nenhuma fala auditada = sem veredito.
+     * ou menos = sem aviso; nenhuma fala auditada = sem veredito. O aviso da maioria manda para a 2.1:
+     * a 3.1 só completa falas soltas e recusa a pasta que precisa ser traduzida de novo.
      * <p>COMPORTAMENTO EM CASO DE FALHA: fronteira errada (contar a metade como maioria, ou o
      * verde a 99% não traduzido) reprova o teste.
      */
@@ -357,6 +358,8 @@ class RevisarLoreUseCaseTest {
         assertTrue(RevisarLoreUseCase.avisoDeFolhaNaoComparada(120, 119).get().contains("MAIORIA"),
             "119 de 120 nao traduzidas nao pode fechar verde CONCLUIDO");
         assertTrue(RevisarLoreUseCase.avisoDeFolhaNaoComparada(5, 3).get().contains("MAIORIA"));
+        assertTrue(RevisarLoreUseCase.avisoDeFolhaNaoComparada(5, 3).get()
+            .contains("Rode a 2.1 (traduzir) antes da 3.2."), "o aviso usa os números do menu");
 
         // FRONTEIRA: exatamente metade NAO e maioria -> sem aviso (respeita 17/08: algumas ok)
         assertTrue(RevisarLoreUseCase.avisoDeFolhaNaoComparada(4, 2).isEmpty(),

@@ -26,7 +26,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **548** |
+| classes em `src/main` | **549** |
 | classes em `src/test` | **568** |
 
 ---
@@ -37,7 +37,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (85)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
-    G2["<b>Qualidade</b><br/>raspagemRevisao (60)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
+    G2["<b>Qualidade</b><br/>raspagemRevisao (61)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (34)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
@@ -409,7 +409,7 @@ correcaoLegendas/
 
 ### Qualidade
 
-#### `raspagemRevisao` — 60 classes
+#### `raspagemRevisao` — 61 classes
 
 ```text
 raspagemRevisao/
@@ -421,6 +421,7 @@ raspagemRevisao/
 │   │   ├── LexicoGenero.java
 │   │   └── RegraDeRevisao.java
 │   ├── ApresentacaoFalaSuspeita.java
+│   ├── ArquivosForaDoAlcance.java
 │   ├── AtivadorContextoRevisao.java
 │   ├── AuditorProblemasLegendaService.java
 │   ├── CadeiaCorrecaoFala.java

@@ -105,9 +105,9 @@ public class RenomearArquivosController {
         } catch (IllegalArgumentException e) {
             return erro(Response.Status.BAD_REQUEST, e.getMessage());
         } catch (Exception e) {
-            log.error("Falha inesperada na opção 13", e);
+            log.error("Falha inesperada na 5.2", e);
             return erro(Response.Status.INTERNAL_SERVER_ERROR,
-                "Falha inesperada na opção 13. Consulte o console do servidor.");
+                "Falha inesperada na 5.2. Consulte o console do servidor.");
         }
     }
 

@@ -5,7 +5,9 @@ import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.core.execucao.ExecucaoCli;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
+import org.traducao.projeto.raspagemRevisao.application.ResultadoRevisaoLegendas;
 import org.traducao.projeto.raspagemRevisao.application.RevisarLegendasUseCase;
+import org.traducao.projeto.raspagemRevisao.domain.exceptions.RaspagemRevisaoException;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
 
@@ -30,6 +32,12 @@ public class RevisorLegendasCLI implements ExecucaoCli {
         this.revisarLegendasUseCase = revisarLegendasUseCase;
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: revisa a pasta configurada pela linha de comando, sem a tela.
+     * <p>INVARIANTES DO DOMÍNIO: pasta recusada na conferência não chega à revisão.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: obra errada lança {@link RaspagemRevisaoException} depois de o resumo e
+     * o relatório saírem: o modo de linha de comando não pode terminar como se tivesse revisado tudo.
+     */
     @Override
     public void executar() {
         System.out.println(AnsiCores.CYAN + "==========================================================" + AnsiCores.RESET);
@@ -49,7 +57,11 @@ public class RevisorLegendasCLI implements ExecucaoCli {
             return;
         }
 
-        revisarLegendasUseCase.executar(Path.of(pastaPt), null, DiretorioBaseKronos.resolver("cache"), null);
+        ResultadoRevisaoLegendas resultado = revisarLegendasUseCase.executar(
+            Path.of(pastaPt), null, DiretorioBaseKronos.resolver("cache"), null);
+        if (resultado.motivoDaParada() != null) {
+            throw new RaspagemRevisaoException("A revisão parou em " + resultado.motivoDaParada());
+        }
 
         System.out.println(AnsiCores.CYAN + "==========================================================" + AnsiCores.RESET);
     }

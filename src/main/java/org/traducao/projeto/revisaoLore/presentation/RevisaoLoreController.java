@@ -208,7 +208,7 @@ public class RevisaoLoreController {
         System.out.println(AnsiCores.GREEN + "  • Falas corrigidas     : " + r.falasCorrigidas() + AnsiCores.RESET);
         System.out.println(AnsiCores.YELLOW + "  • Falas sem resposta   : " + r.falasSemResposta() + AnsiCores.RESET);
         System.out.println(AnsiCores.YELLOW + "  • Falas descartadas    : " + r.falasDescartadas() + AnsiCores.RESET);
-        System.out.println(AnsiCores.YELLOW + "  • Encaminhadas Opção 6 : "
+        System.out.println(AnsiCores.YELLOW + "  • Encaminhadas à 3.1   : "
             + r.falasEncaminhadasOpcao6() + AnsiCores.RESET);
         System.out.println(AnsiCores.YELLOW + "  • Falas pendentes      : " + r.falasPendentes() + AnsiCores.RESET);
         System.out.println(AnsiCores.RED + "  • Falhas (arquivos)    : " + r.totalErros() + AnsiCores.RESET);

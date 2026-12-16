@@ -48,6 +48,7 @@ public class LlmCorretorDublado implements LlmPort {
     private final List<String> pedidos = new ArrayList<>();
     private final List<String[]> substituicoes = new ArrayList<>();
     private boolean corrigirNada;
+    private Runnable aoResponder = () -> { };
 
     /**
      * PROPÓSITO DE NEGÓCIO: zera o dublê entre testes — o bean é de aplicação e sobrevive a eles.
@@ -58,6 +59,7 @@ public class LlmCorretorDublado implements LlmPort {
         pedidos.clear();
         substituicoes.clear();
         corrigirNada = false;
+        aoResponder = () -> { };
     }
 
     /** Ensina o modelo dublado a trocar {@code de} por {@code para} no texto que receber. */
@@ -68,6 +70,16 @@ public class LlmCorretorDublado implements LlmPort {
     /** O modelo responde, mas devolve o texto como está — recusa por ausência de melhoria. */
     public void responderSemAlterar() {
         corrigirNada = true;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: faz alguma coisa no momento em que o modelo responde, como a pessoa que clica em
+     * "Parar" com uma fala em andamento.
+     * <p>INVARIANTES DO DOMÍNIO: roda depois de o pedido ser guardado e antes de a resposta voltar.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o que a ação lançar chega a quem pediu a revisão.
+     */
+    public void aoResponder(Runnable acao) {
+        aoResponder = acao;
     }
 
     /** Quantas falas chegaram ao LLM. */
@@ -103,6 +115,7 @@ public class LlmCorretorDublado implements LlmPort {
             return Optional.empty();
         }
         pedidos.add(traducaoPtMascarada);
+        aoResponder.run();
         if (corrigirNada) {
             return Optional.of(traducaoPtMascarada);
         }

@@ -1,5 +1,6 @@
 package org.traducao.projeto.raspagemRevisao.application;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
@@ -10,6 +11,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.traducao.projeto.cachetraducao.domain.CacheDocumento;
+import org.traducao.projeto.cachetraducao.domain.EntradaCache;
+import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
+import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.core.io.GuardaCaminhoEntrada;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
 import org.traducao.projeto.core.presentation.web.OperacaoRequest;
@@ -21,7 +26,6 @@ import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
 import org.traducao.projeto.raspagemRevisao.domain.ModoReferenciaRevisao;
 import org.traducao.projeto.raspagemRevisao.domain.ModoRevisaoLegendas;
-import org.traducao.projeto.raspagemRevisao.domain.exceptions.RaspagemRevisaoException;
 import org.traducao.projeto.raspagemRevisao.presentation.web.RevisaoLegendasController;
 
 import java.io.ByteArrayOutputStream;
@@ -34,6 +38,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -43,14 +48,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * PROPÓSITO DE NEGÓCIO: uma legenda quebrada no meio da pasta encerrava a Revisão de Legendas: as seguintes
  * ficavam sem revisão, e a tela só mostrava o erro, sem resumo nem relatório. Agora a que falhou é apontada e as
- * outras são revisadas.
+ * outras são revisadas. Quando o lote para de verdade, pela obra errada ou porque a pessoa clicou em "Parar", a
+ * tela e o relatório dizem o que ficou sem revisão.
  *
  * <p>INVARIANTES DO DOMÍNIO: três episódios, cada um com uma fala em inglês. As legendas boas são relidas do
  * disco com a fala traduzida; a que falhou fica igual, byte a byte; o resumo, o estado e o relatório contam a
- * falha. Obra errada continua encerrando o lote antes de qualquer pedido, porque vale para todos os arquivos.
+ * falha. Obra errada continua encerrando o lote antes de qualquer pedido, porque vale para todos os arquivos, mas
+ * não leva junto o resumo nem o relatório do que já foi gravado.
  *
- * <p>COMPORTAMENTO EM CASO DE FALHA: legenda boa sem revisão, falha calada ou lote com falha dado como sucesso
- * reprova.
+ * <p>COMPORTAMENTO EM CASO DE FALHA: legenda boa sem revisão, falha calada, lote com falha ou lote parado dado
+ * como sucesso reprova.
  */
 @QuarkusTest
 @TestProfile(ArquivoComFalhaNaoParaOLoteTest.PerfilSemRede.class)
@@ -94,6 +101,7 @@ class ArquivoComFalhaNaoParaOLoteTest {
     @Inject LlmCorretorDublado modelo;
     @Inject GerenciadorContexto obras;
     @Inject GuardaCaminhoEntrada guardaCaminho;
+    @Inject ObjectMapper mapper;
 
     @TempDir
     Path temp;
@@ -219,18 +227,172 @@ class ArquivoComFalhaNaoParaOLoteTest {
     /**
      * PROPÓSITO DE NEGÓCIO: obra que não existe não é problema de um arquivo: revisar com a obra errada
      * estragaria todos.
-     * <p>INVARIANTES DO DOMÍNIO: o lote para antes de pedir qualquer tradução, e nenhuma legenda muda.
+     * <p>INVARIANTES DO DOMÍNIO: o lote para antes de pedir qualquer tradução, nenhuma legenda muda, e os três
+     * episódios saem como não verificados.
      * <p>COMPORTAMENTO EM CASO DE FALHA: pedido feito ou legenda gravada reprova.
      */
     @Test
     @DisplayName("obra desconhecida continua encerrando o lote antes de qualquer pedido")
     void obraDesconhecidaEncerraOLote() throws IOException {
-        assertThrows(RaspagemRevisaoException.class, () -> revisar(null, "obra-que-nao-existe"));
+        revisar(null, "obra-que-nao-existe");
 
+        assertEquals("PARADO_COM_ERRO", resultado.status(), tela);
+        assertEquals(0, resultado.arquivosAnalisados(), tela);
+        assertTrue(relatorio().contains("\nArquivos não verificados: 3 (" + nomes(1, 2, 3) + ")\n"), relatorio());
         assertEquals(0, modelo.chamadas() + google.chamadas(), tela);
         for (int episodio = 1; episodio <= 3; episodio++) {
             assertEquals(ass(PORTUGUES), Files.readString(legenda(episodio)), tela);
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o cache do segundo episódio é de outra obra. O primeiro já foi gravado, e a pessoa
+     * precisa do resumo e do relatório dele, e de saber quais faltam.
+     * <p>INVARIANTES DO DOMÍNIO: o primeiro está traduzido no disco e listado no relatório; o segundo e o terceiro
+     * ficam iguais, byte a byte, e saem pelo nome como não verificados; a linha do erro começa por {@code [ERRO]},
+     * que é o que a tela mostra como aviso; o quadro é vermelho.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: relatório ausente, episódio que falta sem ser dito ou quadro de sucesso
+     * reprova.
+     */
+    @Test
+    @DisplayName("obra errada no segundo episódio não leva o resumo nem o relatório do primeiro")
+    void obraErradaNoMeioNaoPerdeOQueJaFoiFeito() throws IOException {
+        Path pastaCache = Files.createDirectories(temp.resolve("cache"));
+        mapper.writeValue(pastaCache.resolve("Serie - 02_ENG.cache.json").toFile(), new CacheDocumento(
+            new ProvenienciaCache(ProvenienciaCache.SCHEMA_ATUAL, "obra-que-nao-existe", "h", "m", "en", "pt"),
+            List.of(new EntradaCache(0, "Default", INGLES.get(0), PORTUGUES.get(0), "en", "pt"))));
+
+        revisar(null, "danmachi");
+
+        assertEquals(TRADUZIDA, segundaFala(legenda(1)), tela);
+        assertEquals(ass(PORTUGUES), Files.readString(legenda(2)), tela);
+        assertEquals(ass(PORTUGUES), Files.readString(legenda(3)), tela);
+        assertEquals("PARADO_COM_ERRO", resultado.status(), tela);
+        assertEquals(List.of(1, 1), List.of(resultado.arquivosAnalisados(), resultado.falasCorrigidas()), tela);
+        String erro = semCor().lines().filter(linha -> linha.startsWith("[ERRO] ")).findFirst().orElse(tela);
+        assertTrue(erro.startsWith("[ERRO] A revisão parou em Serie - 02_PT-BR.ass: ")
+            && erro.contains("obra-que-nao-existe"), erro);
+        assertTrue(relatorio().contains("\nArquivos não verificados: 2 (" + nomes(2, 3) + ")\n"), relatorio());
+        assertTrue(relatorio().contains("\nEstado final: PARADO_COM_ERRO. Parou em Serie - 02_PT-BR.ass: "), relatorio());
+        assertTrue(doArquivo(1).get(0).contains("Resultado: CORRIGIDA"), relatorio());
+
+        // O botão lê o cache da pasta do projeto, que nos testes é uma pasta de testes.
+        Path doProjeto = DiretorioBaseKronos.resolver("cache").resolve("Serie - 02_ENG.cache.json");
+        Files.createDirectories(doProjeto.getParent());
+        Files.copy(pastaCache.resolve("Serie - 02_ENG.cache.json"), doProjeto);
+        try {
+            quadroDoLoteParado("[FALHA]", AnsiCores.RED, "PARADO_COM_ERRO", 2, 2);
+        } finally {
+            Files.delete(doProjeto);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a pessoa clica em "Parar" com o modelo respondendo a segunda fala do primeiro
+     * episódio. Nada do que faltou pode sair como revisado.
+     * <p>INVARIANTES DO DOMÍNIO: a correção já decidida é gravada; as duas falas seguintes e os dois episódios
+     * seguintes ficam iguais e saem contados; o quadro é amarelo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: quadro de sucesso, ou parada que não diz o que faltou, reprova.
+     */
+    @Test
+    @DisplayName("parar no meio do primeiro episódio não sai como revisão concluída")
+    void pararNoMeioDizOQueFaltou() throws IOException {
+        modelo.aoResponder(() -> Thread.currentThread().interrupt());
+
+        revisar(null, "danmachi");
+
+        assertEquals(TRADUZIDA, segundaFala(legenda(1)), tela);
+        assertEquals(ass(PORTUGUES), Files.readString(legenda(2)), tela);
+        assertEquals("PARADO", resultado.status(), tela);
+        assertTrue(tela.contains("Arquivos não verificados: 2. A revisão foi parada antes deles: " + nomes(2, 3)), tela);
+        assertTrue(tela.contains("Falas não verificadas: 2, do episódio em que a revisão foi parada"), tela);
+        assertTrue(relatorio().contains("\nArquivos não verificados: 2 (" + nomes(2, 3) + ")\n"), relatorio());
+        assertTrue(relatorio().contains("\nFalas não verificadas: 2\n"), relatorio());
+        assertTrue(relatorio().contains("\nEstado final: PARADO\n"), relatorio());
+
+        Files.writeString(legenda(1), ass(PORTUGUES));
+        quadroDoLoteParado("[ATENÇÃO]", AnsiCores.YELLOW, "PARADO", 2, 2);
+        assertTrue(tela.contains("• Falas não verificadas: 2"), tela);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: parada antes do primeiro episódio. A pasta tem três legendas, e a tela dizia que não
+     * havia nenhuma.
+     * <p>INVARIANTES DO DOMÍNIO: nada é aberto nem mudado; os três saem como não verificados.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: "sem arquivos para analisar" reprova.
+     */
+    @Test
+    @DisplayName("parar antes do primeiro episódio não diz que a pasta está vazia")
+    void pararAntesDoPrimeiroNaoDizPastaVazia() throws IOException {
+        Thread.currentThread().interrupt();
+        quadroDoLoteParado("[ATENÇÃO]", AnsiCores.YELLOW, "PARADO", 3, 1);
+
+        assertFalse(tela.contains("sem arquivos"), tela);
+        assertEquals(0, modelo.chamadas(), tela);
+        for (int episodio = 1; episodio <= 3; episodio++) {
+            assertEquals(ass(PORTUGUES), Files.readString(legenda(episodio)), tela);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a pasta só tem tradução incompleta. A tela dizia que não havia legenda nenhuma, e a
+     * pessoa procurava o defeito no caminho.
+     * <p>INVARIANTES DO DOMÍNIO: a frase é a mesma da Revisão de Concordância; nenhuma parcial é tocada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta dada como vazia, ou parcial revisada, reprova.
+     */
+    @Test
+    @DisplayName("pasta só com tradução incompleta diz o que há nela e onde terminar")
+    void soParcialDizOQueHaNaPasta() throws IOException {
+        for (int episodio = 1; episodio <= 3; episodio++) {
+            Files.move(legenda(episodio), pastaPt.resolve("Serie - 0" + episodio + "_PT-BR.parcial.ass"));
+        }
+
+        clicar();
+
+        assertTrue(tela.contains(AnsiCores.YELLOW + "  [NÃO VERIFICADO] REVISÃO DE CONCORDÂNCIA PT-BR (LLM)"), tela);
+        assertTrue(tela.contains("Só há tradução incompleta (.parcial) em " + pastaPt
+            + ". Termine na 2.1 ou na 2.3. Nada foi alterado."), tela);
+        assertTrue(relatorio().contains("\nArquivos fora do alcance: 3 (3 .parcial, tradução incompleta)\n"), relatorio());
+        assertEquals(ass(PORTUGUES), Files.readString(pastaPt.resolve("Serie - 01_PT-BR.parcial.ass")), tela);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: três episódios prontos, um incompleto e um em {@code .srt} na mesma pasta. Os três são
+     * revisados, e a tela diz que os outros dois ficaram de fora.
+     * <p>INVARIANTES DO DOMÍNIO: ficar de fora não é falha: o quadro continua verde. Sem arquivo de fora, a linha
+     * não aparece.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo pulado em silêncio, ou aviso num lote sem nenhum, reprova.
+     */
+    @Test
+    @DisplayName("arquivo que a 3.1 não revisa é dito, e não muda o resultado dos outros")
+    void arquivoPuladoEDito() throws IOException {
+        clicar();
+        assertFalse(tela.contains("Fora do alcance"), tela);
+
+        tresEpisodios();
+        Files.writeString(pastaPt.resolve("Serie - 04_PT-BR.parcial.ass"), ass(PORTUGUES));
+        Files.writeString(pastaPt.resolve("Serie - 05_PT-BR.srt"), "1\n00:00:01,000 --> 00:00:02,000\nBom dia.\n");
+        Files.writeString(pastaPt.resolve("Serie - 05_ENG.srt"), "1\n00:00:01,000 --> 00:00:02,000\nGood morning.\n");
+        clicar();
+
+        assertTrue(tela.contains(AnsiCores.GREEN + "  [SUCESSO] REVISÃO DE CONCORDÂNCIA PT-BR (LLM) — CONCLUIDO"), tela);
+        assertTrue(tela.contains("• Fora do alcance     : 2 (1 .parcial, tradução incompleta; 1 .srt, que a 3.1 não lê)"), tela);
+        assertTrue(tela.contains("• Arquivos Analisados : 3"), tela);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o clique no botão com o lote parado, e o quadro que a pessoa lê.
+     * <p>INVARIANTES DO DOMÍNIO: o quadro traz o estado na cor dele, quantos episódios ficaram e a partir de qual;
+     * nunca sucesso. O pedido de parada não passa para o teste seguinte.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: quadro sem o que faltou reprova.
+     */
+    private void quadroDoLoteParado(String rotulo, String cor, String estado, int faltam, int aPartirDe) {
+        clicar();
+        assertTrue(tela.contains(cor + "  " + rotulo + " REVISÃO DE CONCORDÂNCIA PT-BR (LLM) — " + estado
+            + AnsiCores.RESET), tela);
+        assertTrue(tela.contains("• Não verificados     : " + faltam + " arquivo(s), a partir de "
+            + legenda(aPartirDe).getFileName()), tela);
+        assertFalse(tela.contains("[SUCESSO]"), tela);
     }
 
     /**
@@ -301,6 +463,8 @@ class ArquivoComFalhaNaoParaOLoteTest {
         try {
             tarefa.run();
         } finally {
+            // O pedido de parada é desta rodada: sem limpar, o teste seguinte já começaria parado.
+            Thread.interrupted();
             System.setOut(original);
             tela = captura.toString(StandardCharsets.UTF_8);
         }
@@ -332,6 +496,25 @@ class ArquivoComFalhaNaoParaOLoteTest {
     private List<String> doArquivo(int episodio) throws IOException {
         return Arrays.stream(relatorio().split("\nArquivo: ")).skip(1)
             .filter(bloco -> bloco.startsWith(legenda(episodio).getFileName().toString())).toList();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: os nomes das legendas dos episódios, como a tela e o relatório os listam.
+     * <p>INVARIANTES DO DOMÍNIO: na ordem pedida, separados por vírgula.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica.
+     */
+    private String nomes(int... episodios) {
+        return Arrays.stream(episodios).mapToObj(e -> legenda(e).getFileName().toString())
+            .collect(Collectors.joining(", "));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tela sem as cores, para conferir como cada linha começa.
+     * <p>INVARIANTES DO DOMÍNIO: só tira os códigos de cor.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica.
+     */
+    private String semCor() {
+        return tela.replaceAll((char) 27 + "\\[[0-9;]*m", "");
     }
 
     private Path legenda(int episodio) {

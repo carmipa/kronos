@@ -354,7 +354,7 @@ public class RevisarLoreUseCase {
         sessao.out("Falas ja conformes: " + falasSemAlteracao[0]);
         sessao.out("Falas sem resposta do LLM: " + falasSemResposta[0]);
         sessao.out("Falas descartadas (travas): " + falasDescartadas[0]);
-        sessao.out("Falas encaminhadas para a Opção 6: " + falasEncaminhadasOpcao6[0]);
+        sessao.out("Falas encaminhadas para a 3.1: " + falasEncaminhadasOpcao6[0]);
         sessao.out("Falas pendentes (sinalizadas sem correcao): " + falasPendentes);
         if (falasMantidas[0] > 0) {
             sessao.out(AnsiCores.CYAN + AutoriaDaFala.resumoDeMantidas(falasMantidas[0]) + AnsiCores.RESET);
@@ -453,8 +453,10 @@ public class RevisarLoreUseCase {
      *       lore significa "pasta errada / não pronta", e verde ali engana.</li>
      * </ul>
      *
-     * <p>INVARIANTES DO DOMÍNIO: sem falas auditadas, sem veredito (não infla o sinal). O aviso
-     * entra em {@code erros}, o que torna o status CONCLUIDO_COM_PENDENCIAS (amarelo) — a cor honesta.
+     * <p>INVARIANTES DO DOMÍNIO: sem falas auditadas, sem veredito (não infla o sinal). A maioria em
+     * inglês vai para a 2.1; a fala solta, avisada na linha dela, é da 3.1, que recusa retraduzir a
+     * pasta inteira. O aviso entra em {@code erros}, o que torna o status CONCLUIDO_COM_PENDENCIAS
+     * (amarelo) — a cor honesta.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: método puro; devolve {@link Optional#empty()} quando não
      * há motivo de alerta.
@@ -471,7 +473,7 @@ public class RevisarLoreUseCase {
         if (falasEncaminhadasOpcao6 * 2 > falasAuditadas) {
             return Optional.of("A MAIORIA das falas (" + falasEncaminhadasOpcao6 + " de "
                 + falasAuditadas + ") esta IDENTICA ao original ingles — a pasta esta "
-                + "predominantemente NAO TRADUZIDA. Rode a Opcao 6 (traduzir) antes da Opcao 7. "
+                + "predominantemente NAO TRADUZIDA. Rode a 2.1 (traduzir) antes da 3.2. "
                 + "Verde na 3.2 significa 'lore conforme', nao 'tudo traduzido'.");
         }
         return Optional.empty();
@@ -769,13 +771,13 @@ public class RevisarLoreUseCase {
                     falasEncaminhadasOpcao6[0]++;
                     sessao.out(AnsiCores.YELLOW + marcadorFala
                         + " [FORA DO ESCOPO DE LORE] PT-BR está idêntico ao original EN; "
-                        + "nenhuma chamada ao LLM foi feita. Execute a Opção 6 antes da Opção 7."
+                        + "nenhuma chamada ao LLM foi feita. Rode a 3.1 antes da 3.2."
                         + AnsiCores.RESET);
                     registrarAuditoria(
                         contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                         dialogoAtual, totalDialogos, "ENCAMINHADA_OPCAO_6", List.of("Fala não traduzida"),
                         textoEn, textoPt, null, textoPt,
-                        "Fala integralmente em inglês; correção linguística pertence à Opção 6"
+                        "Fala integralmente em inglês; correção linguística pertence à 3.1"
                     );
                     novosEventos.add(evtTraduzido);
                     continue;

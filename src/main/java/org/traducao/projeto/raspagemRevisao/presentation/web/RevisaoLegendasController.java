@@ -223,12 +223,14 @@ public class RevisaoLegendasController {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: apresenta o desfecho verdadeiro da Opção 6 sem
+     * PROPÓSITO DE NEGÓCIO: apresenta o desfecho verdadeiro da 3.1 sem
      * transformar execução tecnicamente estável com pendências em sucesso total.
      *
-     * <p>INVARIANTES DO DOMÍNIO: verde exige zero pendências e zero arquivos com
-     * falha; amarelo informa problemas restantes; vermelho, que nenhum arquivo pôde
-     * ser revisado; zero arquivos mantém o aviso histórico.
+     * <p>INVARIANTES DO DOMÍNIO: verde exige zero pendências, zero arquivos com
+     * falha e lote que foi até o fim; amarelo informa problemas restantes ou
+     * revisão parada pela pessoa; vermelho, que nenhum arquivo pôde ser revisado ou
+     * que a obra errada encerrou o lote; pasta sem nada a revisar sai como não
+     * verificada, com o motivo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: resultado nulo é tratado como falha e
      * não provoca erro no job de background.
@@ -239,21 +241,40 @@ public class RevisaoLegendasController {
                 + AnsiCores.RESET);
             return;
         }
-        if (resultado.arquivosAnalisados() == 0) {
-            System.out.println(AnsiCores.YELLOW
-                + "[AVISO] Revisão concluída sem arquivos .ass/.ssa para analisar."
-                + AnsiCores.RESET);
+        if ("SEM_ARQUIVOS".equals(resultado.status())) {
+            String motivo = resultado.naoVerificado() == null
+                ? "Nenhuma legenda para revisar" : resultado.naoVerificado();
+            System.out.println("\n" + AnsiCores.YELLOW + "  [NÃO VERIFICADO] " + titulo + AnsiCores.RESET);
+            System.out.println(AnsiCores.YELLOW + "  " + motivo + (motivo.endsWith(".") ? "" : ".")
+                + " Nada foi alterado.\n" + AnsiCores.RESET);
             return;
         }
 
         boolean concluido = "CONCLUIDO".equals(resultado.status());
-        boolean falhou = "FALHOU".equals(resultado.status());
+        boolean falhou = "FALHOU".equals(resultado.status()) || resultado.motivoDaParada() != null;
         String cor = concluido ? AnsiCores.GREEN : falhou ? AnsiCores.RED : AnsiCores.YELLOW;
         String rotulo = concluido ? "[SUCESSO]" : falhou ? "[FALHA]" : "[ATENÇÃO]";
         System.out.println("\n" + cor + "========================================================================" + AnsiCores.RESET);
         System.out.println(cor + "  " + rotulo + " " + titulo + " — " + resultado.status() + AnsiCores.RESET);
         System.out.println(cor + "========================================================================" + AnsiCores.RESET);
         System.out.println(AnsiCores.CYAN + "  • Arquivos Analisados : " + resultado.arquivosAnalisados() + AnsiCores.RESET);
+        if (resultado.foraDoAlcance().total() > 0) {
+            System.out.println(AnsiCores.DIM + "  • Fora do alcance     : " + resultado.foraDoAlcance().total()
+                + " (" + resultado.foraDoAlcance().descricao() + ")" + AnsiCores.RESET);
+        }
+        if (resultado.arquivosNaoVerificados() > 0) {
+            System.out.println(cor + "  • Não verificados     : " + resultado.arquivosNaoVerificados()
+                + " arquivo(s), a partir de " + resultado.nomesNaoVerificados().get(0)
+                + " (a revisão foi parada)" + AnsiCores.RESET);
+        }
+        if (resultado.falasNaoVerificadas() > 0) {
+            System.out.println(AnsiCores.YELLOW + "  • Falas não verificadas: " + resultado.falasNaoVerificadas()
+                + " (do episódio em que a revisão foi parada)" + AnsiCores.RESET);
+        }
+        if (resultado.motivoDaParada() != null) {
+            System.out.println(AnsiCores.RED + "  • Parou em            : " + resultado.motivoDaParada()
+                + AnsiCores.RESET);
+        }
         System.out.println(AnsiCores.CYAN + "  • Problemas Detectados: " + resultado.falasComProblema() + AnsiCores.RESET);
         System.out.println(AnsiCores.GREEN + "  • Falas Corrigidas    : " + resultado.falasCorrigidas() + AnsiCores.RESET);
         System.out.println((resultado.falasPendentes() > 0 ? AnsiCores.YELLOW : AnsiCores.GREEN)
@@ -271,9 +292,9 @@ public class RevisaoLegendasController {
                 + AnsiCores.RESET);
         }
         System.out.println(cor + "========================================================================\n" + AnsiCores.RESET);
-        log.info("[{}] {}: arquivos={}, falhas={}, corrigidas={}, pendentes={}.", resultado.status(), titulo,
-            resultado.arquivosAnalisados(), resultado.arquivosComFalha(), resultado.falasCorrigidas(),
-            resultado.falasPendentes());
+        log.info("[{}] {}: arquivos={}, falhas={}, nao verificados={}, corrigidas={}, pendentes={}.",
+            resultado.status(), titulo, resultado.arquivosAnalisados(), resultado.arquivosComFalha(),
+            resultado.arquivosNaoVerificados(), resultado.falasCorrigidas(), resultado.falasPendentes());
     }
 
     /**

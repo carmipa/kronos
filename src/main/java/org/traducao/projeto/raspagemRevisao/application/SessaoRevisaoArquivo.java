@@ -61,6 +61,7 @@ public class SessaoRevisaoArquivo {
     private int semReferenciaSegura;
     private int italicoRemovido;
     private int mantidas;
+    private int naoVerificadas;
     private boolean modificado;
 
     /**
@@ -90,6 +91,25 @@ public class SessaoRevisaoArquivo {
      */
     public int mantidas() {
         return mantidas;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: conta a fala que seria revisada e ficou para trás porque a pessoa parou a revisão.
+     * <p>INVARIANTES DO DOMÍNIO: não registra o evento (quem registra é {@link #manter}) e não é pendência:
+     * pendência foi olhada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    public void contarNaoVerificada() {
+        naoVerificadas++;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quantas falas deste arquivo ficaram sem revisão porque a pessoa parou.
+     * <p>INVARIANTES DO DOMÍNIO: consulta pura.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    public int naoVerificadas() {
+        return naoVerificadas;
     }
 
     /**

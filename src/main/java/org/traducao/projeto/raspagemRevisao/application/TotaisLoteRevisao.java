@@ -1,5 +1,9 @@
 package org.traducao.projeto.raspagemRevisao.application;
 
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * PROPÓSITO DE NEGÓCIO: soma o que cada arquivo produziu para formar o resultado da varredura — os
  * números que aparecem no painel, no relatório e no retorno da operação.
@@ -48,6 +52,9 @@ public class TotaisLoteRevisao {
 
     private int arquivosComFalha;
 
+    private int falasNaoVerificadas;
+    private final List<String> nomesNaoVerificados = new ArrayList<>();
+
     /**
      * PROPÓSITO DE NEGÓCIO: incorpora o resultado de um arquivo ao total da varredura.
      * <p>INVARIANTES DO DOMÍNIO: soma campo a campo, sem interpretar nenhum.
@@ -66,6 +73,7 @@ public class TotaisLoteRevisao {
         semReferenciaSegura += sessao.semReferenciaSegura();
         italicoRemovido += sessao.italicoRemovido();
         mantidas += sessao.mantidas();
+        falasNaoVerificadas += sessao.naoVerificadas();
         // A única interpretação desta soma, e ela é DELEGADA: quem define cegueira é a sessão.
         if (sessao.ficouCego()) {
             arquivosCegos++;
@@ -81,6 +89,27 @@ public class TotaisLoteRevisao {
     public void somarFalha() {
         arquivos++;
         arquivosComFalha++;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda os arquivos que o lote não vai mais revisar, porque parou.
+     * <p>INVARIANTES DO DOMÍNIO: não entram no total de arquivos: ninguém os olhou.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lista vazia não muda nada.
+     */
+    public void deixarSemVerificar(List<Path> arquivos) {
+        arquivos.forEach(arquivo -> nomesNaoVerificados.add(arquivo.getFileName().toString()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o resultado do lote, o mesmo para a tela, o relatório e quem chamou.
+     * <p>INVARIANTES DO DOMÍNIO: só copia o que foi somado.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     *
+     * @param motivoDaParada o arquivo e o erro que encerraram o lote, ou nulo
+     */
+    public ResultadoRevisaoLegendas resultado(ArquivosForaDoAlcance foraDoAlcance, String motivoDaParada) {
+        return new ResultadoRevisaoLegendas(arquivos, corrigidas, problemas, pendentes, arquivosCegos,
+            arquivosComFalha, foraDoAlcance, nomesNaoVerificados, falasNaoVerificadas, motivoDaParada, null);
     }
 
     /**

@@ -411,6 +411,28 @@ public class ResolvedorArtefatosRevisao {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: conta as legendas traduzidas da pasta que a revisão deixa de fora, para a tela dizer.
+     * <p>INVARIANTES DO DOMÍNIO: só conta legenda traduzida ({@code _PT-BR}): o original em inglês ao lado não é
+     * arquivo pulado. Nenhum arquivo contado aqui passa em {@link #eArquivoARevisar}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; pasta sem nada de fora devolve zeros.
+     */
+    public ArquivosForaDoAlcance foraDoAlcance(List<Path> arquivos) {
+        int parciais = 0;
+        int srt = 0;
+        for (Path arquivo : arquivos) {
+            if (!eLegendaTraduzida(arquivo)) {
+                continue;
+            }
+            if (arquivo.getFileName().toString().toLowerCase().endsWith(".srt")) {
+                srt++;
+            } else if (temExtensaoSuportada(arquivo) && eLegendaParcial(arquivo)) {
+                parciais++;
+            }
+        }
+        return new ArquivosForaDoAlcance(parciais, srt);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: decide se um arquivo encontrado na varredura é o cache DESTE episódio
      * DESTA obra.
      *

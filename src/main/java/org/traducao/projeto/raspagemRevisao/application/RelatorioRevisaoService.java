@@ -1,6 +1,7 @@
 package org.traducao.projeto.raspagemRevisao.application;
 
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.raspagemRevisao.domain.DetalheRevisao;
 import org.traducao.projeto.raspagemRevisao.domain.ModoRevisaoLegendas;
 import org.traducao.projeto.raspagemRevisao.domain.ports.TelemetriaRevisaoPort;
@@ -54,27 +55,26 @@ public class RelatorioRevisaoService {
      * arquivo dependem do MODO — misturar os dois no mesmo arquivo tornaria as duas revisões
      * indistinguíveis no histórico.
      *
+     * <p>O que o lote não chegou a verificar sai pelo nome, e a linha do estado final diz se ele parou e por quê:
+     * o relatório é o que sobra depois que a tela fecha. Toda contagem é impressa, inclusive zero.
+     *
      * <p>COMPORTAMENTO EM CASO DE FALHA: a porta absorve falha de I/O; devolve a pasta consultada.
      *
+     * @param resultado o mesmo que a operação devolve a quem chamou
      * @param contextoId lore ativa da rodada; sem ela não há como saber depois quais nomes
      *                   estavam protegidos do tradutor externo
      * @param italicoRemovido falas de que a regra do itálico tirou a tag — SEMPRE impresso,
                              inclusive zero: a operação rodou, então zero aqui é "medi e deu
                              zero", nunca "não medi"
-     * @param arquivosComFalha arquivos que não abriram ou não gravaram; impresso inclusive zero
      * @return a pasta onde os relatórios daquela entrada são gravados, para o chamador informar
      */
     public Path registrar(
         Path pastaLegendasPt,
         long duracaoMs,
-        int arquivos,
-        int problemas,
-        int corrigidas,
+        ResultadoRevisaoLegendas resultado,
         int auditadas,
         int semOriginal,
-        int pendentes,
         int italicoRemovido,
-        int arquivosComFalha,
         ModoRevisaoLegendas modo,
         String contextoId,
         List<DetalheRevisao> detalhes
@@ -101,27 +101,72 @@ public class RelatorioRevisaoService {
             Falas pendentes: %d
             Itálico removido (regra de 2026-08-22): %d
             Arquivos com falha: %d
+            Arquivos fora do alcance: %s
+            Arquivos não verificados: %s
+            Falas não verificadas: %d
+            Estado final: %s
             """.formatted(
             cabecalho,
             pastaLegendasPt.toAbsolutePath(),
             contextoId == null || contextoId.isBlank() ? "(nenhuma)" : contextoId,
             formatarDuracao(duracaoMs),
-            arquivos,
+            resultado.arquivosAnalisados(),
             auditadas,
             semOriginal,
-            problemas,
+            resultado.falasComProblema(),
             rotuloCorrigidas,
-            corrigidas,
-            pendentes,
+            resultado.falasCorrigidas(),
+            resultado.falasPendentes(),
             italicoRemovido,
-            arquivosComFalha);
+            resultado.arquivosComFalha(),
+            contagemCom(resultado.foraDoAlcance().total(), resultado.foraDoAlcance().descricao()),
+            contagemCom(resultado.arquivosNaoVerificados(), String.join(", ", resultado.nomesNaoVerificados())),
+            resultado.falasNaoVerificadas(),
+            estadoFinal(resultado));
 
-        relatorio += formatarDetalhes(detalhes, corrigidas);
+        relatorio += formatarDetalhes(detalhes, resultado.falasCorrigidas());
         telemetria.registrarComRelatorio(
-            nomeOperacao, pastaLegendasPt.toAbsolutePath().toString(),
+            nomeOperacao, pastaLegendasPt.toAbsolutePath() + resumoDaParada(resultado),
             llm ? "revisao_concordancia_legendas" : "revisao_legendas",
-            pastaLegendasPt, duracaoMs, arquivos, problemas, corrigidas, relatorio);
+            pastaLegendasPt, duracaoMs, resultado.arquivosAnalisados(), resultado.falasComProblema(),
+            resultado.falasCorrigidas(), relatorio);
         return telemetria.pastaDeRelatorios(pastaLegendasPt);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o número e, quando ele não é zero, quem está nele.
+     * <p>INVARIANTES DO DOMÍNIO: zero também é impresso: quer dizer que se contou e não havia.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private static String contagemCom(int quantos, String quais) {
+        return quantos == 0 ? "0" : quantos + " (" + quais + ")";
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz como o lote terminou, com o motivo quando ele parou ou quando não havia o que
+     * revisar.
+     * <p>INVARIANTES DO DOMÍNIO: sai numa linha só.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem motivo, sai só o estado.
+     */
+    private static String estadoFinal(ResultadoRevisaoLegendas resultado) {
+        String motivo = resultado.motivoDaParada() != null ? "Parou em " + resultado.motivoDaParada()
+            : resultado.naoVerificado();
+        return resultado.status() + (motivo == null ? "" : TextoEmUmaLinha.semControles(". " + motivo));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: leva à telemetria que o lote parou, com as mesmas palavras da Revisão de Concordância.
+     * <p>INVARIANTES DO DOMÍNIO: lote que foi até o fim não acrescenta nada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private static String resumoDaParada(ResultadoRevisaoLegendas resultado) {
+        return switch (resultado.status()) {
+            case "PARADO", "PARADO_COM_ERRO" -> " | parado, sem verificar=" + resultado.arquivosNaoVerificados()
+                + (resultado.falasNaoVerificadas() > 0
+                    ? ", falas sem verificar=" + resultado.falasNaoVerificadas() : "");
+            case "SEM_ARQUIVOS" -> " | nada verificado";
+            default -> "";
+        };
     }
 
     /**
@@ -134,24 +179,6 @@ public class RelatorioRevisaoService {
         return segundos >= 60 ? (segundos / 60) + "min " + (segundos % 60) + "s" : segundos + "s";
     }
 
-    /**
-     * PROPÓSITO DE NEGÓCIO: acrescenta ao relatório a trilha auditável de cada correção, rejeição
-     * ou bloqueio ocorrido na sessão.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: cada item identifica arquivo, evento, resultado, problemas e
-     * proposta; quebras internas são escapadas para que uma ocorrência fique legível num bloco só.
-     *
-     * <p>A seção também declara quantas correções NÃO estão listadas. Uma correção reaproveitada
-     * da memória do arquivo — mesma fala repetida, já corrigida antes na sessão — não gera
-     * {@link DetalheRevisao}, por decisão registrada em {@code CadeiaCorrecaoFala}: a evidência da
-     * primeira ocorrência já consta. O problema era o silêncio: na rodada de 2026-07-28 o
-     * cabeçalho dizia "1024 corrigidas" e o detalhe trazia 519, sem nada explicando os 505 de
-     * diferença (medido depois: 553 falas repetidas dentro dos mesmos arquivos). Quem lê o
-     * relatório não tinha como saber se faltava trilha ou se a contagem estava errada.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: lista nula ou vazia gera seção explícita "nenhuma
-     * ocorrência" em vez de sumir — a ausência de trilha tem de ser visível.
-     */
     /**
      * PROPÓSITO DE NEGÓCIO: diz quantas correções o detalhe cobre, para que a diferença entre o
      * total do cabeçalho e o que está listado deixe de parecer erro de contagem.
@@ -177,6 +204,24 @@ public class RelatorioRevisaoService {
             + " e não gera entrada nova — a evidência está na primeira ocorrência.\n";
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: acrescenta ao relatório a trilha auditável de cada correção, rejeição
+     * ou bloqueio ocorrido na sessão.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: cada item identifica arquivo, evento, resultado, problemas e
+     * proposta; quebras internas são escapadas para que uma ocorrência fique legível num bloco só.
+     *
+     * <p>A seção também declara quantas correções NÃO estão listadas. Uma correção reaproveitada
+     * da memória do arquivo — mesma fala repetida, já corrigida antes na sessão — não gera
+     * {@link DetalheRevisao}, por decisão registrada em {@code CadeiaCorrecaoFala}: a evidência da
+     * primeira ocorrência já consta. O problema era o silêncio: na rodada de 2026-07-28 o
+     * cabeçalho dizia "1024 corrigidas" e o detalhe trazia 519, sem nada explicando os 505 de
+     * diferença (medido depois: 553 falas repetidas dentro dos mesmos arquivos). Quem lê o
+     * relatório não tinha como saber se faltava trilha ou se a contagem estava errada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lista nula ou vazia gera seção explícita "nenhuma
+     * ocorrência" em vez de sumir — a ausência de trilha tem de ser visível.
+     */
     static String formatarDetalhes(List<DetalheRevisao> detalhes, int corrigidas) {
         StringBuilder texto = new StringBuilder("\nDETALHES POR OCORRÊNCIA\n=======================\n");
         texto.append(resumoDeCobertura(detalhes, corrigidas));

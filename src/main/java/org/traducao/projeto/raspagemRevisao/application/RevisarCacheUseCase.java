@@ -417,7 +417,7 @@ public class RevisarCacheUseCase {
             Cancelado: %s
             Falas pendentes: %d
             Falas revisadas por você e mantidas: %d
-            Observação: avance para a Opção 6; ela sincroniza o cache mais novo no ASS antes da revisão.
+            Observação: avance para a 3.1; ela sincroniza o cache mais novo no ASS antes da revisão.
             """.formatted(pasta.toAbsolutePath(), r.status(), r.arquivosAnalisados(), r.arquivosAlterados(),
             r.itensDetectados(), r.itensCorrigidos(), r.itensIgnorados(), r.falhas(), r.cancelado(),
             r.itensPendentes(), c.revisadas);
