@@ -50,7 +50,41 @@
 
 **Causa raiz:** a entrada foi gravada antes de 16/12/2026 e não tem o campo `impressao`, a assinatura que o programa põe no que grava. Sem ela, o programa não percebe que o texto mudou e trata a fala como tradução dele: ela passa pela conferência, pela lore e pelos corretores. Na entrada que tem a assinatura, a correção é reconhecida sozinha.
 
-**Como resolver:** na entrada daquela fala, deixe o texto certo em `traduzido` e acrescente `"origem" : "REVISAO_HUMANA"`. A partir daí a 2.1 publica o texto como você o escreveu. Para devolver a fala ao modelo, apague o texto de `traduzido`. Os detalhes estão em [Tradução Local](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache).
+**Como resolver:** na entrada daquela fala, deixe o texto certo em `traduzido` e acrescente `"origem" : "REVISAO_HUMANA"`. A partir daí a 2.1 publica o texto como você o escreveu. Para devolver a fala ao modelo, apague o texto de `traduzido`. Os detalhes estão em [Tradução Local](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache). Se são muitas falas antigas, veja [como marcar todas de uma vez](#marcar-de-uma-vez-as-revisões-antigas-do-cache).
+
+---
+
+## Marcar de uma vez as revisões antigas do cache
+
+**Para que serve:** num acervo revisado antes de 16/12/2026, as entradas do cache não dizem quem as escreveu. A ferramenta `RegistrarRevisoesCLI` lê uma lista das falas que se sabe terem sido revisadas e as marca com `"origem" : "REVISAO_INFERIDA"`. As outras falas dos mesmos arquivos recebem a assinatura do programa, e a partir daí qualquer correção nelas é reconhecida sozinha.
+
+**O que ela não faz:** não muda tradução, original, posição nem ordem, e mantém a data do arquivo, para a [Revisão de Legendas (3.1)](etapa-3.1-revisao-legendas.md) não passar a ver o cache como mais novo que a legenda. Não mexe nos caches de karaokê nem nos que não estão na lista.
+
+**Antes de aplicar:**
+
+1. Atualize o KRONOS em todo computador que usa esta pasta de cache. Uma versão anterior a 16/12/2026 não abre os arquivos marcados: conforme a versão, ela para no episódio ou põe o arquivo de lado e traduz tudo de novo.
+2. Feche o KRONOS.
+3. Gere os arquivos do programa, como na [instalação](instalacao.md): `.\gradlew.bat build -x test`.
+
+**O ensaio**, que não grava nada, na pasta do KRONOS:
+
+```powershell
+java "-Dstdout.encoding=UTF-8" "-Djava.util.logging.manager=org.jboss.logmanager.LogManager" -cp "build/quarkus-app/app/*;build/quarkus-app/lib/boot/*;build/quarkus-app/lib/main/*" org.traducao.projeto.traducaoCorrige.RegistrarRevisoesCLI --lista=revisoes.tsv
+```
+
+Ele mostra, por obra, quantas falas seriam marcadas e quantas registradas, e lista uma a uma as **divergentes**: falas cuja tradução, original ou posição no cache já não são os da lista. Essas ficam sem registro nenhum, porque ninguém sabe dizer de quem é o texto de agora. Confira-as à mão.
+
+**Para gravar**, repita o comando com `--aplicar`. Cada arquivo que muda ganha antes uma cópia em `backups/traducao-cache/` e é relido depois. Rodar de novo não muda mais nada. Com uma lista maior, marca só o que faltava.
+
+| Código de saída | O que quer dizer |
+|---|---|
+| 0 | a lista inteira foi atendida |
+| 1 | sobrou fala divergente, ou algum arquivo não abriu ou mudou no meio. Os outros foram atendidos |
+| 2 | nada foi examinado: argumento, lista ou pasta com problema |
+
+**Para voltar a uma versão anterior do KRONOS**, rode com `--desfazer` (ensaio) e `--desfazer --aplicar`. Isso tira as marcas e as assinaturas de todos os arquivos da lista, inclusive as que você pôs depois, e as falas revisadas perdem a proteção.
+
+**A lista** é uma tabela em UTF-8 separada por tabulação, com o cabeçalho `ARQUIVO`, `SHA256_DO_CACHE`, `INDICE`, `EVIDENCIA`, `ORIGINAL` e `VALOR`. O caminho é relativo à pasta `cache/`; os dois textos vão entre aspas, como no JSON. Um `-` em `INDICE` diz que o arquivo foi examinado e não tem revisão conhecida. Se o arquivo mudou depois de a lista ser feita, só as falas dela que continuam iguais são marcadas, e as outras ficam sem registro.
 
 ---
 

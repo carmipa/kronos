@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.List;
 import java.util.Objects;
@@ -91,6 +92,17 @@ public class CacheManutencaoService {
          */
         public DocumentoEditavel {
             Objects.requireNonNull(versaoLida, "versaoLida");
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: se este documento saiu exatamente do arquivo que alguém examinou antes, e não de
+         * uma versão posterior dele.
+         * <p>INVARIANTES DO DOMÍNIO: compara o SHA-256 dos bytes da leitura que deu a árvore; maiúscula e
+         * minúscula valem igual.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; nulo é falso.
+         */
+        public boolean saiuDe(String sha256) {
+            return versaoLida.saiuDe(sha256);
         }
     }
 
@@ -338,6 +350,146 @@ public class CacheManutencaoService {
         entrada.put("traduzido", traduzido);
         entrada.remove("origem");
         entrada.put("impressao", AutoriaDaFala.impressaoDe(entrada.path("original").textValue(), traduzido));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: marca numa entrada antiga que a tradução dela é de uma pessoa, quando a história do
+     * arquivo mostra isso e ninguém tinha registrado na época.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só acrescenta a marca; a que já existe não muda, seja qual for.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só altera o documento em memória; quem grava é
+     * {@link #salvarSoAutoria}. Entrada nula lança {@link NullPointerException}.
+     *
+     * @return se a entrada mudou
+     */
+    public static boolean marcarRevisaoInferida(ObjectNode entrada) {
+        if (entrada.hasNonNull("origem")) {
+            return false;
+        }
+        entrada.put("origem", AutoriaDaFala.REVISAO_INFERIDA.name());
+        return true;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: registra numa entrada antiga, em que não há sinal de revisão, o texto que está nela
+     * como o do programa. Dali em diante, a edição que uma pessoa fizer é reconhecida sem ela marcar nada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: entrada que já tem registro, de uma pessoa ou do programa, não muda; a tradução
+     * vazia também é registrada, e preenchê-la depois vale como revisão.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só altera o documento em memória; quem grava é
+     * {@link #salvarSoAutoria}. Entrada nula lança {@link NullPointerException}.
+     *
+     * @return se a entrada mudou
+     */
+    public static boolean registrarComoDoPrograma(ObjectNode entrada) {
+        if (temAutoria(entrada)) {
+            return false;
+        }
+        entrada.put("impressao", AutoriaDaFala.impressaoDe(
+            entrada.path("original").textValue(), entrada.path("traduzido").textValue()));
+        return true;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: se a entrada já diz quem escreveu a tradução.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: basta um dos dois campos preenchido.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada nula lança {@link NullPointerException}.
+     */
+    public static boolean temAutoria(ObjectNode entrada) {
+        return entrada.hasNonNull("origem") || entrada.hasNonNull("impressao");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: tira da entrada o registro de quem escreveu a tradução, para uma versão do programa
+     * anterior a ele conseguir abrir o arquivo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só os dois campos saem; a tradução fica, mas deixa de estar protegida.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só altera o documento em memória; quem grava é
+     * {@link #salvarSoAutoria}. Entrada nula lança {@link NullPointerException}.
+     *
+     * @return se a entrada mudou
+     */
+    public static boolean retirarAutoria(ObjectNode entrada) {
+        boolean tinha = entrada.has("origem") || entrada.has("impressao");
+        entrada.remove("origem");
+        entrada.remove("impressao");
+        return tinha;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: grava num cache o registro de quem escreveu cada fala, sem que isso conte como
+     * mudança de tradução. A data do arquivo fica a que era: se ficasse a de agora, a revisão de legendas
+     * levaria o cache por cima do que foi corrigido só na legenda.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a única diferença permitida entre o arquivo e o documento são os dois campos de
+     * autoria das entradas; isso é conferido contra o disco antes da troca e, depois dela, entre a cópia de
+     * segurança e o arquivo relido. Cópia, troca, releitura e manifesto são os da porta de gravação comum;
+     * conteúdo igual ao do disco não grava.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link IOException} com o arquivo intacto quando algo mais mudou
+     * no documento ou no disco; se a diferença só aparecer depois da troca, a mensagem diz onde está a cópia.
+     *
+     * @param motivo a operação, para o manifesto e o nome da cópia
+     * @return a cópia do que havia, ou {@code null} quando não houve o que gravar
+     */
+    public Path salvarSoAutoria(DocumentoEditavel documento, String motivo) throws IOException {
+        Path arquivo = documento.arquivo().toAbsolutePath().normalize();
+        if (!mesmoConteudoSemAutoria(carregar(arquivo).raiz(), documento.raiz())) {
+            throw new IOException("[CACHE NÃO GRAVADO] " + arquivo.getFileName() + ": algo mudou além de quem "
+                + "escreveu as falas, neste programa ou no arquivo, depois de ele ser lido. O arquivo ficou como "
+                + "está. Rode de novo.");
+        }
+        byte[] bytes = mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(documento.raiz());
+        validarEstrutura(bytes, documento.versionado(), arquivo);
+        GravacaoSeguraCache.Resultado resultado;
+        try {
+            resultado = gravacao.gravarMantendoAData(arquivo, bytes, motivo, null, documento.versaoLida());
+        } catch (GravacaoSeguraCache.CacheEmConflito e) {
+            throw new IOException(mensagemDeConflito(e), e);
+        }
+        if (!resultado.gravou()) {
+            return null;
+        }
+        if (!mesmoConteudoSemAutoria(carregar(resultado.backup()).raiz(), carregar(arquivo).raiz())) {
+            throw new IOException("[CACHE DIFERENTE DA CÓPIA] " + arquivo.getFileName() + " foi gravado, mas, relido, "
+                + "difere da cópia em mais do que o registro de autoria. Devolva a cópia ao lugar dele: "
+                + GravacaoSeguraCache.paraTela(resultado.backup()));
+        }
+        return resultado.backup();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: se dois conteúdos de cache são iguais, fora o registro de quem escreveu cada fala.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: compara tudo o mais, inclusive campo desconhecido, ordem das entradas e ordem
+     * dos campos; não altera os recebidos.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conteúdo que não serializa propaga {@link IOException}.
+     */
+    private boolean mesmoConteudoSemAutoria(JsonNode a, JsonNode b) throws IOException {
+        return Arrays.equals(semAutoria(a), semAutoria(b));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o conteúdo de um cache sem o registro de quem escreveu cada fala.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: trabalha numa cópia; lista antiga e documento versionado valem igual.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: elemento que não é objeto fica como está.
+     */
+    private byte[] semAutoria(JsonNode raiz) throws IOException {
+        JsonNode copia = raiz.deepCopy();
+        for (JsonNode entrada : copia.isArray() ? copia : copia.path("entradas")) {
+            if (entrada instanceof ObjectNode objeto) {
+                retirarAutoria(objeto);
+            }
+        }
+        return mapper.writeValueAsBytes(copia);
     }
 
     /**

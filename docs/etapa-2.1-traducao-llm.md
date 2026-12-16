@@ -121,7 +121,7 @@ Desde 16/12/2026 a fala que uma pessoa revisou no cache vence o modelo, a lore e
 }
 ```
 
-`REVISAO_INFERIDA` vale o mesmo. Ela marca a revisão antiga, reconhecida depois pela comparação com as cópias do arquivo. A entrada antiga só ganha assinatura quando o programa grava nela um texto novo: o que ele encontrou sem assinatura continua sem.
+`REVISAO_INFERIDA` vale o mesmo. Ela marca a revisão antiga, reconhecida depois pela comparação com as cópias do arquivo; para pôr muitas de uma vez, há [uma ferramenta](ref-solucao-problemas.md#marcar-de-uma-vez-as-revisões-antigas-do-cache). A entrada antiga só ganha assinatura quando o programa grava nela um texto novo: o que ele encontrou sem assinatura continua sem.
 
 | Situação | O que a 2.1 faz |
 |---|---|

@@ -437,6 +437,19 @@ public class CacheTraducaoService {
         }
 
         /**
+         * PROPÓSITO DE NEGÓCIO: responde se os bytes lidos são os que têm esta impressão.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: compara com a impressão do que foi lido, não com o disco.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; sem arquivo ou sem conferência, é falso.
+         *
+         * @param esperado o SHA-256 em hexadecimal
+         */
+        boolean saiuDe(String esperado) {
+            return sha256 != null && sha256.equalsIgnoreCase(esperado);
+        }
+
+        /**
          * PROPÓSITO DE NEGÓCIO: diz se havia um arquivo quando a execução leu, para a mensagem
          * distinguir "mudou" de "passou a existir".
          *

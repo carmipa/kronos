@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **525** |
-| classes em `src/test` | **528** |
+| classes em `src/main` | **529** |
+| classes em `src/test` | **530** |
 
 ---
 
@@ -36,7 +36,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (17)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (58)<br/>revisaoLore (23)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (33)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
@@ -318,7 +318,7 @@ traducao/
     └── TradutorCLI.java
 ```
 
-#### `traducaoCorrige` — 17 classes
+#### `traducaoCorrige` — 21 classes
 
 ```text
 traducaoCorrige/
@@ -326,13 +326,16 @@ traducaoCorrige/
 │   ├── ClassificadorEntradaCacheService.java
 │   ├── ContextoManutencaoCacheService.java
 │   ├── LimparCacheUseCase.java
-│   └── ReforcarTerminologiaCacheUseCase.java
+│   ├── ListaDeRevisoes.java
+│   ├── ReforcarTerminologiaCacheUseCase.java
+│   └── RegistrarRevisoesNoCacheUseCase.java
 ├── domain/
 │   ├── exceptions/
 │   │   └── CorretorCacheException.java
 │   ├── ports/
 │   │   ├── AuditoriaCorrecaoCachePort.java
 │   │   └── TelemetriaCorrecaoPort.java
+│   ├── ContagemDeAutoria.java
 │   ├── ContextoDoCache.java
 │   ├── EntradaAuditoriaCorrecaoCache.java
 │   ├── ModoReforcoTerminologia.java
@@ -346,7 +349,8 @@ traducaoCorrige/
 ├── presentation/
 │   └── web/
 │       └── CorrecaoCacheController.java
-└── CorretorCacheCLI.java
+├── CorretorCacheCLI.java
+└── RegistrarRevisoesCLI.java
 ```
 
 #### `raspagemCorrecao` — 11 classes
@@ -945,7 +949,7 @@ core/
 
 ---
 
-## Testes — 528 classes
+## Testes — 530 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1067,7 +1071,7 @@ auditoria/
 └── OndeOAchatamentoValeriaIT.java
 ```
 
-#### `cachetraducao` — 15 classes
+#### `cachetraducao` — 16 classes
 
 ```text
 cachetraducao/
@@ -1086,6 +1090,7 @@ cachetraducao/
     ├── CarimboDaAutoriaTest.java
     ├── CompatibilidadeCacheJsonLegadoTest.java
     ├── GravacaoSeguraCacheTest.java
+    ├── GravacaoSoDaAutoriaTest.java
     ├── InstrucaoDoConflito.java
     ├── ManutencaoCacheEscopoPorObraTest.java
     └── RevisaoNoCacheTest.java
@@ -1670,7 +1675,7 @@ traducao/
     └── TradutorCLIAlucinacaoCaracterizacaoTest.java
 ```
 
-#### `traducaoCorrige` — 5 classes
+#### `traducaoCorrige` — 6 classes
 
 ```text
 traducaoCorrige/
@@ -1679,8 +1684,9 @@ traducaoCorrige/
 │   ├── ContextoManutencaoCacheServiceGuardaObraTest.java
 │   ├── LimparCacheUseCaseTest.java
 │   └── ReforcarTerminologiaCacheUseCaseTest.java
-└── domain/
-    └── ResultadoManutencaoCacheTest.java
+├── domain/
+│   └── ResultadoManutencaoCacheTest.java
+└── RegistrarRevisoesCLITest.java
 ```
 
 #### `traducaoKaraoke` — 35 classes

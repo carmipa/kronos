@@ -451,7 +451,8 @@ org.traducao.projeto/
 ├── revisaoConcordancia/    ← Revisão de concordância de GÊNERO PT-BR (CorretorConcordanciaGeneroService)
 ├── revisaoLore/            ← Refinamento de lore pós-tradução: nomes, lugares, termos de universo
 ├── correcaoLegendas/       ← Correção estrutural da PT-BR usando a original como referência imutável
-├── traducaoCorrige/        ← Limpeza de cache (esvazia entradas de fallback)
+├── traducaoCorrige/        ← Limpeza de cache (esvazia entradas de fallback), reforço de terminologia e a
+│                             ferramenta que marca de uma vez as revisões antigas (RegistrarRevisoesCLI)
 ├── trocaTipoLegenda/       ← Troca em lote de fontes legadas (TCVN3/VNI) por Unicode
 ├── novoKaraoke/            ← 4.1, passo 2 (achatar): KFX (milhares de eventos) → linha limpa por frase
 ├── traducaoKaraoke/        ← 4.1, passo 1 (traduzir): romaji preservado + letra EN → PT-BR via LLM
