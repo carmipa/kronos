@@ -4,11 +4,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
+
+import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -111,6 +115,43 @@ class ValidadorSentidoDaFalaTest {
         assertDoesNotThrow(() -> validador.validarPar("Kamille!", "Kamille!"));
         assertDoesNotThrow(() -> validador.validarPar("Damn it!", "Droga!"));
         assertDoesNotThrow(() -> validador.validarPar("\"Deliberately\"?", "\"Deliberadamente\"?"));
+    }
+
+    @ParameterizedTest(name = "[{index}] {0} -> {1}")
+    @DisplayName("espaço fixo e quebra suave do ASS não são letra: a negativa colada neles é vista")
+    @CsvSource(delimiter = '|', value = {
+        "\\hNo. It's too late.|Sim, é tarde demais.",
+        "\\nNo. It's too late.|Sim, é tarde demais.",
+        "No. It's too late.|\\hSim, é tarde demais."
+    })
+    void negativaColadaNoEspacoFixoEhVista(String original, String traduzido) {
+        AlucinacaoDetectadaException e = assertThrows(AlucinacaoDetectadaException.class,
+            () -> validador.validarPar(original, traduzido));
+        assertTrue(e.getMessage().startsWith("Polaridade invertida"), e.getMessage());
+    }
+
+    @Test
+    @DisplayName("contra-caso: com o mesmo espaço fixo, a negativa certa passa")
+    void negativaCertaComEspacoFixoPassa() {
+        assertDoesNotThrow(() -> validador.validarPar("\\hNo. It's too late.", "\\hNão. É tarde demais."));
+        assertDoesNotThrow(() -> validador.validarPar("\\hNow it's too late.", "Sim, agora é tarde demais."));
+    }
+
+    @Test
+    @DisplayName("fala com 1.600 interrogações é julgada na hora, não em segundos")
+    void perguntaComMuitasInterrogacoesNaoTravaATraducao() {
+        String original = "You can't do that, right" + "?".repeat(1600) + "x";
+        assertTimeoutPreemptively(Duration.ofSeconds(2),
+            () -> assertThrows(AlucinacaoDetectadaException.class,
+                () -> validador.validarPar(original, "Você não pode fazer isso.")));
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("a pergunta de confirmação continua reconhecida com qualquer pontuação no fim")
+    @ValueSource(strings = {"You knew it, right?", "You knew it, right?!", "You knew it, right...?", "You knew it, right ?! ...",
+        "You knew it, right?\"", "You knew it, can you, Judau?", "You knew it, didn't you , Judau!?? !"})
+    void confirmacaoNoFimContinuaReconhecida(String original) {
+        assertDoesNotThrow(() -> validador.validarPar(original, "Você sabia."));
     }
 
     /** Os pares de REGISTRO SOCIAL declarados em 08/10 na lore do 0083 e do 86, com os casos medidos. */

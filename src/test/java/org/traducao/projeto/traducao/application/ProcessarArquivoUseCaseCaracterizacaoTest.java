@@ -2777,6 +2777,35 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: quando o modelo perde o marcador de formatação, o aviso da fala pendente diz
+     * isso. Antes dizia que o modelo devolveu o original sem tradução, enquanto o indicador da mesma fala
+     * dizia marcador corrompido.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o aviso e o indicador contam a mesma causa; a fala que o modelo só copiou,
+     * no mesmo arquivo, continua com a causa dela.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aviso com a causa da outra fala reprova.
+     */
+    @Test
+    void avisoDaFalaQuePerdeuOMarcadorDizQuePerdeuOMarcador() throws Exception {
+        Path entrada = escreverAss("ep.ass", "Heavy{\\b1}!", "KEEPME stays here");
+
+        montar(FakeLlmPort.queEngoleMarcadores()).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        TelemetriaTraducao tel = telemetriaCaptor.ultima;
+        List<String> pendentes = tel.errosOcorridos().stream()
+            .filter(a -> a.startsWith("Fala pendente após tentativas do LLM: ")).toList();
+        assertEquals(2, pendentes.size(), () -> "avisos: " + tel.errosOcorridos());
+        assertEquals("Fala pendente após tentativas do LLM: o modelo perdeu os marcadores de formatação e o"
+            + " sistema manteve o original. Original: Heavy{\\b1}!", pendentes.get(0));
+        assertTrue(pendentes.get(1).contains("modelo devolveu o texto original sem tradução")
+            && pendentes.get(1).endsWith("Original: KEEPME stays here"), pendentes.get(1));
+        assertEquals(Set.of("MARCADORES_CORROMPIDOS", "ECO"), tel.pendenciasPorCausa().stream()
+            .map(org.traducao.projeto.traducao.domain.ResumoPendencia::causaRaiz)
+            .collect(java.util.stream.Collectors.toSet()));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: a retradução liberada refaz o episódio do zero SEM tirar o cache
      * anterior do caminho ativo. O operador que aborta a execução no meio (ou perde energia)
      * continua com o cache que tinha — a geração anterior só é substituída quando a nova

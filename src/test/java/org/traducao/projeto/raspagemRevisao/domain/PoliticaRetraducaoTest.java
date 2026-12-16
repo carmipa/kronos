@@ -2,10 +2,14 @@ package org.traducao.projeto.raspagemRevisao.domain;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.traducao.projeto.qualidadeTraducao.application.LoreAtivaFake;
+import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -31,11 +35,11 @@ class PoliticaRetraducaoTest {
     @DisplayName("Google: só falhas OBJETIVAS de tradução — cinco motivos")
     void googleAceitaFalhasObjetivas() {
         assertTrue(PoliticaRetraducao.exigeRetraducaoPeloGoogle(
-            List.of("Resíduo gringo detectado: whatever")));
+            List.of("Resíduo em inglês (\"whatever\"): whatever")));
         assertTrue(PoliticaRetraducao.exigeRetraducaoPeloGoogle(
             List.of("Fala não traduzida (idêntica ao original em inglês): Help!")));
         assertTrue(PoliticaRetraducao.exigeRetraducaoPeloGoogle(
-            List.of("Idioma incorreto detectado (não é PT-BR): algo")));
+            List.of("Palavra de outro idioma (\"juste\"): juste algo")));
         assertTrue(PoliticaRetraducao.exigeRetraducaoPeloGoogle(
             List.of("Preâmbulo detectado: Claro, aqui está")));
         assertTrue(PoliticaRetraducao.exigeRetraducaoPeloGoogle(
@@ -52,13 +56,42 @@ class PoliticaRetraducaoTest {
         assertFalse(PoliticaRetraducao.exigeRetraducaoPeloGoogle(null), "lista nula não retraduz");
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mensagem é escrita pelo validador e procurada aqui por trecho, sem vínculo de
+     * compilação. Este teste usa a mensagem de verdade, para a mudança de texto de um lado aparecer no outro.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: resíduo em inglês e palavra de outro idioma são falta de tradução; só o
+     * resíduo refaz a fala inteira no modelo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: trecho que não bate mais com a mensagem reprova.
+     */
+    @Test
+    @DisplayName("os trechos procurados são os que o validador escreve")
+    void reconheceAMensagemQueOValidadorEscreve() {
+        List<String> residuo = List.of(mensagemDoValidador("Ele viu the gato."));
+        List<String> contracao = List.of(mensagemDoValidador("Se você terminou, it's seu dever."));
+        List<String> outroIdioma = List.of(mensagemDoValidador("Juste um pouco."));
+
+        for (List<String> motivos : List.of(residuo, contracao, outroIdioma)) {
+            assertTrue(PoliticaRetraducao.ehFalhaDeTraducao(motivos), motivos.toString());
+        }
+        assertTrue(PoliticaRetraducao.exigeRetraducaoCompletaPeloLlm(residuo), residuo.toString());
+        assertTrue(PoliticaRetraducao.exigeRetraducaoCompletaPeloLlm(contracao), contracao.toString());
+        assertFalse(PoliticaRetraducao.exigeRetraducaoCompletaPeloLlm(outroIdioma), outroIdioma.toString());
+    }
+
+    private static String mensagemDoValidador(String traducao) {
+        return assertThrows(AlucinacaoDetectadaException.class,
+            () -> new ValidadorTraducaoService(LoreAtivaFake.vazia()).validarFala(traducao)).getMessage();
+    }
+
     // ---------- decisão do LLM ----------
 
     @Test
     @DisplayName("LLM: só resíduo e não-traduzida justificam refazer o texto inteiro")
     void llmRefazSoQuandoValeAPena() {
         assertTrue(PoliticaRetraducao.exigeRetraducaoCompletaPeloLlm(
-            List.of("Resíduo gringo detectado: whatever")));
+            List.of("Resíduo em inglês (\"whatever\"): whatever")));
         assertTrue(PoliticaRetraducao.exigeRetraducaoCompletaPeloLlm(
             List.of("Fala não traduzida (idêntica ao original em inglês): Help!")));
         assertFalse(PoliticaRetraducao.exigeRetraducaoCompletaPeloLlm(
@@ -71,17 +104,17 @@ class PoliticaRetraducaoTest {
      * PROPÓSITO DE NEGÓCIO: documenta que as duas decisões NÃO são a mesma, e que a diferença é
      * deliberada.
      *
-     * <p>Um motivo de "Idioma incorreto" manda a fala para o Google, mas dentro do LLM recebe
+     * <p>Um motivo de "Palavra de outro idioma" manda a fala para o Google, mas dentro do LLM recebe
      * revisão pontual em vez de retradução completa. Quem quiser unificar as duas regras tem de
      * saber que isso muda qual método do LLM atende quais falas — não é limpeza.
      */
     @Test
-    @DisplayName("As duas decisões divergem DE PROPÓSITO: idioma incorreto vai ao Google, mas não refaz no LLM")
+    @DisplayName("As duas decisões divergem DE PROPÓSITO: outro idioma vai ao Google, mas não refaz no LLM")
     void asDuasDecisoesNaoSaoAMesma() {
-        List<String> idiomaIncorreto = List.of("Idioma incorreto detectado (não é PT-BR): algo");
+        List<String> outroIdioma = List.of("Palavra de outro idioma (\"juste\"): juste algo");
 
-        assertTrue(PoliticaRetraducao.exigeRetraducaoPeloGoogle(idiomaIncorreto));
-        assertFalse(PoliticaRetraducao.exigeRetraducaoCompletaPeloLlm(idiomaIncorreto));
+        assertTrue(PoliticaRetraducao.exigeRetraducaoPeloGoogle(outroIdioma));
+        assertFalse(PoliticaRetraducao.exigeRetraducaoCompletaPeloLlm(outroIdioma));
     }
 
     /**

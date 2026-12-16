@@ -1265,10 +1265,12 @@ public class ProcessarArquivoUseCase {
             telemetriaTraducao.registrarFallbackMantido();
             String motivoFalha = motivoPorFalha.get(original);
             // Quando foi o PIPELINE que desistiu e manteve o original, a causa é a dele, não
-            // o "devolveu o texto original" que o portão final deduz da saída idêntica. A
-            // corrupção de marcador já tem registro próprio e precedência, por isso fica fora.
+            // o "devolveu o texto original" que o portão final deduz da saída idêntica. O
+            // marcador perdido vem antes das outras, como no indicador logo abaixo.
             String causaRegistrada = desfecho.causaDoOriginalMantido().get(original);
-            if (causaRegistrada != null && !falasComTagCorrompida.contains(original)) {
+            if (falasComTagCorrompida.contains(original)) {
+                motivoFalha = "o modelo perdeu os marcadores de formatação e o sistema manteve o original";
+            } else if (causaRegistrada != null) {
                 motivoFalha = "o LLM não produziu tradução aceitável nas tentativas ("
                     + causaRegistrada + ") e o sistema manteve o original";
             }

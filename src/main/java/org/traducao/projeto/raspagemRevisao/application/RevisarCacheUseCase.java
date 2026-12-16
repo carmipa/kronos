@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.raspagemRevisao.domain.PoliticaRetraducao;
 import org.traducao.projeto.raspagemRevisao.domain.ResultadoDeteccaoConcordancia;
 import org.traducao.projeto.raspagemRevisao.domain.ports.TelemetriaRevisaoPort;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
@@ -298,7 +299,7 @@ public class RevisarCacheUseCase {
     private TentativaRevisao tentarRevisar(String original, String traduzido, List<String> motivos) {
         MascaradorTags.Mascarado mascOriginal = mascaradorTags.mascarar(original);
         MascaradorTags.Mascarado mascTraduzido = mascaradorTags.mascarar(traduzido);
-        boolean temResiduo = motivos.stream().anyMatch(m -> m.contains("Resíduo gringo"));
+        boolean temResiduo = motivos.stream().anyMatch(m -> m.contains(PoliticaRetraducao.RESIDUO_EM_INGLES));
         Optional<String> resposta = temResiduo
             ? llmPort.corrigirTraducao(mascOriginal.texto(), mascTraduzido.texto(), String.join(", ", motivos))
             : llmPort.revisarConcordancia(mascOriginal.texto(), mascTraduzido.texto(), motivos);

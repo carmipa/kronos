@@ -42,7 +42,7 @@ import java.util.List;
 public final class PoliticaRetraducao {
 
     /** Palavra ou construção em inglês que sobreviveu à tradução. */
-    public static final String RESIDUO_GRINGO = "Resíduo gringo";
+    public static final String RESIDUO_EM_INGLES = "Resíduo em inglês";
 
     /** A fala saiu idêntica ao original em inglês. Grafia emitida pelo auditor. */
     public static final String NAO_TRADUZIDA = "Fala não traduzida";
@@ -55,8 +55,8 @@ public final class PoliticaRetraducao {
      */
     public static final String NAO_TRADUZIDA_AMPLO = "não traduzida";
 
-    /** A tradução não está em português. */
-    public static final String IDIOMA_INCORRETO = "Idioma incorreto";
+    /** A tradução traz palavra de um terceiro idioma. */
+    public static final String OUTRO_IDIOMA = "Palavra de outro idioma";
 
     /** O modelo respondeu com conversa em vez de tradução. */
     public static final String PREAMBULO = "Preâmbulo";
@@ -118,9 +118,9 @@ public final class PoliticaRetraducao {
             return false;
         }
         return motivos.stream().anyMatch(motivo ->
-            motivo.contains(RESIDUO_GRINGO)
+            motivo.contains(RESIDUO_EM_INGLES)
                 || motivo.contains(NAO_TRADUZIDA)
-                || motivo.contains(IDIOMA_INCORRETO)
+                || motivo.contains(OUTRO_IDIOMA)
                 || motivo.contains(PREAMBULO)
                 || motivo.contains(MARCADOR_ERRO));
     }
@@ -144,7 +144,7 @@ public final class PoliticaRetraducao {
             return false;
         }
         return motivos.stream().anyMatch(
-            m -> m.contains(RESIDUO_GRINGO) || m.contains(NAO_TRADUZIDA_AMPLO));
+            m -> m.contains(RESIDUO_EM_INGLES) || m.contains(NAO_TRADUZIDA_AMPLO));
     }
 
     /**

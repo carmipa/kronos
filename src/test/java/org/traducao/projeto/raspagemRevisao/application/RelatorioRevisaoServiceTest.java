@@ -331,7 +331,7 @@ class RelatorioRevisaoServiceTest {
     @DisplayName("o detalhe declara quantas correções ele cobre quando não cobre todas")
     void detalheDeclaraCoberturaParcial() {
         DetalheRevisao corrigida = new DetalheRevisao("ep01.ass", 7, "Dialogue",
-            "CORRIGIDA_GOOGLE", List.of("Resíduo gringo"), "ok", "Hello", "Hello", "Olá");
+            "CORRIGIDA_GOOGLE", List.of("Resíduo em inglês (\"Hello\"): Hello"), "ok", "Hello", "Hello", "Olá");
         DetalheRevisao bloqueada = new DetalheRevisao("ep02.ass", -1, "ARQUIVO",
             "BLOQUEADO_RETRADUCAO_EM_MASSA", List.of("demais iguais"), "diag", "—", "—", "—");
 
@@ -346,7 +346,7 @@ class RelatorioRevisaoServiceTest {
     @DisplayName("quando o detalhe cobre todas as correções, não há linha de cobertura")
     void coberturaTotalNaoImprimeLinha() {
         DetalheRevisao corrigida = new DetalheRevisao("ep01.ass", 7, "Dialogue",
-            "CORRIGIDA_GOOGLE", List.of("Resíduo gringo"), "ok", "Hello", "Hello", "Olá");
+            "CORRIGIDA_GOOGLE", List.of("Resíduo em inglês (\"Hello\"): Hello"), "ok", "Hello", "Hello", "Olá");
 
         String texto = RelatorioRevisaoService.formatarDetalhes(List.of(corrigida), 1);
 

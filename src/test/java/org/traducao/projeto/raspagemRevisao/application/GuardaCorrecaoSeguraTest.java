@@ -515,13 +515,35 @@ class GuardaCorrecaoSeguraTest {
     void propostaQueIntroduzCategoriaNovaContinuaRecusadaMesmoReduzindoContagem() {
         String original = "He is tired.";
         ResultadoDeteccaoConcordancia anterior = suspeitaCom(
-            "Preâmbulo detectado: a", "Idioma incorreto detectado: b",
-            "Resíduo gringo detectado: c", "Marcador de erro de tradução: d");
+            "Preâmbulo detectado: a", "Palavra de outro idioma (\"juste\"): b",
+            "Resíduo em inglês (\"the\"): c", "Marcador de erro de tradução: d");
         String candidata = "Ele estava ferida.";  // 3 motivos de gênero — categorias inexistentes no anterior
 
         GuardaCorrecaoSegura.Veredicto v = guarda.avaliar(original, original, candidata, anterior, SEM_LORE);
         assertFalse(aprovou(v), "categoria de problema nova não pode passar só por reduzir contagem. " + v);
         assertEquals(GuardaCorrecaoSegura.MotivoRecusa.PROBLEMA_NOVO, motivo(v));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mensagem de resíduo cita a palavra, e a palavra não faz dele outro problema.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a categoria é a mesma para qualquer palavra citada; o aviso que cita uma
+     * regra no meio do parêntese continua inteiro, como antes.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: categoria com a palavra dentro reprova, porque a proposta que
+     * troca um resíduo por outro viraria "problema novo".
+     */
+    @Test
+    void aPalavraCitadaNaoMudaACategoriaDoMotivo() {
+        assertEquals("Resíduo em inglês",
+            GuardaCorrecaoSegura.categoriaMotivo("Resíduo em inglês (\"the\"): Ele viu the gato."));
+        assertEquals("Palavra de outro idioma",
+            GuardaCorrecaoSegura.categoriaMotivo("Palavra de outro idioma (\"juste\"): Juste um pouco."));
+        assertEquals("Recusa/meta-resposta do LLM detectada (\"não recebi\" sem apoio no original)",
+            GuardaCorrecaoSegura.categoriaMotivo("Recusa/meta-resposta do LLM detectada (\"não recebi\" sem apoio"
+                + " no original): Não recebi nada."));
+        assertEquals("Fala não traduzida (idêntica ao original em inglês)",
+            GuardaCorrecaoSegura.categoriaMotivo("Fala não traduzida (idêntica ao original em inglês): Help!"));
     }
 
     /**

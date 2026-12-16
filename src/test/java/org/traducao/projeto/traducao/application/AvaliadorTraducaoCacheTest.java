@@ -138,7 +138,7 @@ class AvaliadorTraducaoCacheTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: tradução que o validador acusa como resíduo gringo não é reusada.
+     * PROPÓSITO DE NEGÓCIO: tradução que o validador acusa como resíduo em inglês não é reusada.
      * <p>INVARIANTES DO DOMÍNIO: {@code AlucinacaoDetectadaException} do validador vira não-reuso.
      * <p>COMPORTAMENTO EM CASO DE FALHA: reusar resíduo reprova.
      */
@@ -162,7 +162,7 @@ class AvaliadorTraducaoCacheTest {
         assertEquals("modelo devolveu o texto original sem tradução",
             avaliador.motivoFalhaFinal("hello", "hello"));
         assertTrue(avaliador.motivoFalhaFinal("algo", "the same").startsWith("Resíduo"),
-            "resíduo gringo deve devolver o diagnóstico do validador");
+            "resíduo em inglês deve devolver o diagnóstico do validador");
     }
 
     /**
@@ -394,7 +394,7 @@ class AvaliadorTraducaoCacheTest {
         String moldura = "regra de validação (escrita para a saída do modelo) recusou o valor do cache: ";
         AvaliadorTraducaoCache.Veredicto residuo = avaliador.avaliarEntradaDoCache("algo", "the same");
         assertEquals(MotivoRecusa.VALIDACAO, residuo.motivo());
-        assertTrue(residuo.detalhe().startsWith(moldura) && residuo.detalhe().contains("Resíduo gringo"),
+        assertTrue(residuo.detalhe().startsWith(moldura) && residuo.detalhe().contains("Resíduo em inglês (\"the\"): "),
             residuo.detalhe());
         AvaliadorTraducaoCache.Veredicto meta = avaliador.avaliarEntradaDoCache("No, sir!", "Sem tradução.");
         assertEquals(MotivoRecusa.VALIDACAO, meta.motivo());

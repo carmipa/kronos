@@ -98,7 +98,7 @@ public class ClassificadorPendenciaTelemetria {
                 || m.contains("preâmbulo") || m.contains("preambulo")) {
             return CausaRaizPendencia.RECUSA_DO_MODELO;
         }
-        if (m.contains("resíduo") || m.contains("residuo") || m.contains("idioma incorreto")
+        if (m.contains("resíduo") || m.contains("residuo") || m.contains("palavra de outro idioma")
                 || m.contains("marcador de erro")) {
             return CausaRaizPendencia.RESIDUO;
         }

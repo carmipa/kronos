@@ -59,7 +59,7 @@ public class AvaliadorTraducaoCache {
      *
      * @param mascarador preserva/compara a estrutura de tags entre original e tradução
      * @param detectorIdentica decide quando uma fala idêntica ao original é legítima
-     * @param validador acusa resíduo gringo/preâmbulo lançando {@link AlucinacaoDetectadaException}
+     * @param validador acusa resíduo em inglês e preâmbulo lançando {@link AlucinacaoDetectadaException}
      * @param verificadorNumerico recusa a tradução que muda número ou identificador do original
      * @param removedorItalico aplica a regra do itálico nos DOIS lados da comparação
      * @param restauradorIdentica recupera a fala-nome que perdeu só o itálico
@@ -410,7 +410,7 @@ public class AvaliadorTraducaoCache {
      * uma tradução reaproveitável ou deve permanecer pendente.
      *
      * <p>INVARIANTES DO DOMÍNIO: fallback idêntico só é aceito para nome, sigla, número ou
-     * termo protegido pela lore; vazio e resíduo gringo nunca são contabilizados como
+     * termo protegido pela lore; vazio e resíduo em inglês nunca são contabilizados como
      * tradução concluída.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: devolve uma justificativa legível; uma tradução

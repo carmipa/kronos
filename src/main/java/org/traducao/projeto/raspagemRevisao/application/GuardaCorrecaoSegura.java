@@ -381,6 +381,10 @@ public class GuardaCorrecaoSegura {
         return melhorou ? APROVADA : silenciosa(MotivoRecusa.SEM_MELHORIA);
     }
 
+    /** A palavra que a mensagem de recusa cita: {@code ("the")} no fim da descrição. */
+    private static final java.util.regex.Pattern PALAVRA_CITADA_NO_FIM =
+        java.util.regex.Pattern.compile(" \\(\"[^\"]*\"\\)$");
+
     /**
      * PROPÓSITO DE NEGÓCIO: reduz um motivo de auditoria à sua CATEGORIA estável, descartando o
      * trecho de fala que alguns motivos embutem ({@code descricao: "trecho"}). É o que faz "mesmo
@@ -388,8 +392,9 @@ public class GuardaCorrecaoSegura {
      * problema novo?", e não como um problema diferente.
      *
      * <p>INVARIANTES DO DOMÍNIO: corta no primeiro {@code ": "} — o separador que todo motivo com
-     * texto embutido usa ({@code Resíduo gringo detectado: ...}, {@code Sujeito 'ele'...: "..."},
-     * {@code Fala não traduzida (...): ...}). Motivo sem texto (string fixa, como
+     * texto embutido usa ({@code Resíduo em inglês ("the"): ...}, {@code Sujeito 'ele'...: "..."},
+     * {@code Fala não traduzida (...): ...}) — e tira a palavra citada entre parênteses no fim: trocar
+     * "the" por "over" é o mesmo defeito. Motivo sem texto (string fixa, como
      * {@code "Original indica masculino, ..."}) não tem esse separador e volta inteiro.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: nulo devolve string vazia.
@@ -399,7 +404,7 @@ public class GuardaCorrecaoSegura {
             return "";
         }
         int i = motivo.indexOf(": ");
-        return i >= 0 ? motivo.substring(0, i) : motivo;
+        return i >= 0 ? PALAVRA_CITADA_NO_FIM.matcher(motivo.substring(0, i)).replaceFirst("") : motivo;
     }
 
     /**

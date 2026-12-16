@@ -44,7 +44,7 @@ class ClassificadorPendenciaTelemetriaTest {
         assertEquals(CausaRaizPendencia.VAZIA,
             classificador.causaDeMotivoFinal("resposta vazia"));
         assertEquals(CausaRaizPendencia.RESIDUO,
-            classificador.causaDeMotivoFinal("Resíduo gringo detectado: The Legion?"));
+            classificador.causaDeMotivoFinal("Resíduo em inglês (\"The\"): The Legion?"));
         assertEquals(CausaRaizPendencia.ECO, classificador.causaDeMotivoFinal(null));
         // Bug 3: a mensagem do verificador numérico é específica e NÃO pode ser absorvida
         // pela regra genérica de "divergente" — a causa da pendência é o número alterado.
@@ -79,7 +79,7 @@ class ClassificadorPendenciaTelemetriaTest {
         // CASO-CONTROLE: resíduo continua resíduo. Sem esta linha, a separação poderia ter
         // levado tudo junto e o teste ficaria verde igual.
         assertEquals(CausaRaizPendencia.RESIDUO,
-            classificador.causaDeMotivoFinal("Idioma incorreto detectado (não é PT-BR): Juste um pouco."));
+            classificador.causaDeMotivoFinal("Palavra de outro idioma (\"Juste\"): Juste um pouco."));
 
         // A precedência tem de valer: truncamento é causa-raiz, eco é sintoma dele.
         assertEquals(CausaRaizPendencia.RESPOSTA_TRUNCADA,

@@ -381,7 +381,7 @@ public class ProvedorCorrecaoFala {
      * <h2>Por que a comparação, e não o motivo da auditoria</h2>
      * Esta guarda nasceu de um defeito MEU, pego pelo
      * {@code ProvedorCorrecaoFalaMarcadoresTest}: eu havia liberado o espelho pelo motivo
-     * ({@code exigeRetraducaoCompletaPeloLlm}), que inclui "resíduo gringo". Só que resíduo aparece
+     * ({@code exigeRetraducaoCompletaPeloLlm}), que inclui "resíduo em inglês". Só que resíduo aparece
      * em fala **já traduzida** — e o espelho retraduz a linha INTEIRA a partir do inglês. Ele
      * jogaria fora uma tradução boa para consertar uma palavra. O motivo diz que há defeito; só a
      * comparação com o original diz que <b>não há tradução nenhuma a preservar</b>.

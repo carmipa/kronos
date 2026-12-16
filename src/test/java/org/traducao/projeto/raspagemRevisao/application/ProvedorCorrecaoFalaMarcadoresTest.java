@@ -73,7 +73,7 @@ class ProvedorCorrecaoFalaMarcadoresTest {
      *
      * <p>A rota do espelho ({@code ProvedorCorrecaoFala}) retraduz a linha INTEIRA a partir do
      * inglês quando o marcador se perde. Eu a havia liberado pelo MOTIVO da auditoria, que inclui
-     * "resíduo gringo" — e resíduo aparece em fala <b>já traduzida</b>. Aqui o PT é
+     * "resíduo em inglês" — e resíduo aparece em fala <b>já traduzida</b>. Aqui o PT é
      * {@code "{\i1}O piloto voltou."}, uma tradução legítima: com o portão frouxo, o espelho
      * disparava e o modelo passava a receber {@code "The pilot returned."} em vez de
      * {@code "[[TAG0]]O piloto voltou."} — ou seja, a tradução boa seria jogada fora para consertar

@@ -281,6 +281,9 @@ public class ValidadorTraducaoService {
     // senão uma fala curta cheia de marcadores parece longa e a desproporção não dispara.
     private static final Pattern PADRAO_MARCADOR = Pattern.compile("\\[\\[TAG\\d+\\]\\]");
 
+    /** As duas quebras do ASS e o espaço fixo: na tela, os três são espaço. */
+    private static final Pattern QUEBRA_OU_ESPACO_FIXO = Pattern.compile("\\\\[Nnh]");
+
     // ---------------------------------------------------------------------------------
     // LIMIARES DA VALIDAÇÃO DE PAR — todos MEDIDOS, nenhum estimado.
     //
@@ -384,10 +387,14 @@ public class ValidadorTraducaoService {
             + "|haven'?t|hasn'?t|shouldn'?t|doesn'?t)\\b|^\\W*I\\s+(?:suppose|take\\s+it|guess)\\b",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
-    /** Pergunta de confirmação no fim (", right?", ", can we?", ", can you, Judau?"): cair é estilo. */
+    /**
+     * Pergunta de confirmação no fim (", right?", ", can we?", ", can you, Judau?"): cair é estilo. Só
+     * uma das repetições do fim aceita cada "?": quando três aceitavam o mesmo, uma fala com 1.600
+     * interrogações levava oito segundos.
+     */
     private static final Pattern PERGUNTA_DE_CONFIRMACAO_EN = Pattern.compile(
         ",\\s*(?:right|remember|okay|ok|huh|eh|yes|no|(?:can|could|will|would|do|does|did|is|are|was|were"
-            + "|have|has|should|shall)(?:n'?t)?\\s+(?:i|you|he|she|it|we|they))(?:\\s*,\\s*\\w+)?\\W*\\?[!?]*\\W*$",
+            + "|have|has|should|shall)(?:n'?t)?\\s+(?:i|you|he|she|it|we|they))(?:\\s*,\\s*\\w+)?[^\\w?]*+\\?\\W*+$",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     /** A tradução já abre como pergunta ("Por que você...!"): perdeu só a pontuação. */
@@ -488,7 +495,7 @@ public class ValidadorTraducaoService {
      * nenhum chamador que não tem o original perca proteção.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link AlucinacaoDetectadaException} com o
-     * diagnóstico; texto vazio é aceito em silêncio.
+     * diagnóstico; a recusa por palavra estrangeira cita a palavra. Texto vazio é aceito em silêncio.
      *
      * @param textoTraduzido a proposta de tradução, com tags ASS ou sem elas
      * @param textoOriginal  o texto de partida, ou {@code null} quando o chamador não o tem
@@ -509,16 +516,15 @@ public class ValidadorTraducaoService {
         // vocabulário de TAREFA, que nome próprio não produz.
         String semTermosDaLore = removerTermosProtegidos(visivel);
 
-        if (temResiduoRelevante(semTermosDaLore)) {
-            throw new AlucinacaoDetectadaException("Resíduo gringo detectado: " + textoTraduzido);
+        String residuo = residuoEmIngles(semTermosDaLore);
+        if (residuo != null) {
+            throw new AlucinacaoDetectadaException("Resíduo em inglês (\"" + residuo + "\"): " + textoTraduzido);
         }
 
-        if (PADRAO_CONTRACAO_INGLES.matcher(semTermosDaLore).find()) {
-            throw new AlucinacaoDetectadaException("Resíduo gringo detectado (contração): " + textoTraduzido);
-        }
-
-        if (PADRAO_OUTRO_IDIOMA.matcher(semTermosDaLore).find()) {
-            throw new AlucinacaoDetectadaException("Idioma incorreto detectado (não é PT-BR): " + textoTraduzido);
+        Matcher outroIdioma = PADRAO_OUTRO_IDIOMA.matcher(semTermosDaLore);
+        if (outroIdioma.find()) {
+            throw new AlucinacaoDetectadaException(
+                "Palavra de outro idioma (\"" + outroIdioma.group(1) + "\"): " + textoTraduzido);
         }
 
         if (PADRAO_PREAMBULO.matcher(visivel).find()) {
@@ -663,17 +669,18 @@ public class ValidadorTraducaoService {
      * PROPÓSITO DE NEGÓCIO: isola o texto EXIBIDO, sem tags ASS nem marcadores do pipeline, que
      * é o único material comparável entre original e tradução.
      *
-     * <p>INVARIANTES DO DOMÍNIO: remove blocos {@code {...}} e marcadores {@code [[TAGn]]} e
-     * colapsa a quebra {@code \N} em espaço; o texto recebido nunca é modificado.
+     * <p>INVARIANTES DO DOMÍNIO: remove blocos {@code {...}} e marcadores {@code [[TAGn]]}; as quebras
+     * {@code \N} e {@code \n} e o espaço fixo {@code \h} viram espaço. Sem isso, o "h" de {@code "\hNo."}
+     * contava como letra da palavra. O texto recebido nunca é modificado.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: entrada nula vira string vazia.
      */
-    private String visivel(String texto) {
+    private static String visivel(String texto) {
         if (texto == null) {
             return "";
         }
         String semTags = PADRAO_BLOCO_ASS.matcher(texto).replaceAll("");
-        return PADRAO_MARCADOR.matcher(semTags).replaceAll("").replace("\\N", " ").trim();
+        return QUEBRA_OU_ESPACO_FIXO.matcher(PADRAO_MARCADOR.matcher(semTags).replaceAll("")).replaceAll(" ").trim();
     }
 
     /**
@@ -1110,15 +1117,6 @@ public class ValidadorTraducaoService {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: diferencia resíduo inglês visível de palavra que é
-     * também nome próprio de personagem.
-     * <p>INVARIANTES DO DOMÍNIO: a exceção vale somente para ocorrência
-     * capitalizada cadastrada; outro token inglês na mesma fala continua
-     * produzindo bloqueio, como em {@code Will transform}.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: ausência de correspondência retorna
-     * falso; qualquer resíduo inequívoco retorna verdadeiro.
-     */
-    /**
      * PROPÓSITO DE NEGÓCIO: tira do texto os termos canônicos da obra ativa antes das regras
      * de resíduo em inglês, para que {@code "The O"} (mobile suit), {@code "Power of the King"}
      * e afins deixem de ser lidos como inglês não traduzido.
@@ -1419,14 +1417,13 @@ public class ValidadorTraducaoService {
         return exemplosEmMemoria.ensPorPt();
     }
 
-    /** Sem tags, sem {@code \N}, caixa baixa, espaço colapsado e sem a pontuação final. */
+    /**
+     * PROPÓSITO DE NEGÓCIO: a forma em que a fala e o exemplo do prompt são comparados.
+     * <p>INVARIANTES DO DOMÍNIO: parte do texto visível; caixa baixa, espaço colapsado e sem a pontuação final.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto nulo devolve vazio; nunca lança.
+     */
     private static String normalizarExemplo(String texto) {
-        if (texto == null) {
-            return "";
-        }
-        String semTags = PADRAO_MARCADOR.matcher(PADRAO_BLOCO_ASS.matcher(texto).replaceAll("")).replaceAll("")
-            .replace("\\N", " ");
-        return semTags.replaceAll("\\s+", " ").strip().toLowerCase(java.util.Locale.ROOT)
+        return visivel(texto).replaceAll("\\s+", " ").strip().toLowerCase(java.util.Locale.ROOT)
             .replaceAll("[\\s.!?…]+$", "");
     }
 
@@ -1656,8 +1653,17 @@ public class ValidadorTraducaoService {
         return resultado;
     }
 
-    private boolean temResiduoRelevante(String texto) {
-        var matcher = PADRAO_RESIDUO.matcher(texto);
+    /**
+     * PROPÓSITO DE NEGÓCIO: procura na tradução a palavra ou a contração que ficou em inglês, e diz qual é,
+     * para o aviso citá-la.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a exceção de nome próprio vale só para a ocorrência capitalizada cadastrada;
+     * outra palavra inglesa na mesma fala continua bloqueando, como em {@code Will transform}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem palavra inglesa devolve {@code null}; nunca lança.
+     */
+    private static String residuoEmIngles(String texto) {
+        Matcher matcher = PADRAO_RESIDUO.matcher(texto);
         while (matcher.find()) {
             String palavra = matcher.group(1);
             boolean capitalizada = palavra.length() > 1
@@ -1666,9 +1672,10 @@ public class ValidadorTraducaoService {
             boolean nomeProprioProvavel = capitalizada
                 && RESIDUOS_TAMBEM_NOMES.contains(palavra.toLowerCase());
             if (!nomeProprioProvavel) {
-                return true;
+                return palavra;
             }
         }
-        return false;
+        Matcher contracao = PADRAO_CONTRACAO_INGLES.matcher(texto);
+        return contracao.find() ? contracao.group() : null;
     }
 }
