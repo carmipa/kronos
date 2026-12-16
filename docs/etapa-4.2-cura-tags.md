@@ -33,6 +33,7 @@ Quando um contexto e informado, o modulo tambem pode acionar o LLM local para co
 | `SanitizadorTagsService` | Restaura tags ASS da original na traducao e remove/escapa marcacoes invalidas |
 | `LetraTraduzida` | Separa a letra traduzida pela 4.1 da letra japonesa estragada |
 | `MarcacaoDaFala` | Decide que marcação se perdeu e tem de voltar, e qual fica |
+| `PlacarDaCorrecao` | Conta o que aconteceu com cada legenda e monta a frase final |
 | `CorretorTraducaoLlmService` | Camada opcional: corrige via LLM falas que ainda parecem quebradas |
 | `ResultadoCorrecaoLegendas` | Record de retorno da operacao |
 | `CorrecaoLegendasRelatorioJson` | Relatorio JSON completo da sessao |
@@ -146,6 +147,22 @@ backups/correcao-legendas/correcao_yyyyMMdd_HHmmss/<subpasta>/<arquivo>.ass
 - Os bytes da cópia são conferidos com os da legenda. Se a cópia não puder ser feita (disco cheio, pasta sem permissão), a legenda **não** é gravada: a tela mostra o motivo e conta o arquivo como erro.
 - Legenda que não muda não é regravada e não gera cópia.
 - Para voltar atrás, copie o arquivo da pasta de cópias para o lugar da legenda. As cópias não são apagadas pelo programa.
+
+---
+
+## A frase final
+
+| Cor | Frase | Quando |
+|-----|-------|--------|
+| verde | `Correção concluída: 12 corrigido(s), 3 sem alteração, 0 pulado(s), 0 com erro.` | todas as legendas foram vistas, e nenhuma ficou de fora |
+| amarelo | a mesma, com pulado(s) | alguma legenda não foi mexida por falta de certeza; o motivo está na linha `[Pulado]` dela |
+| amarelo | `Correção parada antes do fim: ..., 5 não verificado(s).` | botão Parar; o que já foi corrigido fica gravado |
+| amarelo | `NADA FOI VERIFICADO: nenhuma legenda original em <pasta>. Confira se as pastas não estão trocadas.` | nenhuma original na primeira pasta |
+| vermelho | `Correção concluída com erro: ...` | alguma legenda não pôde ser lida, copiada ou gravada; ela ficou como estava |
+
+Depois dela saem as contas de falas: corrigidas, refeitas pelo modelo e sem tradução.
+
+Se uma pasta ou subpasta não puder ser lida, a tela mostra qual é e o motivo, e nenhuma legenda é alterada: com a lista incompleta, um par errado poderia parecer o único. Toda rodada deixa relatório e telemetria.
 
 ---
 

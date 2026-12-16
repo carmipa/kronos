@@ -144,7 +144,7 @@ class CorrigirLegendasUseCaseTest {
 
         org.junit.jupiter.api.Assertions.assertArrayEquals(originalAntes, Files.readAllBytes(original),
             "a original sem par foi regravada");
-        assertEquals(1, resultado.semPar(), "original sem traducao tem de contar como sem par");
+        assertEquals(1, resultado.pulados(), "original sem traducao tem de contar como sem par");
     }
 
     private CorrigirLegendasUseCase novoUseCase() {

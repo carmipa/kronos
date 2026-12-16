@@ -91,7 +91,8 @@ public class CorrigirLegendasUseCase {
      * Parar vale entre um arquivo e outro. Sem obra escolhida, nenhuma fala vai ao modelo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança: pasta ausente, par duvidoso e arquivo com erro
-     * saem na tela e no resultado, e as outras legendas seguem.
+     * saem na tela e no resultado, e as outras legendas seguem. Pasta que não pode ser lida encerra a
+     * rodada antes da primeira gravação, com relatório e telemetria.
      */
     public ResultadoCorrecaoLegendas corrigirPasta(Path pastaOriginal, Path pastaTraduzida, String contextoId) {
         Instant inicio = Instant.now();
@@ -116,13 +117,7 @@ public class CorrigirLegendasUseCase {
                 + contextoAtivo + ")", AnsiCores.CYAN);
         }
 
-        int[] curados = {0};
-        int[] falasCuradas = {0};
-        int[] corrigidosLlm = {0};
-        int[] semAlteracao = {0};
-        int[] semPar = {0};
-        int[] traducaoAusente = {0};
-        List<String> erros = new ArrayList<>();
+        PlacarDaCorrecao placar = new PlacarDaCorrecao();
         CopiaDaLegenda copias = CopiaDaLegenda.daRodada("correcao-legendas", "correcao");
 
         try {
@@ -130,42 +125,26 @@ public class CorrigirLegendasUseCase {
                 // Parada cooperativa (botão "Parar" da UI): arquivos já
                 // corrigidos ficaram salvos; os restantes não são tocados.
                 if (Thread.currentThread().isInterrupted()) {
-                    out(eventos, "WARN", null,
-                        "[STOP] Correção interrompida pelo usuário — arquivos restantes não processados.",
-                        AnsiCores.YELLOW);
-                    break;
-                }
-                if (par.traduzida() == null) {
-                    semPar[0] += par.originais().size();
+                    placar.naoVerificadas += par.originais().size();
+                } else if (par.traduzida() == null) {
+                    placar.puladas += par.originais().size();
                     out(eventos, "WARN", par.originais().getFirst().getFileName().toString(),
                         "  [Pulado] " + par.aviso(), AnsiCores.YELLOW);
-                    continue;
+                } else {
+                    corrigirArquivo(par.originais().getFirst(), par.traduzida(), pastaTraduzida, copias, llmHabilitado,
+                        eventos, placar);
                 }
-                corrigirArquivo(par.originais().getFirst(), par.traduzida(), pastaTraduzida, copias, llmHabilitado, eventos,
-                    curados, falasCuradas, corrigidosLlm, semAlteracao, semPar, traducaoAusente, erros);
             }
         } catch (IOException e) {
-            log.error("Erro ao percorrer pasta original de legendas: {}", pastaOriginal, e);
-            String msg = "Erro ao percorrer pasta original: " + e.getMessage();
-            erros.add(msg);
-            out(eventos, "ERROR", null, msg, AnsiCores.RED);
+            log.error("Falha ao percorrer as pastas {} e {}", pastaOriginal, pastaTraduzida, e);
+            String msg = e.getMessage() + ". Nenhuma legenda foi alterada.";
+            placar.erros.add(msg);
+            out(eventos, "ERROR", null, "  [Erro] " + msg, AnsiCores.RED);
         }
 
-        ResultadoCorrecaoLegendas resultado = new ResultadoCorrecaoLegendas(
-            curados[0], falasCuradas[0], corrigidosLlm[0], semAlteracao[0], semPar[0], traducaoAusente[0], erros.size(), erros, null);
-        resultado = registrarTelemetria(pastaOriginal, pastaTraduzida, inicio, llmHabilitado, contextoAtivo, resultado, eventos);
-
-        if (erros.isEmpty()) {
-            out(eventos, "INFO", null, "Correcao de legendas concluida: " + curados[0]
-                + " arquivo(s) curado(s) (" + falasCuradas[0] + " fala(s)), " + corrigidosLlm[0] + " fala(s) corrigida(s) via LLM, "
-                + semAlteracao[0] + " ja perfeito(s), " + traducaoAusente[0] + " fala(s) sem traducao.", AnsiCores.GREEN);
-        } else {
-            out(eventos, "WARN", null, "Correcao de legendas concluida com " + erros.size()
-                + " erro(s): " + curados[0] + " arquivo(s) curado(s) (" + falasCuradas[0] + " fala(s)), " + corrigidosLlm[0] + " fala(s) corrigida(s) via LLM, "
-                + semAlteracao[0] + " ja perfeito(s), " + traducaoAusente[0] + " fala(s) sem traducao.", AnsiCores.RED);
-        }
-        log.info("Correcao de legendas finalizada em {}: {} arquivo(s) curado(s) ({} fala(s)), {} corrigida(s) via LLM, {} sem alteração, {} sem par traduzido, {} fala(s) sem traducao, {} erro(s)",
-            pastaOriginal.getFileName(), curados[0], falasCuradas[0], corrigidosLlm[0], semAlteracao[0], semPar[0], traducaoAusente[0], erros.size());
+        ResultadoCorrecaoLegendas resultado = registrarTelemetria(pastaOriginal, pastaTraduzida, inicio, llmHabilitado,
+            contextoAtivo, placar.resultado(), eventos);
+        placar.resumo(pastaOriginal).forEach(linha -> out(eventos, linha.nivel(), null, linha.texto(), linha.cor()));
         return resultado;
     }
 
@@ -196,8 +175,8 @@ public class CorrigirLegendasUseCase {
      * corrigida por posição; fala vazia e letra traduzida pela Tradução de Karaokê ficam como estão; a
      * traduzida só é regravada quando muda, e só depois de guardada a cópia de como ela estava.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança; o problema sai na tela, entra em {@code erros} e
-     * a legenda fica como estava.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança; o problema sai na tela, a legenda entra no placar
+     * como pulada ou com erro e fica como estava.
      */
     private void corrigirArquivo(
         Path arqOriginal,
@@ -206,19 +185,13 @@ public class CorrigirLegendasUseCase {
         CopiaDaLegenda copias,
         boolean llmHabilitado,
         List<LogEventoCorrecaoLegendas> eventos,
-        int[] curados,
-        int[] falasCuradas,
-        int[] corrigidosLlm,
-        int[] semAlteracao,
-        int[] semPar,
-        int[] traducaoAusente,
-        List<String> erros
+        PlacarDaCorrecao placar
     ) {
         String nomeOriginal = arqOriginal.getFileName().toString();
         // O nome separa a original da traduzida, mas um link com nome de traduzida leva ao arquivo da
         // original, que nunca é gravada.
         if (mesmoArquivo(arqTraduzido, arqOriginal)) {
-            semPar[0]++;
+            placar.puladas++;
             out(eventos, "WARN", nomeOriginal, "Par recusado: o arquivo traduzido encontrado e' a propria "
                 + "original (" + nomeOriginal + "). A original nunca e' gravada.", AnsiCores.YELLOW);
             return;
@@ -238,7 +211,7 @@ public class CorrigirLegendasUseCase {
                     + " na tradução) — arquivo pulado, nenhuma alteração feita.";
                 log.warn(msg);
                 out(eventos, "WARN", arqTraduzido.getFileName().toString(), "[Pulado] " + msg, AnsiCores.YELLOW);
-                erros.add(msg);
+                placar.puladas++;
                 return;
             }
 
@@ -263,7 +236,7 @@ public class CorrigirLegendasUseCase {
                         // silenciosa de um passo anterior do pipeline). Gravar aqui so
                         // o prefixo de tags da original criaria uma legenda "corrigida"
                         // sem nenhum texto — reportar como pendente em vez de mascarar.
-                        traducaoAusente[0]++;
+                        placar.falasSemTraducao++;
                         novosEventos.add(evtTraduzido);
                         out(eventos, "WARN", arqTraduzido.getFileName().toString(),
                             "Fala " + (i + 1) + " sem traducao (vazia) — original possui texto; nao corrigido, revisao manual necessaria.",
@@ -380,18 +353,18 @@ public class CorrigirLegendasUseCase {
                     docTraduzido.quebraDeLinha(),
                     docTraduzido.comBom()
                 );
-                if (!guardarCopia(copias, arqTraduzido, pastaTraduzida, eventos, erros)) {
+                if (!guardarCopia(copias, arqTraduzido, pastaTraduzida, eventos, placar.erros)) {
                     return;
                 }
                 escritor.escrever(arqTraduzido, documentoCurado);
-                curados[0]++;
-                falasCuradas[0] += linhasCuradas;
-                corrigidosLlm[0] += linhasCorrigidasLlm;
+                placar.corrigidas++;
+                placar.falasCorrigidas += linhasCuradas;
+                placar.falasDoModelo += linhasCorrigidasLlm;
                 out(eventos, "INFO", arqTraduzido.getFileName().toString(), "[Corrigido] "
                     + arqTraduzido.getFileName() + " (" + linhasCuradas + " tags restauradas, "
                     + linhasCorrigidasLlm + " corrigidas via LLM)", AnsiCores.GREEN);
             } else {
-                semAlteracao[0]++;
+                placar.semAlteracao++;
                 out(eventos, "INFO", arqTraduzido.getFileName().toString(), "[OK] "
                     + arqTraduzido.getFileName() + " (sem alteracao)", AnsiCores.DIM);
             }
@@ -400,7 +373,7 @@ public class CorrigirLegendasUseCase {
             String msg = "Falha ao curar " + arqTraduzido.getFileName() + ": " + e.getMessage();
             log.error(msg, e);
             out(eventos, "ERROR", arqTraduzido.getFileName().toString(), "[Erro] " + msg, AnsiCores.RED);
-            erros.add(msg);
+            placar.erros.add(msg);
         }
     }
 
@@ -537,7 +510,7 @@ public class CorrigirLegendasUseCase {
             resultado.falasCuradas(),
             resultado.corrigidosLlm(),
             resultado.semAlteracao(),
-            resultado.semPar(),
+            resultado.pulados(),
             resultado.traducaoAusente(),
             resultado.totalErros(),
             resultado.erros(),

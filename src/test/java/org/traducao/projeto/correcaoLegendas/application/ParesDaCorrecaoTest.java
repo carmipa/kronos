@@ -92,7 +92,7 @@ class ParesDaCorrecaoTest {
 
         assertEquals(CORRIGIDA, CenaDaCorrecao.falas(s1), saida.console());
         assertEquals(1, saida.resultado().curados());
-        assertEquals(1, saida.resultado().semPar());
+        assertEquals(1, saida.resultado().pulados());
         assertTrue(saida.console().contains("  [Pulado] " + Path.of("S2", "ep01.ass")
             + ": não há legenda traduzida com esse nome na pasta traduzida."), saida.console());
     }
@@ -135,7 +135,7 @@ class ParesDaCorrecaoTest {
 
         assertEquals(INTOCADA, CenaDaCorrecao.falas(antiga), saida.console());
         assertEquals(INTOCADA, CenaDaCorrecao.falas(nova), saida.console());
-        assertEquals(1, saida.resultado().semPar());
+        assertEquals(1, saida.resultado().pulados());
         assertTrue(saida.console().contains("  [Pulado] ep01_ENG.ass: há 2 legendas traduzidas com esse nome ("
             + Path.of("antiga", "ep01_PT-BR.ass") + ", " + Path.of("nova", "ep01_PT-BR.ass")
             + "). Nenhuma foi mexida. Deixe só uma ou escolha a pasta exata."), saida.console());
@@ -154,7 +154,7 @@ class ParesDaCorrecaoTest {
 
         var saida = cena.rodar();
 
-        assertEquals(1, saida.resultado().semPar(), saida.console());
+        assertEquals(1, saida.resultado().pulados(), saida.console());
         assertEquals(0, saida.resultado().semAlteracao(), saida.console());
         assertEquals(List.of(EN), CenaDaCorrecao.falas(original));
         assertTrue(saida.console().contains("o arquivo traduzido encontrado e' a propria original (ep01.ass)"), saida.console());
@@ -175,7 +175,7 @@ class ParesDaCorrecaoTest {
         var saida = cena.rodar();
 
         assertEquals(INTOCADA, CenaDaCorrecao.falas(incompleta));
-        assertEquals(1, saida.resultado().semPar());
+        assertEquals(1, saida.resultado().pulados());
         assertTrue(saida.console().contains("  [Pulado] ep01_ENG.ass: a tradução ainda está incompleta (.parcial). "
             + "Termine na 2.1 ou na 2.3."), saida.console());
     }
@@ -238,7 +238,7 @@ class ParesDaCorrecaoTest {
 
         assertEquals(INTOCADA, CenaDaCorrecao.falas(disputada), saida.console());
         assertEquals(CORRIGIDA, CenaDaCorrecao.falas(vizinha), saida.console());
-        assertEquals(2, saida.resultado().semPar());
+        assertEquals(2, saida.resultado().pulados());
         assertTrue(saida.console().contains("  [Pulado] ep01.ass e ep01_ENG.ass são originais da mesma ep01_PT-BR.ass. "
             + "Deixe só uma delas na pasta."), saida.console());
     }

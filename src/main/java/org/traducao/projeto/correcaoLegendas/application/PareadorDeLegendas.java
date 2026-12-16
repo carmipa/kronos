@@ -1,6 +1,10 @@
 package org.traducao.projeto.correcaoLegendas.application;
 
+import org.traducao.projeto.core.io.MotivoDaFalha;
+
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -166,13 +170,19 @@ final class PareadorDeLegendas {
 
     /**
      * PROPÓSITO DE NEGÓCIO: as legendas {@code .ass} de uma pasta e das subpastas dela.
-     * <p>INVARIANTES DO DOMÍNIO: ordem estável, para o aviso sair igual em toda rodada.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não pode ser lida lança {@link IOException}.
+     * <p>INVARIANTES DO DOMÍNIO: ordem estável, para o aviso sair igual em toda rodada. Lista pela
+     * metade não serve: a legenda que faltou poderia ser a segunda com o mesmo nome.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta ou subpasta que não pode ser lida lança
+     * {@link IOException} com o caminho dela e o motivo, pronta para a tela.
      */
     private static List<Path> legendas(Path pasta) throws IOException {
         try (Stream<Path> tudo = Files.walk(pasta)) {
             return tudo.filter(p -> nome(p).toLowerCase().endsWith(".ass")).filter(Files::isRegularFile)
                 .sorted(Comparator.comparing(Path::toString)).toList();
+        } catch (IOException | UncheckedIOException e) {
+            Throwable causa = e instanceof UncheckedIOException ? e.getCause() : e;
+            String onde = causa instanceof FileSystemException f && f.getFile() != null ? f.getFile() : pasta.toString();
+            throw new IOException("A pasta " + onde + " não pôde ser lida: " + MotivoDaFalha.doSistema(e), e);
         }
     }
 

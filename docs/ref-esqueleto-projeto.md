@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **541** |
-| classes em `src/test` | **551** |
+| classes em `src/main` | **542** |
+| classes em `src/test` | **553** |
 
 ---
 
@@ -36,7 +36,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (16)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (60)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (34)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
@@ -377,7 +377,7 @@ raspagemCorrecao/
 └── CorretorRaspagemCLI.java
 ```
 
-#### `correcaoLegendas` — 15 classes
+#### `correcaoLegendas` — 16 classes
 
 ```text
 correcaoLegendas/
@@ -387,6 +387,7 @@ correcaoLegendas/
 │   ├── LetraTraduzida.java
 │   ├── MarcacaoDaFala.java
 │   ├── PareadorDeLegendas.java
+│   ├── PlacarDaCorrecao.java
 │   └── SanitizadorTagsService.java
 ├── domain/
 │   ├── ports/
@@ -961,7 +962,7 @@ core/
 
 ---
 
-## Testes — 551 classes
+## Testes — 553 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1117,7 +1118,7 @@ config/
 └── ModoExecucaoDispatcherTest.java
 ```
 
-#### `core` — 38 classes
+#### `core` — 39 classes
 
 ```text
 core/
@@ -1131,7 +1132,8 @@ core/
 │   ├── GuardaCaminhoEntradaTest.java
 │   ├── GuardaRaizNavegacaoTest.java
 │   ├── GuardaSaidaComoEntradaTest.java
-│   └── MotivoDaFalhaTest.java
+│   ├── MotivoDaFalhaTest.java
+│   └── PastaNegada.java
 ├── presentation/
 │   └── ui/
 │       └── ConsoleEntradaCaracterizacaoTest.java
@@ -1171,7 +1173,7 @@ core/
     └── ModoVitrineCamada2Test.java
 ```
 
-#### `correcaoLegendas` — 7 classes
+#### `correcaoLegendas` — 8 classes
 
 ```text
 correcaoLegendas/
@@ -1181,7 +1183,8 @@ correcaoLegendas/
 │   ├── CorrigirLegendasUseCaseTest.java
 │   ├── LetraTraduzidaNaCorrecaoTest.java
 │   ├── MarcacaoNaCorrecaoTest.java
-│   └── ParesDaCorrecaoTest.java
+│   ├── ParesDaCorrecaoTest.java
+│   └── ResumoDaCorrecaoTest.java
 └── presentation/
     └── CaminhoDaTelaNaCorrecaoTest.java
 ```
