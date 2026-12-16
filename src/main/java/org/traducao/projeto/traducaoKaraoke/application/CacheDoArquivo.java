@@ -15,7 +15,9 @@ import org.traducao.projeto.traducaoKaraoke.domain.VersosDaLetra;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -38,7 +40,8 @@ import java.util.concurrent.atomic.AtomicReference;
  *   <li><b>Grava-se so o que foi APLICADO.</b> E por isso que a limpeza do cache e automatica:
  *       o que o criterio novo tornou inalcancavel simplesmente nao volta para o arquivo. Em
  *       2026-08-19 isso passou a ser CONTADO ({@code entradasCacheDescartadas}), porque cache
- *       que encolhe sem numero e indistinguivel de perda de dado.</li>
+ *       que encolhe sem numero e indistinguivel de perda de dado. Vale para a execucao que TERMINA:
+ *       a que para no meio nao tira nada de um cache que ela aproveitou.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
@@ -236,7 +239,7 @@ public class CacheDoArquivo {
     public void salvar(Path arquivoCache, DocumentoLegenda documento, Map<String, String> traducoes,
                              ProvenienciaCache proveniencia, Path copiaJaFeita,
                              CacheTraducaoService.VersaoLida versaoLida) {
-        gravar(arquivoCache, documento, traducoes, proveniencia, "karaoke", copiaJaFeita, versaoLida);
+        gravar(arquivoCache, documento, traducoes, proveniencia, "karaoke", copiaJaFeita, versaoLida, List.of());
     }
 
     /**
@@ -245,13 +248,17 @@ public class CacheDoArquivo {
      *
      * <p>INVARIANTES DO DOMÍNIO: uma entrada por original, na ordem dos eventos; idiomas do
      * {@code application.yml}, com {@code en}/{@code pt-br} quando ausentes ou em branco; a
-     * {@code versaoLida} segue para o serviço e avança a cada gravação.
+     * {@code versaoLida} segue para o serviço e avança a cada gravação. A entrada de {@code aManter}
+     * cujo original não foi gravado entra inteira, sem campo nenhum mudado, na ordem dos índices: a
+     * que já estava no arquivo fica na mesma posição, e gravar de novo o mesmo conteúdo não regrava.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: mapa vazio não grava; erro de gravação propaga.
+     *
+     * @param aManter entradas que estavam no cache e ficam nele mesmo sem linha na legenda
      */
     private void gravar(Path arquivoCache, DocumentoLegenda documento, Map<String, String> traducoes,
                         ProvenienciaCache proveniencia, String motivo, Path copiaJaFeita,
-                        CacheTraducaoService.VersaoLida versaoLida) {
+                        CacheTraducaoService.VersaoLida versaoLida, List<EntradaCache> aManter) {
         if (traducoes.isEmpty()) {
             return;
         }
@@ -265,20 +272,27 @@ public class CacheDoArquivo {
                     idiomaTraduzido.filter(s -> !s.isBlank()).orElse("pt-br")));
             }
         }
-        cacheService.salvar(arquivoCache, proveniencia, new ArrayList<>(porOriginal.values()), motivo,
-            copiaJaFeita, versaoLida);
+        List<EntradaCache> entradas = new ArrayList<>(porOriginal.values());
+        aManter.stream().filter(entrada -> !porOriginal.containsKey(entrada.original())).forEach(entradas::add);
+        if (entradas.size() > porOriginal.size()) {
+            entradas.sort(Comparator.comparingInt(EntradaCache::indice));
+        }
+        cacheService.salvar(arquivoCache, proveniencia, entradas, motivo, copiaJaFeita, versaoLida);
     }
 
     /**
      * PROPÓSITO DE NEGÓCIO: guarda o que já foi traduzido quando o arquivo NÃO chega ao fim —
      * "Parar" ou servidor fora do ar no meio. A gravação normal só guarda o que foi aplicado; aqui
      * as entradas do cache que a execução ainda não alcançou ficam, senão parar no meio apagaria
-     * a tradução do resto do episódio.
+     * a tradução do resto do episódio. Ficam também as que não têm linha nesta legenda: o cache é
+     * achado pelo nome do arquivo, e parar no arquivo errado apagaria as letras do certo.
      *
      * <p>INVARIANTES DO DOMÍNIO: a tradução desta execução vence a do cache para o mesmo original;
-     * nada que estava no cache é perdido; a versão anterior vai para backup com o motivo
-     * {@code karaoke-parcial}, para a parada no meio ser distinguível no manifesto, salvo quando
-     * {@code copiaJaFeita} já a guarda.
+     * nenhum original que estava no cache aproveitado é perdido, e o que a legenda não tem fica como
+     * estava — quem o tira é a execução que termina, que conta e avisa; de um cache recusado (outra
+     * lore, outro modelo, sem lore registrada) nada entra; a versão anterior vai para backup com o
+     * motivo {@code karaoke-parcial}, para a parada no meio ser distinguível no manifesto, salvo
+     * quando {@code copiaJaFeita} já a guarda.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem nada a guardar, não toca no arquivo; erro de gravação
      * propaga como na gravação normal.
@@ -291,6 +305,7 @@ public class CacheDoArquivo {
                               Path copiaJaFeita, CacheTraducaoService.VersaoLida versaoLida) {
         Map<String, String> unido = new LinkedHashMap<>(cacheExistente);
         unido.putAll(traducoes);
-        gravar(arquivoCache, documento, unido, proveniencia, "karaoke-parcial", copiaJaFeita, versaoLida);
+        gravar(arquivoCache, documento, unido, proveniencia, "karaoke-parcial", copiaJaFeita, versaoLida,
+            versaoLida.entradasAproveitadas());
     }
 }

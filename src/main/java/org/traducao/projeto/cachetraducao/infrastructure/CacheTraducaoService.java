@@ -271,6 +271,21 @@ public class CacheTraducaoService {
         }
 
         /**
+         * PROPÓSITO DE NEGÓCIO: as entradas que estavam no arquivo e valem para esta execução, para quem para no
+         * meio devolver ao cache as que não chegou a usar.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: inteiras, como estão no arquivo e na ordem dele, também as vazias. Cache
+         * de outra lore ou modelo, sem lore registrada para quem não o aceita, ou que a execução pediu para
+         * refazer, devolve lista vazia: o arquivo novo leva o carimbo desta execução, e elas não são dela.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo ausente ou falas desconhecidas devolvem lista vazia; não
+         * lança.
+         */
+        public List<EntradaCache> entradasAproveitadas() {
+            return uso == UsoDoCache.APROVEITOU && falas != null ? List.copyOf(falas) : List.of();
+        }
+
+        /**
          * PROPÓSITO DE NEGÓCIO: as falas que uma pessoa revisou, como estão no arquivo. Saem daqui, e não do
          * mapa da carga, porque valem também quando a carga descartou o resto do cache.
          *

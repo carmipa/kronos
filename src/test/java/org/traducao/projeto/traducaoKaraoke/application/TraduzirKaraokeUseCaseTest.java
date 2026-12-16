@@ -1199,6 +1199,47 @@ class TraduzirKaraokeUseCaseTest {
             "o trabalho do LLM antes do Parar fica no cache para a proxima execucao");
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: o cache da 4.1 é achado pelo nome do arquivo. Quem roda a pasta errada, com um
+     * arquivo de mesmo nome, percebe e aperta Parar não pode perder as letras do arquivo certo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o cache do arquivo certo fica byte a byte; a execução seguinte, com o arquivo
+     * certo de volta, aproveita a letra sem chamar o modelo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache esvaziado ou letra traduzida de novo reprova.
+     */
+    @Test
+    void pararNoArquivoErradoNaoEsvaziaOCacheDoCerto() throws IOException {
+        byte[] certo = Files.readAllBytes(pastaEntrada.resolve(NOME_ARQUIVO));
+        useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+        byte[] cacheDoCerto = Files.readAllBytes(arquivoCacheDoTeste());
+        assertTrue(new String(cacheDoCerto, StandardCharsets.UTF_8).contains("Mesmo que o mundo acabe amanhã"),
+            "preparo: a letra do arquivo certo está no cache");
+        escreverLegendaCom("Dialogue: 0,0:01:00.00,0:01:05.00,OP - English,,0,0,0,,A verse from another show");
+        usarLlm(new LlmPortFake() {
+            @Override
+            public TraducaoLote traduzir(Lote lote) {
+                chamadasTraduzir++;
+                Thread.currentThread().interrupt();
+                return TraducaoLote.recusadaPeloServidor(lote.idLote(), "interrompido");
+            }
+        });
+
+        useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+        Thread.interrupted();
+
+        assertEquals(StatusExecucaoKaraoke.INTERROMPIDA, persistenciaMock.desfechoCapturado.get().status(), "preparo");
+        String depoisDeParar = Files.readString(arquivoCacheDoTeste(), StandardCharsets.UTF_8);
+        assertFalse(depoisDeParar.contains("\"entradas\" : [ ]"), "parar no arquivo errado esvaziou o cache do certo");
+        assertEquals(new String(cacheDoCerto, StandardCharsets.UTF_8), depoisDeParar);
+
+        Files.write(pastaEntrada.resolve(NOME_ARQUIVO), certo);
+        LlmPortFake deVolta = new LlmPortFake();
+        usarLlm(deVolta);
+        useCase.aplicar(pastaEntrada, CONTEXTO_08TH);
+        assertEquals(0, deVolta.chamadasTraduzir, "a letra do arquivo certo continua no cache");
+    }
+
     /** B5/C3: servidor caindo no meio para a execucao (ABORTADA), guarda o que ja veio e nao grava o arquivo em ingles. */
     @Test
     void servidorCaindoNoMeioParaAExecucao() throws IOException {

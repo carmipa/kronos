@@ -1,8 +1,10 @@
 package org.traducao.projeto.traducaoKaraoke.application;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
@@ -36,8 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>INVARIANTES DO DOMÍNIO: gravar letras diferentes deixa UMA cópia com os bytes exatos do
  * anterior em {@code backups/traducao-cache/<pasta>/<arquivo>.versoes/}, com o motivo {@code karaoke} no
- * nome; a parada no meio grava com o motivo {@code karaoke-parcial}; letra corrigida depois da carga não
- * é substituída por nenhuma das duas.
+ * nome; a parada no meio grava com o motivo {@code karaoke-parcial} e não tira do cache a letra que não está
+ * na legenda; letra corrigida depois da carga não é substituída por nenhuma das duas.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: cópia ausente, duplicada, com outros bytes ou sem o motivo
  * reprova.
@@ -258,6 +260,147 @@ class CacheDoArquivoBackupTest {
 
         assertNull(naSimulacao.get());
         assertNotNull(deVerdade.get());
+    }
+
+    /** Letra que saiu da legenda, uma revisada por pessoa, uma sem registro de autoria e uma ainda sem tradução. */
+    private static final List<EntradaCache> COM_LETRAS_FORA_DA_LEGENDA = List.of(
+        new EntradaCache(0, "OP", "Fly away", "Voe longe", "en", "pt-br"),
+        new EntradaCache(3, "ED", "Old verse", "Verso antigo", "eng", "pt"),
+        new EntradaCache(5, "ED", "Reviewed verse", " Verso  revisado", "en", "pt-br", "REVISAO_HUMANA", null),
+        new EntradaCache(6, "ED", "Untranslated verse", "", "en", "pt-br"),
+        new EntradaCache(9, "OP", "Come back", "Volte", "en", "pt-br"));
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a legenda de três letras usada com {@link #COM_LETRAS_FORA_DA_LEGENDA}: duas estão
+     * no cache e a última ainda não.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: os índices das duas primeiras são os do cache.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private static DocumentoLegenda legendaDeTresLetras() {
+        List<EventoLegenda> eventos = new ArrayList<>();
+        Map.of(0, "Fly away", 9, "Come back", 12, "Stay here").entrySet().stream().sorted(Map.Entry.comparingByKey())
+            .forEach(e -> eventos.add(new EventoLegenda(e.getKey(), "Dialogue", "OP",
+                "Dialogue: 0,0:00:01.00,0:00:02.00,OP,,0,0,0,,", e.getValue())));
+        return new DocumentoLegenda("", eventos, "\n", false);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as entradas do cache como estão no disco, com todos os campos.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: lê o JSON, sem passar pela carga do cache.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache ausente ou ilegível lança exceção.
+     */
+    private static List<JsonNode> noDisco(Path arquivo) throws Exception {
+        List<JsonNode> entradas = new ArrayList<>();
+        new ObjectMapper().readTree(arquivo.toFile()).get("entradas").forEach(entradas::add);
+        return entradas;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: carrega o cache e guarda o progresso de uma execução que parou no meio, ou o
+     * resultado de uma que terminou.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a mesma sequência do caso de uso: a gravação devolve a versão e a cópia que a
+     * carga entregou.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: propaga a exceção da carga ou da gravação.
+     */
+    private static void carregarEGravar(Path arquivo, ProvenienciaCache lore, Map<String, String> novas, boolean parou) {
+        CacheDoArquivo cache = cacheDoArquivo();
+        cache.logStream = new LogStreamService() {
+            @Override
+            public void publicarLog(String canal, String mensagem) {
+            }
+        };
+        AtomicReference<Path> copia = new AtomicReference<>();
+        AtomicReference<CacheTraducaoService.VersaoLida> versaoLida = new AtomicReference<>();
+        Map<String, String> noCache =
+            cache.carregar(arquivo, true, lore, new AtomicBoolean(), new HashMap<>(), copia, versaoLida);
+        if (parou) {
+            cache.salvarParcial(arquivo, legendaDeTresLetras(), novas, noCache, lore, copia.get(), versaoLida.get());
+        } else {
+            cache.salvar(arquivo, legendaDeTresLetras(), novas, lore, copia.get(), versaoLida.get());
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: parar a 4.1 no meio não pode tirar do cache a letra que não está nesta legenda: o
+     * arquivo errado de mesmo nome, ou uma legenda refeita, apagaria o trabalho do certo sem aviso.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a letra de fora continua com todos os campos que tinha (posição, estilo,
+     * textos, idiomas, registro de autoria ou a falta dele), na mesma posição do arquivo, também a vazia e a
+     * revisada por uma pessoa; a letra traduzida antes da parada entra; parar sem nada novo, ou parar de novo
+     * com o mesmo resultado, não regrava nem cria cópia.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: letra perdida, mudada ou fora do lugar, ou regravação sem mudança,
+     * reprova.
+     */
+    @Test
+    void pararNoMeioNaoTiraDoCacheALetraQueNaoEstaNaLegenda() throws Exception {
+        String pastaObra = "karaoke-" + UUID.randomUUID();
+        Path arquivo = dir.resolve(pastaObra).resolve("Ep06_PT-BR.cache.json");
+        Path versoes = DiretorioBaseKronos.resolver("backups", "traducao-cache", pastaObra, "Ep06_PT-BR.versoes");
+        new CacheTraducaoService(new ObjectMapper()).salvar(arquivo, prov(), COM_LETRAS_FORA_DA_LEGENDA);
+        byte[] antes = Files.readAllBytes(arquivo);
+        List<JsonNode> entradasAntes = noDisco(arquivo);
+
+        carregarEGravar(arquivo, prov(), Map.of(), true);
+        assertEquals(entradasAntes, noDisco(arquivo), "parou sem traduzir nada");
+        assertArrayEquals(antes, Files.readAllBytes(arquivo), "nada mudou: não regrava");
+        assertEquals(List.of(), copias(versoes));
+
+        carregarEGravar(arquivo, prov(), Map.of("Stay here", "Fique aqui"), true);
+        List<JsonNode> depois = noDisco(arquivo);
+        assertEquals(entradasAntes, depois.subList(0, depois.size() - 1), "o que já estava no cache");
+        assertEquals("Fique aqui", depois.getLast().get("traduzido").asText());
+        assertEquals(1, copias(versoes).size());
+        assertArrayEquals(antes, Files.readAllBytes(copias(versoes).getFirst()));
+
+        byte[] comANova = Files.readAllBytes(arquivo);
+        carregarEGravar(arquivo, prov(), Map.of("Stay here", "Fique aqui"), true);
+        assertArrayEquals(comANova, Files.readAllBytes(arquivo), "parar de novo não regrava");
+        assertEquals(1, copias(versoes).size());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: os casos vizinhos em que a letra de fora da legenda não pode ficar no cache: a
+     * execução que termina a tira, e a parada depois de trocar a lore, ou sobre um cache sem lore registrada,
+     * não leva nada da tradução recusada para o cache novo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: no cache ficam só as letras desta execução; a versão anterior está na cópia,
+     * byte a byte.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: letra de outra lore com o carimbo da atual, ou letra de fora depois
+     * de uma execução completa, reprova.
+     */
+    @Test
+    void execucaoCompletaELoreTrocadaContinuamSemALetraDeForaDaLegenda() throws Exception {
+        ProvenienciaCache outraLore =
+            new ProvenienciaCache(ProvenienciaCache.SCHEMA_ATUAL, "obra", "outro-hash", "aya", "en", "pt-br");
+        for (String caso : List.of("terminou", "lore trocada", "sem lore registrada")) {
+            String pastaObra = "karaoke-" + UUID.randomUUID();
+            Path arquivo = dir.resolve(pastaObra).resolve("Ep07_PT-BR.cache.json");
+            CacheTraducaoService servico = new CacheTraducaoService(new ObjectMapper());
+            if (caso.equals("sem lore registrada")) {
+                servico.salvar(arquivo, COM_LETRAS_FORA_DA_LEGENDA);
+            } else {
+                servico.salvar(arquivo, prov(), COM_LETRAS_FORA_DA_LEGENDA);
+            }
+            byte[] antes = Files.readAllBytes(arquivo);
+
+            carregarEGravar(arquivo, caso.equals("lore trocada") ? outraLore : prov(),
+                Map.of("Stay here", "Fique aqui"), !caso.equals("terminou"));
+
+            assertEquals(List.of("Stay here"),
+                noDisco(arquivo).stream().map(e -> e.get("original").asText()).toList(), caso);
+            List<Path> copias = copias(DiretorioBaseKronos.resolver(
+                "backups", "traducao-cache", pastaObra, "Ep07_PT-BR.versoes"));
+            assertEquals(1, copias.size(), caso);
+            assertArrayEquals(antes, Files.readAllBytes(copias.getFirst()), caso);
+        }
     }
 
     /**
