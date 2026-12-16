@@ -5,13 +5,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.traducao.projeto.analisadorMidia.domain.ResultadoAnaliseLote;
 import org.traducao.projeto.analisadorMidia.infrastructure.adapters.FfprobeAdapter;
+import org.traducao.projeto.core.io.VideosDeTeste;
 import org.traducao.projeto.telemetria.TelemetriaService;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * PROPÓSITO DE NEGÓCIO: fixa o contrato de LOTE da Análise de Mídia (Opção 1) — todos os
@@ -44,9 +47,9 @@ class AnalisarMidiaLoteTest {
     @Test
     @DisplayName("lote analisa todos os arquivos e a falha de um não aborta os demais")
     void loteAnalisaTodosEUmaFalhaNaoAborta(@TempDir Path pasta) throws IOException {
-        Files.createFile(pasta.resolve("A.mkv"));
-        Files.createFile(pasta.resolve("B.mkv"));
-        Files.createFile(pasta.resolve("C.mkv"));
+        VideosDeTeste.inteiro(pasta.resolve("A.mkv"));
+        VideosDeTeste.inteiro(pasta.resolve("B.mkv"));
+        VideosDeTeste.inteiro(pasta.resolve("C.mkv"));
 
         FfprobeAdapter ffprobe = new FfprobeAdapter() {
             @Override
@@ -63,5 +66,60 @@ class AnalisarMidiaLoteTest {
         assertEquals(2, r.resultados().size(), "A e C devem ser analisados apesar da falha de B");
         assertEquals(1, r.falhas().size(), "só B deve falhar");
         assertEquals("B.mkv", r.falhas().get(0).arquivo(), "a falha deve ser atribuída ao arquivo certo");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o vídeo que o download não terminou tem de sair como falha, com o que fazer,
+     * mesmo quando o ffprobe lê o cabeçalho e responde que está tudo bem.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o ffprobe daqui aprova todos; quem separa o inteiro dos incompletos é o
+     * tamanho que o próprio arquivo declara.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: incompleto analisado, ou inteiro recusado, reprova.
+     */
+    @Test
+    @DisplayName("vídeo cortado e vídeo sem conteúdo são falha; o inteiro continua analisado")
+    void videoIncompletoNaoPassaPorBom(@TempDir Path pasta) throws IOException {
+        VideosDeTeste.inteiro(pasta.resolve("01 inteiro.mkv"));
+        VideosDeTeste.cortado(pasta.resolve("02 cortado.mkv"));
+        VideosDeTeste.semConteudo(pasta.resolve("03 vazio.mkv"));
+        FfprobeAdapter aprovaTudo = new FfprobeAdapter() {
+            @Override
+            protected String executarFfprobeJson(Path caminhoVideo) {
+                return FFPROBE_JSON;
+            }
+        };
+
+        ResultadoAnaliseLote r = useCase(aprovaTudo).executar(pasta, null);
+
+        assertEquals(List.of("01 inteiro.mkv"), r.resultados().stream().map(a -> a.nomeArquivo()).toList());
+        assertEquals(List.of("02 cortado.mkv", "03 vazio.mkv"), r.falhas().stream().map(f -> f.arquivo()).toList());
+        assertTrue(r.falhas().get(0).erro().startsWith("Vídeo incompleto: faltam 3 MB dos 5 MB"), r.falhas().get(0).erro());
+        assertTrue(r.falhas().get(1).erro().contains("o download não terminou"), r.falhas().get(1).erro());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o relatório não promete conferência que a análise não faz: ela lê o
+     * cabeçalho, e um vídeo furado no meio passa por aqui.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a frase diz o que foi lido e o que não foi.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a volta do "Validação OK" reprova.
+     */
+    @Test
+    @DisplayName("o relatório diz que só o cabeçalho foi lido")
+    void relatorioNaoPrometeConferenciaDoConteudo(@TempDir Path pasta) throws IOException {
+        VideosDeTeste.inteiro(pasta.resolve("A.mkv"));
+        FfprobeAdapter aprovaTudo = new FfprobeAdapter() {
+            @Override
+            protected String executarFfprobeJson(Path caminhoVideo) {
+                return FFPROBE_JSON;
+            }
+        };
+
+        List<String> linhas = useCase(aprovaTudo).executar(pasta, null).resultados().get(0).logsAuditoria();
+
+        assertTrue(linhas.contains("Cabeçalho lido; o miolo do vídeo não foi conferido."), linhas.toString());
+        assertFalse(linhas.contains("Validação OK"), linhas.toString());
     }
 }

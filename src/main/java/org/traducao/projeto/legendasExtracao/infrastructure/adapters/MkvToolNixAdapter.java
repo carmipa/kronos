@@ -79,12 +79,24 @@ public class MkvToolNixAdapter implements ExtratorVideoPort {
         }
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: lista as faixas de legenda do vídeo, para a extração escolher uma.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: lista vazia quer dizer vídeo sem legenda. Arquivo que o mkvmerge não
+     * reconhece também responde sem faixas e com código 0: esse é falha, e não vídeo sem legenda.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: {@link ExtratorException} com a causa; tempo esgotado sai como
+     * {@link ExtracaoTimeoutException}.
+     */
     @Override
     public List<FaixaLegenda> identificarFaixas(Path mkvPath) {
         String jsonOutput = executarIdentificacao(mkvPath);
         List<FaixaLegenda> faixas = new ArrayList<>();
         try {
             JsonNode root = objectMapper.readTree(jsonOutput);
+            if (!root.path("container").path("recognized").asBoolean(true)) {
+                throw new ExtratorException("O MKVToolNix não reconheceu este arquivo como vídeo.");
+            }
             JsonNode tracksNode = root.path("tracks");
             if (tracksNode.isArray()) {
                 for (JsonNode track : tracksNode) {
@@ -124,7 +136,7 @@ public class MkvToolNixAdapter implements ExtratorVideoPort {
         try {
             ProcessoExternoUtil.Resultado resultado = ProcessoExternoUtil.executar(cmd, TIMEOUT_IDENTIFICACAO, true);
             if (resultado.codigoSaida() != 0) {
-                throw new ExtratorException("mkvmerge --identify falhou com exitCode " + resultado.codigoSaida());
+                throw new ExtratorException(motivoDaIdentificacao(resultado.codigoSaida(), new String(resultado.stdout())));
             }
             return new String(resultado.stdout());
         } catch (IOException | InterruptedException e) {
@@ -133,6 +145,50 @@ public class MkvToolNixAdapter implements ExtratorVideoPort {
         } catch (TimeoutException e) {
             throw new ExtracaoTimeoutException("Tempo limite excedido ao identificar faixas com mkvmerge: " + mkvPath, e);
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz por que o mkvmerge não leu o vídeo. Ele escreve a causa na própria
+     * resposta; até aqui a tela só mostrava o código de saída.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só a primeira causa, numa linha.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: resposta ilegível ou sem causa sai com o código; nunca lança.
+     */
+    String motivoDaIdentificacao(int codigo, String json) {
+        String causa = "";
+        try {
+            causa = objectMapper.readTree(json).path("errors").path(0).asText("").replaceAll("\\s+", " ").strip();
+        } catch (IOException e) {
+            log.warn("O mkvmerge saiu com código {} e resposta ilegível: {}", codigo, json);
+        }
+        return "O mkvmerge não conseguiu ler o vídeo" + (causa.isEmpty() ? " (código " + codigo + ")." : ": " + causa);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: resume a falha do mkvextract numa frase com o que fazer. A saída inteira de
+     * um filme com o download furado são 307 avisos (46 KB): ia toda para a tela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: código 1 é "extraiu com avisos", e o aviso é trecho danificado: a legenda
+     * sai com falas a menos, por isso é recusa. Nos demais vale a linha de erro do programa.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: saída sem linha de erro sai com o código; nunca lança.
+     */
+    static String motivoDaFalha(int codigo, String saida) {
+        if (codigo == 1) {
+            return "Vídeo com trechos danificados: a legenda sairia com buracos e não foi gravada. Baixe de novo; "
+                + "se for a única cópia que existe, regrave-o no MKVToolNix. O detalhe está no log.";
+        }
+        return "O mkvextract não conseguiu extrair a legenda: " + semProgresso(saida).lines()
+            .filter(l -> l.startsWith("Erro:") || l.startsWith("Error:")).findFirst()
+            .map(l -> l.substring(l.indexOf(':') + 1).strip())
+            .orElse("código " + codigo + ", sem explicação.");
+    }
+
+    /** A saída do mkvextract sem as linhas de porcentagem, que ele separa só por retorno de carro. */
+    private static String semProgresso(String saida) {
+        return saida.lines().filter(l -> !l.isBlank() && !l.strip().endsWith("%"))
+            .collect(java.util.stream.Collectors.joining("\n"));
     }
 
     @Override
@@ -149,7 +205,8 @@ public class MkvToolNixAdapter implements ExtratorVideoPort {
             String output = new String(resultado.stdout());
 
             if (resultado.codigoSaida() != 0) {
-                throw new ExtratorException("mkvextract falhou: " + output);
+                log.warn("mkvextract saiu com código {} em {}:\n{}", resultado.codigoSaida(), mkvPath, semProgresso(output));
+                throw new ExtratorException(motivoDaFalha(resultado.codigoSaida(), output));
             }
 
             if (!Files.exists(caminhoSaida)) {

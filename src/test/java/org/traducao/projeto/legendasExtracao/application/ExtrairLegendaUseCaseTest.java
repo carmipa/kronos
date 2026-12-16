@@ -2,6 +2,7 @@ package org.traducao.projeto.legendasExtracao.application;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.core.io.VideosDeTeste;
 import org.traducao.projeto.legendasExtracao.application.strategy.ExtratorAssStrategy;
 import org.traducao.projeto.legendasExtracao.domain.ExtratorException;
 import org.traducao.projeto.legendasExtracao.domain.FaixaLegenda;
@@ -358,6 +359,37 @@ class ExtrairLegendaUseCaseTest {
         assertEquals(1, rel.getArquivosJaExistentes());
         assertEquals("CONTEUDO ORIGINAL", Files.readString(existente), "arquivo deve ser preservado");
         assertEquals(StatusExtracao.JA_EXISTE, rel.getItens().get(0).status());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: vídeo que o download não terminou não entrega meia legenda como sucesso, nem
+     * vira "vídeo sem legenda": é falha, com o que fazer, e os outros vídeos da pasta seguem.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o adaptador daqui extrai qualquer um; quem recusa é a conferência do
+     * tamanho que o arquivo declara. Conteúdo que não é MKV ("fake") segue para o adaptador, como antes.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: legenda gravada do incompleto, ou inteiro recusado, reprova.
+     */
+    @Test
+    void videoIncompletoEFalhaENaoGravaLegenda(@TempDir Path base) throws IOException {
+        Path videos = Files.createDirectory(base.resolve("videos"));
+        VideosDeTeste.inteiro(videos.resolve("Ep01.mkv"));
+        VideosDeTeste.cortado(videos.resolve("Ep02.mkv"));
+        VideosDeTeste.semConteudo(videos.resolve("Ep03.mkv"));
+        Files.writeString(videos.resolve("Ep04.mkv"), "fake");
+        Path saida = base.resolve("out");
+
+        RelatorioExtracao rel = useCase(List.of(faixaAss()), Modo.SUCESSO, new TelemetriaSpy())
+            .executar(videos, saida, FormatoLegenda.ASS);
+
+        assertEquals(List.of(StatusExtracao.SUCESSO, StatusExtracao.FALHA, StatusExtracao.FALHA, StatusExtracao.SUCESSO),
+            rel.getItens().stream().map(ItemExtracao::status).toList());
+        assertEquals(2, rel.getFalhasInesperadas());
+        assertEquals(0, rel.getArquivosSemLegenda());
+        assertTrue(rel.getItens().get(1).detalhe().startsWith("Vídeo incompleto: faltam 3 MB dos 5 MB"),
+            rel.getItens().get(1).detalhe());
+        assertFalse(Files.exists(saida.resolve("Ep02_Track2.ass")));
+        assertFalse(Files.exists(saida.resolve("Ep03_Track2.ass")));
     }
 
     @Test

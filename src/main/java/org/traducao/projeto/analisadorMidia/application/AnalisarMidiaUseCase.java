@@ -9,6 +9,7 @@ import org.traducao.projeto.analisadorMidia.domain.FalhaAnalise;
 import org.traducao.projeto.analisadorMidia.domain.LegendaInfo;
 import org.traducao.projeto.analisadorMidia.domain.ResultadoAnaliseLote;
 import org.traducao.projeto.analisadorMidia.infrastructure.adapters.FfprobeAdapter;
+import org.traducao.projeto.core.io.IntegridadeVideo;
 import org.traducao.projeto.telemetria.OperacaoTelemetria;
 import org.traducao.projeto.telemetria.TelemetriaService;
 
@@ -165,12 +166,16 @@ public class AnalisarMidiaUseCase {
      * PROPÓSITO DE NEGÓCIO: audita um único arquivo — ffprobe, classificação das
      * legendas e montagem do relatório textual, tudo a partir do domínio
      * estruturado (fonte única).
-     * <p>INVARIANTES DO DOMÍNIO: o texto do relatório é derivado das legendas já
-     * classificadas, sem reimplementar a classificação.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: exceções do ffprobe propagam ao chamador
+     * <p>INVARIANTES DO DOMÍNIO: o vídeo menor do que ele mesmo declara é recusado
+     * antes do ffprobe, que o aprovaria; o texto do relatório é derivado das legendas
+     * já classificadas, sem reimplementar a classificação.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a recusa e as exceções do ffprobe propagam ao chamador
      * (o lote as converte em {@link FalhaAnalise}).
      */
     private AuditoriaResultado analisarArquivo(Path arquivo) {
+        IntegridadeVideo.conferir(arquivo).recusa().ifPresent(motivo -> {
+            throw new AnalisadorException(motivo);
+        });
         AuditoriaResultado base = ffprobeAdapter.analisarMidia(arquivo);
         List<LegendaInfo> legendasClassificadas = classificarLegendas(base);
 

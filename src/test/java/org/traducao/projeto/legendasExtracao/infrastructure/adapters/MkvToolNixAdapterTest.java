@@ -81,6 +81,65 @@ class MkvToolNixAdapterTest {
         assertEquals("und", faixas.get(0).idioma());
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: arquivo que o MKVToolNix não reconhece como vídeo é falha, e não "vídeo sem
+     * legenda" (que manda a pessoa procurar legenda queimada na imagem).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o mkvmerge responde com código 0 e lista de faixas vazia nos dois casos;
+     * o que separa é o campo {@code recognized}. MP4 com nome de MKV é reconhecido e segue valendo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lista vazia para o não reconhecido reprova.
+     */
+    @Test
+    void arquivoNaoReconhecidoNaoViraVideoSemLegenda() {
+        ExtratorException erro = assertThrows(ExtratorException.class, () -> comJson(
+            "{\"container\":{\"recognized\":false,\"supported\":false},\"tracks\":[]}")
+            .identificarFaixas(Path.of("x.mkv")));
+        assertEquals("O MKVToolNix não reconheceu este arquivo como vídeo.", erro.getMessage());
+
+        assertTrue(comJson("{\"container\":{\"recognized\":true,\"type\":\"QuickTime/MP4\"},\"tracks\":[]}")
+            .identificarFaixas(Path.of("x.mkv")).isEmpty());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tela recebe o motivo, e não a saída inteira do mkvextract (num filme real
+     * eram 307 avisos e 46 KB, sem dizer o que fazer).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: código 1 é vídeo com trechos danificados e continua sendo recusa; nos
+     * outros vale a linha de erro do programa. O progresso nunca aparece.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: progresso na mensagem, ou erro sem causa, reprova.
+     */
+    @Test
+    void falhaDaExtracaoDizOMotivoSemDespejarASaida() {
+        String avisos = "Extraindo faixa 3\r\nProgresso: 0%\rAviso: x.mkv: Erro na estrutura\r\nProgresso: 100%\r\n";
+        assertEquals("Vídeo com trechos danificados: a legenda sairia com buracos e não foi gravada. Baixe de "
+            + "novo; se for a única cópia que existe, regrave-o no MKVToolNix. O detalhe está no log.",
+            MkvToolNixAdapter.motivoDaFalha(1, avisos));
+
+        String erro = "Extraindo faixa 3\r\nProgresso: 5%\rProgresso: 6%\rErro: o disco está cheio.\r\n";
+        assertEquals("O mkvextract não conseguiu extrair a legenda: o disco está cheio.",
+            MkvToolNixAdapter.motivoDaFalha(2, erro));
+        assertEquals("O mkvextract não conseguiu extrair a legenda: código 2, sem explicação.",
+            MkvToolNixAdapter.motivoDaFalha(2, "Progresso: 5%\r"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quando o mkvmerge recusa ler o vídeo, a causa que ele escreve chega à tela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a causa vem do campo {@code errors}, só a primeira, numa linha.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: resposta que não é JSON sai com o código, sem exceção nova.
+     */
+    @Test
+    void identificacaoRecusadaDizACausaDoPrograma() {
+        MkvToolNixAdapter adaptador = comJson("{}");
+        assertEquals("O mkvmerge não conseguiu ler o vídeo: Os cabeçalhos estão incompletos.",
+            adaptador.motivoDaIdentificacao(2, "{\"errors\":[\"Os cabeçalhos\\nestão incompletos.\\n\",\"outro\"]}"));
+        assertEquals("O mkvmerge não conseguiu ler o vídeo (código 2).", adaptador.motivoDaIdentificacao(2, "quebrou"));
+        assertEquals("O mkvmerge não conseguiu ler o vídeo (código 2).", adaptador.motivoDaIdentificacao(2, "{\"errors\":[]}"));
+    }
+
     @Test
     void jsonInvalidoViraExtratorException() {
         assertThrows(ExtratorException.class,

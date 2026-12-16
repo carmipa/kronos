@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.traducao.projeto.analisadorMidia.infrastructure.adapters.FfprobeAdapter;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
+import org.traducao.projeto.core.io.VideosDeTeste;
 import org.traducao.projeto.telemetria.TelemetriaService;
 
 import java.io.IOException;
@@ -62,8 +63,8 @@ class AnalisarMidiaTelemetriaTest {
     void novoLoteNaoApagaHistoricoEReanaliseDeduplicaSemCriarPasta(
         @TempDir Path pastaA, @TempDir Path pastaB) throws IOException {
 
-        Files.createFile(pastaA.resolve("A.mkv"));
-        Files.createFile(pastaB.resolve("B.mkv"));
+        VideosDeTeste.inteiro(pastaA.resolve("A.mkv"));
+        VideosDeTeste.inteiro(pastaB.resolve("B.mkv"));
 
         TelemetriaService telemetria = new TelemetriaService();
         ClassificadorLegendaService classificador = new ClassificadorLegendaService();

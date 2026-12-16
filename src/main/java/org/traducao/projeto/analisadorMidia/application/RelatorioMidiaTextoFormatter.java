@@ -50,7 +50,7 @@ public class RelatorioMidiaTextoFormatter {
         double tamanhoMB = tamanhoBytes / (1024.0 * 1024.0);
         double tamanhoGB = tamanhoBytes / (1024.0 * 1024.0 * 1024.0);
 
-        logs.add("Validação OK");
+        logs.add("Cabeçalho lido; o miolo do vídeo não foi conferido.");
         logs.add(String.format("Tamanho: %.2f GiB (%.0f MB)", tamanhoGB, tamanhoMB));
         logs.add("Formatos detectados e mapeados via ffprobe com sucesso.\n");
 

@@ -3,6 +3,7 @@ package org.traducao.projeto.legendasExtracao.application;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.io.IntegridadeVideo;
 import org.traducao.projeto.legendasExtracao.application.strategy.ExtratorStrategy;
 import org.traducao.projeto.legendasExtracao.domain.ExtratorException;
 import org.traducao.projeto.legendasExtracao.domain.FaixaLegenda;
@@ -32,7 +33,8 @@ import java.util.stream.Stream;
  * ({@link ExtratorVideoPort}) e a escolha da faixa às strategies
  * ({@link ExtratorStrategy}).
  *
- * <p>INVARIANTES DO DOMÍNIO: extrai exatamente o formato pedido, sem fallback
+ * <p>INVARIANTES DO DOMÍNIO: vídeo que o próprio arquivo mostra incompleto é
+ * falha e não entrega legenda; extrai exatamente o formato pedido, sem fallback
  * para outro; nunca sobrescreve arquivo de saída existente; só publica resultado
  * validado (existe, não-vazio, formato correto); cada vídeo gera um item no
  * relatório e é contabilizado na telemetria.
@@ -131,6 +133,11 @@ public class ExtrairLegendaUseCase {
             ExtratorVideoPort adaptador = resolverAdaptador(video).orElseThrow();
 
             try {
+                // Antes do programa externo: num vídeo cortado ele lê o cabeçalho, extrai o que há e diz que deu
+                // certo, e a pessoa só descobre a legenda pela metade assistindo.
+                IntegridadeVideo.conferir(video).recusa().ifPresent(motivo -> {
+                    throw new ExtratorException(motivo);
+                });
                 List<FaixaLegenda> faixas = adaptador.identificarFaixas(video);
                 relatorio.registrarFaixasEncontradas(faixas.size());
                 Optional<FaixaLegenda> faixaAlvo = strategy.selecionarMelhorFaixa(faixas);

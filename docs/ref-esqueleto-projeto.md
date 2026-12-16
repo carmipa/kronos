@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **576** |
-| classes em `src/test` | **605** |
+| classes em `src/main` | **577** |
+| classes em `src/test` | **607** |
 
 ---
 
@@ -42,7 +42,7 @@ graph TB
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
     PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (18)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (20)"]:::peer
-    BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (40)"]:::base
+    BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (41)"]:::base
     G0 --> PEERS
     G1 --> PEERS
     G2 --> PEERS
@@ -934,7 +934,7 @@ config/
 └── ModoExecucaoStartup.java
 ```
 
-#### `core` — 40 classes
+#### `core` — 41 classes
 
 ```text
 core/
@@ -954,6 +954,7 @@ core/
 │   ├── FaxinaLogNoBoot.java
 │   ├── GuardaCaminhoEntrada.java
 │   ├── GuardaRaizNavegacao.java
+│   ├── IntegridadeVideo.java
 │   ├── MotivoDaFalha.java
 │   └── NavegacaoProperties.java
 ├── presentation/
@@ -996,7 +997,7 @@ core/
 
 ---
 
-## Testes — 605 classes
+## Testes — 607 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1156,7 +1157,7 @@ config/
 └── ModoExecucaoDispatcherTest.java
 ```
 
-#### `core` — 44 classes
+#### `core` — 46 classes
 
 ```text
 core/
@@ -1170,8 +1171,10 @@ core/
 │   ├── GuardaCaminhoEntradaTest.java
 │   ├── GuardaRaizNavegacaoTest.java
 │   ├── GuardaSaidaComoEntradaTest.java
+│   ├── IntegridadeVideoTest.java
 │   ├── MotivoDaFalhaTest.java
-│   └── PastaNegada.java
+│   ├── PastaNegada.java
+│   └── VideosDeTeste.java
 ├── presentation/
 │   └── ui/
 │       └── ConsoleEntradaCaracterizacaoTest.java
