@@ -2222,6 +2222,43 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: o registro do episódio guarda por que cada fala ficou sem tradução. Guardava a
+     * mesma frase para todas, e a causa só existia na linha do console, que some quando a tela fecha.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: duas falhas diferentes têm causas diferentes no registro, cada uma igual à
+     * que o console mostrou para aquela fala. A fala que uma regra mandou preservar mantém o texto dela.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: causa repetida, trocada entre as falas ou diferente da do console
+     * reprova.
+     */
+    @Test
+    @DisplayName("o registro da fala pendente guarda a mesma causa que o console mostrou")
+    void registroDaFalaPendenteGuardaACausaDela() throws Exception {
+        Path entrada = escreverAss("ep.ass", "KEEPME stays", "3, 2, 1, go!", "Hello there");
+        Files.writeString(entrada, Files.readString(entrada, StandardCharsets.UTF_8)
+            + "Dialogue: 0,0:00:09.00,0:00:10.00,Song ENG,,0,0,0,,Fly me to the moon\n", StandardCharsets.UTF_8);
+        LoggerCapturador console = new LoggerCapturador();
+
+        montar(FakeLlmPort.queParteAFala("go!"), console)
+            .processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        java.util.Map<Integer, String> causas = new java.util.TreeMap<>();
+        java.util.Map<Integer, String> preservadas = new java.util.TreeMap<>();
+        for (var fala : telemetriaCaptor.naoTraduzidas) {
+            (fala.motivo() == org.traducao.projeto.traducao.domain.FalaNaoTraduzida.Motivo.PENDENTE
+                ? causas : preservadas).put(fala.indice(), fala.detalhe());
+        }
+        assertEquals(Set.of(0, 1), causas.keySet(), () -> "pendentes: " + telemetriaCaptor.naoTraduzidas);
+        assertNotEquals(causas.get(0), causas.get(1), "duas falhas diferentes com a mesma causa");
+        for (var causa : java.util.Map.of("KEEPME stays", causas.get(0), "3, 2, 1, go!", causas.get(1)).entrySet()) {
+            assertTrue(console.mensagens.contains("[ WARN ] Fala pendente após tentativas do LLM: " + causa.getValue()
+                + ". Original: " + causa.getKey()), () -> causa + " nao e a causa do console:\n" + todoOConsole(console));
+        }
+        assertEquals(java.util.Map.of(3, "seletor: musica, karaoke, romaji protegido ou estilo em estilos-ignorados"),
+            preservadas);
+    }
+
+    /**
      * 28/10/2026: o dataset descrevia o arquivo GERADO, não o publicado. A fala corrigida à mão,
      * mantida pela mescla, seguia registrada como não traduzida a cada execução.
      */

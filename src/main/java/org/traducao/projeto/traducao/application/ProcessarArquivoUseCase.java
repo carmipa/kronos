@@ -1283,6 +1283,8 @@ public class ProcessarArquivoUseCase {
             log.warn(linhaDoAviso);
             uiLogger.log("[ WARN ] " + linhaDoAviso);
             avisos.add(aviso);
+            // O registro do episódio guarda a causa que o console mostrou, e não a do portão final.
+            motivoPorFalha.put(original, motivoFalha);
 
             CausaRaizPendencia causa = falasComTagCorrompida.contains(original)
                 ? CausaRaizPendencia.MARCADORES_CORROMPIDOS
@@ -1642,9 +1644,7 @@ public class ProcessarArquivoUseCase {
             }
             if (semTraducaoUtil) {
                 naoTraduzidas.add(new FalaNaoTraduzida(evento.indice(), instante, evento.estilo(),
-                    FalaNaoTraduzida.Motivo.PENDENTE,
-                    "sem traducao aproveitavel — marcador corrompido, eco ou estrutura divergente; "
-                        + "a causa-raiz por fala esta na telemetria do episodio"));
+                    FalaNaoTraduzida.Motivo.PENDENTE, motivoPorFalha.get(evento.texto())));
             } else if (textoFinal != null && textoFinal.equals(evento.texto())) {
                 naoTraduzidas.add(new FalaNaoTraduzida(evento.indice(), instante, evento.estilo(),
                     FalaNaoTraduzida.Motivo.TRADUCAO_IGUAL_AO_ORIGINAL,
