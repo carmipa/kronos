@@ -2,6 +2,7 @@ package org.traducao.projeto.raspagemRevisao.application;
 
 import org.traducao.projeto.traducao.application.ContextoCongeladoDaExecucao;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.traducao.projeto.raspagemRevisao.domain.ports.TelemetriaRevisaoPort;
@@ -36,6 +37,7 @@ import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -281,18 +283,26 @@ class RevisarCacheUseCaseTest {
         private Runnable duranteARevisao = () -> { };
         /** A proposta do cenário; nula, vale a troca de gênero de cada obra. */
         private String proposta;
+        /** A proposta de cada fala, pelo inglês dela; vazia, vale a de cima. */
+        private Map<String, String> propostas = Map.of();
+        private final List<String> concordanciasPedidas = new ArrayList<>();
+        private final List<String> correcoesPedidas = new ArrayList<>();
         LlmStub(GerenciadorContexto contexto) { this.contexto = contexto; }
         @Override public TraducaoLote traduzir(Lote lote) { return null; }
         @Override public StatusLlm verificarDisponibilidade() { return new StatusLlm(true, true, "fake carregado"); }
         /**
          * PROPÓSITO DE NEGÓCIO: responde como o modelo na revisão da fala.
          * <p>INVARIANTES DO DOMÍNIO: com proposta do cenário devolve ela; sem, troca o gênero conforme a obra
-         * ativa, que fica registrada.
+         * ativa; a obra e a fala pedida ficam registradas.
          * <p>COMPORTAMENTO EM CASO DE FALHA: erro da ação do cenário propaga.
          */
         @Override public Optional<String> revisarConcordancia(String original, String traducao, List<String> problemas) {
             contextosUsados.add(contexto.obterIdContextoAtivo());
+            concordanciasPedidas.add(original);
             duranteARevisao.run();
+            if (propostas.containsKey(original)) {
+                return Optional.of(propostas.get(original));
+            }
             if (proposta != null) {
                 return Optional.of(proposta);
             }
@@ -300,6 +310,7 @@ class RevisarCacheUseCaseTest {
                 ? "ela está cansada." : "ele está cansado.");
         }
         @Override public Optional<String> corrigirTraducao(String original, String traducao, String motivo) {
+            correcoesPedidas.add(original);
             return Optional.empty();
         }
     }
@@ -378,6 +389,112 @@ class RevisarCacheUseCaseTest {
             assertTrue(recusada.entradas.getFirst().toString().contains(recusa + PEDACO),
                 recusada.entradas.toString());
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a proposta do modelo era conferida sem o inglês ao lado. Uma correção certa em que
+     * a personagem diz "não recebi" saía recusada como desculpa do modelo, e uma proposta que perdia a pergunta era
+     * gravada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o que o inglês sustenta é aceito e gravado; o que ele desmente fica de fora, com
+     * o motivo na tela e na auditoria, e a fala seguinte continua a ser revisada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: proposta certa recusada, proposta errada gravada ou fala seguinte parada
+     * reprova.
+     */
+    @Test
+    void propostaEConferidaComOInglesAoLado() throws Exception {
+        AuditoriaStub auditoria = new AuditoriaStub();
+        Map<String, String> propostas = Map.of(
+            "She is tired. I have received no report.", "Ela está cansada. Não recebi nenhum relatório.",
+            "Is she tired?", "Ela está cansada.",
+            "She is tired.", "Ela está cansada.");
+
+        String mensagens = revisarFalas("com-o-ingles", auditoria, propostas, List.of(
+            "She is tired. I have received no report.", "Ela está cansado. Não recebi nenhum relatório.",
+            "Ela está cansada. Não recebi nenhum relatório.",
+            "Is she tired?", "Ela está cansado?", "Ela está cansado?",
+            "She is tired.", "Ela está cansado.", "Ela está cansada.")).mensagens();
+
+        assertEquals(List.of("CORRIGIDA", "CORRIGIDA", "DESCARTADA"),
+            auditoria.entradas.stream().map(EntradaAuditoriaCorrecaoCache::resultado).sorted().toList(), mensagens);
+        assertTrue(mensagens.contains("[PENDENTE 2/3] Evento 2 | Validação rejeitou a proposta: Pergunta perdida"),
+            mensagens);
+        assertTrue(auditoria.entradas.stream().anyMatch(e -> "DESCARTADA".equals(e.resultado())
+            && e.detalhe().contains("Pergunta perdida")), auditoria.entradas.toString());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a Revisão do cache conserta concordância. A fala com inglês sobrando é da limpeza e da
+     * correção pelo Google, e não chega ao modelo por esta tela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: nenhum pedido sai para a fala com inglês sobrando e ela continua igual no cache;
+     * a fala ao lado, com a concordância errada, gera um pedido de concordância, e só esse tipo de pedido.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pedido a mais, de outro tipo, ou fala trocada reprova.
+     */
+    @Test
+    void soAConcordanciaVaiAoModelo() throws Exception {
+        LlmStub llm = revisarFalas("so-concordancia", new AuditoriaStub(),
+            Map.of("She is tired.", "Ela está cansada."), List.of(
+                "I need the key now.", "Preciso the key agora.", "Preciso the key agora.",
+                "She is tired.", "Ela está cansado.", "Ela está cansada.")).llm();
+
+        assertEquals(List.of("She is tired."), llm.concordanciasPedidas);
+        assertEquals(List.of(), llm.correcoesPedidas);
+    }
+
+    /** O que ficou de uma revisão: o modelo com os pedidos que recebeu e o que saiu na tela. */
+    private record Revisao(LlmStub llm, String mensagens) { }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: roda a revisão num cache com várias falas e confere o que ficou gravado em cada uma.
+     * <p>INVARIANTES DO DOMÍNIO: cada fala vem como inglês, tradução de antes e tradução esperada no arquivo
+     * relido.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: tradução diferente da esperada reprova; erro de disco propaga.
+     */
+    private Revisao revisarFalas(String pasta, AuditoriaStub auditoria, Map<String, String> propostas,
+                                 List<String> falas) throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        GerenciadorContexto contexto = new GerenciadorContexto(List.of(
+            new ContextoTeste("danmachi", "DanMachi", "Bell Cranel")));
+        LlmStub llm = new LlmStub(contexto);
+        llm.propostas = propostas;
+        Path arquivo = Files.createDirectories(temp.resolve(pasta)).resolve("01-danmachi.cache.json");
+        escrever(mapper, arquivo, "danmachi", "", "");
+        ObjectNode documento = (ObjectNode) mapper.readTree(arquivo.toFile());
+        var entradas = documento.putArray("entradas");
+        for (int i = 0; i < falas.size(); i += 3) {
+            entradas.addObject().put("indice", i / 3 + 1).put("estilo", "Default")
+                .put("original", falas.get(i)).put("traduzido", falas.get(i + 1));
+        }
+        mapper.writeValue(arquivo.toFile(), documento);
+
+        String mensagens;
+        PrintStream saidaAnterior = System.out;
+        ByteArrayOutputStream console = new ByteArrayOutputStream();
+        try {
+            System.setOut(new PrintStream(console, true, StandardCharsets.UTF_8));
+            new RevisarCacheUseCase(
+                new CacheServiceTeste(mapper, temp.resolve("backups")),
+                new ClassificadorEntradaCacheService(new DetectorTraducaoIdenticaService(
+                    new LoreAtivaContextoAdapter(contexto, new ContextoCongeladoDaExecucao())),
+                    new ValidadorTraducaoService(LoreAtivaFake.vazia()), new PoliticaEstiloMusical(List.of("Song JP")),
+                    new DetectorEfeitoKaraokeService(), new ProtecaoLegendaAssService()),
+                new ContextoManutencaoCacheService(contexto, new ValidadorCompatibilidadeObraContexto()),
+                new DetectorConcordanciaService(), llm, new ValidadorTraducaoService(LoreAtivaFake.vazia()),
+                new MascaradorTags(), new ProtecaoLegendaAssService(), auditoria, new TelemetriaStub())
+                .executar(arquivo.getParent(), null);
+        } finally {
+            System.setOut(saidaAnterior);
+        }
+        mensagens = console.toString(StandardCharsets.UTF_8);
+        var gravadas = mapper.readTree(arquivo.toFile()).path("entradas");
+        for (int i = 0; i < falas.size(); i += 3) {
+            assertEquals(falas.get(i + 2), gravadas.get(i / 3).path("traduzido").asText(),
+                falas.get(i) + "\n" + mensagens);
+        }
+        return new Revisao(llm, mensagens);
     }
 
     /**

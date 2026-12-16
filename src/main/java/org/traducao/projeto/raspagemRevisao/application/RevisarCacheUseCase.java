@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.traducao.projeto.raspagemRevisao.domain.PoliticaRetraducao;
 import org.traducao.projeto.raspagemRevisao.domain.ResultadoDeteccaoConcordancia;
 import org.traducao.projeto.raspagemRevisao.domain.ports.TelemetriaRevisaoPort;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
@@ -289,26 +288,24 @@ public class RevisarCacheUseCase {
      * PROPÓSITO DE NEGÓCIO: solicita uma correção pontual preservando os
      * marcadores ASS da tradução atual.
      *
-     * <p>INVARIANTES DO DOMÍNIO: resíduos usam o prompt de correção; demais
-     * problemas usam o prompt restrito de concordância; tags são restauradas e
-     * validadas antes do retorno.
+     * <p>INVARIANTES DO DOMÍNIO: só se pede concordância, porque a fala com inglês sobrando não chega aqui; as
+     * tags são restauradas antes da conferência, e a proposta é conferida com o inglês ao lado: o que ele
+     * sustenta é aceito, e o que ele desmente fica de fora.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: devolve {@link Optional#empty()} para
-     * resposta ausente, tags incompatíveis, alucinação ou linha ASS suspeita.
+     * resposta ausente, tags incompatíveis, proposta que não passa na conferência ou linha ASS suspeita.
      */
     private TentativaRevisao tentarRevisar(String original, String traduzido, List<String> motivos) {
         MascaradorTags.Mascarado mascOriginal = mascaradorTags.mascarar(original);
         MascaradorTags.Mascarado mascTraduzido = mascaradorTags.mascarar(traduzido);
-        boolean temResiduo = motivos.stream().anyMatch(m -> m.contains(PoliticaRetraducao.RESIDUO_EM_INGLES));
-        Optional<String> resposta = temResiduo
-            ? llmPort.corrigirTraducao(mascOriginal.texto(), mascTraduzido.texto(), String.join(", ", motivos))
-            : llmPort.revisarConcordancia(mascOriginal.texto(), mascTraduzido.texto(), motivos);
+        Optional<String> resposta = llmPort.revisarConcordancia(mascOriginal.texto(), mascTraduzido.texto(), motivos);
         if (resposta.isEmpty()) {
             return TentativaRevisao.pendente("O LLM não retornou uma proposta válida.");
         }
         try {
             String desmascarado = mascaradorTags.desmascarar(resposta.get(), mascTraduzido.tags());
-            validador.validarFala(desmascarado);
+            validador.validarFala(desmascarado, original);
+            validador.validarPar(original, desmascarado);
             if (protecaoAss.respostaSuspeita(original, desmascarado)) {
                 return TentativaRevisao.pendente(
                     "A proposta alterou a estrutura ou os marcadores da legenda ASS.");
