@@ -347,10 +347,15 @@ class FronteiraTraducaoArchTest {
      * diz o endereço dele e qual deles gerou a legenda que está na pasta. Mora no peer porque quem trabalha na legenda pronta
      * precisa da mesma resposta, e uma segunda conta do endereço faria uma etapa tomar por correção o que a outra escreveu.
      * Na fatia, só {@code PublicadorLegendaMescla} o usa.
+     *
+     * <p><b>Homologação de {@code TextosDoRegistro}:</b> lê e grava o texto antigo das falas em conflito, ao lado do registro.
+     * A Revisão de Legendas tira dali a fala que deixou de estar em conflito, e o formato não pode ter duas leituras. Na
+     * fatia, também só {@code PublicadorLegendaMescla} o usa.
      */
     private static final Set<String> CACHE_TRADUCAO_TIPOS_CONGELADOS = Set.of(
         RAIZ + ".cachetraducao.infrastructure.CacheTraducaoService",
         RAIZ + ".cachetraducao.infrastructure.RegistrosDaPublicacao",
+        RAIZ + ".cachetraducao.infrastructure.TextosDoRegistro",
         RAIZ + ".cachetraducao.domain.AutoriaDaFala",
         RAIZ + ".cachetraducao.domain.EntradaCache",
         RAIZ + ".cachetraducao.domain.ProvenienciaCache"
@@ -652,7 +657,8 @@ class FronteiraTraducaoArchTest {
      *
      * <p>Entrou depois, em 16/12/2026, {@code PublicadorLegendaMescla -> RegistrosDaPublicacao}. O código já era da
      * publicação e saiu dela para o peer do cache, para que outra etapa ache o registro pela mesma conta. Uma porta na
-     * {@code traducao} não serviria: a outra etapa não pode depender desta fatia.
+     * {@code traducao} não serviria: a outra etapa não pode depender desta fatia. No mesmo dia e pelo mesmo motivo entrou
+     * {@code PublicadorLegendaMescla -> TextosDoRegistro}.
      */
     private static final Set<String> APLICACAO_PARA_INFRAESTRUTURA_CONGELADAS = Set.of(
         "org.traducao.projeto.traducao.application.GuardaContextoObraTraducao -> org.traducao.projeto.lore.infrastructure.GerenciadorContexto",
@@ -665,6 +671,7 @@ class FronteiraTraducaoArchTest {
         "org.traducao.projeto.traducao.application.ProcessarArquivoUseCase -> org.traducao.projeto.legenda.infrastructure.LeitorLegendaSrt",
         "org.traducao.projeto.traducao.application.ProcessarArquivoUseCase -> org.traducao.projeto.traducao.infrastructure.config.TradutorProperties",
         "org.traducao.projeto.traducao.application.PublicadorLegendaMescla -> org.traducao.projeto.cachetraducao.infrastructure.RegistrosDaPublicacao",
+        "org.traducao.projeto.traducao.application.PublicadorLegendaMescla -> org.traducao.projeto.cachetraducao.infrastructure.TextosDoRegistro",
         "org.traducao.projeto.traducao.application.PublicadorLegendaMescla -> org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss",
         "org.traducao.projeto.traducao.application.PublicadorLegendaMescla -> org.traducao.projeto.legenda.infrastructure.EscritorLegendaSrt",
         "org.traducao.projeto.traducao.application.PublicadorLegendaMescla -> org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss",

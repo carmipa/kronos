@@ -54,6 +54,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       publicação guarda ao lado do cache, e a escolha de qual deles gerou a legenda que está na pasta. É pública porque a
  *       Tradução Local e quem trabalha na legenda pronta precisam da mesma resposta, e uma fatia não pode pedi-la à outra.
  *       Não lê nem grava cache: quem chama entrega a leitura da legenda.</li>
+ *   <li>E tem {@code TextosDoRegistro}, o que está escrito nesse registro: o texto antigo das falas em conflito e o acerto
+ *       do texto de uma fala. É pública pelo mesmo motivo, e separada porque escolher o registro e gravar nele são trabalhos
+ *       diferentes. Também não toca no cache.</li>
  *   <li>Nenhum fluxo de produção grava cache sem dizer que versão leu: as gravações sem essa informação
  *       existem só para compatibilidade e substituiriam uma correção feita no meio da execução.</li>
  * </ul>
@@ -171,9 +174,10 @@ class FronteiraCacheTraducaoArchTest {
                 + "tradução, e a lista das falas revisadas, com que as telas que trabalham na legenda pronta "
                 + "reconhecem a revisão. Encontrado: " + domain);
         assertTrue(infra.equals(new TreeSet<>(List.of(
-                "CacheManutencaoService", "CacheTraducaoService", "GravacaoSeguraCache", "RegistrosDaPublicacao"))),
+                "CacheManutencaoService", "CacheTraducaoService", "GravacaoSeguraCache", "RegistrosDaPublicacao",
+                "TextosDoRegistro"))),
             () -> "cachetraducao.infrastructure deve conter exatamente os 2 serviços, a porta interna de "
-                + "gravação e os registros da publicação. Encontrado: " + infra);
+                + "gravação e as duas classes dos registros da publicação. Encontrado: " + infra);
         assertTrue(portaPublica.isEmpty(),
             () -> "GravacaoSeguraCache é colaboradora interna dos serviços de cache e não pode ser pública: "
                 + "outra fatia que grave cache sem passar pelos serviços escapa das regras deles.");

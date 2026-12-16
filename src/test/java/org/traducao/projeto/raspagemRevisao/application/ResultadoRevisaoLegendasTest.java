@@ -92,17 +92,19 @@ class ResultadoRevisaoLegendasTest {
         assertEquals("PARADO", parado(List.of(), 3, null).status());
         assertEquals("PARADO_COM_ERRO", parado(List.of("ep02.ass"), 0, "ep02.ass: obra errada").status());
         assertEquals("CONCLUIDO", parado(List.of(), 0, null).status());
-        assertEquals("PARADO", new ResultadoRevisaoLegendas(0, 0, 0, 0, 0, 0, null, List.of("ep01.ass"), 0, null, null)
+        assertEquals("PARADO", new ResultadoRevisaoLegendas(0, 0, 0, 0, 0, 0, null, List.of("ep01.ass"), 0, null, null, null)
             .status());
         assertEquals("SEM_ARQUIVOS", ResultadoRevisaoLegendas.nadaARevisar("vazia", null).status());
     }
 
     /**
      * PROPÓSITO DE NEGÓCIO: um episódio revisado sem problema nenhum, e o que sobrou do lote.
-     * <p>INVARIANTES DO DOMÍNIO: sempre há arquivo fora do alcance, que não pode mudar o estado.
+     * <p>INVARIANTES DO DOMÍNIO: sempre há arquivo fora do alcance e fala em conflito com o cache, que não podem mudar o
+     * estado.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica.
      */
     private static ResultadoRevisaoLegendas parado(List<String> faltam, int falas, String motivo) {
-        return new ResultadoRevisaoLegendas(1, 0, 0, 0, 0, 0, new ArquivosForaDoAlcance(2, 1), faltam, falas, motivo, null);
+        return new ResultadoRevisaoLegendas(1, 0, 0, 0, 0, 0, new ArquivosForaDoAlcance(2, 1), faltam, falas, motivo, null,
+            new FalasDoCache(4, 3, 2, 1));
     }
 }

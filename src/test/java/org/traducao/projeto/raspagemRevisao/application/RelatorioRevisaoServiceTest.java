@@ -111,6 +111,9 @@ class RelatorioRevisaoServiceTest {
             "Arquivos fora do alcance: 0",
             "Arquivos não verificados: 0",
             "Falas não verificadas: 0",
+            "Falas trazidas do cache: 0",
+            "Falas mantidas da legenda: 0",
+            "Falas ainda em inglês no cache: 0",
             "Estado final: CONCLUIDO_COM_FALHAS",
             "",
             "DETALHES POR OCORRÊNCIA",
@@ -231,16 +234,18 @@ class RelatorioRevisaoServiceTest {
         String pasta = Path.of("animes", "pt").toAbsolutePath().toString();
 
         registrar(new ResultadoRevisaoLegendas(1, 1, 1, 0, 0, 0, fora, List.of("ep02.ass", "ep03.ass"), 0,
-            "ep02.ass: obra\nerrada", null));
+            "ep02.ass: obra\nerrada", null, null));
         assertTrue(telemetria.relatorios.get(0).contains(
             "\nArquivos fora do alcance: 3 (1 .parcial, tradução incompleta; 2 .srt, que a 3.1 não lê)"
                 + "\nArquivos não verificados: 2 (ep02.ass, ep03.ass)\nFalas não verificadas: 0"
+                + "\nFalas trazidas do cache: 0\nFalas mantidas da legenda: 0\nFalas ainda em inglês no cache: 0"
                 + "\nEstado final: PARADO_COM_ERRO. Parou em ep02.ass: obra"), telemetria.relatorios.get(0));
         assertFalse(telemetria.relatorios.get(0).contains("\nerrada"), "o motivo sai numa linha só");
         assertEquals(pasta + " | parado, sem verificar=2", telemetria.detalhe);
 
-        registrar(new ResultadoRevisaoLegendas(1, 1, 1, 0, 0, 0, null, List.of("ep02.ass"), 40, null, null));
-        assertTrue(telemetria.relatorios.get(1).contains("\nFalas não verificadas: 40\nEstado final: PARADO\n"),
+        registrar(new ResultadoRevisaoLegendas(1, 1, 1, 0, 0, 0, null, List.of("ep02.ass"), 40, null, null, null));
+        assertTrue(telemetria.relatorios.get(1).contains("\nFalas não verificadas: 40\n")
+            && telemetria.relatorios.get(1).contains("\nEstado final: PARADO\n"),
             telemetria.relatorios.get(1));
         assertEquals(pasta + " | parado, sem verificar=1, falas sem verificar=40", telemetria.detalhe);
 
@@ -251,6 +256,24 @@ class RelatorioRevisaoServiceTest {
 
         registrar(new ResultadoRevisaoLegendas(3, 1, 1, 0, 0, 1));
         assertEquals(pasta, telemetria.detalhe);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala que veio do cache não é correção do Google. Sem conta própria, o relatório dizia "0
+     * corrigidas" com a legenda mudada.
+     * <p>INVARIANTES DO DOMÍNIO: as que ficaram como a legenda tinha saem com quantas delas o cache também mudou; nada disso
+     * muda o estado final, porque a legenda está certa.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conta que falta, ou estado mudado, reprova.
+     */
+    @Test
+    @DisplayName("o relatório conta o que veio do cache e o que ficou da legenda")
+    void contaOQueVeioDoCache() {
+        registrar(new ResultadoRevisaoLegendas(1, 0, 0, 0, 0, 0, null, List.of(), 0, null, null, new FalasDoCache(4, 3, 2, 1)));
+
+        assertTrue(telemetria.relatorios.get(0).contains("\nFalas corrigidas via Google: 0\n"), telemetria.relatorios.get(0));
+        assertTrue(telemetria.relatorios.get(0).contains("\nFalas trazidas do cache: 4"
+            + "\nFalas mantidas da legenda: 3 (2 em conflito)\nFalas ainda em inglês no cache: 1"
+            + "\nEstado final: CONCLUIDO\n"), telemetria.relatorios.get(0));
     }
 
     /**

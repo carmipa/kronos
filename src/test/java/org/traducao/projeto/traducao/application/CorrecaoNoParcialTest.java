@@ -326,6 +326,27 @@ class CorrecaoNoParcialTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a mesma fala em conflito na parcial e na final. O texto antigo guardado é o que a final tinha,
+     * porque é a legenda final que a próxima execução compara.
+     * <p>INVARIANTES DO DOMÍNIO: uma linha só para a fala.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o texto antigo da parcial, ou as duas linhas, reprova.
+     */
+    @Test
+    void noConflitoDasDuasFicaOTextoAntigoDaFinal() throws Exception {
+        obra.publicar(FINAL, obra.ass("Oi.", "Fique comigo."));
+        obra.editar(FINAL, ",Oi.", ",Olá da final.");
+        obra.publicar(PARCIAL, obra.ass("Oi, gente.", "Stay with me."));
+        obra.editar(PARCIAL, ",Oi, gente.", ",Olá da parcial.");
+        obra.datarRegistro(FINAL, 1_000);
+        obra.datarRegistro(PARCIAL, 2_000);
+
+        obra.publicar(FINAL, obra.ass("Oi, pessoal.", "Fique comigo."));
+
+        assertEquals(List.of("0\tOi."),
+            Files.readAllLines(obra.registro(FINAL).resolveSibling(FINAL + ".conflitos")));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: as duas legendas têm o tempo da mesma fala acertado de jeitos diferentes, e mais nada: fica
      * o da final, e a tela conta, mesmo sem nada ter vindo da parcial.
      * <p>INVARIANTES DO DOMÍNIO: sem texto diferente não há exemplo. A fala mudada só na final, com outro texto do

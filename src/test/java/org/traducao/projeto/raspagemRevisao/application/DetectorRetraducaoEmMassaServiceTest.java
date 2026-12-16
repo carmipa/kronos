@@ -216,4 +216,22 @@ class DetectorRetraducaoEmMassaServiceTest {
         assertFalse(d.deveBloquear(),
             "as 262 falas de diálogo estão traduzidas; bloquear aqui impede a revisão de todas elas");
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala do cache que ainda é o inglês não pode tomar o lugar da tradução da legenda; a que só
+     * parece inglês tem de poder.
+     * <p>INVARIANTES DO DOMÍNIO: nome da obra, palavra igual nas duas línguas e fala traduzida não são inglês por traduzir.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer resposta trocada reprova.
+     */
+    @Test
+    @DisplayName("fala igual ao inglês só conta quando falta traduzir")
+    void falaIgualAoInglesSoContaQuandoFaltaTraduzir() {
+        ContextoRevisao obra = new ContextoRevisao("danmachi", "Lore de teste", Set.of("Bell Cranel"));
+
+        assertTrue(detector.continuaEmIngles("Good morning, my friend.", "Good  morning, my friend.", obra));
+        assertFalse(detector.continuaEmIngles("Good morning, my friend.", "Bom dia, meu amigo.", obra));
+        assertFalse(detector.continuaEmIngles("Bell Cranel!", "Bell Cranel!", obra));
+        assertFalse(detector.continuaEmIngles("Hermes!", "Hermes!", obra));
+        assertFalse(detector.continuaEmIngles(null, null, obra));
+    }
 }

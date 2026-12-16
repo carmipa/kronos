@@ -5,11 +5,16 @@ import org.junit.jupiter.api.Test;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
+import org.traducao.projeto.raspagemRevisao.domain.FalaComparada;
+import org.traducao.projeto.raspagemRevisao.domain.FalaComparada.Desfecho;
+import org.traducao.projeto.raspagemRevisao.domain.PublicacaoAnterior;
 import org.traducao.projeto.qualidadeTraducao.application.LoreAtivaFake;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
 import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -244,5 +249,152 @@ class SincronizadorLegendaCacheServiceTest {
         assertEquals(List.of(2), resultado.indicesSemConferencia());
         assertEquals("A sala 12 fica ali.", resultado.documento().eventos().get(0).texto());
         assertEquals("A sala 14 fica ali.", resultado.documento().eventos().get(1).texto());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o que se faz com a fala em que a legenda e o cache têm textos diferentes, caso a caso.
+     * <p>INVARIANTES DO DOMÍNIO: "antes" é o registro da última publicação. O registro só é acertado na fala em que a
+     * legenda e o cache ficaram iguais; em conflito ele fica, senão o conflito some sem ninguém decidir.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto, desfecho ou acerto diferente reprova, com o caso no nome.
+     */
+    @Test
+    @DisplayName("a fala corrigida na legenda fica, e a corrigida só no cache entra")
+    void cadaCasoDaFalaDiferente() {
+        conferir("só o cache mudou", "antes", "antes", "cache", false, "cache", Desfecho.TRAZIDA_DO_CACHE, "cache");
+        conferir("só a legenda mudou", "legenda", "antes", "antes", false, "legenda", Desfecho.MANTIDA_DA_LEGENDA, null);
+        conferir("mudaram as duas", "legenda", "antes", "cache", false, "legenda", Desfecho.CONFLITO_COM_O_CACHE, null);
+        conferir("sem registro", "legenda", null, "cache", false, "cache", Desfecho.TRAZIDA_SEM_REGISTRO, null);
+        conferir("legenda em inglês", "Original.", "antes", "cache", false, "cache", Desfecho.TRAZIDA_DO_CACHE, "cache");
+        conferir("cache em inglês", "antes", "antes", "Original.", true, "antes", Desfecho.CACHE_EM_INGLES, null);
+        conferir("iguais, registro velho", "cache", "antes", "cache", false, "cache", null, "cache");
+        conferir("iguais, registro em dia", "cache", "cache", "cache", false, "cache", null, null);
+        conferir("só o itálico difere", "{\\i1}cache{\\i0}", "cache", "cache", false, "{\\i1}cache{\\i0}", null, null);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tradução que uma pessoa revisou nunca é tida como inglês por traduzir.
+     * <p>INVARIANTES DO DOMÍNIO: ela entra como qualquer outra correção do cache.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: revisão deixada de fora reprova.
+     */
+    @Test
+    @DisplayName("revisão igual ao inglês entra na legenda")
+    void revisaoIgualAoInglesEntra() {
+        var resultado = sincronizarUma("antes", "antes", new EntradaCache(1, "Default", "Original.", "Original.", "en", "pt",
+            "2.3", null), Set.of(1), true);
+
+        assertEquals("Original.", resultado.documento().eventos().getFirst().texto());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala que ficou em conflito numa publicação continua em conflito, mesmo com o registro já
+     * igual ao cache; e deixa de estar quando a legenda e o cache ficam iguais.
+     * <p>INVARIANTES DO DOMÍNIO: o texto de antes é o guardado ao lado do registro.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conflito esquecido, ou que não acaba, reprova.
+     */
+    @Test
+    @DisplayName("conflito guardado continua até os dois textos ficarem iguais")
+    void conflitoGuardadoContinua() {
+        PublicacaoAnterior anterior = new PublicacaoAnterior(null, null, null, Map.of(1, "cache"), Map.of(1, "antes"));
+
+        var emConflito = sincronizar("legenda", entrada("cache"), Set.of(), true, anterior);
+        assertEquals(List.of(Desfecho.CONFLITO_COM_O_CACHE),
+            emConflito.comparadas().stream().map(FalaComparada::desfecho).toList());
+        assertEquals(Map.of(), emConflito.paraAnotar());
+
+        assertEquals(Map.of(1, "cache"), sincronizar("cache", entrada("cache"), Set.of(), true, anterior).paraAnotar());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala em conflito cuja tradução no cache trocou o número não é mostrada como opção: a tela diria
+     * para copiar da legenda um texto que o próprio programa recusa.
+     * <p>INVARIANTES DO DOMÍNIO: fica a da legenda, e o motivo da recusa aparece.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala nas duas listas, ou só na de conflito, reprova.
+     */
+    @Test
+    @DisplayName("tradução recusada não é sugerida no conflito")
+    void traducaoRecusadaNaoESugeridaNoConflito() {
+        var resultado = sincronizarUma("Fica na sala 12.", "A sala 12 é ali.",
+            new EntradaCache(1, "Default", "Room 12 is over there.", "A sala 21 fica ali.", "en", "pt-br"), Set.of(), true);
+
+        assertEquals(Set.of(1), resultado.recusadas().keySet());
+        assertEquals(List.of(), resultado.comparadas());
+        assertEquals("Fica na sala 12.", resultado.documento().eventos().getFirst().texto());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: com o cache mais velho que a legenda nenhuma fala é trocada nem comparada, mas o registro
+     * atrasado ainda é acertado.
+     * <p>INVARIANTES DO DOMÍNIO: a fala que não foi conferida como daquela linha nunca entra no acerto.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: troca, aviso ou acerto indevido reprova.
+     */
+    @Test
+    @DisplayName("cache mais velho não troca fala, mas o registro é acertado")
+    void cacheMaisVelhoSoAcertaORegistro() {
+        var diferente = sincronizarUma("legenda", "antes", entrada("cache"), Set.of(), false);
+        assertEquals(List.of(), diferente.comparadas());
+        assertEquals(Map.of(), diferente.paraAnotar());
+
+        assertEquals(Map.of(1, "cache"), sincronizarUma("cache", "antes", entrada("cache"), Set.of(), false).paraAnotar());
+
+        var semConferencia = new SincronizadorLegendaCacheService(
+            new org.traducao.projeto.legenda.domain.PoliticaEstiloMusical(List.of()),
+            new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico(), PORTAO)
+            .sincronizar(new DocumentoLegenda("", List.of(new EventoLegenda(1, "Dialogue", "Default", "", "cache")), "\n", false),
+                List.of(entrada("cache")), true, Set.of(), Set.of(),
+                new PublicacaoAnterior(null, null, null, Map.of(1, "antes"), Map.of(1, "antes")), Set.of());
+        assertEquals(Map.of(), semConferencia.paraAnotar());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: roda um caso da tabela e confere as três coisas que ele decide.
+     * <p>INVARIANTES DO DOMÍNIO: o cache é mais novo que a legenda.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diferença reprova com o nome do caso.
+     */
+    private static void conferir(String caso, String daLegenda, String antes, String doCache, boolean cacheEmIngles,
+            String fica, Desfecho desfecho, String noRegistro) {
+        var resultado = sincronizarUma(daLegenda, antes, entrada(doCache), cacheEmIngles ? Set.of(1) : Set.of(), true);
+
+        assertEquals(fica, resultado.documento().eventos().getFirst().texto(), caso);
+        assertEquals(desfecho == null ? List.of() : List.of(desfecho),
+            resultado.comparadas().stream().map(FalaComparada::desfecho).toList(), caso);
+        assertEquals(noRegistro == null ? Map.of() : Map.of(1, noRegistro), resultado.paraAnotar(), caso);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a ponte com uma fala só e o registro dela.
+     * <p>INVARIANTES DO DOMÍNIO: {@code antes} nulo é legenda sem registro.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica.
+     */
+    private static SincronizadorLegendaCacheService.Resultado sincronizarUma(String daLegenda, String antes,
+            EntradaCache entrada, Set<Integer> emIngles, boolean cacheMaisNovo) {
+        Map<Integer, String> registro = new HashMap<>();
+        if (antes != null) {
+            registro.put(1, antes);
+        }
+        return sincronizar(daLegenda, entrada, emIngles, cacheMaisNovo,
+            new PublicacaoAnterior(null, null, null, registro, registro));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a ponte com uma fala só e a publicação anterior dada.
+     * <p>INVARIANTES DO DOMÍNIO: a fala está conferida como daquela linha.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica.
+     */
+    private static SincronizadorLegendaCacheService.Resultado sincronizar(String daLegenda, EntradaCache entrada,
+            Set<Integer> emIngles, boolean cacheMaisNovo, PublicacaoAnterior anterior) {
+        return new SincronizadorLegendaCacheService(
+            new org.traducao.projeto.legenda.domain.PoliticaEstiloMusical(List.of()),
+            new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico(), PORTAO)
+            .sincronizar(new DocumentoLegenda("", List.of(new EventoLegenda(1, "Dialogue", "Default", "", daLegenda)), "\n",
+                false), List.of(entrada), cacheMaisNovo, Set.of(), Set.of(1), anterior, emIngles);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a entrada do cache com esta tradução.
+     * <p>INVARIANTES DO DOMÍNIO: ninguém a revisou.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica.
+     */
+    private static EntradaCache entrada(String traduzido) {
+        return new EntradaCache(1, "Default", "Original.", traduzido, "en", "pt");
     }
 }

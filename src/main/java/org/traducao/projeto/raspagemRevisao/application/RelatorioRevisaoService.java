@@ -104,6 +104,9 @@ public class RelatorioRevisaoService {
             Arquivos fora do alcance: %s
             Arquivos não verificados: %s
             Falas não verificadas: %d
+            Falas trazidas do cache: %d
+            Falas mantidas da legenda: %s
+            Falas ainda em inglês no cache: %d
             Estado final: %s
             """.formatted(
             cabecalho,
@@ -122,6 +125,9 @@ public class RelatorioRevisaoService {
             contagemCom(resultado.foraDoAlcance().total(), resultado.foraDoAlcance().descricao()),
             contagemCom(resultado.arquivosNaoVerificados(), String.join(", ", resultado.nomesNaoVerificados())),
             resultado.falasNaoVerificadas(),
+            resultado.doCache().trazidas(),
+            resultado.doCache().descreverMantidas(),
+            resultado.doCache().cacheEmIngles(),
             estadoFinal(resultado));
 
         relatorio += formatarDetalhes(detalhes, resultado.falasCorrigidas());

@@ -402,7 +402,7 @@ Agora a legenda é comparada com o registro mais parecido com ela, entre os que 
 | Situação | Contra o que ela é comparada |
 |---|---|
 | um registro tem oito falas iguais em cada dez, ou mais | o mais parecido; no empate, o da própria pasta |
-| o registro parecido é mais velho que o da pasta | o da pasta: a legenda foi gravada ali depois dele |
+| o registro parecido é mais velho que o da pasta, ou da mesma hora | o da pasta: a legenda foi gravada ali depois dele, ou é cópia dele |
 | nenhum chega a oito em dez | o da pasta ou, se ela não tem, o antigo, que é só pelo nome do arquivo; sem nenhum dos dois, vale o [sem o registro](#reexecução-parada-e-causa-das-pendências-auditoria-de-25092026): troca com cópia e aviso |
 
 **Gravou numa pasta nova e havia correção na antiga?** Cada pasta tem a sua versão, e o que você mudou direto na legenda da
@@ -440,7 +440,9 @@ Quando a legenda já existia, o console conta o que mudou nela. Cada fala entra 
 [marque a revisão](#falas-que-você-revisou-no-cache). Se o certo é o do cache, ponha-o na legenda. Até lá ele volta a
 cada execução, porque a correção que está no cache continua fora da legenda. O painel mostra até 20 falas por arquivo, e o log da
 execução recebe todas. Para reconhecer essas falas, o KRONOS guarda o texto que elas tinham antes num arquivo `.conflitos`,
-ao lado do registro da publicação, e o apaga quando não sobra nenhuma.
+ao lado do registro da publicação, e o apaga quando não sobra nenhuma. A [Revisão de Legendas
+(3.1)](etapa-3.1-revisao-legendas.md#falas-que-você-corrigiu-direto-na-legenda) lê o mesmo registro e decide igual: uma não
+desfaz o que a outra manteve.
 
 Com **refazer tudo**, a legenda é trocada inteira, e a tela conta as correções que ficaram só na cópia:
 

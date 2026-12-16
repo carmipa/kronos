@@ -6,14 +6,18 @@ import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.raspagemCorrecao.application.ProtetorTermosLoreService;
 import org.traducao.projeto.raspagemRevisao.domain.ContextoRevisao;
+import org.traducao.projeto.raspagemRevisao.domain.FalaComparada;
 import org.traducao.projeto.raspagemRevisao.domain.FrescorCache;
+import org.traducao.projeto.raspagemRevisao.domain.PublicacaoAnterior;
 
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * PROPÓSITO DE NEGÓCIO: traz para a legenda o que a etapa anterior já corrigiu no cache, ANTES de a
@@ -25,6 +29,10 @@ import java.util.Set;
  * sobrescrever trabalho posterior. A exceção é a RECUPERAÇÃO — falas que voltaram exatamente ao
  * inglês são restauradas mesmo com cache antigo, porque uma fala em inglês nunca é o estado
  * desejado, e a tradução persistida é melhor que ela por definição.
+ *
+ * <p>Cache mais novo não basta para trocar uma fala: a que foi corrigida direto na legenda fica. Bastava
+ * mexer em uma fala do cache para a revisão desfazer todas as correções que só a legenda tinha. Quem diz
+ * o que mudou em cada lado é o registro da última publicação ({@link ComparadorComAPublicacao}).
  *
  * <h2>Invariantes do domínio</h2>
  * <ul>
@@ -53,19 +61,26 @@ public class SincronizacaoPreviaRevisao {
     private final ResolvedorArtefatosRevisao resolvedorArtefatos;
     private final SincronizadorLegendaCacheService sincronizadorCache;
     private final ProtetorTermosLoreService protetorLore;
+    private final ComparadorComAPublicacao comparador;
+    private final DetectorRetraducaoEmMassaService detectorDeIngles;
 
     /**
-     * PROPÓSITO DE NEGÓCIO: reúne quem compara datas, quem sincroniza e quem conhece a lore.
+     * PROPÓSITO DE NEGÓCIO: reúne quem compara datas, quem sincroniza, quem conhece a lore, quem lê o registro
+     * da publicação e quem reconhece a fala ainda em inglês.
      * <p>INVARIANTES DO DOMÍNIO: guarda as referências recebidas.
      * <p>COMPORTAMENTO EM CASO DE FALHA: dependência ausente impede a criação do serviço.
      */
     public SincronizacaoPreviaRevisao(
             ResolvedorArtefatosRevisao resolvedorArtefatos,
             SincronizadorLegendaCacheService sincronizadorCache,
-            ProtetorTermosLoreService protetorLore) {
+            ProtetorTermosLoreService protetorLore,
+            ComparadorComAPublicacao comparador,
+            DetectorRetraducaoEmMassaService detectorDeIngles) {
         this.resolvedorArtefatos = resolvedorArtefatos;
         this.sincronizadorCache = sincronizadorCache;
         this.protetorLore = protetorLore;
+        this.comparador = comparador;
+        this.detectorDeIngles = detectorDeIngles;
     }
 
     /**
@@ -82,6 +97,9 @@ public class SincronizacaoPreviaRevisao {
      * @param indicesSemConferencia falas cuja correção do cache ficou de fora, porque não deu para
      *        confirmar que a entrada é daquela fala
      * @param recusadas falas cuja tradução no cache não pode ir para a legenda, com o motivo
+     * @param comparadas falas em que a legenda e o cache tinham textos diferentes, com o que se fez
+     * @param anterior o registro da última publicação, que {@link #anotarNoRegistro} acerta no fim
+     * @param paraAnotar o que há para acertar nele
      */
     public record Resultado(
         DocumentoLegenda documento,
@@ -90,7 +108,10 @@ public class SincronizacaoPreviaRevisao {
         List<Integer> indicesSincronizados,
         List<Integer> indicesRecuperadosDoOriginal,
         List<Integer> indicesSemConferencia,
-        Map<Integer, String> recusadas
+        Map<Integer, String> recusadas,
+        List<FalaComparada> comparadas,
+        PublicacaoAnterior anterior,
+        Map<Integer, String> paraAnotar
     ) {
         /**
          * PROPÓSITO DE NEGÓCIO: quantas falas a ponte materializou.
@@ -133,11 +154,40 @@ public class SincronizacaoPreviaRevisao {
         boolean sincronizarCache = frescor == FrescorCache.CACHE_MAIS_NOVO;
         Set<Integer> indicesCanonicosProtegidos = localizarIndicesCanonicosProtegidos(
             documentoPt, entradasCache, contexto);
+        PublicacaoAnterior anterior = entradasCache.isEmpty() ? PublicacaoAnterior.NENHUMA
+            : comparador.ler(cachePath, arquivoPt, documentoPt);
         SincronizadorLegendaCacheService.Resultado sincronizacao = sincronizadorCache.sincronizar(
-            documentoPt, entradasCache, sincronizarCache, indicesCanonicosProtegidos, indicesConferidos);
+            documentoPt, entradasCache, sincronizarCache, indicesCanonicosProtegidos, indicesConferidos,
+            anterior, emInglesNoCache(entradasCache, contexto));
         return new Resultado(sincronizacao.documento(), frescor, sincronizarCache,
             sincronizacao.indicesSincronizados(), sincronizacao.indicesRecuperadosDoOriginal(),
-            sincronizacao.indicesSemConferencia(), sincronizacao.recusadas());
+            sincronizacao.indicesSemConferencia(), sincronizacao.recusadas(), sincronizacao.comparadas(),
+            anterior, sincronizacao.paraAnotar());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: anota no registro da última publicação as falas que a legenda e o cache têm iguais
+     * depois da ponte, para a próxima correção do cache chegar à legenda pela Tradução Local.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só se chama com a legenda da própria pasta já gravada. Revisão com outra pasta de
+     * saída não anota nada: a legenda que o registro descreve não mudou.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve a causa numa linha só; a legenda já está gravada e fica.
+     */
+    public Optional<String> anotarNoRegistro(Resultado resultado, Path cachePath, Path arquivoPt) {
+        return comparador.anotar(resultado.anterior(), cachePath, arquivoPt, resultado.paraAnotar());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as falas que o cache ainda tem em inglês. Elas não são correção de ninguém e não podem
+     * tomar o lugar da tradução que a legenda já tem.
+     * <p>INVARIANTES DO DOMÍNIO: usa a mesma régua com que a revisão conta as falas por traduzir do arquivo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem obra ativa não há régua, e devolve vazio.
+     */
+    private Set<Integer> emInglesNoCache(List<EntradaCache> entradas, ContextoRevisao contexto) {
+        return contexto == null ? Set.of() : entradas.stream()
+            .filter(entrada -> detectorDeIngles.continuaEmIngles(entrada.original(), entrada.traduzido(), contexto))
+            .map(EntradaCache::indice).collect(Collectors.toSet());
     }
 
     /**

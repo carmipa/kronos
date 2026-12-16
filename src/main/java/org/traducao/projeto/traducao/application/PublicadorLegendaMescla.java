@@ -3,6 +3,7 @@ package org.traducao.projeto.traducao.application;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.traducao.projeto.cachetraducao.infrastructure.RegistrosDaPublicacao;
+import org.traducao.projeto.cachetraducao.infrastructure.TextosDoRegistro;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
@@ -170,7 +171,7 @@ final class PublicadorLegendaMescla {
      *       falas são.</li>
      *   <li>A base registrada é sempre o que o programa gerou, sem o que veio do arquivo ou da parcial: é o
      *       que faz a correção continuar valendo na publicação seguinte. O texto que a fala em conflito tinha
-     *       antes fica ao lado da base, e é ele que faz o aviso voltar ({@link #conflitosAoLadoDe}).</li>
+     *       antes fica ao lado da base, e é ele que faz o aviso voltar ({@link TextosDoRegistro}).</li>
      * </ul>
      *
      * <h2>Comportamento em caso de falha</h2>
@@ -703,21 +704,9 @@ final class PublicadorLegendaMescla {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: onde fica, para cada fala em conflito, o texto que ela tinha antes de mudar na legenda e no
-     * cache. Com ele a próxima publicação vê o conflito de novo. Sem ele o aviso saía uma vez só, e a correção do cache
-     * ficava fora da legenda sem a tela dizer.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: um arquivo de texto ao lado da base, uma linha por fala: o índice dela, uma tabulação e o
-     * texto. Só existe enquanto houver conflito.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
-     */
-    private static Path conflitosAoLadoDe(Path base) {
-        return base.resolveSibling(base.getFileName() + ".conflitos");
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: lê o que {@link #conflitosAoLadoDe} guardou na publicação anterior.
+     * PROPÓSITO DE NEGÓCIO: o texto que cada fala em conflito tinha antes de mudar na legenda e no cache. Com ele a próxima
+     * publicação vê o conflito de novo. Sem ele o aviso saía uma vez só, e a correção do cache ficava fora da legenda sem a
+     * tela dizer.
      *
      * <p>INVARIANTES DO DOMÍNIO: as chaves são os índices das falas na base.
      *
@@ -725,21 +714,12 @@ final class PublicadorLegendaMescla {
      * publicação nem desfaz correção: vale o que deu para ler, e a tela diz que o aviso pode faltar.
      */
     private Map<Integer, String> textosDeAntes(Path base, Path destino) {
-        Map<Integer, String> textos = new HashMap<>();
-        Path conflitos = conflitosAoLadoDe(base);
-        if (Files.isRegularFile(conflitos)) {
-            try {
-                for (String linha : Files.readAllLines(conflitos)) {
-                    String[] partes = linha.split("\t", 2);
-                    textos.put(Integer.valueOf(partes[0]), partes[1]);
-                }
-            } catch (RuntimeException | IOException naoDeu) {
-                contar(destino.getFileName() + ": não consegui ler " + conflitos + " ("
-                    + TextoEmUmaLinha.semControles(naoDeu.getMessage()) + "): uma fala que mudou na legenda e também no"
-                    + " cache pode ficar sem aviso.");
-            }
+        TextosDoRegistro.TextosDeAntes lidos = TextosDoRegistro.textosDeAntes(base);
+        if (lidos.falha() != null) {
+            contar(destino.getFileName() + ": não consegui ler " + TextosDoRegistro.conflitosDe(base) + " ("
+                + lidos.falha() + "): uma fala que mudou na legenda e também no cache pode ficar sem aviso.");
         }
-        return textos;
+        return lidos.textos();
     }
 
     /**
@@ -760,12 +740,10 @@ final class PublicadorLegendaMescla {
         }
         try {
             Files.createDirectories(base.getParent());
-            if (conflitos.isEmpty()) {
-                Files.deleteIfExists(conflitosAoLadoDe(base));
-            } else {
-                Files.write(conflitosAoLadoDe(base), conflitos.stream()
-                    .map(conflito -> conflito.gerada().indice() + "\t" + conflito.textoDeAntes()).toList());
-            }
+            // A fala em conflito com a parcial e também com a final entra duas vezes: vale a da final, que vem depois.
+            Map<Integer, String> textosDeAntes = new HashMap<>();
+            conflitos.forEach(conflito -> textosDeAntes.put(conflito.gerada().indice(), conflito.textoDeAntes()));
+            TextosDoRegistro.guardarTextosDeAntes(base, textosDeAntes);
             escreverLegenda(base, gerado, ehSrt);
             RegistrosDaPublicacao.anotarPasta(base, destino);
         } catch (RuntimeException | java.io.IOException naoDeu) {

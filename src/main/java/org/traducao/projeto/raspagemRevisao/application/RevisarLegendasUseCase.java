@@ -333,6 +333,7 @@ public class RevisarLegendasUseCase {
                 + " — confira se a pasta de legendas em INGLÊS é a certa; sem espelho a revisão "
                 + "não tem com o que comparar e não olhou estes arquivos." + AnsiCores.RESET);
         }
+        ApresentacaoDoCache.placar(resultado.doCache()).forEach(this::out);
         out("Falas com problemas detectados: " + lote.problemas());
         out("Falas ainda pendentes: " + lote.pendentes());
         if (lote.mantidas() > 0) {
@@ -596,13 +597,10 @@ public class RevisarLegendasUseCase {
         if (sincronizadasNesteArquivo > 0) {
             sessao.marcarModificado();
         }
-        if (sincronizarCache) {
-            out(AnsiCores.CYAN + "  Cache corrigido é mais novo que a legenda; "
-                + "sincronizando traduções antes da revisão." + AnsiCores.RESET);
-            for (Integer indice : sincronizacao.indicesSincronizados()) {
-                out("  [CACHE] Evento " + indice + " sincronizado com a correção feita no cache.");
-            }
-        }
+        String nome = arquivoPt.getFileName().toString();
+        ApresentacaoDoCache.linhas(nome, sincronizacao.comparadas(), sincronizarCache).forEach(this::out);
+        detalhesRevisao.addAll(ApresentacaoDoCache.detalhes(nome, sincronizacao.comparadas()));
+        sessao.contarDoCache(FalasDoCache.de(sincronizacao.comparadas()));
         // No modo Cache estas falas já saíram na tela como SEM_REFERÊNCIA_SEGURA.
         if (referencia == ModoReferenciaRevisao.AMBOS && !sincronizacao.indicesSemConferencia().isEmpty()) {
             out(AnsiCores.YELLOW + "  [CACHE] " + sincronizacao.indicesSemConferencia().size()
@@ -628,15 +626,18 @@ public class RevisarLegendasUseCase {
         DiagnosticoRetraducao diagnosticoRetraducao = detectorRetraducaoEmMassa.diagnosticar(
             documentoPt, originaisPorIndice, contexto);
         if (diagnosticoRetraducao.deveBloquear()) {
+            Path backup = null;
             if (sincronizadasNesteArquivo > 0) {
                 PersistenciaLegendaRevisada.Gravacao gravacao = persistencia.gravar(
                     documentoPt, arquivoPt, saidaDir, pastaBackup);
+                backup = gravacao.backup();
                 out(AnsiCores.GREEN + "  [RECUPERADO] Traduções disponíveis no cache foram salvas antes do bloqueio."
                     + AnsiCores.RESET);
-                if (gravacao.backup() != null) {
-                    out(AnsiCores.CYAN + "  Backup anterior: " + gravacao.backup() + AnsiCores.RESET);
+                if (backup != null) {
+                    out(AnsiCores.CYAN + "  Backup anterior: " + backup + AnsiCores.RESET);
                 }
             }
+            concluirSincronizacao(sincronizacao, cachePath, arquivoPt, saidaDir, backup);
             sessao.contarAuditadas(diagnosticoRetraducao.falasAuditaveis());
             sessao.contarProblemas(diagnosticoRetraducao.falasNaoTraduzidas());
             sessao.contarPendentes(diagnosticoRetraducao.falasNaoTraduzidas());
@@ -816,6 +817,7 @@ public class RevisarLegendasUseCase {
                 + " fala(s) tiveram o itálico removido." + AnsiCores.RESET);
         }
 
+        Path backup = null;
         if (sessao.modificado()) {
             DocumentoLegenda revisado = new DocumentoLegenda(
                 documentoPt.cabecalho(),
@@ -825,13 +827,14 @@ public class RevisarLegendasUseCase {
             );
             PersistenciaLegendaRevisada.Gravacao gravacao = persistencia.gravar(
                 revisado, arquivoPt, saidaDir, pastaBackup);
+            backup = gravacao.backup();
             imprimirResumoPorEstilo(eventosDoDisco, revisado.eventos());
             out(AnsiCores.GREEN + "  [OK] sincronizadas=" + sincronizadasNesteArquivo
                 + ", revisadas=" + sessao.corrigidas()
                 + ", italico=" + italicoRemovido
                 + ". Salvo em: " + gravacao.destino().getFileName() + AnsiCores.RESET);
-            if (gravacao.backup() != null) {
-                out(AnsiCores.CYAN + "  Backup anterior: " + gravacao.backup() + AnsiCores.RESET);
+            if (backup != null) {
+                out(AnsiCores.CYAN + "  Backup anterior: " + backup + AnsiCores.RESET);
             }
         } else if (sessao.problemas() > 0) {
             out(AnsiCores.YELLOW + "  Problemas encontrados, mas nenhuma correção aplicada."
@@ -845,6 +848,28 @@ public class RevisarLegendasUseCase {
             out("  -> Nenhum problema detectado neste arquivo ("
                 + sessao.auditadas() + " falas auditadas).");
         }
+        concluirSincronizacao(sincronizacao, cachePath, arquivoPt, saidaDir, backup);
         return sessao;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: com a legenda já no disco, avisa das falas que entraram sem registro para comparar e
+     * acerta o registro da última publicação com o que a legenda e o cache têm iguais.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só se chama depois da gravação, ou quando não havia o que gravar: registro à
+     * frente da legenda faria a fala antiga parecer correção de alguém. Com outra pasta de saída o registro não
+     * muda, porque a legenda que ele descreve também não mudou.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: registro que não grava vira aviso; a revisão deste arquivo já está feita.
+     *
+     * @param copia a legenda de antes, ou {@code null} quando nada foi gravado nesta pasta
+     */
+    private void concluirSincronizacao(SincronizacaoPreviaRevisao.Resultado sincronizacao, Path cachePath,
+            Path arquivoPt, Path saidaDir, Path copia) {
+        ApresentacaoDoCache.semRegistro(arquivoPt, sincronizacao.comparadas(), copia).forEach(this::out);
+        if (PersistenciaLegendaRevisada.sobrescreve(arquivoPt, saidaDir.resolve(arquivoPt.getFileName()))) {
+            sincronizacaoPrevia.anotarNoRegistro(sincronizacao, cachePath, arquivoPt).ifPresent(causa ->
+                out(ApresentacaoDoCache.registroNaoAcertado(arquivoPt.getFileName().toString(), causa)));
+        }
     }
 }

@@ -19,6 +19,8 @@ import java.util.List;
  * @param falasNaoVerificadas falas que sobraram no arquivo em que a pessoa parou a revisão
  * @param motivoDaParada o arquivo e o erro que encerraram o lote; nulo quando nenhum erro o encerrou
  * @param naoVerificado por que não havia nada a revisar na pasta; nulo quando havia
+ * @param doCache falas que o cache trouxe e falas que ficaram como a legenda tinha; não mudam o status, como na Tradução
+ *        Local: a legenda está publicada e certa
  */
 public record ResultadoRevisaoLegendas(
     int arquivosAnalisados,
@@ -31,7 +33,8 @@ public record ResultadoRevisaoLegendas(
     List<String> nomesNaoVerificados,
     int falasNaoVerificadas,
     String motivoDaParada,
-    String naoVerificado
+    String naoVerificado,
+    FalasDoCache doCache
 ) {
     /**
      * PROPÓSITO DE NEGÓCIO: o lote que foi até o fim, numa pasta sem nada de fora.
@@ -41,11 +44,12 @@ public record ResultadoRevisaoLegendas(
     public ResultadoRevisaoLegendas(int arquivosAnalisados, int falasCorrigidas, int falasComProblema,
                                     int falasPendentes, int arquivosCegos, int arquivosComFalha) {
         this(arquivosAnalisados, falasCorrigidas, falasComProblema, falasPendentes, arquivosCegos,
-            arquivosComFalha, ArquivosForaDoAlcance.NENHUM, List.of(), 0, null, null);
+            arquivosComFalha, ArquivosForaDoAlcance.NENHUM, List.of(), 0, null, null, FalasDoCache.NENHUMA);
     }
 
     public ResultadoRevisaoLegendas {
         foraDoAlcance = foraDoAlcance == null ? ArquivosForaDoAlcance.NENHUM : foraDoAlcance;
+        doCache = doCache == null ? FalasDoCache.NENHUMA : doCache;
         nomesNaoVerificados = nomesNaoVerificados == null ? List.of() : List.copyOf(nomesNaoVerificados);
         falasNaoVerificadas = Math.max(0, falasNaoVerificadas);
         arquivosAnalisados = Math.max(0, arquivosAnalisados);
@@ -62,7 +66,7 @@ public record ResultadoRevisaoLegendas(
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; motivo nulo ainda produz {@code SEM_ARQUIVOS}.
      */
     public static ResultadoRevisaoLegendas nadaARevisar(String motivo, ArquivosForaDoAlcance foraDoAlcance) {
-        return new ResultadoRevisaoLegendas(0, 0, 0, 0, 0, 0, foraDoAlcance, List.of(), 0, null, motivo);
+        return new ResultadoRevisaoLegendas(0, 0, 0, 0, 0, 0, foraDoAlcance, List.of(), 0, null, motivo, FalasDoCache.NENHUMA);
     }
 
     /**

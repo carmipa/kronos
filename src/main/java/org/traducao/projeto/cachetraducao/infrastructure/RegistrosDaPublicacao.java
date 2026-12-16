@@ -10,6 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -38,6 +40,9 @@ import java.util.stream.Stream;
  *       chegando lá, vale o que valia antes: o da pasta ou, sem ele, o antigo, que é só pelo nome do arquivo.</li>
  *   <li>Registro mais velho que o da pasta não concorre, nem o antigo quando a pasta tem o seu: a legenda foi gravada ali
  *       depois deles. Sem isso, devolver a uma fala o texto de antes faria o registro velho parecer o certo.</li>
+ *   <li>A legenda copiada de outra pasta pode ganhar aqui um registro próprio, nascido do de lá ({@link TextosDoRegistro#acertar}).
+ *       Ele nasce {@link #DEPOIS_DO_ORIGINAL} mais novo, e por isso o de lá não concorre aqui. Até essa diferença, o de uma
+ *       pasta também não concorre na outra: são a mesma publicação, e cada uma fica com o seu.</li>
  *   <li>O nome do arquivo é sempre o mesmo, e a busca não sai da pasta dos caches.</li>
  * </ul>
  *
@@ -59,6 +64,9 @@ public final class RegistrosDaPublicacao {
 
     /** Parte das falas que precisa ser igual. No acervo, a legenda menos parecida com o próprio registro tem 98%. */
     private static final double PARTE_IGUAL = 0.80;
+
+    /** Quanto o registro nascido de outro fica mais novo que ele. Há disco que só guarda os segundos pares. */
+    static final Duration DEPOIS_DO_ORIGINAL = Duration.ofSeconds(2);
 
     private final Function<Path, ? extends Collection<String>> falasDe;
 
@@ -187,20 +195,34 @@ public final class RegistrosDaPublicacao {
     /**
      * PROPÓSITO DE NEGÓCIO: os registros que concorrem com o da pasta.
      *
-     * <p>INVARIANTES DO DOMÍNIO: com o da pasta, só os de outras pastas e caches que não são mais velhos que ele; sem ele,
+     * <p>INVARIANTES DO DOMÍNIO: com o da pasta, só os que passam em {@link #concorre}; sem ele,
      * todos, inclusive os antigos. Os mais novos primeiro: no empate entre eles, a legenda veio da última publicação.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
      */
     private List<Path> outros(Path arquivoCache, Path legenda, Path daPasta) {
         boolean temODaPasta = Files.isRegularFile(daPasta);
-        FileTime dataDaPasta = dataDe(daPasta);
         return deTodasAsObras(arquivoCache, legenda.getFileName().toString()).stream()
             .filter(registro -> !registro.equals(daPasta))
-            .filter(registro -> !temODaPasta || dataDe(registro).compareTo(dataDaPasta) >= 0
-                && !registro.getParent().getFileName().toString().equals(PASTA))
+            .filter(registro -> !temODaPasta || concorre(registro, daPasta))
             .sorted(Comparator.comparing(RegistrosDaPublicacao::dataDe).reversed())
             .toList();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a legenda pode ter saído deste registro, e não do da pasta dela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o antigo, sem pasta, nunca. O de outro cache para a mesma pasta, como o da tradução sem lore,
+     * quando não é mais velho. O de outra pasta, quando é mais novo do que seria uma cópia: {@link #DEPOIS_DO_ORIGINAL}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; o da data é o de {@link #dataDe}.
+     */
+    private static boolean concorre(Path registro, Path daPasta) {
+        Path pasta = registro.getParent().getFileName();
+        Instant data = dataDe(registro).toInstant();
+        Instant dataDaPasta = dataDe(daPasta).toInstant();
+        return pasta.equals(daPasta.getParent().getFileName()) ? !data.isBefore(dataDaPasta)
+            : !pasta.toString().equals(PASTA) && data.isAfter(dataDaPasta.plus(DEPOIS_DO_ORIGINAL));
     }
 
     /**

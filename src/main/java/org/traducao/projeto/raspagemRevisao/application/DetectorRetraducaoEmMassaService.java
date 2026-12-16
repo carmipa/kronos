@@ -7,7 +7,6 @@ import org.traducao.projeto.raspagemCorrecao.application.ProtetorTermosLoreServi
 import org.traducao.projeto.raspagemRevisao.domain.ContextoRevisao;
 import org.traducao.projeto.raspagemRevisao.domain.DiagnosticoRetraducao;
 import org.traducao.projeto.raspagemRevisao.domain.PoliticaRetraducao;
-import org.traducao.projeto.raspagemRevisao.domain.ResultadoDeteccaoConcordancia;
 
 import java.util.Map;
 
@@ -89,21 +88,28 @@ public class DetectorRetraducaoEmMassaService {
                 continue;
             }
             auditaveis++;
-            if (!mesmoTexto(original, evento.texto())) {
-                continue;
-            }
-            if (protetorLore.contemSomenteTermosCanonicos(
-                original, contexto.lore(), contexto.termosProtegidos())) {
-                continue;
-            }
-            ResultadoDeteccaoConcordancia resultado = auditor.auditar(original, evento.texto());
-            if (resultado.motivos().stream()
-                .anyMatch(m -> m.contains(PoliticaRetraducao.NAO_TRADUZIDA))) {
+            if (continuaEmIngles(original, evento.texto(), contexto)) {
                 naoTraduzidas++;
             }
         }
         return new DiagnosticoRetraducao(auditaveis, naoTraduzidas,
             PoliticaRetraducao.excedeLimiarRetraducaoEmMassa(auditaveis, naoTraduzidas));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se este texto é a fala em inglês, ainda por traduzir. Serve à contagem do arquivo e também
+     * à fala do cache, que em inglês não pode tomar o lugar da tradução que a legenda já tem.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: igual ao inglês não basta: nome e termo da obra ficam assim, e a palavra que é a mesma nas
+     * duas línguas também. Quem decide essa última é o auditor da revisão.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem original responde que não.
+     */
+    boolean continuaEmIngles(String original, String texto, ContextoRevisao contexto) {
+        return original != null && !original.isBlank() && mesmoTexto(original, texto)
+            && !protetorLore.contemSomenteTermosCanonicos(original, contexto.lore(), contexto.termosProtegidos())
+            && auditor.auditar(original, texto).motivos().stream()
+                .anyMatch(motivo -> motivo.contains(PoliticaRetraducao.NAO_TRADUZIDA));
     }
 
     /**

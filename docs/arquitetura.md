@@ -469,7 +469,7 @@ org.traducao.projeto/
 │  ── Peers (importáveis por qualquer fatia; superfície congelada por tipo exato) ──
 ├── legenda/                ← Modelo puro (DocumentoLegenda/EventoLegenda) + Leitor/Escritor .ass/.srt
 ├── cachetraducao/          ← DONO ÚNICO do cache: CacheTraducaoService, EntradaCache, AutoriaDaFala, ProvenienciaCache;
-│                             e do registro da publicação ao lado dele: RegistrosDaPublicacao
+│                             e do registro da publicação ao lado dele: RegistrosDaPublicacao, TextosDoRegistro
 ├── lore/                   ← 70 arquivos SQL (resources/lore/) num SQLite em memória (CatalogoLoreSqlite)
 │                             + terminologia canonica (ex-peer "contexto")
 ├── qualidadeTraducao/      ← MascaradorTags, ValidadorTraducaoService (anti-alucinação), ProtecaoLegendaAssService

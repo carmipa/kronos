@@ -84,6 +84,16 @@ public class PersistenciaLegendaRevisada {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: diz se a revisada toma o lugar da legenda lida ou sai em outra pasta.
+     * <p>INVARIANTES DO DOMÍNIO: é a mesma pergunta para a cópia de segurança e para o registro da publicação, que só
+     * descreve a legenda desta pasta.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    static boolean sobrescreve(Path arquivoPt, Path destino) {
+        return arquivoPt.toAbsolutePath().normalize().equals(destino.toAbsolutePath().normalize());
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: preserva a legenda anterior antes de a Opção 6 sobrescrever o arquivo
      * de trabalho.
      *
@@ -95,9 +105,7 @@ public class PersistenciaLegendaRevisada {
      * {@link RaspagemRevisaoException}.
      */
     Path criarBackupSeSobrescrever(Path origem, Path destino, Path pastaBackup) {
-        Path origemAbs = origem.toAbsolutePath().normalize();
-        Path destinoAbs = destino.toAbsolutePath().normalize();
-        if (!origemAbs.equals(destinoAbs)) {
+        if (!sobrescreve(origem, destino)) {
             return null;
         }
         Path backup = pastaBackup.resolve(origem.getFileName()).normalize();
@@ -107,7 +115,7 @@ public class PersistenciaLegendaRevisada {
         try {
             Files.createDirectories(backup.getParent());
             if (Files.notExists(backup)) {
-                Files.copy(origemAbs, backup, StandardCopyOption.COPY_ATTRIBUTES);
+                Files.copy(origem.toAbsolutePath().normalize(), backup, StandardCopyOption.COPY_ATTRIBUTES);
             }
             return backup;
         } catch (IOException e) {

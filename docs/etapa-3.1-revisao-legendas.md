@@ -86,9 +86,10 @@ A 3.1 leva para a legenda as correções que você fez no cache. Para isso ela p
 **próprio episódio**, e a pasta `cache/` guarda todas as obras, mais as letras de música da 4.1, com
 nomes iguais ou quase.
 
-Só o modo **Ambos (EN + cache)** leva a correção: a fala da legenda que está diferente do cache mais novo
-é trocada. O modo **Cache (sem EN)** só restaura a fala que voltou ao inglês; a que está diferente do
-cache fica como está, marcada `SEM_REFERÊNCIA_SEGURA`.
+Só o modo **Ambos (EN + cache)** leva a correção: quando o cache é mais novo que a legenda, a fala que
+mudou nele é trocada, menos a que foi [mudada direto na legenda](#falas-que-você-corrigiu-direto-na-legenda).
+O modo **Cache (sem EN)** só restaura a fala que voltou ao inglês; a que está diferente do cache fica como
+está, marcada `SEM_REFERÊNCIA_SEGURA`.
 
 **Onde ela procura, nesta ordem:**
 
@@ -134,6 +135,38 @@ Falas revisadas por você e mantidas como estão: 1. Para o programa refazer uma
 - A fala mantida não conta como problema, correção nem pendência; no relatório ela tem linha própria, `MANTIDA_REVISAO`. A revisada em que a tela não vê problema não aparece.
 - A limpeza de formato continua valendo para ela: sai o itálico e a chave aberta é fechada.
 - Se o cache do episódio falta, não abre ou está em dúvida, o modo Ambos segue sem ele. Nesse caso a tela avisa que as falas revisadas não puderam ser reconhecidas, e elas podem ser corrigidas como as outras. Para não correr esse risco, conserte o cache antes, ou use o modo Cache, que não mexe na legenda quando o cache não serve.
+
+### Falas que você corrigiu direto na legenda
+
+Até 16/12/2026, bastava o cache ser mais novo que a legenda, por causa de uma fala só, para a 3.1 pôr o texto do
+cache em todas as que estavam diferentes. As correções que só a legenda tinha se perdiam, e só se achavam na cópia.
+Agora ela compara os dois com o registro da última publicação, o mesmo que a
+[2.1](etapa-2.1-traducao-llm.md#reexecução-parada-e-causa-das-pendências-auditoria-de-25092026) usa, e as duas
+telas decidem igual:
+
+| Desde a última publicação | O que fica na legenda |
+|---|---|
+| a fala mudou só no cache | a do cache |
+| a fala mudou só na legenda, por você ou por uma revisão | a da legenda |
+| a fala mudou nos dois | a da legenda, e a tela mostra as duas |
+| a fala da legenda voltou ao inglês | a tradução do cache |
+| não há registro desta legenda, ou ele não abre | a do cache, com aviso e cópia |
+
+```text
+[CACHE] Evento 7: entrou a correção mais nova do cache.
+[LEGENDA MANTIDA] ep05_PT-BR.ass: 2 fala(s) mudada(s) direto na legenda, por você ou por uma revisão, ficaram como estão. Eventos: 3, 12.
+[CONFLITO] ep05_PT-BR.ass, evento 31: mudou na legenda e no cache; ficou a da legenda. Legenda: "Cuidado!" | Cache: "Atenção!" (a do cache foi revisada por você). Para usar a do cache, copie o texto dela para a legenda.
+[ATENÇÃO] ep05_PT-BR.ass: sem registro da última publicação desta legenda. 4 fala(s) vieram do cache; se alguma da legenda era correção sua, ela está em D:/kronos/backups/revisao-legendas/revisao_20261216_101500_123/ep05_PT-BR.ass.
+[CACHE EM INGLÊS] Evento 9: o cache ainda não tem tradução desta fala; a legenda ficou com a que já tinha.
+```
+
+- **O conflito não se resolve sozinho.** A 3.1 o mostra quando o cache é mais novo que a legenda, e a 2.1, a cada execução. Para ele parar, deixe os dois iguais: copie o do cache para a legenda, ou o da legenda para o cache.
+- Itálico e quebra de linha não contam como mudança. O tempo e o estilo que você acertou na legenda continuam os seus.
+- Quando a legenda fica igual ao cache, a 3.1 anota o texto no registro. Assim a próxima correção do cache também chega, por esta tela ou pela 2.1. Se a revisada sai em outra pasta, o registro não muda.
+- **Legenda copiada de outra pasta:** a comparação é com a publicação que gerou aquela legenda. O que esta revisão anota fica no registro da pasta de agora; o da outra pasta não muda, e as correções feitas lá continuam valendo lá.
+- `a legenda está certa, mas não consegui atualizar o registro da última publicação`: nada se perdeu. Na próxima Tradução Local, uma fala que veio do cache pode aparecer como mudada na legenda; se o cache mudar de novo nela, copie o texto para a legenda.
+
+No fim do lote, a tela e o relatório contam as falas trazidas do cache, as mantidas da legenda e as que ainda estão em inglês no cache.
 
 ### Tradução do cache que não entra na legenda
 
@@ -395,6 +428,8 @@ vale para cache em dúvida (ver [Qual cache ela usa](#qual-cache-ela-usa-e-em-qu
 | `CatracaCartaoDoAlvoTemDonoUnicoTest` | o cartão do alvo divergir entre as telas |
 | `CacheCertoNaRevisaoTest` | a legenda receber fala de outra obra, das letras de música ou da linha vizinha |
 | `FalaRevisadaNaRevisaoDeLegendasTest` | a fala revisada por uma pessoa ser trocada pela regra, pelo modelo ou pelo Google |
+| `LegendaMandaNaRevisaoTest` | o cache mais novo desfazer a correção feita direto na legenda, ou o conflito passar sem aviso |
+| `AsDuasTelasDecidemIgualTest` | a 2.1 desfazer o que a 3.1 manteve, ou o contrário, também com a legenda copiada de outra pasta |
 | `TraducaoRecusadaNaoVaiParaALegendaTest` | a tradução que a 2.1 recusaria, ou com o número trocado, ir do cache para a legenda |
 | `ArquivoComFalhaNaoParaOLoteTest` | uma legenda quebrada deixar as outras sem revisão, o lote com falha ou parado sair como sucesso, e a parada perder o resumo e o relatório do que já foi feito |
 | `CatracaBotoesDesligadosNaRevisaoTest` | um segundo clique pôr outra passada na fila no meio da primeira |

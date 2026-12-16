@@ -230,7 +230,8 @@ public class RevisaoLegendasController {
      * falha e lote que foi até o fim; amarelo informa problemas restantes ou
      * revisão parada pela pessoa; vermelho, que nenhum arquivo pôde ser revisado ou
      * que a obra errada encerrou o lote; pasta sem nada a revisar sai como não
-     * verificada, com o motivo.
+     * verificada, com o motivo. As falas que vieram do cache e as que ficaram como a
+     * legenda tinha só aparecem quando há alguma, e não mudam a cor do quadro.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: resultado nulo é tratado como falha e
      * não provoca erro no job de background.
@@ -279,6 +280,15 @@ public class RevisaoLegendasController {
         System.out.println(AnsiCores.GREEN + "  • Falas Corrigidas    : " + resultado.falasCorrigidas() + AnsiCores.RESET);
         System.out.println((resultado.falasPendentes() > 0 ? AnsiCores.YELLOW : AnsiCores.GREEN)
             + "  • Falas Pendentes     : " + resultado.falasPendentes() + AnsiCores.RESET);
+        if (resultado.doCache().trazidas() > 0) {
+            System.out.println(AnsiCores.CYAN + "  • Trazidas do cache   : " + resultado.doCache().trazidas()
+                + AnsiCores.RESET);
+        }
+        if (resultado.doCache().mantidas() > 0) {
+            System.out.println((resultado.doCache().emConflito() > 0 ? AnsiCores.YELLOW : AnsiCores.CYAN)
+                + "  • Mantidas da legenda : " + resultado.doCache().descreverMantidas()
+                + AnsiCores.RESET);
+        }
         if (resultado.arquivosComFalha() > 0) {
             System.out.println(AnsiCores.RED
                 + "  • Falhas (arquivos)   : " + resultado.arquivosComFalha()

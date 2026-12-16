@@ -39,6 +39,7 @@ public class TotaisLoteRevisao {
     private int semReferenciaSegura;
     private int italicoRemovido;
     private int mantidas;
+    private FalasDoCache doCache = FalasDoCache.NENHUMA;
 
     /**
      * Quantos arquivos saíram CEGOS — tinham fala para auditar e nenhuma foi comparada.
@@ -73,6 +74,7 @@ public class TotaisLoteRevisao {
         semReferenciaSegura += sessao.semReferenciaSegura();
         italicoRemovido += sessao.italicoRemovido();
         mantidas += sessao.mantidas();
+        doCache = doCache.mais(sessao.doCache());
         falasNaoVerificadas += sessao.naoVerificadas();
         // A única interpretação desta soma, e ela é DELEGADA: quem define cegueira é a sessão.
         if (sessao.ficouCego()) {
@@ -109,7 +111,7 @@ public class TotaisLoteRevisao {
      */
     public ResultadoRevisaoLegendas resultado(ArquivosForaDoAlcance foraDoAlcance, String motivoDaParada) {
         return new ResultadoRevisaoLegendas(arquivos, corrigidas, problemas, pendentes, arquivosCegos,
-            arquivosComFalha, foraDoAlcance, nomesNaoVerificados, falasNaoVerificadas, motivoDaParada, null);
+            arquivosComFalha, foraDoAlcance, nomesNaoVerificados, falasNaoVerificadas, motivoDaParada, null, doCache);
     }
 
     /**

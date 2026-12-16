@@ -62,6 +62,7 @@ public class SessaoRevisaoArquivo {
     private int italicoRemovido;
     private int mantidas;
     private int naoVerificadas;
+    private FalasDoCache doCache = FalasDoCache.NENHUMA;
     private boolean modificado;
 
     /**
@@ -254,6 +255,25 @@ public class SessaoRevisaoArquivo {
      */
     public void marcarModificado() {
         modificado = true;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda quantas falas o cache trouxe e quantas ficaram como a legenda tinha.
+     * <p>INVARIANTES DO DOMÍNIO: não conta como correção nem marca o arquivo como modificado: quem sabe se algo
+     * foi escrito é a sincronização.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    public void contarDoCache(FalasDoCache falas) {
+        doCache = doCache.mais(falas);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a conta de {@link #contarDoCache}, para o placar do lote.
+     * <p>INVARIANTES DO DOMÍNIO: nunca é nula.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem cache, devolve tudo zerado.
+     */
+    public FalasDoCache doCache() {
+        return doCache;
     }
 
     /** A legenda remontada, na ordem original. */
