@@ -279,6 +279,11 @@ public class RevisarLoreUseCase {
             + "LLM (ultimo recurso) so nas sinalizadas pela heuristica de lore");
         sessao.out("Falas que você revisou no cache desta obra: " + revisadas.falas().quantidade()
             + " (caches lidos: " + revisadas.caches() + "). Nenhuma delas é trocada.");
+        if (revisadas.caches() > 0 && revisadas.falas().quantidade() == 0) {
+            sessao.out(AnsiCores.YELLOW + "  [Aviso] Nenhuma fala desta obra está marcada como revisada por você. "
+                + "Se você já corrigiu esta obra à mão, registre as revisões antes de continuar "
+                + "(página Solução de problemas)." + AnsiCores.RESET);
+        }
         revisadas.avisos().forEach(aviso ->
             sessao.out(AnsiCores.YELLOW + "  [Aviso] " + aviso + AnsiCores.RESET));
 
