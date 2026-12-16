@@ -140,9 +140,12 @@ class ParadaNoMeioERevisaoDaLegendaTest {
      * PROPÓSITO DE NEGÓCIO: o lado de lá da fronteira: o operador corrigiu o cache depois de publicar a
      * legenda, e conta com a revisão para levar a correção. A parada também não tira essa autoridade.
      *
-     * <p>INVARIANTES DO DOMÍNIO: a legenda sai com o que está no cache, como sairia sem a parada.
+     * <p>INVARIANTES DO DOMÍNIO: a legenda sai com o que está no cache, como sairia sem a parada. A exceção é a
+     * terceira fala: a entrada dela troca o número do inglês, a revisão a recusa, e a legenda fica com o número
+     * certo.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: cache que deixa de ser levado à legenda reprova.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache bom que deixa de ser levado à legenda, ou número trocado que chega
+     * a ela, reprova.
      */
     @Test
     void cacheQueJaEraMaisNovoContinuaSendoLevadoALegendaDepoisDaParada() throws Exception {
@@ -152,7 +155,8 @@ class ParadaNoMeioERevisaoDaLegendaTest {
         revisar(episodio);
 
         assertEquals(NO_CACHE_DEPOIS_DA_PARADA, noCache(episodio));
-        assertEquals(noCache(episodio), naLegenda(episodio));
+        assertEquals(List.of(NO_CACHE_DEPOIS_DA_PARADA.get(0), NO_CACHE_DEPOIS_DA_PARADA.get(1), NA_LEGENDA.get(2)),
+            naLegenda(episodio));
     }
 
     /**

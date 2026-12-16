@@ -5,6 +5,9 @@ import org.junit.jupiter.api.Test;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
+import org.traducao.projeto.qualidadeTraducao.application.LoreAtivaFake;
+import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
 
 import java.util.List;
 import java.util.Set;
@@ -22,6 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 class SincronizadorLegendaCacheServiceTest {
 
+    /** O portão de verdade, sem obra ativa: as traduções deste teste são todas aceitas por ele. */
+    private static final PortaoEntradaDoCache PORTAO = new PortaoEntradaDoCache(
+        new VerificadorIdentificadorNumerico(LoreAtivaFake.vazia()), new ValidadorTraducaoService(LoreAtivaFake.vazia()));
+
     /**
      * PROPÓSITO DE NEGÓCIO: materializa uma correção válida e mantém a fala cuja
      * entrada continuou vazia após `SEM_ALTERACAO` do Google.
@@ -37,7 +44,7 @@ class SincronizadorLegendaCacheServiceTest {
             new EntradaCache(1, "Default", "Help!", "Ajude!", "en", "pt-br"),
             new EntradaCache(2, "Default", "Fransson!", "", "en", "pt-br"));
 
-        var resultado = new SincronizadorLegendaCacheService(new org.traducao.projeto.legenda.domain.PoliticaEstiloMusical(java.util.List.of()), new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico()).sincronizar(documento, entradas, true);
+        var resultado = new SincronizadorLegendaCacheService(new org.traducao.projeto.legenda.domain.PoliticaEstiloMusical(java.util.List.of()), new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico(), PORTAO).sincronizar(documento, entradas, true);
 
         assertEquals(1, resultado.total());
         assertEquals("Ajude!", resultado.documento().eventos().get(0).texto());
@@ -64,7 +71,7 @@ class SincronizadorLegendaCacheServiceTest {
 
         var resultado = new SincronizadorLegendaCacheService(
             new org.traducao.projeto.legenda.domain.PoliticaEstiloMusical(java.util.List.of()),
-            new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico())
+            new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico(), PORTAO)
             .sincronizar(documento, entradas, true);
 
         assertEquals(1, resultado.total(), "so a fala 2 muda de verdade; a 1 gravaria bytes iguais");
@@ -98,7 +105,7 @@ class SincronizadorLegendaCacheServiceTest {
 
         var resultado = new SincronizadorLegendaCacheService(
             new org.traducao.projeto.legenda.domain.PoliticaEstiloMusical(java.util.List.of()),
-            new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico())
+            new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico(), PORTAO)
             .sincronizar(documento, entradas, true);
 
         assertEquals(2, resultado.total());
@@ -132,7 +139,7 @@ class SincronizadorLegendaCacheServiceTest {
 
         var r = new SincronizadorLegendaCacheService(
             new org.traducao.projeto.legenda.domain.PoliticaEstiloMusical(java.util.List.of()),
-            new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico())
+            new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico(), PORTAO)
             .sincronizar(documento, entradas, true);
 
         assertEquals("I was watching you as you,", r.documento().eventos().get(0).texto(),
@@ -153,7 +160,7 @@ class SincronizadorLegendaCacheServiceTest {
             new EventoLegenda(1, "Dialogue", "Default", "", "Revisão nova")), "\n", false);
         EntradaCache antiga = new EntradaCache(1, "Default", "Original", "Cache antigo", "en", "pt-br");
 
-        var resultado = new SincronizadorLegendaCacheService(new org.traducao.projeto.legenda.domain.PoliticaEstiloMusical(java.util.List.of()), new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico()).sincronizar(
+        var resultado = new SincronizadorLegendaCacheService(new org.traducao.projeto.legenda.domain.PoliticaEstiloMusical(java.util.List.of()), new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico(), PORTAO).sincronizar(
             documento, List.of(antiga), false);
 
         assertEquals(0, resultado.total());
@@ -176,7 +183,7 @@ class SincronizadorLegendaCacheServiceTest {
             new EntradaCache(1, "Default", "Help me, Jona!", "Ajude-me, Jona!", "en", "pt-br"),
             new EntradaCache(2, "Default", "Original", "Tradução antiga", "en", "pt-br"));
 
-        var resultado = new SincronizadorLegendaCacheService(new org.traducao.projeto.legenda.domain.PoliticaEstiloMusical(java.util.List.of()), new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico()).sincronizar(documento, entradas, false);
+        var resultado = new SincronizadorLegendaCacheService(new org.traducao.projeto.legenda.domain.PoliticaEstiloMusical(java.util.List.of()), new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico(), PORTAO).sincronizar(documento, entradas, false);
 
         assertEquals(1, resultado.total());
         assertEquals(List.of(1), resultado.indicesRecuperadosDoOriginal());
@@ -200,12 +207,42 @@ class SincronizadorLegendaCacheServiceTest {
             new EntradaCache(59, "Default", "Jona! Michele!", "Michele!", "en", "pt-br"),
             new EntradaCache(60, "Default", "Help me!", "Ajude-me!", "en", "pt-br"));
 
-        var resultado = new SincronizadorLegendaCacheService(new org.traducao.projeto.legenda.domain.PoliticaEstiloMusical(java.util.List.of()), new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico()).sincronizar(
+        var resultado = new SincronizadorLegendaCacheService(new org.traducao.projeto.legenda.domain.PoliticaEstiloMusical(java.util.List.of()), new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico(), PORTAO).sincronizar(
             documento, entradas, false, Set.of(59));
 
         assertEquals(1, resultado.total());
         assertEquals(List.of(60), resultado.indicesRecuperadosDoOriginal());
         assertEquals("Jona! Michele!", resultado.documento().eventos().get(0).texto());
         assertEquals("Ajude-me!", resultado.documento().eventos().get(1).texto());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tela dá um motivo só para cada tradução do cache que ficou fora da legenda.
+     * <p>INVARIANTES DO DOMÍNIO: a fala ligada ao cache e com número trocado é recusada; a que não deu para ligar
+     * é só "sem conferência", mesmo com número trocado; a entrada que repete o inglês não é recusada aqui, porque
+     * quem acusa fala em inglês é a auditoria, logo depois.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala nas duas listas, ou na errada, reprova.
+     */
+    @Test
+    @DisplayName("cada tradução que fica de fora tem um motivo só")
+    void cadaTraducaoDeForaTemUmMotivoSo() {
+        DocumentoLegenda documento = new DocumentoLegenda("", List.of(
+            new EventoLegenda(1, "Dialogue", "Default", "", "A sala 12 fica ali."),
+            new EventoLegenda(2, "Dialogue", "Default", "", "A sala 14 fica ali."),
+            new EventoLegenda(3, "Dialogue", "Default", "", "Droga!")), "\n", false);
+        List<EntradaCache> entradas = List.of(
+            new EntradaCache(1, "Default", "Room 12 is over there.", "A sala 21 fica ali.", "en", "pt-br"),
+            new EntradaCache(2, "Default", "Room 14 is over there.", "A sala 41 fica ali.", "en", "pt-br"),
+            new EntradaCache(3, "Default", "Damn it!", "Damn it!", "en", "pt-br"));
+
+        var resultado = new SincronizadorLegendaCacheService(
+            new org.traducao.projeto.legenda.domain.PoliticaEstiloMusical(java.util.List.of()),
+            new org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico(), PORTAO)
+            .sincronizar(documento, entradas, true, Set.of(), Set.of(1, 3));
+
+        assertEquals(Set.of(1), resultado.recusadas().keySet());
+        assertEquals(List.of(2), resultado.indicesSemConferencia());
+        assertEquals("A sala 12 fica ali.", resultado.documento().eventos().get(0).texto());
+        assertEquals("A sala 14 fica ali.", resultado.documento().eventos().get(1).texto());
     }
 }

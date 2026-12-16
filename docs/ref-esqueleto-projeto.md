@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **534** |
-| classes em `src/test` | **539** |
+| classes em `src/main` | **535** |
+| classes em `src/test` | **540** |
 
 ---
 
@@ -36,12 +36,12 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (82)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
-    G2["<b>Qualidade</b><br/>raspagemRevisao (59)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
+    G2["<b>Qualidade</b><br/>raspagemRevisao (60)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (34)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
-    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (8)<br/>legenda (15)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (17)"]:::peer
+    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (8)<br/>legenda (15)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (18)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (37)"]:::base
     G0 --> PEERS
     G1 --> PEERS
@@ -217,7 +217,7 @@ auditorConteudoLegendas/
 
 ### Tradução
 
-#### `traducao` — 82 classes
+#### `traducao` — 81 classes
 
 ```text
 traducao/
@@ -249,8 +249,7 @@ traducao/
 │   ├── RevisoesDoCache.java
 │   ├── SeletorEventosTraduziveis.java
 │   ├── SimplificadorItalicoRedundante.java
-│   ├── TradutorLotesService.java
-│   └── VerificadorIdentificadorNumerico.java
+│   └── TradutorLotesService.java
 ├── domain/
 │   ├── exceptions/
 │   │   ├── DivergenciaLinhasException.java
@@ -403,7 +402,7 @@ correcaoLegendas/
 
 ### Qualidade
 
-#### `raspagemRevisao` — 59 classes
+#### `raspagemRevisao` — 60 classes
 
 ```text
 raspagemRevisao/
@@ -428,6 +427,7 @@ raspagemRevisao/
 │   ├── MemoriaCorrecaoArquivo.java
 │   ├── ParesPorTempo.java
 │   ├── PersistenciaLegendaRevisada.java
+│   ├── PortaoEntradaDoCache.java
 │   ├── PreparadorFalaRevisao.java
 │   ├── PreparadorReferenciaRevisao.java
 │   ├── ProvedorCorrecaoFala.java
@@ -855,7 +855,7 @@ lore/
     └── CorrecoesTerminologiaMacrossRevisao.java
 ```
 
-#### `qualidadeTraducao` — 17 classes
+#### `qualidadeTraducao` — 18 classes
 
 ```text
 qualidadeTraducao/
@@ -873,7 +873,8 @@ qualidadeTraducao/
 │   ├── ProtecaoLegendaAssService.java
 │   ├── RemovedorItalico.java
 │   ├── ReparadorMarcadoresLlm.java
-│   └── ValidadorTraducaoService.java
+│   ├── ValidadorTraducaoService.java
+│   └── VerificadorIdentificadorNumerico.java
 └── domain/
     ├── AlucinacaoDetectadaException.java
     ├── ExcecaoQualidadeTraducao.java
@@ -954,7 +955,7 @@ core/
 
 ---
 
-## Testes — 539 classes
+## Testes — 540 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1364,7 +1365,7 @@ novoKaraoke/
     └── DestinoPadraoKaraokeSimplesTest.java
 ```
 
-#### `qualidadeTraducao` — 39 classes
+#### `qualidadeTraducao` — 42 classes
 
 ```text
 qualidadeTraducao/
@@ -1379,6 +1380,7 @@ qualidadeTraducao/
 │   ├── DetectorTraducaoIdenticaServiceTest.java
 │   ├── EnforcadorTermosLoreQuebraAssTest.java
 │   ├── EnforcadorTermosLoreTest.java
+│   ├── HorarioLocalizadoNaoEhNumeroTrocadoTest.java
 │   ├── ImaDoNomeFourNaoComeOsVizinhosTest.java
 │   ├── IsoladorQuebraDialogoTest.java
 │   ├── LeituraDeInstrumentoNaoEhLocutorInventadoTest.java
@@ -1406,7 +1408,9 @@ qualidadeTraducao/
 │   ├── ValidadorSentidoDaFalaTest.java
 │   ├── ValidadorTraducaoServiceTest.java
 │   ├── ValidadorTrocaDeEntidadeTest.java
-│   └── ValidadorVerboDeElocucaoTest.java
+│   ├── ValidadorVerboDeElocucaoTest.java
+│   ├── VerificadorIdentificadorNumericoTest.java
+│   └── ZeroDeOrdinalEDecimalTest.java
 ├── arquitetura/
 │   └── FronteiraQualidadeTraducaoArchTest.java
 └── domain/
@@ -1425,7 +1429,7 @@ raspagemCorrecao/
     └── GoogleTranslateScraperTest.java
 ```
 
-#### `raspagemRevisao` — 46 classes
+#### `raspagemRevisao` — 47 classes
 
 ```text
 raspagemRevisao/
@@ -1474,6 +1478,7 @@ raspagemRevisao/
 │   ├── RevisorPtOnlyUseCaseTest.java
 │   ├── SessaoRevisaoArquivoTest.java
 │   ├── SincronizadorLegendaCacheServiceTest.java
+│   ├── TraducaoRecusadaNaoVaiParaALegendaTest.java
 │   └── TriagemFalaSuspeitaTest.java
 └── domain/
     └── PoliticaRetraducaoTest.java
@@ -1591,7 +1596,7 @@ telemetria/
 └── TelemetriaServiceRevisaoLoreTest.java
 ```
 
-#### `traducao` — 78 classes
+#### `traducao` — 75 classes
 
 ```text
 traducao/
@@ -1613,7 +1618,6 @@ traducao/
 │   ├── GlossarioNaoDevolveOriginalEmInglesTest.java
 │   ├── GuardaCorrenteTraduzidaTest.java
 │   ├── GuardaLoreNaoExigePalavraComumTest.java
-│   ├── HorarioLocalizadoNaoEhNumeroTrocadoTest.java
 │   ├── MedicaoFonteFrancesaIT.java
 │   ├── MedicaoLocutoresPerdidosNoCacheIT.java
 │   ├── MontadorTelemetriaTraducaoTest.java
@@ -1637,9 +1641,7 @@ traducao/
 │   ├── SegundaOpiniaoModeloRecuperacaoTest.java
 │   ├── SimplificadorItalicoRedundanteTest.java
 │   ├── TextoCitadoNumaLinhaSoTest.java
-│   ├── TradutorLotesServiceTest.java
-│   ├── VerificadorIdentificadorNumericoTest.java
-│   └── ZeroDeOrdinalEDecimalTest.java
+│   └── TradutorLotesServiceTest.java
 ├── arquitetura/
 │   ├── FronteiraInboundArchTest.java
 │   ├── FronteiraTraducaoArchTest.java

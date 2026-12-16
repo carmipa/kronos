@@ -6,6 +6,7 @@ import org.traducao.projeto.raspagemRevisao.domain.ContextoRevisao;
 import org.traducao.projeto.raspagemRevisao.domain.ResultadoDeteccaoConcordancia;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
 
@@ -19,7 +20,7 @@ import java.util.Set;
 /**
  * PROPÓSITO DE NEGÓCIO: o portão único por onde passa TODA proposta de correção antes de substituir
  * uma fala já publicada. Não importa de onde a proposta veio — corretor determinístico, memória de
- * correções deste arquivo, LLM ou Google —, ela responde às mesmas seis perguntas.
+ * correções deste arquivo, LLM ou Google —, ela responde às mesmas perguntas.
  *
  * <h2>Por que é uma peça só</h2>
  * Havia três chamadas ao mesmo método privado dentro do laço de falas. Se cada origem de correção
@@ -53,9 +54,10 @@ public class GuardaCorrecaoSegura {
     private final ValidadorTraducaoService validador;
     private final ProtecaoLegendaAssService protecaoAss;
     private final AuditorProblemasLegendaService auditor;
+    private final VerificadorIdentificadorNumerico numeros;
 
     /**
-     * PROPÓSITO DE NEGÓCIO: reúne as quatro autoridades que podem vetar uma correção.
+     * PROPÓSITO DE NEGÓCIO: reúne as cinco autoridades que podem vetar uma correção.
      * <p>INVARIANTES DO DOMÍNIO: guarda as referências recebidas.
      * <p>COMPORTAMENTO EM CASO DE FALHA: dependência ausente impede a criação do portão.
      */
@@ -63,18 +65,20 @@ public class GuardaCorrecaoSegura {
             ProtetorTermosLoreService protetorLore,
             ValidadorTraducaoService validador,
             ProtecaoLegendaAssService protecaoAss,
-            AuditorProblemasLegendaService auditor) {
+            AuditorProblemasLegendaService auditor,
+            VerificadorIdentificadorNumerico numeros) {
         this.protetorLore = protetorLore;
         this.validador = validador;
         this.protecaoAss = protecaoAss;
         this.auditor = auditor;
+        this.numeros = numeros;
     }
 
     /**
      * PROPÓSITO DE NEGÓCIO: o veredicto do portão sobre uma proposta de correção.
      *
      * <p>INVARIANTES DO DOMÍNIO: {@code Rejeitada} carrega os avisos que o operador precisa ver, e a
-     * lista VAZIA é um estado legítimo — três das seis rejeições são silenciosas porque o desfecho
+     * lista VAZIA é um estado legítimo — parte das rejeições é silenciosa porque o desfecho
      * já aparece na linha PENDENTE do relatório. Usar {@code null} para "sem aviso" obrigaria todo
      * chamador a lembrar de checar.
      */
@@ -88,7 +92,7 @@ public class GuardaCorrecaoSegura {
          * A proposta foi vetada e a fala atual permanece.
          *
          * @param avisosAoOperador mensagens a imprimir, na ordem; vazia quando a rejeição é silenciosa
-         * @param motivo QUAL das seis perguntas barrou, para o relatório dizer mais que "sem melhoria"
+         * @param motivo QUAL das perguntas barrou, para o relatório dizer mais que "sem melhoria"
          */
         record Rejeitada(List<String> avisosAoOperador, MotivoRecusa motivo) implements Veredicto {
 
@@ -124,6 +128,13 @@ public class GuardaCorrecaoSegura {
         /** A proposta alteraria um termo canônico da lore. */
         TERMO_CANONICO("REVISAO_TERMO_CANONICO_ALTERADO",
             "a proposta alteraria um termo canônico da lore"),
+
+        /**
+         * A proposta traz número que não é o do inglês. Em 18/09/2026, "Universal Century 0001." foi gravada
+         * na legenda como "Século Universal 0096."
+         */
+        NUMERO_TROCADO("REVISAO_NUMERO_TROCADO",
+            "a proposta troca um número do original"),
 
         /** Alucinação detectada ou estrutura ASS suspeita. */
         ALUCINACAO_OU_SUSPEITA("REVISAO_ALUCINACAO_OU_ESTRUTURA",
@@ -242,10 +253,10 @@ public class GuardaCorrecaoSegura {
         java.util.regex.Pattern.compile("\\p{L}");
 
     /**
-     * PROPÓSITO DE NEGÓCIO: submete uma proposta às seis perguntas, na ordem de custo crescente —
-     * é vazia ou igual? mexeu em termo canônico? é alucinação ou resposta estruturalmente suspeita?
-     * repetiu palavra que a fala não repetia? introduziu um problema que não existia? sobrou
-     * problema demais?
+     * PROPÓSITO DE NEGÓCIO: submete uma proposta às perguntas do portão, na ordem de custo crescente —
+     * é vazia ou igual? mexeu em termo canônico? trocou um número do original? é alucinação ou
+     * resposta estruturalmente suspeita? repetiu palavra que a fala não repetia? introduziu um
+     * problema que não existia? sobrou problema demais?
      *
      * <p>INVARIANTES DO DOMÍNIO: a última pergunta é a que dá sentido às outras — aceitar exige
      * MELHORA MENSURÁVEL. Uma proposta que continua suspeita só passa se resolveu mais problemas do
@@ -295,6 +306,15 @@ public class GuardaCorrecaoSegura {
                 + "[LORE] Correção rejeitada: alteraria termo(s) canônico(s): "
                 + String.join(", ", termosAlterados) + AnsiCores.RESET),
                 MotivoRecusa.TERMO_CANONICO);
+        }
+        // Comparativa, como a de repetição: só recusa o número que a PROPOSTA trocou. Se a fala da legenda já
+        // diverge do inglês do mesmo jeito, a proposta que conserta outra coisa não é culpada por ele.
+        String numeroTrocado = numeros.divergencia(original, candidata);
+        if (numeroTrocado != null && !numeroTrocado.equals(numeros.divergencia(original, traducaoAtual))) {
+            return new Veredicto.Rejeitada(List.of("     " + AnsiCores.YELLOW
+                + "Correção rejeitada: a proposta troca um número do original: " + numeroTrocado
+                + AnsiCores.RESET),
+                MotivoRecusa.NUMERO_TROCADO);
         }
         try {
             validador.validarFala(candidata);
@@ -413,7 +433,7 @@ public class GuardaCorrecaoSegura {
      * tocou nelas.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: texto nulo, vazio ou sem palavra longa devolve
-     * {@code false} — na ausência de sinal o portão não inventa veto, e as outras cinco perguntas
+     * {@code false} — na ausência de sinal o portão não inventa veto, e as outras perguntas
      * seguem valendo.
      *
      * @param traducaoAtual a fala como está hoje na legenda
@@ -439,7 +459,7 @@ public class GuardaCorrecaoSegura {
      * a degradação do mistral. Guarda que reprova o certo ensina a desligar a guarda.
      *
      * <p>INVARIANTES DO DOMÍNIO: compara TEXTO VISÍVEL, então diferença só de tag não conta como
-     * "já traduzida"; as outras cinco perguntas do portão continuam valendo integralmente — esta
+     * "já traduzida"; as outras perguntas do portão continuam valendo integralmente — esta
      * abstenção é de UMA pergunta, não do portão.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer um dos dois nulo devolve {@code false}, e a

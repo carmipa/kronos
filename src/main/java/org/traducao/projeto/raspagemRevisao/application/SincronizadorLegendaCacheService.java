@@ -6,9 +6,12 @@ import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico;
 
@@ -19,7 +22,9 @@ import org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico;
  * <p>INVARIANTES DO DOMÍNIO: sincroniza somente por índice existente, somente
  * tradução não vazia e nunca modifica cabeçalho, tempos, estilos ou linhas não
  * dialogadas. Uma fala que regrediu exatamente ao original EN pode ser
- * recuperada mesmo quando o timestamp do cache é anterior ao ASS.
+ * recuperada mesmo quando o timestamp do cache é anterior ao ASS. Tradução com
+ * número trocado, ou recusada pela validação, não entra, salvo a que uma pessoa
+ * revisou.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: cache vazio devolve o documento original;
  * sem autorização temporal, somente regressões exatas ao original são reparadas.
@@ -62,11 +67,21 @@ public class SincronizadorLegendaCacheService {
      */
     private final RemovedorItalico removedorItalico;
 
+    /** Quem diz se a tradução do cache pode ir para a legenda. */
+    private final PortaoEntradaDoCache portaoDoCache;
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: reúne o veto de música, a regra do itálico e o portão da entrada do cache.
+     * <p>INVARIANTES DO DOMÍNIO: os três são obrigatórios: nenhum chamador escreve na legenda sem eles.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: dependência ausente impede a criação do serviço.
+     */
     public SincronizadorLegendaCacheService(
         org.traducao.projeto.legenda.domain.PoliticaEstiloMusical politicaEstiloMusical,
-        RemovedorItalico removedorItalico) {
+        RemovedorItalico removedorItalico,
+        PortaoEntradaDoCache portaoDoCache) {
         this.politicaEstiloMusical = politicaEstiloMusical;
         this.removedorItalico = removedorItalico;
+        this.portaoDoCache = portaoDoCache;
     }
 
     /**
@@ -85,14 +100,16 @@ public class SincronizadorLegendaCacheService {
      * alterados para log, métricas e decisão de persistência.
      * <p>INVARIANTES DO DOMÍNIO: índices são imutáveis e não contêm duplicatas. Um índice em
      * {@code indicesSemConferencia} não foi escrito: é a correção do cache que ficou de fora porque a
-     * entrada não foi confirmada como daquela fala.
+     * entrada não foi confirmada como daquela fala. {@code recusadas} traz, por índice, o motivo de a
+     * tradução do cache não poder ir para a legenda; nenhuma delas foi escrita.
      * <p>COMPORTAMENTO EM CASO DE FALHA: record não executa efeitos colaterais.
      */
     public record Resultado(
         DocumentoLegenda documento,
         List<Integer> indicesSincronizados,
         List<Integer> indicesRecuperadosDoOriginal,
-        List<Integer> indicesSemConferencia
+        List<Integer> indicesSemConferencia,
+        Map<Integer, String> recusadas
     ) {
         /**
          * PROPÓSITO DE NEGÓCIO: informa o total materializado pela ponte 5→6.
@@ -150,7 +167,8 @@ public class SincronizadorLegendaCacheService {
      * índices, mesmo que o cache seja mais novo; a correção que deixou de ser escrita
      * por isso volta em {@code indicesSemConferencia}. {@code indicesPermitidos} nulo
      * não restringe: só serve a quem já provou o vínculo por outro caminho, e a
-     * revisão de legendas nunca passa nulo.
+     * revisão de legendas nunca passa nulo. A tradução que o portão do cache recusa
+     * não é escrita em nenhum caso, e volta em {@code recusadas} com o motivo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lista de permitidos vazia não sincroniza
      * nada; argumentos ausentes devolvem o documento intacto.
@@ -163,7 +181,7 @@ public class SincronizadorLegendaCacheService {
         Set<Integer> indicesPermitidos
     ) {
         if (documento == null || entradas == null || entradas.isEmpty()) {
-            return new Resultado(documento, List.of(), List.of(), List.of());
+            return new Resultado(documento, List.of(), List.of(), List.of(), Map.of());
         }
         Set<Integer> protegidos = indicesCanonicosProtegidos != null
             ? indicesCanonicosProtegidos
@@ -175,6 +193,7 @@ public class SincronizadorLegendaCacheService {
         List<Integer> indices = new ArrayList<>();
         List<Integer> recuperadosDoOriginal = new ArrayList<>();
         List<Integer> semConferencia = new ArrayList<>();
+        Map<Integer, String> recusadas = new LinkedHashMap<>();
         for (EventoLegenda evento : documento.eventos()) {
             EntradaCache entrada = porIndice.get(evento.indice());
             // Só a fala conferida pode receber o texto do cache; as outras são devolvidas para a tela avisar.
@@ -193,20 +212,24 @@ public class SincronizadorLegendaCacheService {
             boolean mudaria = haveriaEscrita && evento.isDialogo() && !eMusica(evento)
                 && traduzidoLimpo != null && !traduzidoLimpo.isBlank()
                 && !traduzidoLimpo.equals(evento.texto());
-            if (mudaria && permitido) {
+            Optional<String> recusa = mudaria && permitido ? portaoDoCache.recusa(entrada) : Optional.empty();
+            recusa.ifPresent(motivo -> recusadas.put(evento.indice(), motivo));
+            if (mudaria && permitido && recusa.isEmpty()) {
                 atualizados.add(evento.comTexto(traduzidoLimpo));
                 indices.add(evento.indice());
                 if (regrediuAoOriginal) recuperadosDoOriginal.add(evento.indice());
             } else {
                 atualizados.add(evento);
-                if (mudaria) semConferencia.add(evento.indice());
+                if (mudaria && !permitido) semConferencia.add(evento.indice());
             }
         }
         if (indices.isEmpty()) {
-            return new Resultado(documento, List.of(), List.of(), List.copyOf(semConferencia));
+            return new Resultado(documento, List.of(), List.of(), List.copyOf(semConferencia),
+                Collections.unmodifiableMap(recusadas));
         }
         return new Resultado(new DocumentoLegenda(
             documento.cabecalho(), atualizados, documento.quebraDeLinha(), documento.comBom()),
-            List.copyOf(indices), List.copyOf(recuperadosDoOriginal), List.copyOf(semConferencia));
+            List.copyOf(indices), List.copyOf(recuperadosDoOriginal), List.copyOf(semConferencia),
+            Collections.unmodifiableMap(recusadas));
     }
 }

@@ -787,8 +787,8 @@ public class ValidadorTraducaoService {
      *
      * <p>INVARIANTES DO DOMÍNIO: normalização MÍNIMA e deliberada — só o ponto e a vírgula entre
      * dígitos. O critério completo de identidade numérica (ordinal inglês, ordinal português,
-     * vírgula decimal, zero à esquerda) pertence ao {@code VerificadorIdentificadorNumerico} da
-     * fatia de tradução, roda no mesmo caminho e <b>não</b> é reimplementado aqui: se esta
+     * vírgula decimal, zero à esquerda) pertence ao {@link VerificadorIdentificadorNumerico},
+     * que roda no mesmo caminho e <b>não</b> é reimplementado aqui: se esta
      * isenção errar para o lado permissivo, aquela guarda ainda reprova o número inventado. É
      * por isso que a isenção pode ser conservadora sem deixar buraco.
      *

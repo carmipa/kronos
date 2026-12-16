@@ -6,6 +6,7 @@ import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
 import org.traducao.projeto.qualidadeTraducao.domain.LoreAtivaPort;
 import org.traducao.projeto.traducao.domain.fallback.ProvedorFallback;
 import org.traducao.projeto.traducao.domain.fallback.ResultadoFallback;

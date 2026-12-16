@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.traducao.projeto.qualidadeTraducao.application.DetectorTraducaoIdenticaService;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
 import org.traducao.projeto.qualidadeTraducao.domain.LoreAtivaPort;
 import org.traducao.projeto.traducao.application.AvaliadorTraducaoCache.MotivoRecusa;
 

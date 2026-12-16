@@ -26,6 +26,7 @@ import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssServ
 import org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico;
 import org.traducao.projeto.qualidadeTraducao.application.ReparadorMarcadoresLlm;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
 import org.traducao.projeto.traducao.domain.TelemetriaTraducao;
 import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
 import org.traducao.projeto.traducao.domain.fallback.ProvedorFallback;

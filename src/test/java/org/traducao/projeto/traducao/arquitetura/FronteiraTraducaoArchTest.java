@@ -459,6 +459,10 @@ class FronteiraTraducaoArchTest {
         RAIZ + ".qualidadeTraducao.application.CorretorHomografoComOriginal",
         RAIZ + ".qualidadeTraducao.application.ProtecaoLegendaAssService",
         RAIZ + ".qualidadeTraducao.application.ValidadorTraducaoService",
+        // VerificadorIdentificadorNumerico movido de traducao.application em 16/12/2026: a Revisão
+        // de Legendas aceitava tradução com número trocado porque a regra morava nesta fatia e a
+        // outra não podia importá-la. A regra é a mesma e a Tradução Local a usa como antes.
+        RAIZ + ".qualidadeTraducao.application.VerificadorIdentificadorNumerico",
         // Subpacote nomeProprio, 13/08/2026: mede nome próprio do original que não chegou à
         // tradução. Só o detector e o veredito cruzam a fronteira — o extrator é
         // package-private e fica dentro do peer, de propósito: a heurística de capitalização

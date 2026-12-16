@@ -6,6 +6,7 @@ import org.traducao.projeto.qualidadeTraducao.application.DetectorTraducaoIdenti
 import org.traducao.projeto.qualidadeTraducao.application.LoreAtivaFake;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
 import org.traducao.projeto.qualidadeTraducao.domain.LoreAtivaPort;
 
 import java.util.List;

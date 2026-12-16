@@ -35,6 +35,8 @@ import java.util.Set;
  *       a entrada é daquela fala: uma legenda com linhas a mais, ou o cache de outro episódio, tem
  *       índices iguais com falas diferentes. A correção que fica de fora por isso é devolvida, para a
  *       tela avisar.</li>
+ *   <li>Tradução que troca número, ou que a validação recusa, não entra na legenda, salvo a que uma
+ *       pessoa revisou. Ela volta com o motivo.</li>
  *   <li>NÃO imprime. Devolve o desfecho com os índices tocados, e quem narra ao operador é o caso
  *       de uso — aqui as mensagens saem todas juntas depois da sincronização, então coletar não
  *       inverte ordem nenhuma. (No {@code PreparadorReferenciaRevisao} inverteria, e por isso lá o
@@ -68,8 +70,8 @@ public class SincronizacaoPreviaRevisao {
 
     /**
      * PROPÓSITO DE NEGÓCIO: o que a ponte 5→6 fez, com detalhe suficiente para o operador entender.
-     * <p>INVARIANTES DO DOMÍNIO: um evento em {@code indicesSemConferencia} não foi escrito e não está
-     * nas outras listas.
+     * <p>INVARIANTES DO DOMÍNIO: um evento em {@code indicesSemConferencia} ou em {@code recusadas} não foi
+     * escrito e não está nas outras listas.
      * <p>COMPORTAMENTO EM CASO DE FALHA: portador de desfecho; não lança.
      *
      * @param documento a legenda depois da sincronização
@@ -79,6 +81,7 @@ public class SincronizacaoPreviaRevisao {
      * @param indicesRecuperadosDoOriginal falas que haviam voltado ao inglês e foram restauradas
      * @param indicesSemConferencia falas cuja correção do cache ficou de fora, porque não deu para
      *        confirmar que a entrada é daquela fala
+     * @param recusadas falas cuja tradução no cache não pode ir para a legenda, com o motivo
      */
     public record Resultado(
         DocumentoLegenda documento,
@@ -86,7 +89,8 @@ public class SincronizacaoPreviaRevisao {
         boolean sincronizou,
         List<Integer> indicesSincronizados,
         List<Integer> indicesRecuperadosDoOriginal,
-        List<Integer> indicesSemConferencia
+        List<Integer> indicesSemConferencia,
+        Map<Integer, String> recusadas
     ) {
         /**
          * PROPÓSITO DE NEGÓCIO: quantas falas a ponte materializou.
@@ -133,7 +137,7 @@ public class SincronizacaoPreviaRevisao {
             documentoPt, entradasCache, sincronizarCache, indicesCanonicosProtegidos, indicesConferidos);
         return new Resultado(sincronizacao.documento(), frescor, sincronizarCache,
             sincronizacao.indicesSincronizados(), sincronizacao.indicesRecuperadosDoOriginal(),
-            sincronizacao.indicesSemConferencia());
+            sincronizacao.indicesSemConferencia(), sincronizacao.recusadas());
     }
 
     /**

@@ -111,7 +111,7 @@ class FronteiraQualidadeTraducaoArchTest {
     }
 
     @Test
-    @DisplayName("inventário nominal EXATO por FQN: exatamente os dezessete proprietários top-level do peer qualidadeTraducao (identidade de obra saiu para o peer contexto)")
+    @DisplayName("inventário nominal EXATO por FQN: exatamente os dezoito proprietários top-level do peer qualidadeTraducao (identidade de obra saiu para o peer contexto)")
     void inventarioNominalExato() {
         TreeSet<String> topLevelsFqn = new TreeSet<>();
         for (JavaClass classe : classesProducao) {
@@ -162,6 +162,11 @@ class FronteiraQualidadeTraducaoArchTest {
                 PKG_QT_APPLICATION + ".RemovedorItalico",
                 PKG_QT_APPLICATION + ".ProtecaoLegendaAssService",
                 PKG_QT_APPLICATION + ".ValidadorTraducaoService",
+                // DÉCIMO OITAVO, 16/12/2026. Veio de traducao.application: a Revisão de Legendas
+                // gravou "Universal Century 0001." como "Século Universal 0096." porque não
+                // conferia número, e a regra que confere morava em outra fatia. Opera sobre o
+                // TEXTO, não sabe de obra, e duas fatias o consomem: copiar seria ter duas réguas.
+                PKG_QT_APPLICATION + ".VerificadorIdentificadorNumerico",
                 PKG_QT_DOMAIN + ".AlucinacaoDetectadaException",
                 // DÉCIMO, entrou em 08/08/2026. Subclasse de AlucinacaoDetectadaException que dá
                 // NOME PRÓPRIO ao caso "o modelo traduziu certo e só não repetiu o [[TAGn]]".
@@ -185,7 +190,7 @@ class FronteiraQualidadeTraducaoArchTest {
                 PKG_QT_NOME_PROPRIO + ".DetectorNomeProprioTraduzido",
                 PKG_QT_NOME_PROPRIO + ".ExtratorCandidatosNomeProprio",
                 PKG_QT_NOME_PROPRIO + ".VeredictoNomeProprio")), topLevelsFqn,
-            "qualidadeTraducao deve conter EXATAMENTE os dezessete proprietários top-level homologados, por FQN "
+            "qualidadeTraducao deve conter EXATAMENTE os dezoito proprietários top-level homologados, por FQN "
                 + "(o nested MascaradorTags$Mascarado normaliza para MascaradorTags e não é um nono top-level). "
                 + "GuardaObraContextoService/VeredictoObraContexto NÃO voltam: identidade de obra é do peer contexto. "
                 + "Encontrado: " + topLevelsFqn);

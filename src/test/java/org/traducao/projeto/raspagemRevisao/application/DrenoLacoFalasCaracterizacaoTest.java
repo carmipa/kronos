@@ -125,9 +125,11 @@ class DrenoLacoFalasCaracterizacaoTest {
     @Test
     @DisplayName("Dreno: interrompido na 3ª fala, a saída ainda tem todas as falas")
     void interrupcaoNoMeioDrenaOArquivo(@TempDir Path temp) throws IOException {
+        // Sem número na fala: o tradutor de mentira responde com o número da chamada, e a revisão recusa
+        // proposta que troca um número do original.
         List<String> textos = new ArrayList<>();
-        for (int i = 0; i < 8; i++) {
-            textos.add("This line is still in english number " + i + ".");
+        for (String cor : List.of("red", "blue", "green", "black", "white", "brown", "gray", "pink")) {
+            textos.add("This line about the " + cor + " ship is still in english.");
         }
         Path pastaPt = montar(temp, textos);
         Path pastaSaida = Files.createDirectory(temp.resolve("saida"));

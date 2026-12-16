@@ -127,6 +127,18 @@ Falas revisadas por você e mantidas como estão: 1. Para o programa refazer uma
 - A limpeza de formato continua valendo para ela: sai o itálico e a chave aberta é fechada.
 - Se o cache do episódio falta, não abre ou está em dúvida, o modo Ambos segue sem ele. Nesse caso a tela avisa que as falas revisadas não puderam ser reconhecidas, e elas podem ser corrigidas como as outras. Para não correr esse risco, conserte o cache antes, ou use o modo Cache, que não mexe na legenda quando o cache não serve.
 
+### Tradução do cache que não entra na legenda
+
+Desde 16/12/2026, a tradução do cache que muda o sentido fica fora da legenda, como já ficava na [2.1](etapa-2.1-traducao-llm.md): a que troca um número do original e a que a validação da tradução recusa, como a pergunta que virou afirmação. Vale para a fala que voltou ao inglês e para o cache mais novo que a legenda.
+
+```text
+[CACHE/RECUSADA] ep05_PT-BR.ass, evento 12: a tradução do cache não foi levada à legenda. Motivo: identificador numérico alterado pela tradução: original tem [12], tradução tem [21] (sumiu: [12], surgiu: [21]). Tradução: "A sala 21 fica ali.". Original: "Room 12 is over there.". A fala fica como está na legenda e segue para a correção desta tela.
+```
+
+- Defeito de forma não barra: a tradução sem um travessão, com outra quebra de linha ou com itálico continua entrando, porque é melhor que o inglês.
+- A fala que você revisou entra sempre. Se a tradução recusada estiver certa, marque-a como [revisada no cache](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache) e rode de novo.
+- A proposta do modelo e a do Google passam pela mesma conferência de número: `Correção rejeitada: a proposta troca um número do original`. Hora escrita à nossa moda não é troca: "at 2200" pode virar "às 22h".
+
 ### Quando a legenda em inglês tem outra quantidade de linhas
 
 Com a mesma quantidade de linhas, a fala 10 da tradução é a fala 10 do inglês. Com uma linha a mais ou a

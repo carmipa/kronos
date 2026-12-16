@@ -713,6 +713,59 @@ class GuardaCorrecaoSeguraTest {
             ((GuardaCorrecaoSegura.Veredicto.Rejeitada) v).motivo());
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a proposta não troca número. Em 18/09/2026 a legenda ganhou "Século Universal 0096."
+     * no lugar de 0001.
+     * <p>INVARIANTES DO DOMÍNIO: vale também quando a fala da legenda já estava em português e certa; o motivo
+     * chega tipado e o aviso traz os números.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: número trocado aprovado reprova.
+     */
+    @Test
+    @DisplayName("proposta que troca um número do original é recusada; com o número certo passa")
+    void propostaQueTrocaNumeroERecusada() {
+        String ingles = "Universal Century 0001.";
+        var naoTraduzida = suspeitaCom("Fala não traduzida (idêntica ao original em inglês)");
+
+        GuardaCorrecaoSegura.Veredicto trocada = guarda.avaliar(
+            ingles, ingles, "Século Universal 0096.", naoTraduzida, SEM_LORE);
+        assertEquals(GuardaCorrecaoSegura.MotivoRecusa.NUMERO_TROCADO, motivo(trocada));
+        String aviso = String.join("", ((GuardaCorrecaoSegura.Veredicto.Rejeitada) trocada).avisosAoOperador());
+        assertTrue(aviso.contains("original tem [0001], tradução tem [0096]"), aviso);
+        assertEquals(GuardaCorrecaoSegura.MotivoRecusa.NUMERO_TROCADO, motivo(guarda.avaliar(
+            ingles, "Seculo Universal 0001.", "Século Universal 0096.", naoTraduzida, SEM_LORE)));
+
+        assertTrue(aprovou(guarda.avaliar(ingles, ingles, "Século Universal 0001.", naoTraduzida, SEM_LORE)));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quando o número já está diferente na legenda, a proposta que conserta outra coisa não
+     * paga por ele: recusar deixaria a fala com os dois defeitos.
+     * <p>INVARIANTES DO DOMÍNIO: só passa a mesma diferença que a fala já tinha; trocar por um terceiro número é
+     * troca nova.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: proposta inocente recusada, ou troca nova aceita, reprova.
+     */
+    @Test
+    @DisplayName("número que a legenda já trazia diferente não barra a proposta que conserta outra coisa")
+    void numeroQueJaEstavaDiferenteNaoBarra() {
+        String ingles = "Room 12 is over there, sir.";
+        String naLegenda = "A sala 21 fica there, senhor.";
+        var residuo = suspeitaCom("resíduo em inglês: there", "fala parcialmente em inglês");
+
+        assertNotEquals(GuardaCorrecaoSegura.MotivoRecusa.NUMERO_TROCADO, motivoOuNulo(guarda.avaliar(
+            ingles, naLegenda, "A sala 21 fica ali, senhor.", residuo, SEM_LORE)));
+        assertEquals(GuardaCorrecaoSegura.MotivoRecusa.NUMERO_TROCADO, motivoOuNulo(guarda.avaliar(
+            ingles, naLegenda, "A sala 31 fica ali, senhor.", residuo, SEM_LORE)));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o motivo da recusa, ou nada quando a proposta passou.
+     * <p>INVARIANTES DO DOMÍNIO: consulta pura.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aprovada devolve {@code null}.
+     */
+    private static GuardaCorrecaoSegura.MotivoRecusa motivoOuNulo(GuardaCorrecaoSegura.Veredicto veredicto) {
+        return veredicto instanceof GuardaCorrecaoSegura.Veredicto.Rejeitada r ? r.motivo() : null;
+    }
+
     /** O marcador MUTILADO — a outra forma medida no acervo — também é recusado. */
     @Test
     @DisplayName("marcador de tag mutilado tambem e recusado")

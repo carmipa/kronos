@@ -419,6 +419,28 @@ public class RevisarLegendasUseCase {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: diz qual tradução do cache ficou fora da legenda, por quê, e o que fazer se ela
+     * estiver certa.
+     * <p>INVARIANTES DO DOMÍNIO: uma linha por fala; o texto citado sai numa linha só.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nenhuma recusada não imprime nada.
+     */
+    private void avisarRecusadas(Path arquivoPt, Map<Integer, String> recusadas, List<EntradaCache> entradas) {
+        for (EntradaCache entrada : entradas) {
+            String motivo = recusadas.get(entrada.indice());
+            if (motivo != null) {
+                out(AnsiCores.YELLOW + TextoEmUmaLinha.semControles("  [CACHE/RECUSADA] " + arquivoPt.getFileName()
+                    + ", evento " + entrada.indice() + ": a tradução do cache não foi levada à legenda. Motivo: "
+                    + motivo + (motivo.endsWith(".") ? "" : ".") + " Tradução: \"" + entrada.traduzido() + "\". Original: \"" + entrada.original()
+                    + "\". A fala fica como está na legenda e segue para a correção desta tela.") + AnsiCores.RESET);
+            }
+        }
+        if (!recusadas.isEmpty()) {
+            out(AnsiCores.YELLOW + "  O que fazer: se a tradução do cache estiver certa, ponha nela "
+                + "\"origem\" : \"REVISAO_HUMANA\" no arquivo do cache e rode de novo." + AnsiCores.RESET);
+        }
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: sincroniza uma legenda com o cache corrigido mais
      * recente e aplica a revisão linguística correspondente ao modo selecionado.
      *
@@ -502,6 +524,7 @@ public class RevisarLegendasUseCase {
                 + "rode de novo; se a legenda ganhou ou perdeu linhas depois da tradução, corrija essas falas "
                 + "nela mesma." + AnsiCores.RESET);
         }
+        avisarRecusadas(arquivoPt, sincronizacao.recusadas(), entradasCache);
         if (!sincronizarCache && !sincronizacao.indicesRecuperadosDoOriginal().isEmpty()) {
             out(AnsiCores.YELLOW + "  [RECUPERAÇÃO] O ASS continha "
                 + sincronizacao.indicesRecuperadosDoOriginal().size()
