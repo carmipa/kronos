@@ -61,6 +61,8 @@ public sealed interface PreparacaoReferencia {
      * @param originaisPorIndice original inglês de cada fala, por índice
      * @param originalPorTraduzido original inglês por texto traduzido; vazio no modo Cache
      * @param indicesSemReferenciaSegura falas que ficam pendentes por vínculo não confirmado
+     * @param indicesConferidos falas em que a entrada de mesmo índice do cache é comprovadamente
+     *        daquela fala; só nelas a tradução do cache pode ser gravada
      */
     record Pronta(
         DocumentoLegenda documento,
@@ -70,7 +72,8 @@ public sealed interface PreparacaoReferencia {
         Path arquivoEn,
         Map<Integer, String> originaisPorIndice,
         Map<String, String> originalPorTraduzido,
-        Set<Integer> indicesSemReferenciaSegura
+        Set<Integer> indicesSemReferenciaSegura,
+        Set<Integer> indicesConferidos
     ) implements PreparacaoReferencia {
     }
 }

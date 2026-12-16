@@ -249,6 +249,31 @@ class RevisarLegendasCacheIntegracaoTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: cache antigo, sem o carimbo que diz de que obra ele veio. As falas são as da
+     * legenda, mas o modo Cache não tem como confirmar a origem e não revisa às cegas.
+     * <p>INVARIANTES DO DOMÍNIO: a legenda não muda, o arquivo fica pendente e a tela diz que nenhuma
+     * fala tem vínculo seguro; o mesmo cache com o carimbo é aceito.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: revisão concluída sem carimbo reprova.
+     */
+    @Test
+    void modoCacheSemCarimboDeOrigemNaoConcluiComSucesso(@TempDir Path tempDir) throws IOException {
+        Path pastaPt = Files.createDirectory(tempDir.resolve("pt"));
+        Path pastaCache = Files.createDirectory(tempDir.resolve("cache"));
+        Path ass = pastaPt.resolve("show_PT-BR.ass");
+        escreverAss(ass, "Bom dia");
+        Path cache = pastaCache.resolve("show_ENG.cache.json");
+        List<EntradaCache> entradas = List.of(new EntradaCache(0, "Default", "Good morning", "Bom dia", "en", "pt"));
+        mapper.writerWithDefaultPrettyPrinter().writeValue(cache.toFile(), new CacheDocumento(null, entradas));
+
+        String semCarimbo = telaDaRevisao(pastaPt, null, pastaCache, ModoReferenciaRevisao.CACHE);
+        assertTrue(semCarimbo.contains("não corresponde com segurança a nenhuma das 1 fala(s)"), semCarimbo);
+
+        escreverCache(cache, "danmachi", entradas);
+        String comCarimbo = telaDaRevisao(pastaPt, null, pastaCache, ModoReferenciaRevisao.CACHE);
+        assertFalse(comCarimbo.contains("[BLOQUEADO]"), comCarimbo);
+    }
+
+    /**
      * ACHADO 3 (2026-09-16), reproduzido e corrigido: em modo Cache + LLM, uma fala
      * sem-referência-segura que TAMBÉM tem erro de concordância PT era contada como pendente DUAS
      * vezes — no pré-laço (SEM_REFERÊNCIA_SEGURA) e de novo no laço (FORA_DO_ESCOPO). Medido:

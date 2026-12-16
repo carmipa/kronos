@@ -61,6 +61,14 @@ public record ProvenienciaCache(
     public static final String SUBPASTA_SEM_LORE = "sem_lore";
 
     /**
+     * Subpasta, direto na raiz do cache, onde mora o cache das letras de música (4.1). O nome do
+     * arquivo sai da legenda traduzida, então é quase igual ao do cache de falas do mesmo episódio;
+     * o conteúdo é outro. Quem grava o cache das letras e quem procura o cache das falas (3.1,
+     * manutenção 2.3) consultam este nome, e os segundos nunca entram nesta subpasta.
+     */
+    public static final String SUBPASTA_KARAOKE = "karaoke";
+
+    /**
      * PROPÓSITO DE NEGÓCIO: a forma de SEMPRE — proveniência sem herança, que é o caso normal.
      *
      * <p>INVARIANTES DO DOMÍNIO: existe para que acrescentar {@code modeloHerdado} não obrigue os

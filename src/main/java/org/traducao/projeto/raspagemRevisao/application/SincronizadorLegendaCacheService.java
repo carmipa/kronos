@@ -83,13 +83,16 @@ public class SincronizadorLegendaCacheService {
     /**
      * PROPÓSITO DE NEGÓCIO: transporta o documento sincronizado e os índices
      * alterados para log, métricas e decisão de persistência.
-     * <p>INVARIANTES DO DOMÍNIO: índices são imutáveis e não contêm duplicatas.
+     * <p>INVARIANTES DO DOMÍNIO: índices são imutáveis e não contêm duplicatas. Um índice em
+     * {@code indicesSemConferencia} não foi escrito: é a correção do cache que ficou de fora porque a
+     * entrada não foi confirmada como daquela fala.
      * <p>COMPORTAMENTO EM CASO DE FALHA: record não executa efeitos colaterais.
      */
     public record Resultado(
         DocumentoLegenda documento,
         List<Integer> indicesSincronizados,
-        List<Integer> indicesRecuperadosDoOriginal
+        List<Integer> indicesRecuperadosDoOriginal,
+        List<Integer> indicesSemConferencia
     ) {
         /**
          * PROPÓSITO DE NEGÓCIO: informa o total materializado pela ponte 5→6.
@@ -140,13 +143,14 @@ public class SincronizadorLegendaCacheService {
 
     /**
      * PROPÓSITO DE NEGÓCIO: sincroniza o cache limitando a escrita a uma lista de
-     * índices previamente validados (modo Cache da Opção 6), impedindo que uma
-     * entrada com estilo/texto/proveniência incompatível ou de outro episódio
-     * sobrescreva a legenda por coincidência de índice.
+     * índices previamente conferidos, impedindo que a entrada de outra fala ou de
+     * outro episódio sobrescreva a legenda por coincidência de índice.
      *
-     * <p>INVARIANTES DO DOMÍNIO: {@code indicesPermitidos} nulo mantém o
-     * comportamento histórico (todos os índices elegíveis); um conjunto restringe
-     * a escrita a exatamente esses índices, mesmo que o cache seja mais novo.
+     * <p>INVARIANTES DO DOMÍNIO: um conjunto restringe a escrita a exatamente esses
+     * índices, mesmo que o cache seja mais novo; a correção que deixou de ser escrita
+     * por isso volta em {@code indicesSemConferencia}. {@code indicesPermitidos} nulo
+     * não restringe: só serve a quem já provou o vínculo por outro caminho, e a
+     * revisão de legendas nunca passa nulo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lista de permitidos vazia não sincroniza
      * nada; argumentos ausentes devolvem o documento intacto.
@@ -159,7 +163,7 @@ public class SincronizadorLegendaCacheService {
         Set<Integer> indicesPermitidos
     ) {
         if (documento == null || entradas == null || entradas.isEmpty()) {
-            return new Resultado(documento, List.of(), List.of());
+            return new Resultado(documento, List.of(), List.of(), List.of());
         }
         Set<Integer> protegidos = indicesCanonicosProtegidos != null
             ? indicesCanonicosProtegidos
@@ -170,14 +174,15 @@ public class SincronizadorLegendaCacheService {
         List<EventoLegenda> atualizados = new ArrayList<>(documento.eventos().size());
         List<Integer> indices = new ArrayList<>();
         List<Integer> recuperadosDoOriginal = new ArrayList<>();
+        List<Integer> semConferencia = new ArrayList<>();
         for (EventoLegenda evento : documento.eventos()) {
             EntradaCache entrada = porIndice.get(evento.indice());
-            // Modo Cache: só índices validados como vínculo seguro podem ser escritos.
+            // Só a fala conferida pode receber o texto do cache; as outras são devolvidas para a tela avisar.
             boolean permitido = indicesPermitidos == null || indicesPermitidos.contains(evento.indice());
             boolean regrediuAoOriginal = entrada != null && entrada.original() != null
                 && entrada.original().equals(evento.texto())
                 && !protegidos.contains(evento.indice());
-            boolean podeAplicar = permitido && (autorizado || regrediuAoOriginal);
+            boolean haveriaEscrita = autorizado || regrediuAoOriginal;
             // Compara e grava o MESMO valor: o texto do cache JÁ SEM itálico (é o que será escrito).
             // Comparar o cru contra o texto atual contava como "mudança" um cache com itálico sobre um
             // ASS já sem itálico e gravava bytes idênticos (Achado 2, 2026-09-16: total=1, texto antes
@@ -185,19 +190,23 @@ public class SincronizadorLegendaCacheService {
             // "valor vazio nunca apaga fala".
             String traduzidoLimpo = entrada != null && entrada.traduzido() != null
                 ? removedorItalico.remover(entrada.traduzido()) : null;
-            if (podeAplicar && evento.isDialogo() && !eMusica(evento)
+            boolean mudaria = haveriaEscrita && evento.isDialogo() && !eMusica(evento)
                 && traduzidoLimpo != null && !traduzidoLimpo.isBlank()
-                && !traduzidoLimpo.equals(evento.texto())) {
+                && !traduzidoLimpo.equals(evento.texto());
+            if (mudaria && permitido) {
                 atualizados.add(evento.comTexto(traduzidoLimpo));
                 indices.add(evento.indice());
                 if (regrediuAoOriginal) recuperadosDoOriginal.add(evento.indice());
             } else {
                 atualizados.add(evento);
+                if (mudaria) semConferencia.add(evento.indice());
             }
         }
-        if (indices.isEmpty()) return new Resultado(documento, List.of(), List.of());
+        if (indices.isEmpty()) {
+            return new Resultado(documento, List.of(), List.of(), List.copyOf(semConferencia));
+        }
         return new Resultado(new DocumentoLegenda(
             documento.cabecalho(), atualizados, documento.quebraDeLinha(), documento.comBom()),
-            List.copyOf(indices), List.copyOf(recuperadosDoOriginal));
+            List.copyOf(indices), List.copyOf(recuperadosDoOriginal), List.copyOf(semConferencia));
     }
 }

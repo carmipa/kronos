@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **519** |
-| classes em `src/test` | **517** |
+| classes em `src/main` | **522** |
+| classes em `src/test` | **519** |
 
 ---
 
@@ -37,7 +37,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (79)<br/>traducaoCorrige (17)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
-    G2["<b>Qualidade</b><br/>raspagemRevisao (55)<br/>revisaoLore (23)<br/>revisaoConcordancia (9)"]:::fatia
+    G2["<b>Qualidade</b><br/>raspagemRevisao (58)<br/>revisaoLore (23)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (33)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
@@ -396,7 +396,7 @@ correcaoLegendas/
 
 ### Qualidade
 
-#### `raspagemRevisao` — 55 classes
+#### `raspagemRevisao` — 58 classes
 
 ```text
 raspagemRevisao/
@@ -411,6 +411,7 @@ raspagemRevisao/
 │   ├── AtivadorContextoRevisao.java
 │   ├── AuditorProblemasLegendaService.java
 │   ├── CadeiaCorrecaoFala.java
+│   ├── ConferenteCacheDaLegenda.java
 │   ├── CorretorDeterministicoConcordanciaService.java
 │   ├── DetectorConcordanciaService.java
 │   ├── DetectorRetraducaoEmMassaService.java
@@ -441,6 +442,8 @@ raspagemRevisao/
 │   ├── ports/
 │   │   ├── RecuperacaoExternaRevisaoPort.java
 │   │   └── TelemetriaRevisaoPort.java
+│   ├── CacheDoEpisodio.java
+│   ├── ConferenciaCacheLegenda.java
 │   ├── ContextoRevisao.java
 │   ├── DecisaoFala.java
 │   ├── DetalheRevisao.java
@@ -939,7 +942,7 @@ core/
 
 ---
 
-## Testes — 517 classes
+## Testes — 519 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1404,15 +1407,17 @@ raspagemCorrecao/
     └── GoogleTranslateScraperTest.java
 ```
 
-#### `raspagemRevisao` — 42 classes
+#### `raspagemRevisao` — 44 classes
 
 ```text
 raspagemRevisao/
 ├── application/
 │   ├── ApresentacaoFalaSuspeitaTest.java
 │   ├── BloqueioRetraducaoEmMassaCaracterizacaoTest.java
+│   ├── CacheCertoNaRevisaoTest.java
 │   ├── CadeiaCorrecaoFalaTest.java
 │   ├── CegueiraDaPastaEnCaracterizacaoTest.java
+│   ├── ConferenteCacheDaLegendaTest.java
 │   ├── CorrecaoChegaAoArquivoTest.java
 │   ├── CorrecaoViaLlmChegaAoArquivoTest.java
 │   ├── CorretorDeterministicoConcordanciaServiceTest.java

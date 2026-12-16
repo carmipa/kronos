@@ -4,9 +4,12 @@ import org.springframework.stereotype.Service;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
+import org.traducao.projeto.raspagemRevisao.domain.CacheDoEpisodio;
+import org.traducao.projeto.raspagemRevisao.domain.ConferenciaCacheLegenda;
 import org.traducao.projeto.raspagemRevisao.domain.ContextoRevisao;
 import org.traducao.projeto.raspagemRevisao.domain.ModoReferenciaRevisao;
 import org.traducao.projeto.raspagemRevisao.domain.PreparacaoReferencia;
@@ -20,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * PROPÓSITO DE NEGÓCIO: descobre COM O QUE cada legenda será comparada, e recusa o arquivo quando
@@ -32,15 +36,24 @@ import java.util.Set;
  * sem {@code .ass} inglês irmão e sem casamento por texto não validado. No modo <b>Ambos</b>
  * (histórico) o {@code .ass} inglês manda e o cache preenche as lacunas.
  *
- * <h2>Os três bloqueios</h2>
+ * <h2>De quem é o cache</h2>
+ * O nome do arquivo só aponta o candidato. Antes de qualquer uso, o {@link ConferenteCacheDaLegenda}
+ * compara as falas do cache com as da legenda. Cache de outro episódio, ou mais de um candidato sem
+ * como escolher, fica de fora por inteiro: nem tradução, nem original, nem a obra que ele declara. A
+ * tela diz qual foi a dúvida e o que fazer. Já aconteceu de a revisão de um episódio abrir o cache de
+ * outra série só porque os dois tinham o mesmo código de episódio no nome.
+ *
+ * <h2>Os bloqueios do modo Cache</h2>
  * <ul>
  *   <li>Modo Cache sem cache correspondente: não há referência possível, e "revisar" seria
  *       inventar.</li>
  *   <li>Modo Cache com cache que existe e não abre: também não há referência, mas o recado é outro.
  *       Dizer "não encontrado" mandava o operador procurar um arquivo que estava no lugar.</li>
- *   <li>Modo Cache com cache RESOLVIDO que não casa com nenhuma fala: é cache de outra obra, outro
- *       episódio ou defasado. Recusar é melhor que concluir com sucesso silencioso — foi um buraco
- *       real, em que um cache de mesmo código de episódio e obra diferente passava.</li>
+ *   <li>Modo Cache com dúvida sobre de quem é o cache: mais de um candidato, ou um candidato que não
+ *       fala das mesmas falas.</li>
+ *   <li>Modo Cache com cache do episódio que não casa com segurança com nenhuma fala: sem carimbo de
+ *       origem, ou com estilo e texto mudados. Recusar é melhor que concluir com sucesso silencioso —
+ *       foi um buraco real, em que um cache de mesmo código de episódio e obra diferente passava.</li>
  * </ul>
  *
  * <h2>Invariantes do domínio</h2>
@@ -69,15 +82,20 @@ import java.util.Set;
 @Service
 public class PreparadorReferenciaRevisao {
 
+    /** O estado de quem não tem cache para usar: ausente, ilegível ou em dúvida. */
+    private static final LeitorCacheReferenciaService.DocumentoReferencia SEM_CACHE =
+        new LeitorCacheReferenciaService.DocumentoReferencia(List.of(), null);
+
     private final LeitorLegendaAss leitor;
     private final LeitorCacheReferenciaService leitorCache;
     private final ResolvedorArtefatosRevisao resolvedorArtefatos;
     private final FiltroAuditoriaLinha filtroAuditoria;
     private final AtivadorContextoRevisao ativadorContexto;
+    private final ConferenteCacheDaLegenda conferente;
 
     /**
      * PROPÓSITO DE NEGÓCIO: reúne quem lê legenda, quem lê cache, quem pareia arquivos, quem filtra
-     * linhas e quem ativa a lore.
+     * linhas, quem ativa a lore e quem confere se o cache é desta legenda.
      * <p>INVARIANTES DO DOMÍNIO: guarda as referências recebidas.
      * <p>COMPORTAMENTO EM CASO DE FALHA: dependência ausente impede a criação do preparador.
      */
@@ -86,12 +104,14 @@ public class PreparadorReferenciaRevisao {
             LeitorCacheReferenciaService leitorCache,
             ResolvedorArtefatosRevisao resolvedorArtefatos,
             FiltroAuditoriaLinha filtroAuditoria,
-            AtivadorContextoRevisao ativadorContexto) {
+            AtivadorContextoRevisao ativadorContexto,
+            ConferenteCacheDaLegenda conferente) {
         this.leitor = leitor;
         this.leitorCache = leitorCache;
         this.resolvedorArtefatos = resolvedorArtefatos;
         this.filtroAuditoria = filtroAuditoria;
         this.ativadorContexto = ativadorContexto;
+        this.conferente = conferente;
     }
 
     /**
@@ -100,7 +120,9 @@ public class PreparadorReferenciaRevisao {
      * <p>INVARIANTES DO DOMÍNIO: a lore é ativada DEPOIS do primeiro bloqueio e ANTES da montagem
      * das referências — bloquear primeiro evita ativar uma lore para um arquivo que não será
      * revisado, e ela precisa estar ativa para a montagem reconhecer termos canônicos. Cache que não
-     * existe e cache que existe e não abre nunca recebem a mesma mensagem.
+     * existe, cache que existe e não abre e cache que não dá para saber de quem é nunca recebem a mesma
+     * mensagem. Cache em dúvida não chega ao ativador: a obra que ele declara não vale para esta
+     * legenda. No modo Ambos, o original do cache só preenche lacuna em fala conferida.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: devolve {@link PreparacaoReferencia.Bloqueada} com os
      * deltas de contagem; exceção só vem do ativador de contexto.
@@ -121,14 +143,18 @@ public class PreparadorReferenciaRevisao {
     ) {
         DocumentoLegenda documentoPt = leitor.ler(arquivoPt);
 
-        Path cachePath = resolvedorArtefatos.resolverArquivoCache(arquivoPt, cacheDir);
-        LeitorCacheReferenciaService.DocumentoReferencia cache;
+        CacheDoEpisodio busca = resolvedorArtefatos.resolverArquivoCache(arquivoPt, cacheDir);
+        Path cachePath = busca.caminho();
+        LeitorCacheReferenciaService.DocumentoReferencia cache = SEM_CACHE;
         String defeitoDoCache = null;
-        try {
-            cache = leitorCache.carregarDocumento(cachePath);
-        } catch (IOException e) {
-            cache = new LeitorCacheReferenciaService.DocumentoReferencia(List.of(), null);
-            defeitoDoCache = e.getMessage();
+        String duvida = busca instanceof CacheDoEpisodio.EmDuvida emDuvida
+            ? descreverCandidatos(emDuvida, cacheDir) : null;
+        if (duvida == null) {
+            try {
+                cache = leitorCache.carregarDocumento(cachePath);
+            } catch (IOException e) {
+                defeitoDoCache = e.getMessage();
+            }
         }
         if (defeitoDoCache != null && referencia == ModoReferenciaRevisao.CACHE) {
             out(AnsiCores.RED + "  [BLOQUEADO] Modo Cache: " + arquivoPt.getFileName()
@@ -139,6 +165,25 @@ public class PreparadorReferenciaRevisao {
         if (defeitoDoCache != null) {
             out(AnsiCores.YELLOW + "  Aviso: a revisão segue só com a legenda inglesa, porque o cache não abriu. "
                 + defeitoDoCache + AnsiCores.RESET);
+        }
+
+        Path arquivoEn = referencia == ModoReferenciaRevisao.CACHE
+            ? null : resolvedorArtefatos.resolverArquivoOriginal(arquivoPt, pastaLegendasEn);
+        DocumentoLegenda documentoEn = arquivoEn != null && Files.isRegularFile(arquivoEn)
+            ? leitor.ler(arquivoEn) : null;
+        ConferenciaCacheLegenda conferencia = conferente.conferir(documentoPt, documentoEn, cache.entradas());
+        if (!cache.entradas().isEmpty() && !conferencia.mesmoEpisodio()) {
+            duvida = descreverCacheDeOutraLegenda(cachePath, cacheDir, conferencia);
+            cache = SEM_CACHE;
+            cachePath = resolvedorArtefatos.caminhoEsperado(arquivoPt, cacheDir);
+        }
+        if (duvida != null && referencia == ModoReferenciaRevisao.CACHE) {
+            out(AnsiCores.RED + "  [BLOQUEADO] Modo Cache: " + nomeNaTela(arquivoPt)
+                + " não foi revisado, porque " + duvida + AnsiCores.RESET);
+            return new PreparacaoReferencia.Bloqueada(1, 1);
+        }
+        if (duvida != null) {
+            out(AnsiCores.YELLOW + "  Aviso: a revisão segue sem o cache, porque " + duvida + AnsiCores.RESET);
         }
         List<EntradaCache> entradasCache = cache.entradas();
 
@@ -155,26 +200,27 @@ public class PreparadorReferenciaRevisao {
         ContextoRevisao contexto = ativadorContexto.ativar(
             cache.proveniencia(), contextoFallback, cachePath);
 
-        Path arquivoEn;
         Map<Integer, String> originaisPorIndice;
         Map<String, String> originalPorTraduzido;
         Set<Integer> indicesSemReferenciaSegura;
+        Set<Integer> indicesConferidos;
         if (referencia == ModoReferenciaRevisao.CACHE) {
             // Modo "Cache": referência vem SÓ do cache, com vínculo seguro por entrada.
             // Sem .ass EN irmão e sem fallback por texto não validado.
-            arquivoEn = null;
             ReferenciaCacheSegura referenciaCache = montarReferenciaCacheSegura(
                 documentoPt, entradasCache, cache.proveniencia());
             originaisPorIndice = referenciaCache.originaisPorIndice();
             indicesSemReferenciaSegura = referenciaCache.semReferenciaSegura();
+            indicesConferidos = Set.copyOf(originaisPorIndice.keySet());
             originalPorTraduzido = Map.of();
         } else {
-            // Modo "Ambos": .ass EN + cache preenchendo lacunas (comportamento histórico).
-            arquivoEn = resolvedorArtefatos.resolverArquivoOriginal(arquivoPt, pastaLegendasEn);
-            originaisPorIndice = carregarOriginaisDeLegenda(arquivoEn);
+            // Modo "Ambos": .ass EN + cache preenchendo lacunas, só nas falas conferidas.
+            indicesConferidos = conferencia.indicesConferidos();
+            originaisPorIndice = indexarOriginais(documentoEn);
             originalPorTraduzido = indexarOriginalPorTraduzido(entradasCache);
             for (EntradaCache entrada : entradasCache) {
-                if (entrada.original() != null && !entrada.original().isBlank()) {
+                if (entrada.original() != null && !entrada.original().isBlank()
+                    && indicesConferidos.contains(entrada.indice())) {
                     originaisPorIndice.putIfAbsent(entrada.indice(), entrada.original());
                 }
             }
@@ -184,23 +230,29 @@ public class PreparadorReferenciaRevisao {
         if (!entradasCache.isEmpty()) {
             out("  Cache carregado: " + cachePath.getFileName()
                 + " (" + entradasCache.size() + " entradas EN)");
-        } else if (defeitoDoCache == null) {
+        } else if (defeitoDoCache == null && duvida == null) {
             out(AnsiCores.YELLOW + "  Aviso: cache EN não encontrado. Procurado em: "
                 + cacheDir.toAbsolutePath()
                 + " (esperado algo como " + cachePath.getFileName() + ")"
                 + AnsiCores.RESET);
         }
-        if (arquivoEn != null && Files.isRegularFile(arquivoEn) && !originaisPorIndice.isEmpty()) {
+        if (documentoEn != null && !originaisPorIndice.isEmpty()) {
             out("  Legenda .ass EN: " + arquivoEn.getFileName());
+        }
+        // Sem pasta informada, a busca do inglês é na própria pasta da legenda e não achar é o normal.
+        if (arquivoEn != null && documentoEn == null && !pastaLegendasEn.equals(arquivoPt.getParent())) {
+            out(AnsiCores.YELLOW + "  Aviso: a legenda em inglês deste episódio não foi encontrada em "
+                + pastaLegendasEn.toAbsolutePath() + ". O que fazer: confira se a pasta é a desta obra e se o "
+                + "nome do arquivo em inglês é o mesmo da legenda traduzida, sem o _PT-BR (esperado algo como "
+                + nomeNaTela(arquivoEn) + ")." + AnsiCores.RESET);
         }
         if (referencia == ModoReferenciaRevisao.CACHE) {
             long dialogosAuditaveis = documentoPt.eventos().stream()
                 .filter(e -> e.isDialogo() && e.texto() != null && !e.texto().isBlank()
                     && !filtroAuditoria.deveIgnorar(e, e.texto()))
                 .count();
-            // Cache resolvido (por código de episódio, p.ex.) mas que não casa com
-            // NENHUMA fala com segurança = cache de outra obra/episódio ou estale.
-            // Bloqueia em vez de "concluir com sucesso" sem nenhuma referência segura.
+            // Cache do episódio que não casa com NENHUMA fala com segurança (sem carimbo de origem,
+            // estilo mudado). Bloqueia em vez de "concluir com sucesso" sem referência segura.
             if (originaisPorIndice.isEmpty() && dialogosAuditaveis > 0) {
                 out(AnsiCores.RED + "  [BLOQUEADO] Modo Cache: o cache resolvido (" + cachePath.getFileName()
                     + ") não corresponde com segurança a nenhuma das " + dialogosAuditaveis
@@ -219,7 +271,65 @@ public class PreparadorReferenciaRevisao {
         }
 
         return new PreparacaoReferencia.Pronta(documentoPt, cachePath, entradasCache, contexto,
-            arquivoEn, originaisPorIndice, originalPorTraduzido, indicesSemReferenciaSegura);
+            arquivoEn, originaisPorIndice, originalPorTraduzido, indicesSemReferenciaSegura, indicesConferidos);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz ao operador quais caches poderiam ser o deste episódio e como
+     * escolher um deles.
+     * <p>INVARIANTES DO DOMÍNIO: cita todos os candidatos, com a pasta da obra de cada um; nome de
+     * arquivo com quebra de linha não parte a mensagem em duas. As duas saídas sugeridas levam a correção
+     * do cache à legenda; trocar para o modo Cache não levaria.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: candidato fora da raiz aparece com o caminho inteiro.
+     */
+    private static String descreverCandidatos(CacheDoEpisodio.EmDuvida emDuvida, Path cacheDir) {
+        String candidatos = emDuvida.candidatos().stream()
+            .map(candidato -> dentroDaRaiz(candidato, cacheDir))
+            .collect(Collectors.joining(" | "));
+        return "há mais de um cache que pode ser o deste episódio e não dá para saber qual é o dele: "
+            + candidatos + ". Nenhum foi usado. O que fazer: tire da pasta do cache a cópia que sobra e rode de "
+            + "novo. Para manter as duas, deixe a legenda em <obra>/traducao_ptbr, com o nome da obra igual ao da "
+            + "pasta certa do cache.";
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz ao operador que o cache achado pelo nome não é o desta legenda, com a
+     * medida que levou a essa conclusão.
+     * <p>INVARIANTES DO DOMÍNIO: nomeia o arquivo e a pasta da obra; a orientação serve aos dois casos
+     * possíveis, o cache de outro episódio e a legenda tão mudada que não dá mais para reconhecer.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache fora da raiz aparece com o caminho inteiro.
+     */
+    private static String descreverCacheDeOutraLegenda(
+            Path cachePath, Path cacheDir, ConferenciaCacheLegenda conferencia) {
+        String medida = conferencia.comparadas() == 0
+            ? "nenhuma fala da legenda tem entrada nele"
+            : "das " + conferencia.comparadas() + " falas comparadas, só " + conferencia.iguais() + " batem";
+        return "o cache achado pelo nome (" + dentroDaRaiz(cachePath, cacheDir)
+            + ") não parece ser o desta legenda: " + medida + ". Nada dele foi usado. O que fazer: "
+            + "confira se o cache e a legenda são do mesmo episódio; se forem, e a legenda mudou muito "
+            + "desde a tradução, use a aba \"Ambos (EN + cache)\" e informe a pasta com a legenda em inglês.";
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: mostra o cache como {@code <obra>/<arquivo>}, que é o que diferencia um
+     * candidato do outro na tela.
+     * <p>INVARIANTES DO DOMÍNIO: barra normal em qualquer sistema e nenhuma quebra de linha no texto.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo fora da raiz aparece com o caminho inteiro.
+     */
+    private static String dentroDaRaiz(Path arquivo, Path raiz) {
+        Path absoluto = arquivo.toAbsolutePath().normalize();
+        Path base = raiz.toAbsolutePath().normalize();
+        return TextoEmUmaLinha.semControles(
+            (absoluto.startsWith(base) ? base.relativize(absoluto) : absoluto).toString().replace('\\', '/'));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o nome do arquivo pronto para entrar no meio de uma frase da tela.
+     * <p>INVARIANTES DO DOMÍNIO: numa linha só, mesmo que o nome tenha quebra de linha.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança para arquivo com nome.
+     */
+    private static String nomeNaTela(Path arquivo) {
+        return TextoEmUmaLinha.semControles(arquivo.getFileName().toString());
     }
 
     /**
@@ -302,19 +412,17 @@ public class PreparadorReferenciaRevisao {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: lê a legenda inglesa irmã como fonte de original por índice.
+     * PROPÓSITO DE NEGÓCIO: usa a legenda inglesa irmã como fonte de original por índice.
      * <p>INVARIANTES DO DOMÍNIO: só diálogos com texto entram.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo ausente devolve mapa vazio; a revisão segue com o
-     * que o cache oferecer.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem legenda inglesa, devolve mapa vazio; a revisão segue com
+     * o que o cache oferecer.
      */
-    private Map<Integer, String> carregarOriginaisDeLegenda(Path arquivoEn) {
+    private static Map<Integer, String> indexarOriginais(DocumentoLegenda documentoEn) {
         Map<Integer, String> mapa = new HashMap<>();
-        if (!Files.isRegularFile(arquivoEn)) {
+        if (documentoEn == null) {
             return mapa;
         }
-
-        DocumentoLegenda docEn = leitor.ler(arquivoEn);
-        for (EventoLegenda evento : docEn.eventos()) {
+        for (EventoLegenda evento : documentoEn.eventos()) {
             if (evento.isDialogo() && evento.texto() != null && !evento.texto().isBlank()) {
                 mapa.put(evento.indice(), evento.texto());
             }

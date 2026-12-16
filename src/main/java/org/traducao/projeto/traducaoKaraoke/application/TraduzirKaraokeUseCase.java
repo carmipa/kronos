@@ -100,7 +100,6 @@ public class TraduzirKaraokeUseCase {
 
     public static final String CANAL_LOG = "traducao-karaoke";
     static final String SUFIXO_PASTA_SAIDA = "-karaoke-ptbr";
-    private static final String SUBPASTA_CACHE = "karaoke";
 
     @Inject
     LeitorLegendaAss leitor;

@@ -7,7 +7,6 @@ import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.raspagemCorrecao.application.ProtetorTermosLoreService;
 import org.traducao.projeto.raspagemRevisao.domain.ContextoRevisao;
 import org.traducao.projeto.raspagemRevisao.domain.FrescorCache;
-import org.traducao.projeto.raspagemRevisao.domain.ModoReferenciaRevisao;
 
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -32,8 +31,10 @@ import java.util.Set;
  *   <li>Falas formadas SÓ por termos canônicos da lore ficam protegidas da sincronização. "Axis"
  *       continua "Axis": elas coincidem com o inglês por estarem certas, não por estarem
  *       pendentes.</li>
- *   <li>No modo Cache, a escrita fica restrita aos índices com vínculo confirmado. No modo Ambos
- *       não há restrição, que é o comportamento histórico.</li>
+ *   <li>A escrita fica restrita às falas conferidas, nos dois modos. O índice sozinho não prova que
+ *       a entrada é daquela fala: uma legenda com linhas a mais, ou o cache de outro episódio, tem
+ *       índices iguais com falas diferentes. A correção que fica de fora por isso é devolvida, para a
+ *       tela avisar.</li>
  *   <li>NÃO imprime. Devolve o desfecho com os índices tocados, e quem narra ao operador é o caso
  *       de uso — aqui as mensagens saem todas juntas depois da sincronização, então coletar não
  *       inverte ordem nenhuma. (No {@code PreparadorReferenciaRevisao} inverteria, e por isso lá o
@@ -67,19 +68,25 @@ public class SincronizacaoPreviaRevisao {
 
     /**
      * PROPÓSITO DE NEGÓCIO: o que a ponte 5→6 fez, com detalhe suficiente para o operador entender.
+     * <p>INVARIANTES DO DOMÍNIO: um evento em {@code indicesSemConferencia} não foi escrito e não está
+     * nas outras listas.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: portador de desfecho; não lança.
      *
      * @param documento a legenda depois da sincronização
      * @param frescor o desfecho da comparação de datas, que o chamador avisa quando indeterminado
      * @param sincronizou se a ponte abriu por data
      * @param indicesSincronizados falas trazidas do cache mais novo
      * @param indicesRecuperadosDoOriginal falas que haviam voltado ao inglês e foram restauradas
+     * @param indicesSemConferencia falas cuja correção do cache ficou de fora, porque não deu para
+     *        confirmar que a entrada é daquela fala
      */
     public record Resultado(
         DocumentoLegenda documento,
         FrescorCache frescor,
         boolean sincronizou,
         List<Integer> indicesSincronizados,
-        List<Integer> indicesRecuperadosDoOriginal
+        List<Integer> indicesRecuperadosDoOriginal,
+        List<Integer> indicesSemConferencia
     ) {
         /**
          * PROPÓSITO DE NEGÓCIO: quantas falas a ponte materializou.
@@ -106,8 +113,8 @@ public class SincronizacaoPreviaRevisao {
      * @param cachePath caminho do cache, para comparar datas
      * @param arquivoPt caminho da legenda, para comparar datas
      * @param contexto lore ativa da obra
-     * @param referencia modo de referência em vigor
-     * @param originaisPorIndice índices com vínculo confirmado (restringem a escrita no modo Cache)
+     * @param indicesConferidos falas em que a entrada do cache é comprovadamente daquela fala; só elas
+     *        podem ser escritas
      * @return o desfecho da sincronização
      */
     public Resultado sincronizar(
@@ -116,21 +123,17 @@ public class SincronizacaoPreviaRevisao {
         Path cachePath,
         Path arquivoPt,
         ContextoRevisao contexto,
-        ModoReferenciaRevisao referencia,
-        Map<Integer, String> originaisPorIndice
+        Set<Integer> indicesConferidos
     ) {
         FrescorCache frescor = resolvedorArtefatos.compararFrescor(cachePath, arquivoPt);
         boolean sincronizarCache = frescor == FrescorCache.CACHE_MAIS_NOVO;
         Set<Integer> indicesCanonicosProtegidos = localizarIndicesCanonicosProtegidos(
             documentoPt, entradasCache, contexto);
-        // Modo Cache: a sincronização só pode escrever índices com vínculo seguro
-        // (as chaves de originaisPorIndice). AMBOS mantém null = comportamento histórico.
-        Set<Integer> indicesPermitidosSync = referencia == ModoReferenciaRevisao.CACHE
-            ? originaisPorIndice.keySet() : null;
         SincronizadorLegendaCacheService.Resultado sincronizacao = sincronizadorCache.sincronizar(
-            documentoPt, entradasCache, sincronizarCache, indicesCanonicosProtegidos, indicesPermitidosSync);
+            documentoPt, entradasCache, sincronizarCache, indicesCanonicosProtegidos, indicesConferidos);
         return new Resultado(sincronizacao.documento(), frescor, sincronizarCache,
-            sincronizacao.indicesSincronizados(), sincronizacao.indicesRecuperadosDoOriginal());
+            sincronizacao.indicesSincronizados(), sincronizacao.indicesRecuperadosDoOriginal(),
+            sincronizacao.indicesSemConferencia());
     }
 
     /**

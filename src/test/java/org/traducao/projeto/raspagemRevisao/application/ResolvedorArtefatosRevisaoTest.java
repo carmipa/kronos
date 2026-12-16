@@ -3,7 +3,13 @@ package org.traducao.projeto.raspagemRevisao.application;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
+import org.traducao.projeto.raspagemRevisao.domain.CacheDoEpisodio;
 import org.traducao.projeto.raspagemRevisao.domain.FrescorCache;
+import org.traducao.projeto.traducao.application.ResolvedorCacheTraducao;
+import org.traducao.projeto.traducao.application.ResolvedorSaidaLegenda;
+import org.traducao.projeto.traducao.infrastructure.config.TradutorProperties;
+import org.traducao.projeto.traducao.presentation.ui.PastasExecucao;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,6 +18,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -125,10 +132,12 @@ class ResolvedorArtefatosRevisaoTest {
     private final ResolvedorArtefatosRevisao resolvedor = new ResolvedorArtefatosRevisao();
 
     /**
-     * L1 da auditoria de 08/10/2026, ponta da 3.1: o cache da tradução sem lore (2.2) mora em
+     * PROPÓSITO DE NEGÓCIO: o cache da tradução sem lore (2.2) mora em
      * {@code <obra>/sem_lore/} com o MESMO nome do cache da definitiva. A revisão é da definitiva e
      * nunca pode escolhê-lo — nem quando ele é o único que existe. O CONTROLE é o cache da
      * definitiva ao lado: esse tem de ser achado.
+     * <p>INVARIANTES DO DOMÍNIO: vale para qualquer obra; a subpasta é reconhecida pelo nome.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache sem lore devolvido, ou o da definitiva não achado, reprova.
      */
     @Test
     @DisplayName("a revisao nunca usa o cache da traducao sem lore; o da definitiva continua sendo achado")
@@ -139,12 +148,12 @@ class ResolvedorArtefatosRevisaoTest {
             pastaSemLore.resolve("Gundam ZZ S01E03_Track3.cache.json"), "{}");
         java.nio.file.Path legendaPt = dir.resolve("Gundam ZZ S01E03_Track3_PT-BR.ass");
 
-        org.junit.jupiter.api.Assertions.assertNotEquals(semLore, resolvedor.resolverArquivoCache(legendaPt, cacheRaiz),
+        org.junit.jupiter.api.Assertions.assertNotEquals(semLore, resolvedor.resolverArquivoCache(legendaPt, cacheRaiz).caminho(),
             "a revisao da definitiva escolheu o cache da traducao sem lore");
 
         java.nio.file.Path definitiva = java.nio.file.Files.writeString(
             cacheRaiz.resolve("Gundam ZZ").resolve("Gundam ZZ S01E03_Track3.cache.json"), "{}");
-        assertEquals(definitiva, resolvedor.resolverArquivoCache(legendaPt, cacheRaiz),
+        assertEquals(definitiva, encontrado(legendaPt, cacheRaiz),
             "CONTROLE: o cache da definitiva tem de continuar sendo achado");
     }
 
@@ -199,14 +208,6 @@ class ResolvedorArtefatosRevisaoTest {
         int outro = ResolvedorArtefatosRevisao.preferenciaArquivoOriginal("obra.ass");
         assertTrue(track2 < eng && eng < track1 && track1 < outro,
             "a ordem É a política de desempate; invertê-la troca a faixa de referência do acervo");
-    }
-
-    @Test
-    @DisplayName("candidatosNomeCache não repete e mantém ordem estável")
-    void candidatos() {
-        List<String> c = ResolvedorArtefatosRevisao.candidatosNomeCache("ep01", "ep01");
-        assertEquals(List.of("ep01_ENG.cache.json", "ep01.cache.json"), c,
-            "base e mídia iguais colapsam de 4 para 2 candidatos, sem duplicata");
     }
 
     /**
@@ -269,6 +270,9 @@ class ResolvedorArtefatosRevisaoTest {
      * ordenada devolveria o MESMO arquivo que os candidatos diretos — e o teste passaria mesmo com a
      * prioridade removida, afirmando algo que não estaria verificando. Com {@code AAA}, o arquivo da
      * subpasta ordena ANTES do da raiz, então só a prioridade declarada explica o resultado.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o cache direto na raiz informada vence o de mesmo nome em subpasta.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o da subpasta escolhido, ou dúvida entre os dois, reprova.
      */
     @Test
     @DisplayName("resolverArquivoCache prefere candidato DIRETO mesmo quando a varredura acharia outro antes")
@@ -281,11 +285,16 @@ class ResolvedorArtefatosRevisaoTest {
         assertTrue(naSubpasta.compareTo(direto) < 0,
             "pré-condição do teste: a varredura ordenada encontraria o da subpasta primeiro");
 
-        Path achado = resolvedor.resolverArquivoCache(temp.resolve("ep01_PT-BR.ass"), cacheDir);
+        Path achado = encontrado(temp.resolve("ep01_PT-BR.ass"), cacheDir);
 
         assertEquals(direto, achado, "o candidato direto tem prioridade declarada sobre a varredura");
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: legenda fora da pasta da obra ainda acha o cache quando só há um com o nome.
+     * <p>INVARIANTES DO DOMÍNIO: a busca chega às subpastas da raiz informada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache único não achado reprova.
+     */
     @Test
     @DisplayName("resolverArquivoCache encontra em subpasta por obra quando não há direto")
     void cacheEmSubpasta() throws Exception {
@@ -293,21 +302,260 @@ class ResolvedorArtefatosRevisaoTest {
         Path subpasta = Files.createDirectories(cacheDir.resolve("Mobile Suit Gundam ZZ"));
         Path naSubpasta = Files.createFile(subpasta.resolve("Gundam ZZ S01E03_ENG.cache.json"));
 
-        Path achado = resolvedor.resolverArquivoCache(
-            temp.resolve("Gundam ZZ S01E03_PT-BR_Track3.ass"), cacheDir);
+        Path achado = encontrado(temp.resolve("Gundam ZZ S01E03_PT-BR_Track3.ass"), cacheDir);
 
         assertEquals(naSubpasta, achado);
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: sem cache, a tela ainda precisa dizer que nome era esperado.
+     * <p>INVARIANTES DO DOMÍNIO: o desfecho é ausência, com o nome convencional direto na raiz.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: outro desfecho ou outro nome reprova.
+     */
     @Test
     @DisplayName("resolverArquivoCache sem par devolve o caminho convencional, não nulo")
     void cacheAusenteDevolveConvencional() throws Exception {
         Path cacheDir = Files.createDirectories(temp.resolve("cache"));
 
-        Path achado = resolvedor.resolverArquivoCache(temp.resolve("ep99_PT-BR.ass"), cacheDir);
+        Path achado = assertInstanceOf(CacheDoEpisodio.Ausente.class,
+            resolvedor.resolverArquivoCache(temp.resolve("ep99_PT-BR.ass"), cacheDir)).caminho();
 
         assertEquals(cacheDir.resolve("ep99_ENG.cache.json"), achado,
             "devolver um palpite explícito deixa o leitor tratar como ausente, sem derrubar o lote");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a legenda publicada fica em {@code <obra>/traducao_ptbr} e o cache dela em
+     * {@code cache/<obra>}. A pasta da obra decide antes de qualquer semelhança de nome.
+     * <p>INVARIANTES DO DOMÍNIO: com o mesmo nome em três pastas, vale o da pasta da obra da legenda,
+     * mesmo sendo o último em ordem alfabética.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cópia de outra pasta reprova.
+     */
+    @Test
+    @DisplayName("o cache da pasta da obra da legenda vem antes de qualquer outro de mesmo nome")
+    void pastaDaObraVemPrimeiro() throws Exception {
+        Path cacheDir = temp.resolve("cache");
+        arquivo(cacheDir.resolve("AAA").resolve("Serie S01E01_ENG.cache.json"));
+        arquivo(cacheDir.resolve("Serie S01E01_ENG.cache.json"));
+        Path daObra = arquivo(cacheDir.resolve("Serie").resolve("Serie S01E01_ENG.cache.json"));
+
+        assertEquals(daObra, encontrado(
+            temp.resolve("animes/Serie/traducao_ptbr/Serie S01E01_PT-BR.ass"), cacheDir));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a legenda também pode estar solta, direto na pasta da obra.
+     * <p>INVARIANTES DO DOMÍNIO: a pasta em que a legenda está vale como obra quando a de cima não tem
+     * cache; temporadas com arquivos de mesmo nome não se misturam.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache da outra temporada, ou dúvida, reprova.
+     */
+    @Test
+    @DisplayName("legenda solta na pasta da obra acha o cache da própria temporada")
+    void legendaDiretoNaPastaDaObra() throws Exception {
+        Path cacheDir = temp.resolve("cache");
+        arquivo(cacheDir.resolve("Temporada 1").resolve("01_ENG.cache.json"));
+        Path segunda = arquivo(cacheDir.resolve("Temporada 2").resolve("01_ENG.cache.json"));
+
+        assertEquals(segunda, encontrado(temp.resolve("animes/Temporada 2/01_PT-BR.ass"), cacheDir));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o cache das letras de música mora em {@code cache/karaoke} com quase o mesmo
+     * nome do cache das falas.
+     * <p>INVARIANTES DO DOMÍNIO: ele nunca é devolvido, nem quando é o único, nem quando a raiz informada
+     * é a própria pasta dele, nem quando a legenda está numa pasta com esse nome.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer arquivo daquela pasta reprova.
+     */
+    @Test
+    @DisplayName("o cache das letras de música nunca é devolvido")
+    void cacheDasLetrasNuncaEDevolvido() throws Exception {
+        Path cacheDir = temp.resolve("cache");
+        arquivo(cacheDir.resolve("karaoke").resolve("Serie - 01_Track3_PT-BR.cache.json"));
+        arquivo(cacheDir.resolve("karaoke").resolve("Serie - 01_Track3.cache.json"));
+        Path legenda = temp.resolve("animes/Serie/traducao_ptbr/Serie - 01_Track3_PT-BR.ass");
+
+        assertInstanceOf(CacheDoEpisodio.Ausente.class, resolvedor.resolverArquivoCache(legenda, cacheDir));
+        assertInstanceOf(CacheDoEpisodio.Ausente.class,
+            resolvedor.resolverArquivoCache(legenda, cacheDir.resolve("karaoke")));
+        assertInstanceOf(CacheDoEpisodio.Ausente.class, resolvedor.resolverArquivoCache(
+            temp.resolve("animes/karaoke/traducao_ptbr/Serie - 01_Track3_PT-BR.ass"), cacheDir));
+
+        Path falas = arquivo(cacheDir.resolve("Serie").resolve("Serie - 01_Track3.cache.json"));
+        assertEquals(falas, encontrado(legenda, cacheDir), "CONTROLE: o das falas, ao lado, é achado");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: {@code X_Track4_PT-BR} saiu da faixa 4; o cache da faixa 3 tem outras falas.
+     * <p>INVARIANTES DO DOMÍNIO: faixa escrita nos dois nomes e diferente nunca casa; faixa escrita só
+     * num deles ainda casa, porque a legenda que saiu do vídeo pronto traz a faixa de lá.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: faixa trocada reprova.
+     */
+    @Test
+    @DisplayName("a faixa escrita no nome da legenda é a do cache")
+    void faixaDaLegendaEADoCache() throws Exception {
+        Path cacheDir = temp.resolve("cache");
+        Path faixa3 = arquivo(cacheDir.resolve("Serie").resolve("Serie - 01_Track3.cache.json"));
+        Path legenda = temp.resolve("animes/Serie/traducao_ptbr/Serie - 01_Track4_PT-BR.ass");
+
+        assertInstanceOf(CacheDoEpisodio.Ausente.class, resolvedor.resolverArquivoCache(legenda, cacheDir));
+        assertEquals(faixa3, encontrado(
+            temp.resolve("animes/Serie/traducao_ptbr/Serie - 01_PT-BR_Track2.ass"), cacheDir),
+            "CONTROLE: faixa do vídeo pronto não é a faixa de origem");
+
+        Path faixa4 = arquivo(cacheDir.resolve("Serie").resolve("Serie - 01_Track4.cache.json"));
+        assertEquals(faixa4, encontrado(legenda, cacheDir));
+        CacheDoEpisodio.EmDuvida duvida = assertInstanceOf(CacheDoEpisodio.EmDuvida.class,
+            resolvedor.resolverArquivoCache(
+                temp.resolve("animes/Serie/traducao_ptbr/Serie - 01_PT-BR_Track2.ass"), cacheDir));
+        assertEquals(List.of(faixa3, faixa4), duvida.candidatos(), "sem a faixa de origem no nome, as duas servem");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: fora da pasta da obra, o nome completo vale mais que o código de episódio, e
+     * dois candidatos iguais em pastas diferentes são dúvida.
+     * <p>INVARIANTES DO DOMÍNIO: nenhum candidato em dúvida é escolhido; todos são citados, em ordem.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: escolha por ordem alfabética reprova.
+     */
+    @Test
+    @DisplayName("nome completo vence código de episódio; empate entre pastas é dúvida")
+    void empateEntrePastasEDuvida() throws Exception {
+        Path cacheDir = temp.resolve("cache");
+        Path legenda = temp.resolve("soltas/Cidade Alta S01E02_PT-BR.ass");
+        Path abreviadoA = arquivo(cacheDir.resolve("A").resolve("Alta S01E02_ENG.cache.json"));
+        assertEquals(abreviadoA, encontrado(legenda, cacheDir), "CONTROLE: candidato único pelo código");
+
+        Path abreviadoB = arquivo(cacheDir.resolve("B").resolve("Cidade S01E02_ENG.cache.json"));
+        assertEquals(List.of(abreviadoA, abreviadoB), assertInstanceOf(CacheDoEpisodio.EmDuvida.class,
+            resolvedor.resolverArquivoCache(legenda, cacheDir)).candidatos());
+
+        Path completoC = arquivo(cacheDir.resolve("C").resolve("Cidade Alta S01E02_ENG.cache.json"));
+        assertEquals(completoC, encontrado(legenda, cacheDir), "o nome completo vence os abreviados");
+
+        Path completoD = arquivo(cacheDir.resolve("D").resolve("Cidade Alta S01E02_ENG.cache.json"));
+        CacheDoEpisodio.EmDuvida duvida = assertInstanceOf(CacheDoEpisodio.EmDuvida.class,
+            resolvedor.resolverArquivoCache(legenda, cacheDir));
+        assertEquals(List.of(completoC, completoD), duvida.candidatos());
+        assertEquals(cacheDir.resolve("Cidade Alta S01E02_ENG.cache.json"), duvida.caminho());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: nomes reais do acervo em que a obra só era parecida no que o grupo de
+     * lançamento escreve entre colchetes, ou numa partícula.
+     * <p>INVARIANTES DO DOMÍNIO: etiqueta entre colchetes ou parênteses não identifica obra; o nome mais
+     * curto tem de caber inteiro no mais longo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: obras diferentes dadas como a mesma reprova.
+     */
+    @Test
+    @DisplayName("etiqueta do grupo de lançamento e partícula não fazem duas obras serem a mesma")
+    void etiquetaNaoIdentificaObra() {
+        String serie = "[Sokudo] Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka - S01E01 "
+            + "[1080p BD][AV1][dual audio]_ENG";
+        assertFalse(ResolvedorArtefatosRevisao.mesmaObra(serie,
+            "[Sokudo] DanMachi Sword Oratoria - S01E01 [1080p BD][AV1][dual audio]"));
+        assertFalse(ResolvedorArtefatosRevisao.mesmaObra(serie,
+            "[Sav1or] Sidonia no Kishi (Knights of Sidonia) - S00E02 -  [BD][1080p][AV1][OPUS][Dual Audio]"));
+        assertTrue(ResolvedorArtefatosRevisao.mesmaObra(serie,
+            "[Outro] Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka - S01E01 [720p]"),
+            "CONTROLE: mesma obra de outro grupo de lançamento");
+        assertFalse(ResolvedorArtefatosRevisao.correspondeCache(
+            "Serie Longa S1E12_ENG.cache.json", "Serie Longa - S1E1", "S1E1"),
+            "episódio 12 não é o 1");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: na pasta em inglês ficam todas as faixas extraídas do vídeo. Comparar a
+     * tradução da faixa 4 com a faixa 2 acusa defeito onde não há.
+     * <p>INVARIANTES DO DOMÍNIO: a faixa escrita no nome da legenda é a escolhida; outra faixa nunca a
+     * substitui; arquivo sem faixa no nome ainda serve.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: faixa trocada reprova.
+     */
+    @Test
+    @DisplayName("resolverArquivoOriginal escolhe a faixa que deu origem à legenda")
+    void originalDaMesmaFaixa() throws Exception {
+        Path pasta = Files.createDirectories(temp.resolve("en"));
+        Path pt = temp.resolve("Serie S01E01_Track4_PT-BR.ass");
+        Files.createFile(pasta.resolve("Serie S01E01_Track2.ass"));
+        assertFalse(Files.exists(resolvedor.resolverArquivoOriginal(pt, pasta)),
+            "a faixa 2 não é o original da faixa 4");
+
+        Path semFaixa = Files.createFile(pasta.resolve("Serie S01E01_ENG.ass"));
+        assertEquals(semFaixa, resolvedor.resolverArquivoOriginal(pt, pasta), "CONTROLE: sem faixa no nome");
+
+        Path faixa4 = Files.createFile(pasta.resolve("Serie S01E01_Track4.ass"));
+        assertEquals(faixa4, resolvedor.resolverArquivoOriginal(pt, pasta));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: duas obras na mesma pasta de legendas em inglês, com o mesmo código de
+     * episódio.
+     * <p>INVARIANTES DO DOMÍNIO: vale a legenda da mesma obra; sem ela e com mais de uma obra na pasta,
+     * nenhuma serve.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: original de outra obra reprova.
+     */
+    @Test
+    @DisplayName("resolverArquivoOriginal não atravessa obras que dividem a mesma pasta")
+    void originalDaMesmaObra() throws Exception {
+        Path pasta = Files.createDirectories(temp.resolve("en"));
+        Path pt = temp.resolve("Cidade Alta S01E01 final_PT-BR.ass");
+        Files.createFile(pasta.resolve("Mar do Norte S01E01_Track2.ass"));
+        Files.createFile(pasta.resolve("Outra Serie S01E01_Track2.ass"));
+        assertFalse(Files.exists(resolvedor.resolverArquivoOriginal(pt, pasta)), "duas obras, nenhuma é a da legenda");
+
+        Path certa = Files.createFile(pasta.resolve("Cidade Alta S01E01_ENG.ass"));
+        assertEquals(certa, resolvedor.resolverArquivoOriginal(pt, pasta));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tradução decide onde o cache e a legenda são gravados; a revisão tem de
+     * achar o cache por essa mesma regra. Se uma mudar sem a outra, a revisão deixa de ver as correções.
+     * <p>INVARIANTES DO DOMÍNIO: os dois caminhos vêm das classes da própria tradução, com a pasta de
+     * saída padrão; um cache de mesmo nome em outra obra está presente; o cache da tradução sem lore e o
+     * das letras também.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: caminho diferente do que a tradução gravou reprova.
+     */
+    @Test
+    @DisplayName("a revisão acha o cache exatamente onde a tradução o grava")
+    void achaOndeATraducaoGrava() throws Exception {
+        for (String nome : List.of("Serie S01E01_ENG.ass", "[Grupo] Serie - 01 [BD 1080p]_Track4.ass",
+                "S01E01_Track2.ssa", "filme.ass")) {
+            Path raiz = Files.createTempDirectory(temp, "caso");
+            Path cacheDir = raiz.resolve("cache");
+            Path origem = raiz.resolve("animes").resolve("Serie [BD]").resolve("legendas_eng").resolve(nome);
+            PastasExecucao pastas = new PastasExecucao();
+            pastas.configurar(origem.getParent().toString(), "", cacheDir.toString(), new TradutorProperties());
+            ResolvedorSaidaLegenda saida = new ResolvedorSaidaLegenda();
+            ResolvedorCacheTraducao traducao = new ResolvedorCacheTraducao(pastas, saida, null, null, null);
+
+            Path gravado = arquivo(traducao.resolverArquivoCache(origem));
+            arquivo(traducao.resolverArquivoCache(origem, "sem_lore"));
+            arquivo(cacheDir.resolve("Antes na ordem").resolve(gravado.getFileName()));
+            Path legenda = saida.resolverSaidaFinal(origem, pastas.diretorioSaida());
+            arquivo(cacheDir.resolve(ProvenienciaCache.SUBPASTA_KARAOKE).resolve(
+                ResolvedorArtefatosRevisao.nomeBaseLegenda(legenda) + ".cache.json"));
+
+            assertEquals(gravado, encontrado(legenda, cacheDir), nome);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a busca tem de terminar num arquivo só; dúvida ou ausência não servem a
+     * estes testes.
+     * <p>INVARIANTES DO DOMÍNIO: devolve o caminho do desfecho de cache encontrado.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: outro desfecho reprova mostrando qual foi.
+     */
+    private Path encontrado(Path legenda, Path cacheDir) {
+        return assertInstanceOf(CacheDoEpisodio.Encontrado.class,
+            resolvedor.resolverArquivoCache(legenda, cacheDir)).caminho();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: cria um arquivo vazio e as pastas acima dele; aqui só o nome importa.
+     * <p>INVARIANTES DO DOMÍNIO: devolve o próprio caminho.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo que já existe, ou erro de disco, reprova o teste.
+     */
+    private static Path arquivo(Path caminho) throws java.io.IOException {
+        Files.createDirectories(caminho.getParent());
+        return Files.createFile(caminho);
     }
 
     @Test

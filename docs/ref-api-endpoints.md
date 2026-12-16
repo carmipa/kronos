@@ -103,7 +103,7 @@ Revisão de legendas `.ass` finais via Google Translate (modo `GOOGLE`).
 ```json
 { "entrada": "C:/.../legendas-ptbr", "saida": "C:/.../legendas_extraidas", "contextoId": "danmachi_s4", "modoReferencia": "AMBOS", "caminhoCache": "" }
 ```
-`entrada` é a pasta **PT-BR** (obrigatória) e `saida` a pasta do **inglês** (nome herdado do contrato). `modoReferencia`: `AMBOS` (padrão — o `.ass` inglês manda e o cache preenche lacunas) ou `CACHE` (só o cache, entrada a entrada, com vínculo confirmado; usa `caminhoCache` — vazio cai em `cache` —, e a pasta precisa existir e ter ao menos um `.cache.json`, senão `400`). **Canal SSE:** `revisao`
+`entrada` é a pasta **PT-BR** (obrigatória) e `saida` a pasta do **inglês** (nome herdado do contrato). `modoReferencia`: `AMBOS` (padrão — o `.ass` inglês manda e o cache preenche lacunas) ou `CACHE` (só o cache, entrada a entrada, com vínculo confirmado; usa `caminhoCache` — vazio cai em `cache` —, e a pasta precisa existir e ter ao menos um `.cache.json`, senão `400`). Nos dois modos só entra o cache do próprio episódio; cache em dúvida é avisado no console e não é usado ([como a 3.1 escolhe o cache](etapa-3.1-revisao-legendas.md#qual-cache-ela-usa-e-em-quais-falas)). **Canal SSE:** `revisao`
 
 ---
 

@@ -54,7 +54,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public class CacheDoArquivo {
 
     static final String CANAL_LOG = TraduzirKaraokeUseCase.CANAL_LOG;
-    private static final String SUBPASTA = "karaoke";
+    private static final String SUBPASTA = ProvenienciaCache.SUBPASTA_KARAOKE;
 
     @Inject
     CacheTraducaoService cacheService;

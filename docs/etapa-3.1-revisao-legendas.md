@@ -23,8 +23,8 @@ Diferente da `2.3 Correção de Cache`, que trabalha o **banco de cache**, a 3.1
 ```mermaid
 graph TD
     A["📁 Pasta PT-BR (.ass)<br/>é esta que será reescrita"] --> REF{"De onde vem<br/>o inglês?"}
-    REF -->|"Ambos (padrão)"| R1["📄 _Track2.ass na mesma pasta<br/>ou pasta EN informada<br/>+ cache do projeto"]
-    REF -->|"Cache (sem EN)"| R2["🗃️ cache/**/*_ENG.cache.json"]
+    REF -->|"Ambos (padrão)"| R1["📄 legenda em inglês na mesma pasta<br/>ou na pasta EN informada<br/>+ cache do próprio episódio"]
+    REF -->|"Cache (sem EN)"| R2["🗃️ cache/&lt;obra&gt;/&lt;episódio&gt;.cache.json"]
 
     R1 --> P1
     R2 --> P1
@@ -69,6 +69,48 @@ fala com tag inline (`{\i1}…{\i0}`) pode voltar como `TAG_CORROMPIDA` e també
 
 Fragmento de frase partida **entre eventos** é preservado sem traduzir (`FRAGMENTO_CROSS_EVENTO`):
 traduzido isolado, o modelo completaria a frase com conteúdo inventado.
+
+---
+
+## Qual cache ela usa, e em quais falas
+
+A 3.1 leva para a legenda as correções que você fez no cache. Para isso ela precisa do cache do
+**próprio episódio**, e a pasta `cache/` guarda todas as obras, mais as letras de música da 4.1, com
+nomes iguais ou quase.
+
+Só o modo **Ambos (EN + cache)** leva a correção: a fala da legenda que está diferente do cache mais novo
+é trocada. O modo **Cache (sem EN)** só restaura a fala que voltou ao inglês; a que está diferente do
+cache fica como está, marcada `SEM_REFERÊNCIA_SEGURA`.
+
+**Onde ela procura, nesta ordem:**
+
+1. `cache/<obra>/`, onde a [2.1](etapa-2.1-traducao-llm.md) grava. `<obra>` é a pasta logo acima da
+   pasta da legenda (`<obra>/traducao_ptbr/…`); se ali não houver, vale a própria pasta da legenda.
+2. A raiz informada na tela, para quem aponta direto para a pasta da obra.
+3. O resto da raiz.
+
+Em cada passo, o nome completo vence o nome parecido, e este vence o código de episódio (`S01E02`).
+Código de episódio só vale com o mesmo título, sem contar o que está entre colchetes ou parênteses. A
+faixa escrita no nome tem de ser a mesma: `X_Track4_PT-BR.ass` nunca usa o cache `X_Track3`. As
+subpastas `karaoke/` e `sem_lore/` nunca servem.
+
+**O nome só aponta o candidato; quem confirma é o texto.** O cache é reconhecido quando pelo menos uma
+fala em cada cinco é igual na legenda e nele, na mesma posição. No acervo medido, episódios diferentes
+tiveram no máximo uma em oito, e o mesmo episódio sempre passou da metade. Depois, cada fala também é
+conferida antes de receber a tradução do cache: pelo próprio texto, pela legenda em inglês (mesmo número
+de linhas, mesmo tempo e mesmo texto) ou pelas falas vizinhas, quando a mudança foi só a sua correção.
+
+**O que a tela diz quando há dúvida:**
+
+| mensagem | o que aconteceu | o que fazer |
+|---|---|---|
+| `há mais de um cache que pode ser o deste episódio` | dois ou mais arquivos com nome igualmente parecido, quase sempre cópias em pastas diferentes; a tela cita todos e não usa nenhum | tire da pasta do cache a cópia que sobra; para manter as duas, deixe a legenda em `<obra>/traducao_ptbr/`, com o nome da obra igual ao da pasta certa do cache |
+| `o cache achado pelo nome (…) não parece ser o desta legenda` | o nome bate e as falas não; nada dele foi usado | confira se os dois são do mesmo episódio; se forem, e a legenda mudou muito, informe a pasta com a legenda em inglês |
+| `N fala(s) corrigida(s) no cache não foram levadas à legenda` | o cache é o certo, mas a legenda ganhou, perdeu ou trocou linhas depois da tradução, e a posição não garante mais a fala | informe a legenda em inglês que deu origem à tradução; se a legenda ganhou ou perdeu linhas, corrija essas falas nela mesma |
+| `a legenda em inglês deste episódio não foi encontrada em …` | a pasta em inglês não tem este episódio, ou tem só outra faixa dele, ou tem mais de uma obra com o mesmo código | confira a pasta e o nome do arquivo |
+
+No modo **Ambos**, a revisão segue sem o que está em dúvida. No modo **Cache**, a legenda fica bloqueada
+e não muda.
 
 ---
 
@@ -247,7 +289,8 @@ em **inglês** (nome histórico do campo). `modoReferencia` é `AMBOS` (padrão)
 devolve **HTTP 400**. `contextoId` desconhecido também devolve **HTTP 400**. Indisponibilidade do
 LLM aparece no console SSE **sem derrubar a fila**. Cache que existe e não abre aparece como
 `[CACHE ILEGÍVEL]`, com linha, coluna e motivo: no modo `CACHE` aquela legenda fica bloqueada, e no
-modo `AMBOS` ela é revisada só com a legenda inglesa, sem as correções que estavam no cache.
+modo `AMBOS` ela é revisada só com a legenda inglesa, sem as correções que estavam no cache. O mesmo
+vale para cache em dúvida (ver [Qual cache ela usa](#qual-cache-ela-usa-e-em-quais-falas)).
 
 ---
 
@@ -256,6 +299,7 @@ modo `AMBOS` ela é revisada só com a legenda inglesa, sem as correções que e
 | guarda | o que impede |
 |---|---|
 | `CatracaCartaoDoAlvoTemDonoUnicoTest` | o cartão do alvo divergir entre as telas |
+| `CacheCertoNaRevisaoTest` | a legenda receber fala de outra obra, das letras de música ou da linha vizinha |
 | `CatracaEscritaDeFalaVetaMusicaTest` | escrita em fala de estilo musical (música é da 4.1) |
 | `CatracaTokenDeControleEmTodaPortaLlmTest` | token de template do modelo vazar para a legenda |
 | `CatracaBordaAssincronaConfereCaminhoTest` | a borda dizer "iniciada" para pasta inexistente |

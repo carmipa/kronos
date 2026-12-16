@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico;
 
@@ -36,6 +37,7 @@ import org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico;
 public class RevisarLegendasUseCase {
 
     private static final DateTimeFormatter TS_BACKUP = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS");
+    private static final int MAXIMO_DE_INDICES_NA_TELA = 20;
 
     private final PersistenciaLegendaRevisada persistencia;
     private final RelatorioRevisaoService relatorio;
@@ -344,6 +346,19 @@ public class RevisarLegendasUseCase {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: cita os eventos numa linha que ainda dá para ler quando são centenas.
+     * <p>INVARIANTES DO DOMÍNIO: mostra os primeiros na ordem da legenda e diz quantos ficaram de fora
+     * da lista; o total exato está na mensagem de quem chama.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lista vazia devolve texto vazio.
+     */
+    private static String resumirIndices(List<Integer> indices) {
+        String primeiros = indices.stream().limit(MAXIMO_DE_INDICES_NA_TELA)
+            .map(String::valueOf).collect(Collectors.joining(", "));
+        int resto = indices.size() - MAXIMO_DE_INDICES_NA_TELA;
+        return resto > 0 ? primeiros + " e mais " + resto : primeiros;
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: a fala continua no PRÓXIMO evento? (frase partida ENTRE eventos, não por
      * {@code \N} dentro de um). É o sinal que impede a rota espelho de "completar" um pedaço cortado
      * com conteúdo inventado — medido no Unicorn ep22, "...that affects" virou "afeta profundamente".
@@ -464,7 +479,7 @@ public class RevisarLegendasUseCase {
         sessao.contarPendentes(indicesSemReferenciaSegura.size());
 
         SincronizacaoPreviaRevisao.Resultado sincronizacao = sincronizacaoPrevia.sincronizar(
-            documentoPt, entradasCache, cachePath, arquivoPt, contexto, referencia, originaisPorIndice);
+            documentoPt, entradasCache, cachePath, arquivoPt, contexto, pronta.indicesConferidos());
         if (sincronizacao.frescor() == FrescorCache.INDETERMINADO) {
             out(AnsiCores.YELLOW + "  Aviso: não foi possível comparar cache e legenda; "
                 + "sincronização automática desativada." + AnsiCores.RESET);
@@ -481,6 +496,15 @@ public class RevisarLegendasUseCase {
             for (Integer indice : sincronizacao.indicesSincronizados()) {
                 out("  [CACHE] Evento " + indice + " sincronizado com a correção da Opção 5.");
             }
+        }
+        // No modo Cache estas falas já saíram na tela como SEM_REFERÊNCIA_SEGURA.
+        if (referencia == ModoReferenciaRevisao.AMBOS && !sincronizacao.indicesSemConferencia().isEmpty()) {
+            out(AnsiCores.YELLOW + "  [CACHE] " + sincronizacao.indicesSemConferencia().size()
+                + " fala(s) corrigida(s) no cache não foram levadas à legenda, porque não deu para confirmar "
+                + "que são destas linhas. Eventos: " + resumirIndices(sincronizacao.indicesSemConferencia())
+                + ". O que fazer: informe a pasta com a legenda em inglês que deu origem a esta tradução e "
+                + "rode de novo; se a legenda ganhou ou perdeu linhas depois da tradução, corrija essas falas "
+                + "nela mesma." + AnsiCores.RESET);
         }
         if (!sincronizarCache && !sincronizacao.indicesRecuperadosDoOriginal().isEmpty()) {
             out(AnsiCores.YELLOW + "  [RECUPERAÇÃO] O ASS continha "

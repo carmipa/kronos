@@ -44,6 +44,16 @@
 
 ---
 
+## Corrigi o cache e a legenda não mudou na Revisão de Legendas
+
+**Sintoma:** a correção está no `.cache.json`, a 3.1 termina sem erro e a fala continua como antes.
+
+**Causa raiz:** o console diz qual foi: o cache não foi encontrado, há mais de um candidato, o cache achado não é o desta legenda, ou a fala não pôde ser confirmada porque a legenda ganhou ou perdeu linhas depois da tradução. Há mais dois casos sem defeito: a legenda foi salva **depois** do cache (a versão mais nova vence), ou a revisão rodou em **Cache (sem EN)**, que não leva correções.
+
+**Como resolver:** rode em **Ambos (EN + cache)** e siga o "O que fazer" do aviso. A tabela com cada mensagem está em [Revisão de Legendas](etapa-3.1-revisao-legendas.md#qual-cache-ela-usa-e-em-quais-falas).
+
+---
+
 ## O episódio falha no fim com `[CACHE EM CONFLITO]`
 
 **Sintoma:** o modelo traduziu, mas a legenda daquele arquivo não foi gravada, e apareceu um `.conflito_<instante UTC>.json` ao lado do cache. Os outros arquivos seguem.
