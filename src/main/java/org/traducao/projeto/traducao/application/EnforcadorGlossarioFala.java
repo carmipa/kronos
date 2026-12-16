@@ -38,6 +38,8 @@ import java.util.regex.Pattern;
  *       chamado Roger e NUNCA é tocado. É casamento de fala completa, jamais de substring.</li>
  *   <li>Preserva a estrutura do original: tags ASS e pontuação continuam exatamente onde estavam,
  *       porque a substituição acontece sobre o ORIGINAL, trocando apenas a palavra.</li>
+ *   <li>A fala gritada continua gritada: termo todo em maiúsculas sai em maiúsculas
+ *       ({@code "NO!"} vira {@code "NÃO!"}). Qualquer outra caixa recebe a forma canônica.</li>
  *   <li>É determinístico e independe do que o modelo devolveu — por isso corrige inclusive a
  *       tradução alucinada, que é o caso que nenhuma outra guarda alcança.</li>
  *   <li>Glossário GLOBAL, não por obra: o defeito foi medido em várias séries, não numa só.</li>
@@ -167,9 +169,12 @@ public class EnforcadorGlossarioFala {
             // glossario atual (uma entrada, uma palavra) o caso e INALCANCAVEL pela API publica.
             // GlossarioNaoDevolveOriginalEmInglesTest documenta a tentativa e o limite. A versao
             // anterior deste comentario afirmava estar "congelado" nesse teste — que nao existia.
+            String canonica = GLOSSARIO.get(termo);
             String reescrito = SoTextoVisivel.aplicar(original, fala -> FronteiraTermoAss.padraoIgnorandoCaixa(termo)
                 .matcher(fala)
-                .replaceAll(java.util.regex.Matcher.quoteReplacement(GLOSSARIO.get(termo))));
+                .replaceAll(casado -> java.util.regex.Matcher.quoteReplacement(
+                    casado.group().equals(casado.group().toUpperCase(Locale.ROOT))
+                        ? canonica.toUpperCase(Locale.ROOT) : canonica)));
             return reescrito.equals(original) ? traduzido : reescrito;
         }
         return traduzido;

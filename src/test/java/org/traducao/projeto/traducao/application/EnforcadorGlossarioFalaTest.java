@@ -91,6 +91,27 @@ class EnforcadorGlossarioFalaTest {
         assertEquals("\\hEntendido.", enforcador.reforcar("\\hRoger.", "\\hRogério."));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala gritada do inglês continua gritada. "NO!" saía "Não!", e apagava até o "NÃO!"
+     * que o modelo tinha escrito certo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só o termo todo em maiúsculas; qualquer outra caixa sai como antes, e a marcação
+     * da fala não conta como texto.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a fala que sairia.
+     */
+    @Test
+    void falaGritadaContinuaGritada() {
+        assertEquals("NÃO!", enforcador.reforcar("NO!", "NÃO!"));
+        assertEquals("{\\i1}NÃO!!{\\i0}", enforcador.reforcar("{\\i1}NO!!{\\i0}", "{\\i1}Não!!{\\i0}"));
+        assertEquals("ENTENDIDO!", enforcador.reforcar("ROGER!", "Rogério!"));
+        assertEquals("NÃO...", enforcador.traduzirSemModelo("NO...").orElseThrow());
+
+        assertEquals("Não!", enforcador.reforcar("No!", "NÃO!"), "o inglês não gritou");
+        assertEquals("Entendido.", enforcador.reforcar("roger.", "Entendido."));
+        assertEquals("{\\fnARIAL}Não.", enforcador.reforcar("{\\fnARIAL}No.", "{\\fnARIAL}Não."));
+    }
+
     @Test
     void falaForaDoGlossarioEDadosAusentesNaoMudamNada() {
         assertEquals("Bom dia.", enforcador.reforcar("Good morning.", "Bom dia."));
