@@ -31,7 +31,8 @@ import java.util.stream.Collectors;
  * <ul>
  *   <li>A letra com revisão própria recebe essa revisão, sem mudar nada nela.</li>
  *   <li>A letra sem revisão própria cujo texto visível é o de uma letra revisada recebe o texto dela, na marcação
- *       da própria linha: quem corrige uma camada da música corrige a música. A revisão de uma letra que está na
+ *       da própria linha: quem corrige uma camada da música corrige a música. No verso com o romaji em cima, as
+ *       duas metades vão cada uma para o lugar dela. A revisão de uma letra que está na
  *       legenda vem antes da de uma que não está; depois vale a ordem do arquivo.</li>
  *   <li>Só se leva a outra linha a revisão que tem texto e não tem chave sem par, e só quando a marcação da linha
  *       pode ser recomposta inteira.</li>
@@ -45,6 +46,7 @@ import java.util.stream.Collectors;
 final class LetrasRevisadas {
 
     private static final Pattern TAGS = Pattern.compile("\\{[^}]*\\}");
+    private static final String QUEBRA = "\\N";
     /** Quantos avisos de cada tipo vão à tela por arquivo; o manifesto recebe todos. */
     private static final int MAX_NA_TELA = 5;
 
@@ -270,11 +272,24 @@ final class LetrasRevisadas {
         if (temChaveSemPar(texto)) {
             return Optional.of("há chave { ou } sem par, e a letra pode sumir ou aparecer com o código na tela");
         }
-        if (!marcacao(texto).equals(marcacao(revisao.original()))) {
+        if (!List.of(marcacao(revisao.original()), marcacaoTraduzida(revisao)).contains(marcacao(texto))) {
             return Optional.of("a marcação entre chaves não é a do original");
         }
         return VersosDaLetra.contar(texto) == VersosDaLetra.contar(revisao.original()) ? Optional.empty()
             : Optional.of("o número de versos não é o do original");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a marcação com que o programa grava a tradução desta letra. Do inglês do verso de duas
+     * línguas ele tira a fonte trocada só para a pontuação, e quem corrige a tradução não a vê.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: nas outras letras é a marcação do original.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
+     */
+    private static List<String> marcacaoTraduzida(EntradaCache revisao) {
+        return marcacao(VersoBilingue.abrir(revisao.original())
+            .map(verso -> verso.comBaixo(verso.baixoParaTraduzir())).orElse(revisao.original()));
     }
 
     /**
@@ -327,12 +342,19 @@ final class LetrasRevisadas {
     /**
      * PROPÓSITO DE NEGÓCIO: veste um texto com a marcação de outra linha.
      *
-     * <p>INVARIANTES DO DOMÍNIO: a marcação da linha sai inteira. As duas molduras que espalham a marcação pela
-     * frase não recebem texto com barra invertida: uma tag cairia no meio do código da quebra.
+     * <p>INVARIANTES DO DOMÍNIO: a marcação da linha sai inteira. No verso de duas línguas cada metade do texto vai
+     * para o lugar dela. As duas molduras que espalham a marcação pela frase não recebem texto com barra invertida:
+     * uma tag cairia no meio do código da quebra.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: marcação que nenhuma moldura recompõe devolve vazio.
      */
     private static Optional<String> naMarcacaoDe(String original, String texto) {
+        VersoBilingue verso = VersoBilingue.abrir(original).orElse(null);
+        String[] metades = texto.split(Pattern.quote(QUEBRA), 2);
+        if (verso != null && metades.length == 2 && !metades[0].isBlank() && !metades[1].isBlank()) {
+            return naLinhaDeCima(verso, metades[0].strip()).flatMap(cima ->
+                naMarcacaoDe(verso.baixoParaTraduzir(), metades[1]).map(baixo -> cima + QUEBRA + baixo));
+        }
         if (!TAGS.matcher(original).find()) {
             return Optional.of(texto);
         }
@@ -342,6 +364,17 @@ final class LetrasRevisadas {
         }
         return GradienteKaraoke.decompor(original).map(moldura -> moldura.recompor(texto))
             .or(() -> TagsNoMeioDaLetra.decompor(original).map(moldura -> moldura.recompor(texto)));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: veste a linha de cima do verso de duas línguas, que a pessoa pode ter corrigido também.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a linha que ela não mexeu sai como está na legenda, seja qual for a marcação.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha corrigida que não cabe na marcação devolve vazio.
+     */
+    private static Optional<String> naLinhaDeCima(VersoBilingue verso, String texto) {
+        return semTags(verso.cima()).equals(texto) ? Optional.of(verso.cima()) : naMarcacaoDe(verso.cima(), texto);
     }
 
     /**

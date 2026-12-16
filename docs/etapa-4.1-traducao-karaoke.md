@@ -93,7 +93,9 @@ depois: unmei sae nomikomare\N{\c&H00FF00&}Estamos afundando em um mar
 
 Antes, a linha inteira ia ao modelo e saía com quatro linhas na tela, ou ficava em inglês por causa das partículas
 do romaji. Agora só o inglês vai ao modelo; o romaji sai igual, com a marcação dele. O cache guarda a linha inteira,
-como sempre, e a letra que você corrigir nele sai como você escreveu.
+como sempre, e a letra que você corrigir nele sai como você escreveu. A correção vale também para as outras linhas
+com o mesmo verso: cada uma recebe o seu texto com a cor e o efeito que já eram dela. Para isso, escreva as duas
+linhas, com o `\N` entre elas.
 
 O que separa esta forma do verso comum quebrado em dois é a marcação no começo da linha de baixo. O dicionário diz
 em que língua está cada linha, e o cache da mesma legenda vence o dicionário:
