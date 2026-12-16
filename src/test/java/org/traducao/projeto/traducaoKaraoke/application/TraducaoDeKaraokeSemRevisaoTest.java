@@ -178,7 +178,7 @@ class TraducaoDeKaraokeSemRevisaoTest {
                [LLM] I will find you in the dark  =>  Vou te achar no escuro
                [GRAVADO] <pasta>/legendas-karaoke-ptbr/Ep01.ass
                Resumo: 12 evento(s) | KFX preservado: 0 | letra original: 1 | já PT: 0 | traduzível: 10 (LLM 7, cache 2, sem tradução 1) | acento reposto: 1 | fora do dicionário: 0 | KFX só PT: 0 frase(s), 0 palavra(s) do efeito fora da tela | romaji em sílabas: 0 linha(s) sem o inglês | fonte do diálogo: 0 linha(s) (fontes da música: NAO_VERIFICADAS: estilo do dialogo nao identificado)
-               [CACHE] 1 entrada(s) do cache não foram usadas nesta execução e saem na regravação (linha que sumiu do arquivo, mudou de classe ou deixou de ser música pelo critério de 19/08/2026).
+               [CACHE] 1 entrada(s) do cache não foram usadas nesta execução e saem na regravação (linha que sumiu do arquivo, mudou de classe ou deixou de ser música pelo critério de 19/08/2026). A versão anterior do cache está na cópia: <copia>
             [ATENÇÃO] Tradução completa: 1 arquivo(s), 0 falha(s) | letras originais preservadas: 1 | traduzíveis: 10 (LLM: 7, cache: 2, sem tradução: 1)
             PEDIDOS AO MODELO
             You old Earthlings

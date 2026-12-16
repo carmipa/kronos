@@ -760,17 +760,24 @@ public class TraduzirKaraokeUseCase {
         }
 
         String nomeDestino = null;
+        Path copiaDoCache = null;
         if (gravar) {
+            // Lidas antes da gravação, que troca a versão lida pela gravada. A letra com verso perdido já teve
+            // a linha dela na tela.
+            List<EntradaCache> semVersoPerdido = versaoLida.get().entradasAproveitadas().stream()
+                .filter(entrada -> !suspeitasDoCache.containsKey(entrada.original())).toList();
             Path destino = pastaDestino.resolve(nome);
             // Cache ANTES da legenda (a 2.1 fez a mesma troca em ea4c57ff): se a gravação do .ass
             // falhar — arquivo travado pelo player, disco cheio —, o trabalho do LLM fica guardado e
             // a próxima execução não paga de novo.
-            cacheDoArquivo.salvar(arquivoCache, documento, traducoes, proveniencia, copiaDaGeracao.get(),
-                versaoLida.get());
+            copiaDoCache = cacheDoArquivo.salvar(arquivoCache, documento, traducoes, proveniencia,
+                copiaDaGeracao.get(), versaoLida.get());
             escritor.escrever(destino, new DocumentoLegenda(
                 documento.cabecalho(), eventosFinais, documento.quebraDeLinha(), documento.comBom()));
             nomeDestino = destino.toString();
             logStream.publicarLog(CANAL_LOG, "   [GRAVADO] " + destino);
+            LetrasRevisadas.avisarSemRegistro(semVersoPerdido, traducoes, copiaDoCache,
+                linha -> logStream.publicarLog(CANAL_LOG, linha), avisos);
         }
         revisadas.avisar(arquivoCache, linha -> logStream.publicarLog(CANAL_LOG, linha), avisos);
 
@@ -816,8 +823,9 @@ public class TraduzirKaraokeUseCase {
             logStream.publicarLog(CANAL_LOG, String.format(Locale.ROOT,
                 "   [CACHE] %d entrada(s) do cache não foram usadas nesta execução e saem na regravação "
                     + "(linha que sumiu do arquivo, mudou de classe ou deixou de ser música pelo critério "
-                    + "de 19/08/2026).",
-                entradasCacheDescartadas));
+                    + "de 19/08/2026).%s",
+                entradasCacheDescartadas, copiaDoCache == null ? ""
+                    : " A versão anterior do cache está na cópia: " + CacheDoArquivo.paraTela(copiaDoCache)));
         }
 
         return new ResultadoTraducaoKaraoke(

@@ -3,6 +3,7 @@ package org.traducao.projeto.traducaoKaraoke.application;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
@@ -189,7 +190,7 @@ public class CacheDoArquivo {
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: cópia nula vira texto vazio.
      */
-    private static String paraTela(Path copia) {
+    static String paraTela(Path copia) {
         return copia == null ? "" : copia.toString().replace('\\', '/');
     }
 
@@ -248,11 +249,12 @@ public class CacheDoArquivo {
      *
      * @param copiaJaFeita cópia do cache feita na carga desta execução, ou {@code null}
      * @param versaoLida a versão do cache que a carga desta execução leu
+     * @return a cópia da versão substituída, ou {@code null} se não havia uma ou se nada mudou
      */
-    public void salvar(Path arquivoCache, DocumentoLegenda documento, Map<String, String> traducoes,
+    public Path salvar(Path arquivoCache, DocumentoLegenda documento, Map<String, String> traducoes,
                              ProvenienciaCache proveniencia, Path copiaJaFeita,
                              CacheTraducaoService.VersaoLida versaoLida) {
-        gravar(arquivoCache, documento, traducoes, proveniencia, "karaoke", copiaJaFeita, versaoLida,
+        return gravar(arquivoCache, documento, traducoes, proveniencia, "karaoke", copiaJaFeita, versaoLida,
             versaoLida.revisoes());
     }
 
@@ -272,12 +274,13 @@ public class CacheDoArquivo {
      * das revisões é recusado pelo serviço, com o cache como estava.
      *
      * @param aManter entradas que estavam no cache e ficam nele mesmo sem linha na legenda
+     * @return a cópia da versão substituída, ou {@code null} se não havia uma ou se nada mudou
      */
-    private void gravar(Path arquivoCache, DocumentoLegenda documento, Map<String, String> traducoes,
+    private Path gravar(Path arquivoCache, DocumentoLegenda documento, Map<String, String> traducoes,
                         ProvenienciaCache proveniencia, String motivo, Path copiaJaFeita,
                         CacheTraducaoService.VersaoLida versaoLida, List<EntradaCache> aManter) {
         if (traducoes.isEmpty()) {
-            return;
+            return null;
         }
         Map<String, EntradaCache> porOriginal = new LinkedHashMap<>();
         for (EventoLegenda evento : documento.eventos()) {
@@ -305,7 +308,7 @@ public class CacheDoArquivo {
         if (entradas.size() > porOriginal.size()) {
             entradas.sort(Comparator.comparingInt(EntradaCache::indice));
         }
-        cacheService.salvar(arquivoCache, proveniencia, entradas, motivo, copiaJaFeita, versaoLida);
+        return cacheService.salvar(arquivoCache, proveniencia, entradas, motivo, copiaJaFeita, versaoLida);
     }
 
     /**
@@ -316,7 +319,9 @@ public class CacheDoArquivo {
      * achado pelo nome do arquivo, e parar no arquivo errado apagaria as letras do certo.
      *
      * <p>INVARIANTES DO DOMÍNIO: a tradução desta execução vence a do cache para o mesmo original, e a
-     * letra revisada por uma pessoa vence as duas, também quando o resto do cache foi recusado;
+     * letra revisada por uma pessoa vence as duas, também quando o resto do cache foi recusado; a letra sem
+     * registro de autoria, que pode ser correção de alguém, fica como estava, salvo a de verso perdido que foi
+     * refeita: quem a troca pela de outra camada, com aviso, é a execução que termina;
      * nenhum original que estava no cache aproveitado é perdido, e o que a legenda não tem fica como
      * estava — quem o tira é a execução que termina, que conta e avisa; de um cache recusado (outra
      * lore, outro modelo, sem lore registrada) nada entra; a versão anterior vai para backup com o
@@ -334,6 +339,10 @@ public class CacheDoArquivo {
                               Path copiaJaFeita, CacheTraducaoService.VersaoLida versaoLida) {
         Map<String, String> unido = new LinkedHashMap<>(cacheExistente);
         unido.putAll(traducoes);
+        versaoLida.entradasAproveitadas().stream()
+            .filter(letra -> AutoriaDaFala.de(letra) == AutoriaDaFala.NAO_REGISTRADA
+                && !VersosDaLetra.suspeitaDeVersoPerdido(letra.original(), letra.traduzido()))
+            .forEach(letra -> unido.put(letra.original(), letra.traduzido()));
         LetrasRevisadas.vigentes(versaoLida.revisoes()).forEach((letra, revisao) -> unido.put(letra, revisao.traduzido()));
         Set<EntradaCache> aManter = new LinkedHashSet<>(versaoLida.entradasAproveitadas());
         aManter.addAll(versaoLida.revisoes());

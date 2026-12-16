@@ -65,6 +65,11 @@ class LetraRevisadaNaTraducaoDeKaraokeTest {
         return linhas;
     }
 
+    private static EntradaCache doPrograma(int indice, String original, String traduzido) {
+        return new EntradaCache(indice, "OP - English", original, traduzido, "en", "pt-br", null,
+            AutoriaDaFala.impressaoDe(original, traduzido));
+    }
+
     private static String assinada(int indice, String original, String traduzido) {
         return indice + " " + original + " => " + traduzido + " #" + AutoriaDaFala.impressaoDe(original, traduzido);
     }
@@ -103,8 +108,8 @@ class LetraRevisadaNaTraducaoDeKaraokeTest {
     void correcaoNaUltimaCamadaValeNasOutras() throws IOException {
         karaoke.legenda(camadas(CAMADA_1, CAMADA_2, CAMADA_3));
         karaoke.cache(
-            entrada(0, CAMADA_1, "{\\fad(100,100)}Vocês, velhos terráqueos"),
-            entrada(1, CAMADA_2, "{\\fad(200,200)}Vocês, velhos terráqueos"),
+            doPrograma(0, CAMADA_1, "{\\fad(100,100)}Vocês, velhos terráqueos"),
+            doPrograma(1, CAMADA_2, "{\\fad(200,200)}Vocês, velhos terráqueos"),
             revisada(2, CAMADA_3, "Ó velhos terráqueos"));
 
         List<String> avisos = karaoke.aplicar(LORE).getFirst().avisos();
@@ -576,5 +581,89 @@ class LetraRevisadaNaTraducaoDeKaraokeTest {
 
         assertEquals(List.of(assinada(0, MUNDO, "{\\an8}O mundo continua girando"),
             daPessoa(2, CAMADA_1, "{\\fad(100,100)}Ó velhos terráqueos")), karaoke.cacheNoDisco());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: no cache gravado antes de existir registro de autoria, o programa não sabe se a letra
+     * era correção de uma pessoa. Quando ela dá lugar à de outra camada, a tela mostra as duas e diz onde ficou a
+     * antiga.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: vale para a camada que o programa traduziu e para a que a pessoa revisou; a cópia
+     * citada existe e tem a letra antiga; rodar de novo não repete o aviso.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: troca calada, ou cópia sem a letra, reprova.
+     */
+    @Test
+    void letraSemRegistroQueDaLugarADeOutraCamadaGeraAvisoComACopia() throws IOException {
+        String quarta = "{\\an8}You old Earthlings";
+        karaoke.legenda(camadas(CAMADA_1, CAMADA_2, quarta));
+        for (EntradaCache primeira : List.of(
+                entrada(0, CAMADA_1, "{\\fad(100,100)}Vocês, velhos terráqueos"),
+                revisada(0, CAMADA_1, "{\\fad(100,100)}Vocês, velhos terráqueos"))) {
+            karaoke.cache(primeira, entrada(1, CAMADA_2, "{\\fad(200,200)}Ó velhos terráqueos"),
+                entrada(2, quarta, "{\\an8}Ó velhos terráqueos"));
+
+            List<String> avisos = karaoke.aplicar(LORE).getFirst().avisos();
+
+            assertEquals("{\\fad(200,200)}Vocês, velhos terráqueos", traduzidaNaLegenda(1));
+            assertEquals("{\\an8}Vocês, velhos terráqueos", traduzidaNaLegenda(2));
+            assertEquals(1, avisos.size(), "um aviso por troca, e não por camada: " + avisos);
+            String aviso = avisos.getFirst();
+            assertTrue(aviso.contains("\"Ó velhos terráqueos\"") && aviso.contains("\"Vocês, velhos terráqueos\"")
+                && aviso.contains("\"You old Earthlings\""), aviso);
+            assertNaTela(aviso);
+            Path copia = Path.of(aviso.substring(aviso.lastIndexOf(": ") + 2));
+            assertEquals(karaoke.copias().getLast().toAbsolutePath().normalize(), copia.toAbsolutePath().normalize());
+            assertTrue(Files.readString(copia).contains("Ó velhos terráqueos"));
+
+            assertEquals(List.of(), karaoke.aplicar(LORE).getFirst().avisos());
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o aviso só sai quando pode haver correção de alguém em jogo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: camadas que já dizem a mesma coisa e letra que o programa assinou não geram
+     * aviso.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aviso à toa reprova.
+     */
+    @Test
+    void camadasIguaisELetraAssinadaPeloProgramaNaoGeramAviso() throws IOException {
+        karaoke.legenda(camadas(CAMADA_1, CAMADA_2, CAMADA_3));
+        karaoke.cache(
+            entrada(0, CAMADA_1, "{\\fad(100,100)}Vocês, velhos terráqueos"),
+            doPrograma(1, CAMADA_2, "{\\fad(200,200)}Ó velhos terráqueos"),
+            entrada(2, CAMADA_3, "Vocês, velhos terráqueos"));
+
+        assertEquals(List.of(), karaoke.aplicar(LORE).getFirst().avisos());
+        assertEquals("{\\fad(200,200)}Vocês, velhos terráqueos", traduzidaNaLegenda(1));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: parar no meio não troca calado a letra sem registro: ela fica como estava, e quem a
+     * troca, com o aviso, é a execução que termina.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a letra com verso perdido que o modelo já refez entra na gravação da parada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: letra trocada sem aviso, ou trabalho do modelo perdido, reprova.
+     */
+    @Test
+    void pararNoMeioNaoTrocaALetraSemRegistro() throws IOException {
+        karaoke.legenda(camadas(CAMADA_1, CAMADA_2, DOIS_VERSOS, MUNDO));
+        karaoke.cache(entrada(1, CAMADA_2, "{\\fad(200,200)}Ó velhos terráqueos"),
+            entrada(2, DOIS_VERSOS, "{\\an8}Faça uma pausa"));
+        karaoke.modelo.pararEm = "The world keeps turning";
+
+        karaoke.aplicar(LORE);
+
+        assertEquals(List.of(assinada(0, CAMADA_1, "{\\fad(100,100)}Vocês, velhos terráqueos"),
+            "1 " + CAMADA_2 + " => {\\fad(200,200)}Ó velhos terráqueos",
+            assinada(2, DOIS_VERSOS, "{\\an8}Faça uma pausa\\NCorremos pelas luzes da cidade")), karaoke.cacheNoDisco());
+
+        Thread.interrupted();
+        karaoke.modelo.pararEm = null;
+        List<String> avisos = karaoke.aplicar(LORE).getFirst().avisos();
+        assertTrue(avisos.size() == 1 && avisos.getFirst().contains("\"Ó velhos terráqueos\""), avisos.toString());
     }
 }

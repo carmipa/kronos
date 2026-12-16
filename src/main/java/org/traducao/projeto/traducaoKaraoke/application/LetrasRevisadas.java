@@ -179,10 +179,38 @@ final class LetrasRevisadas {
             escrever(List.of(guardadas.size() + " letra(s) revisada(s) por você não foram usadas nesta legenda: a linha "
                 + "não está nela, ou não foi tratada como letra a traduzir. Se a legenda é outra com o mesmo nome, "
                 + "deixe como está: nada se perde. Se não servem mais, apague essas entradas no arquivo. Elas "
-                + "continuam no cache: " + String.valueOf(arquivoCache).replace('\\', '/')), tela, manifesto);
+                + "continuam no cache: " + CacheDoArquivo.paraTela(arquivoCache)), tela, manifesto);
             escrever(guardadas.stream().map(revisao -> "guardada no cache, sem uso nesta legenda."
                 + citacao(revisao)).toList(), tela, manifesto);
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: no cache gravado antes de existir registro de autoria não dá para saber se a letra foi
+     * corrigida por alguém. Quando ela dá lugar à de outra camada da música, a pessoa vê as duas e sabe onde está
+     * a antiga e como fazê-la valer.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só avisa, e só da letra sem registro cujo texto visível mudou; a que o programa
+     * assinou e a que ficou igual não geram aviso, e camadas com a mesma troca geram um só. O caminho da
+     * cópia fica no fim da linha.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nada que mudou, nada escrito; não lança.
+     *
+     * @param doCache as entradas que a execução aproveitou, como estavam antes da gravação
+     * @param gravadas original da letra → tradução que foi para o cache
+     * @param copia a cópia que guarda a versão anterior
+     */
+    static void avisarSemRegistro(List<EntradaCache> doCache, Map<String, String> gravadas, Path copia,
+                                  Consumer<String> tela, List<String> manifesto) {
+        escrever(doCache.stream()
+            .filter(letra -> AutoriaDaFala.de(letra) == AutoriaDaFala.NAO_REGISTRADA
+                && gravadas.containsKey(letra.original())
+                && !semTags(letra.traduzido()).equals(semTags(gravadas.get(letra.original()))))
+            .map(letra -> "a letra " + citar(letra.traduzido()) + ", que estava no cache, deu lugar à de outra camada "
+                + "da mesma música: " + citar(gravadas.get(letra.original())) + ". Original: "
+                + citar(letra.original()) + ". O cache não registra quem escreveu a antiga. Se era correção sua, "
+                + "ponha-a de volta no cache com \"origem\" : \"REVISAO_HUMANA\". Ela está na cópia: "
+                + CacheDoArquivo.paraTela(copia)).distinct().toList(), tela, manifesto);
     }
 
     /**

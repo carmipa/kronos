@@ -161,6 +161,8 @@ Corrigir é o mesmo que na 2.1: abra `<dir-cache>/karaoke/<nome sem .ass>.cache.
 
 O aviso não muda nada: se a letra está como você quer, deixe. A tela mostra até 5 avisos de cada tipo por arquivo, e o manifesto recebe todos. O aviso da letra guardada se repete a cada execução até a linha voltar ou você apagar a entrada.
 
+**Cache gravado antes de 16/12/2026.** A entrada não registra quem a escreveu, e o programa não adivinha. Quando ela dá lugar à de outra camada com outro texto, a tela e o manifesto mostram as duas e o caminho da cópia que guarda a antiga. Se era correção sua, ponha-a de volta no cache com `"origem" : "REVISAO_HUMANA"`. Parar no meio não troca essas entradas. A linha que conta as entradas que saem do cache também diz onde ficou a cópia.
+
 A marcação de uma linha às vezes não deixa encaixar o texto corrigido em outra camada: cor no meio da frase junto com quebra de verso, por exemplo. Nesse caso a outra camada segue o caminho comum, e a tela avisa. A correção com uma chave `{` ou `}` sobrando, ou sem texto, vale só na linha dela.
 
 ---
