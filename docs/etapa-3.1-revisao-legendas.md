@@ -110,9 +110,26 @@ de linhas, mesmo tempo e mesmo texto) ou pelas falas vizinhas, quando a mudança
 | `o cache achado pelo nome (…) não parece ser o desta legenda` | o nome bate e as falas não; nada dele foi usado | confira se os dois são do mesmo episódio; se forem, e a legenda mudou muito, informe a pasta com a legenda em inglês |
 | `N fala(s) corrigida(s) no cache não foram levadas à legenda` | o cache é o certo, mas a legenda ganhou, perdeu ou trocou linhas depois da tradução, e a posição não garante mais a fala | informe a legenda em inglês que deu origem à tradução; se a legenda ganhou ou perdeu linhas, corrija essas falas nela mesma |
 | `a legenda em inglês deste episódio não foi encontrada em …` | a pasta em inglês não tem este episódio, ou tem só outra faixa dele, ou tem mais de uma obra com o mesmo código | confira a pasta e o nome do arquivo |
+| `[LINHAS DIFERENTES] A legenda em inglês tem N linhas e esta tem M` | as falas foram ligadas pelo tempo; as que não deu para ligar não foram comparadas e contam como pendentes | confira essas falas na própria legenda, ou informe a legenda em inglês com as mesmas linhas |
+| `a legenda em inglês (…) não parece ser a deste episódio` | as quantidades de linhas são diferentes e quase nenhuma fala tem o mesmo tempo; ela não foi usada | confira se a pasta em inglês é a desta obra e se os tempos da tradução não foram mudados |
 
 No modo **Ambos**, a revisão segue sem o que está em dúvida. No modo **Cache**, a legenda fica bloqueada
 e não muda.
+
+### Quando a legenda em inglês tem outra quantidade de linhas
+
+Com a mesma quantidade de linhas, a fala 10 da tradução é a fala 10 do inglês. Com uma linha a mais ou a
+menos, não é: dali em diante cada fala seria comparada com o inglês da vizinha, e a tradução da vizinha ia
+para o arquivo. Por isso, quando as quantidades são diferentes, a 3.1 liga as falas pelo **tempo**:
+
+- Só vale início e fim iguais, e só quando aquele tempo aparece uma vez em cada arquivo. Duas falas ditas
+  juntas ficam sem par.
+- A fala sem par de tempo ainda pode achar o original no cache, pelo texto em português, desde que aquele
+  texto venha de um original só.
+- O que sobrar fica com o mesmo texto, conta como pendente e aparece na tela pelo número. Placa, desenho e
+  música não entram nessa conta.
+- Se menos de uma fala em cada cinco tiver par, a legenda em inglês é tratada como a de outro episódio e
+  fica de fora.
 
 ---
 
@@ -302,6 +319,7 @@ vale para cache em dúvida (ver [Qual cache ela usa](#qual-cache-ela-usa-e-em-qu
 |---|---|
 | `CatracaCartaoDoAlvoTemDonoUnicoTest` | o cartão do alvo divergir entre as telas |
 | `CacheCertoNaRevisaoTest` | a legenda receber fala de outra obra, das letras de música ou da linha vizinha |
+| `LegendaComOutraQuantidadeDeLinhasTest` | a fala ser comparada com o inglês da vizinha quando as duas legendas têm quantidades diferentes de linhas |
 | `CatracaEscritaDeFalaVetaMusicaTest` | escrita em fala de estilo musical (música é da 4.1) |
 | `CatracaTokenDeControleEmTodaPortaLlmTest` | token de template do modelo vazar para a legenda |
 | `CatracaBordaAssincronaConfereCaminhoTest` | a borda dizer "iniciada" para pasta inexistente |

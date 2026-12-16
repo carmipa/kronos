@@ -130,9 +130,10 @@ public class ConferenteCacheDaLegenda {
         }
 
         Set<Integer> conferidos = new HashSet<>(noLugar);
-        if (ingles != null && ingles.eventos().size() == legenda.eventos().size()) {
+        if (ingles != null && ParesPorTempo.mesmaQuantidade(legenda, ingles)) {
             comMesmoOriginal.stream()
-                .filter(fala -> tempoDe(fala).equals(tempoDe(emIngles.get(fala.indice()))))
+                .filter(fala -> ParesPorTempo.tempoDe(fala)
+                    .equals(ParesPorTempo.tempoDe(emIngles.get(fala.indice()))))
                 .forEach(fala -> conferidos.add(fala.indice()));
         }
         if (reconhecidoPelaLegenda) {
@@ -199,12 +200,13 @@ public class ConferenteCacheDaLegenda {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: decide se a quantidade de falas iguais identifica o episódio.
+     * PROPÓSITO DE NEGÓCIO: decide se a quantidade de falas iguais identifica o episódio. Serve também
+     * para a legenda em inglês, contando falas de mesmo tempo.
      * <p>INVARIANTES DO DOMÍNIO: pelo menos uma em cada cinco, e nunca uma só, a não ser que só haja uma
      * para comparar.
      * <p>COMPORTAMENTO EM CASO DE FALHA: nada para comparar devolve {@code false}.
      */
-    private static boolean bastam(int iguais, int comparadas) {
+    static boolean bastam(int iguais, int comparadas) {
         return comparadas > 0
             && iguais * UMA_EM_CADA >= comparadas
             && iguais >= Math.min(MINIMO_DE_FALAS_IGUAIS, comparadas);
@@ -243,17 +245,5 @@ public class ConferenteCacheDaLegenda {
      */
     private String normalizar(String texto) {
         return texto == null ? "" : removedorItalico.remover(texto).replaceAll("\\s+", " ").trim();
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: o início e o fim da fala, que a tradução não muda.
-     * <p>INVARIANTES DO DOMÍNIO: segundo e terceiro campos da linha, nos dois formatos que a revisão lê.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: linha sem esses campos devolve o prefixo inteiro, que só bate
-     * com outro idêntico.
-     */
-    private static String tempoDe(EventoLegenda evento) {
-        String prefixo = evento.prefixo() == null ? "" : evento.prefixo();
-        String[] campos = prefixo.split(",", 4);
-        return campos.length < 4 ? prefixo : campos[1].trim() + "," + campos[2].trim();
     }
 }

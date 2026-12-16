@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico;
 
@@ -37,7 +36,6 @@ import org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico;
 public class RevisarLegendasUseCase {
 
     private static final DateTimeFormatter TS_BACKUP = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS");
-    private static final int MAXIMO_DE_INDICES_NA_TELA = 20;
 
     private final PersistenciaLegendaRevisada persistencia;
     private final RelatorioRevisaoService relatorio;
@@ -276,6 +274,8 @@ public class RevisarLegendasUseCase {
         out("Falas auditadas: " + lote.auditadas());
         if (referencia == ModoReferenciaRevisao.CACHE) {
             out("Falas sem referência segura no cache: " + lote.semReferenciaSegura());
+        } else if (lote.semReferenciaSegura() > 0) {
+            out("Falas sem ligação com a legenda em inglês: " + lote.semReferenciaSegura());
         }
         out("Falas sem original EN (ignoradas): " + lote.semOriginal());
         if (lote.arquivosCegos() > 0) {
@@ -343,19 +343,6 @@ public class RevisarLegendasUseCase {
 
     private void out(String mensagem) {
         System.out.println(mensagem);
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: cita os eventos numa linha que ainda dá para ler quando são centenas.
-     * <p>INVARIANTES DO DOMÍNIO: mostra os primeiros na ordem da legenda e diz quantos ficaram de fora
-     * da lista; o total exato está na mensagem de quem chama.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: lista vazia devolve texto vazio.
-     */
-    private static String resumirIndices(List<Integer> indices) {
-        String primeiros = indices.stream().limit(MAXIMO_DE_INDICES_NA_TELA)
-            .map(String::valueOf).collect(Collectors.joining(", "));
-        int resto = indices.size() - MAXIMO_DE_INDICES_NA_TELA;
-        return resto > 0 ? primeiros + " e mais " + resto : primeiros;
     }
 
     /**
@@ -472,9 +459,9 @@ public class RevisarLegendasUseCase {
         Map<Integer, String> originaisPorIndice = pronta.originaisPorIndice();
         Map<String, String> originalPorTraduzido = pronta.originalPorTraduzido();
         Set<Integer> indicesSemReferenciaSegura = pronta.indicesSemReferenciaSegura();
-        // Fala sem vinculo seguro e PENDENCIA: no modo Cache nao ha "conclusao com
-        // sucesso" enquanto restar fala sem referencia segura. Em AMBOS o conjunto e
-        // vazio, entao a conta e a mesma sem ramo por modo.
+        // Fala sem vinculo seguro e PENDENCIA: nao ha "conclusao com sucesso" enquanto restar
+        // fala que ninguem comparou. Em AMBOS o conjunto so tem fala quando a legenda em ingles
+        // tem outra quantidade de linhas.
         sessao.contarSemReferenciaSegura(indicesSemReferenciaSegura.size());
         sessao.contarPendentes(indicesSemReferenciaSegura.size());
 
@@ -501,7 +488,8 @@ public class RevisarLegendasUseCase {
         if (referencia == ModoReferenciaRevisao.AMBOS && !sincronizacao.indicesSemConferencia().isEmpty()) {
             out(AnsiCores.YELLOW + "  [CACHE] " + sincronizacao.indicesSemConferencia().size()
                 + " fala(s) corrigida(s) no cache não foram levadas à legenda, porque não deu para confirmar "
-                + "que são destas linhas. Eventos: " + resumirIndices(sincronizacao.indicesSemConferencia())
+                + "que são destas linhas. Eventos: "
+                + ApresentacaoFalaSuspeita.resumirIndices(sincronizacao.indicesSemConferencia())
                 + ". O que fazer: informe a pasta com a legenda em inglês que deu origem a esta tradução e "
                 + "rode de novo; se a legenda ganhou ou perdeu linhas depois da tradução, corrija essas falas "
                 + "nela mesma." + AnsiCores.RESET);
@@ -584,12 +572,14 @@ public class RevisarLegendasUseCase {
                 continue;
             }
 
-            // Fala SEM referência segura (modo Cache): já foi contada como pendente antes do laço,
-            // e NÃO tem original confiável para comparar — auditá-la aqui a compararia contra nada
-            // (ou contra referência insegura). Preserva a fala e não a reprocessa. Antes, no modo
-            // LLM, ela caía no fluxo abaixo e era contada como pendente uma SEGUNDA vez (Achado 3,
-            // 2026-09-16: problemas=1 mas pendentes=2). Em modo Ambos o conjunto é vazio e nada muda.
-            if (indicesSemReferenciaSegura.contains(evento.indice())) {
+            // Fala SEM referência segura: já foi contada como pendente antes do laço, e NÃO tem
+            // original confiável para comparar — auditá-la aqui a compararia contra nada (ou contra
+            // referência insegura). Preserva a fala e não a reprocessa. Antes, no modo LLM, ela caía
+            // no fluxo abaixo e era contada como pendente uma SEGUNDA vez (Achado 3, 2026-09-16:
+            // problemas=1 mas pendentes=2). No modo Ambos ela ainda passa pela limpeza de formato
+            // logo abaixo, que não depende do inglês e já valia para toda fala.
+            boolean semReferenciaSegura = indicesSemReferenciaSegura.contains(evento.indice());
+            if (semReferenciaSegura && referencia == ModoReferenciaRevisao.CACHE) {
                 sessao.manter(evento);
                 continue;
             }
@@ -622,6 +612,11 @@ public class RevisarLegendasUseCase {
                 sessao.contarItalicoRemovido();
                 out("  -> " + AnsiCores.GREEN + "Italico removido" + AnsiCores.RESET
                     + " na linha " + evento.indice() + " [" + evento.estilo() + "]");
+            }
+
+            if (semReferenciaSegura) {
+                sessao.manter(evento);
+                continue;
             }
 
             String traducaoAtual = evento.texto();

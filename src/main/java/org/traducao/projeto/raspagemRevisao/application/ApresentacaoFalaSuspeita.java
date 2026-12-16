@@ -7,6 +7,7 @@ import org.traducao.projeto.raspagemRevisao.domain.PoliticaRetraducao;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * PROPÓSITO DE NEGÓCIO: montar as linhas que o operador LÊ quando a 3.1 acha uma fala suspeita,
@@ -62,6 +63,21 @@ public class ApresentacaoFalaSuspeita {
 
     /** Marca que o olho pega antes de ler qualquer motivo. */
     private static final String SELO_EM_INGLES = "  [NÃO TRADUZIDA]";
+    /** Acima disto a lista de eventos deixa de ser lida. */
+    private static final int MAXIMO_DE_INDICES_NA_TELA = 20;
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: cita os eventos numa linha que ainda dá para ler quando são centenas.
+     * <p>INVARIANTES DO DOMÍNIO: mostra os primeiros na ordem da legenda e diz quantos ficaram de fora
+     * da lista; o total exato está na mensagem de quem chama.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lista vazia devolve texto vazio.
+     */
+    static String resumirIndices(List<Integer> indices) {
+        String primeiros = indices.stream().limit(MAXIMO_DE_INDICES_NA_TELA)
+            .map(String::valueOf).collect(Collectors.joining(", "));
+        int resto = indices.size() - MAXIMO_DE_INDICES_NA_TELA;
+        return resto > 0 ? primeiros + " e mais " + resto : primeiros;
+    }
 
     /**
      * PROPÓSITO DE NEGÓCIO: a fala continua no idioma de origem — e isso é o defeito, não a

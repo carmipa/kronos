@@ -59,7 +59,8 @@ public sealed interface PreparacaoReferencia {
      * @param contexto a lore ativa da obra
      * @param arquivoEn a legenda inglesa de referência, ou {@code null} no modo Cache
      * @param originaisPorIndice original inglês de cada fala, por índice
-     * @param originalPorTraduzido original inglês por texto traduzido; vazio no modo Cache
+     * @param originalPorTraduzido original inglês por texto traduzido; vazio no modo Cache, e só com os
+     *        textos de um original só quando a legenda em inglês tem outra quantidade de linhas
      * @param indicesSemReferenciaSegura falas que ficam pendentes por vínculo não confirmado
      * @param indicesConferidos falas em que a entrada de mesmo índice do cache é comprovadamente
      *        daquela fala; só nelas a tradução do cache pode ser gravada

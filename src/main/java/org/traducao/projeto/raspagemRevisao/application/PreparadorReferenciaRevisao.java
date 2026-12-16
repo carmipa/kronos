@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +36,12 @@ import java.util.stream.Collectors;
  * No modo <b>Cache</b> a referência vem SÓ do cache, com vínculo confirmado entrada a entrada —
  * sem {@code .ass} inglês irmão e sem casamento por texto não validado. No modo <b>Ambos</b>
  * (histórico) o {@code .ass} inglês manda e o cache preenche as lacunas.
+ *
+ * <h2>Quando o inglês tem outra quantidade de linhas</h2>
+ * A posição só liga as duas legendas quando elas têm a mesma quantidade de linhas. Com quantidades
+ * diferentes, quem liga é o tempo ({@link ParesPorTempo}). Fala sem par de tempo ainda pode achar o
+ * original no cache; sem isso, fica como está e conta como pendente. Se quase nenhuma fala tem par, a
+ * legenda em inglês é de outro episódio e fica de fora. A tela diz a medida nos dois casos.
  *
  * <h2>De quem é o cache</h2>
  * O nome do arquivo só aponta o candidato. Antes de qualquer uso, o {@link ConferenteCacheDaLegenda}
@@ -122,7 +129,8 @@ public class PreparadorReferenciaRevisao {
      * revisado, e ela precisa estar ativa para a montagem reconhecer termos canônicos. Cache que não
      * existe, cache que existe e não abre e cache que não dá para saber de quem é nunca recebem a mesma
      * mensagem. Cache em dúvida não chega ao ativador: a obra que ele declara não vale para esta
-     * legenda. No modo Ambos, o original do cache só preenche lacuna em fala conferida.
+     * legenda. No modo Ambos, o original do cache só preenche lacuna em fala conferida. Legenda em
+     * inglês com outra quantidade de linhas nunca é comparada pela posição.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: devolve {@link PreparacaoReferencia.Bloqueada} com os
      * deltas de contagem; exceção só vem do ativador de contexto.
@@ -204,6 +212,10 @@ public class PreparadorReferenciaRevisao {
         Map<String, String> originalPorTraduzido;
         Set<Integer> indicesSemReferenciaSegura;
         Set<Integer> indicesConferidos;
+        boolean linhasDiferentes = documentoEn != null && !ParesPorTempo.mesmaQuantidade(documentoPt, documentoEn);
+        boolean inglesDeOutroEpisodio = false;
+        List<Integer> falas = List.of();
+        int ligadasPeloTempo = 0;
         if (referencia == ModoReferenciaRevisao.CACHE) {
             // Modo "Cache": referência vem SÓ do cache, com vínculo seguro por entrada.
             // Sem .ass EN irmão e sem fallback por texto não validado.
@@ -216,15 +228,27 @@ public class PreparadorReferenciaRevisao {
         } else {
             // Modo "Ambos": .ass EN + cache preenchendo lacunas, só nas falas conferidas.
             indicesConferidos = conferencia.indicesConferidos();
-            originaisPorIndice = indexarOriginais(documentoEn);
-            originalPorTraduzido = indexarOriginalPorTraduzido(entradasCache);
+            originaisPorIndice = linhasDiferentes
+                ? ParesPorTempo.originais(documentoPt, documentoEn) : indexarOriginais(documentoEn);
+            if (linhasDiferentes) {
+                falas = documentoPt.eventos().stream().filter(evento -> !filtroAuditoria.deveIgnorarLinha(evento))
+                    .map(EventoLegenda::indice).toList();
+                ligadasPeloTempo = (int) falas.stream().filter(originaisPorIndice::containsKey).count();
+                inglesDeOutroEpisodio = !falas.isEmpty()
+                    && !ConferenteCacheDaLegenda.bastam(ligadasPeloTempo, falas.size());
+                if (inglesDeOutroEpisodio) {
+                    originaisPorIndice.clear();
+                }
+            }
+            originalPorTraduzido = indexarOriginalPorTraduzido(entradasCache, linhasDiferentes);
             for (EntradaCache entrada : entradasCache) {
                 if (entrada.original() != null && !entrada.original().isBlank()
                     && indicesConferidos.contains(entrada.indice())) {
                     originaisPorIndice.putIfAbsent(entrada.indice(), entrada.original());
                 }
             }
-            indicesSemReferenciaSegura = Set.of();
+            indicesSemReferenciaSegura = linhasDiferentes && !inglesDeOutroEpisodio
+                ? semOriginal(documentoPt, falas, originaisPorIndice, originalPorTraduzido) : Set.of();
         }
 
         if (!entradasCache.isEmpty()) {
@@ -236,8 +260,18 @@ public class PreparadorReferenciaRevisao {
                 + " (esperado algo como " + cachePath.getFileName() + ")"
                 + AnsiCores.RESET);
         }
-        if (documentoEn != null && !originaisPorIndice.isEmpty()) {
+        if (documentoEn != null && !inglesDeOutroEpisodio && !originaisPorIndice.isEmpty()) {
             out("  Legenda .ass EN: " + arquivoEn.getFileName());
+        }
+        if (inglesDeOutroEpisodio) {
+            out(AnsiCores.YELLOW + "  Aviso: a legenda em inglês (" + nomeNaTela(arquivoEn) + ") não parece ser a "
+                + "deste episódio e não foi usada: só " + ligadasPeloTempo + " de " + falas.size()
+                + " falas têm o mesmo tempo nela. O que fazer: confira se a pasta das legendas em inglês é a desta "
+                + "obra e se os tempos da tradução não foram mudados." + AnsiCores.RESET);
+        } else if (linhasDiferentes && !falas.isEmpty()) {
+            out((indicesSemReferenciaSegura.isEmpty() ? AnsiCores.CYAN : AnsiCores.YELLOW)
+                + descreverLinhasDiferentes(documentoPt, documentoEn, falas.size(), ligadasPeloTempo,
+                    indicesSemReferenciaSegura) + AnsiCores.RESET);
         }
         // Sem pasta informada, a busca do inglês é na própria pasta da legenda e não achar é o normal.
         if (arquivoEn != null && documentoEn == null && !pastaLegendasEn.equals(arquivoPt.getParent())) {
@@ -272,6 +306,42 @@ public class PreparadorReferenciaRevisao {
 
         return new PreparacaoReferencia.Pronta(documentoPt, cachePath, entradasCache, contexto,
             arquivoEn, originaisPorIndice, originalPorTraduzido, indicesSemReferenciaSegura, indicesConferidos);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as falas da legenda que ficaram sem original em inglês, nem pelo tempo nem
+     * pelo cache.
+     * <p>INVARIANTES DO DOMÍNIO: na ordem da legenda; procura no cache pelo texto como está, do mesmo
+     * jeito que o {@link PreparadorFalaRevisao} vai procurar depois.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: todas com original devolve conjunto vazio.
+     */
+    private static Set<Integer> semOriginal(DocumentoLegenda legenda, List<Integer> falas,
+            Map<Integer, String> originaisPorIndice, Map<String, String> originalPorTraduzido) {
+        Set<Integer> procuradas = new LinkedHashSet<>(falas);
+        procuradas.removeAll(originaisPorIndice.keySet());
+        return legenda.eventos().stream()
+            .filter(evento -> procuradas.contains(evento.indice())
+                && !originalPorTraduzido.containsKey(normalizarTexto(evento.texto())))
+            .map(EventoLegenda::indice).collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: conta ao operador que as duas legendas têm quantidades diferentes de linhas,
+     * quantas falas foram ligadas e quais ficaram sem comparação.
+     * <p>INVARIANTES DO DOMÍNIO: a soma das ligadas pelo tempo, pelo cache e das que sobraram é o total
+     * de falas; sem sobra, a mensagem só informa.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private static String descreverLinhasDiferentes(DocumentoLegenda legenda, DocumentoLegenda ingles,
+            int falas, int ligadasPeloTempo, Set<Integer> semLigacao) {
+        int peloCache = falas - ligadasPeloTempo - semLigacao.size();
+        return "  [LINHAS DIFERENTES] A legenda em inglês tem " + ingles.eventos().size() + " linhas e esta tem "
+            + legenda.eventos().size() + ". As falas foram ligadas pelo tempo: " + ligadasPeloTempo + " de " + falas
+            + "." + (peloCache > 0 ? " Pelo cache: " + peloCache + "." : "")
+            + (semLigacao.isEmpty() ? "" : " Não deu para ligar " + semLigacao.size() + " fala(s): não foram "
+                + "comparadas com o inglês e contam como pendentes. Eventos: "
+                + ApresentacaoFalaSuspeita.resumirIndices(List.copyOf(semLigacao)) + ". O que fazer: confira essas "
+                + "falas na própria legenda, ou informe a legenda em inglês com as mesmas linhas desta.");
     }
 
     /**
@@ -394,11 +464,13 @@ public class PreparadorReferenciaRevisao {
      * PROPÓSITO DE NEGÓCIO: permite achar o original inglês a partir do texto traduzido, no modo
      * Ambos, quando o índice não basta.
      * <p>INVARIANTES DO DOMÍNIO: só entradas com os DOIS lados preenchidos entram; a primeira
-     * ocorrência vence, para o mapa não depender da ordem do arquivo.
+     * ocorrência vence, para o mapa não depender da ordem do arquivo. Com {@code soSemDuvida}, o texto
+     * que traduz mais de um original fica de fora: "Entendido." sozinho não diz de qual fala veio.
      * <p>COMPORTAMENTO EM CASO DE FALHA: lista vazia devolve mapa vazio.
      */
-    private Map<String, String> indexarOriginalPorTraduzido(List<EntradaCache> entradas) {
+    private Map<String, String> indexarOriginalPorTraduzido(List<EntradaCache> entradas, boolean soSemDuvida) {
         Map<String, String> mapa = new HashMap<>();
+        Set<String> emDuvida = new HashSet<>();
         for (EntradaCache entrada : entradas) {
             if (entrada.traduzido() == null || entrada.traduzido().isBlank()) {
                 continue;
@@ -406,14 +478,21 @@ public class PreparadorReferenciaRevisao {
             if (entrada.original() == null || entrada.original().isBlank()) {
                 continue;
             }
-            mapa.putIfAbsent(normalizarTexto(entrada.traduzido()), entrada.original());
+            String primeiro = mapa.putIfAbsent(normalizarTexto(entrada.traduzido()), entrada.original());
+            if (primeiro != null && !normalizarTexto(primeiro).equals(normalizarTexto(entrada.original()))) {
+                emDuvida.add(normalizarTexto(entrada.traduzido()));
+            }
+        }
+        if (soSemDuvida) {
+            mapa.keySet().removeAll(emDuvida);
         }
         return mapa;
     }
 
     /**
      * PROPÓSITO DE NEGÓCIO: usa a legenda inglesa irmã como fonte de original por índice.
-     * <p>INVARIANTES DO DOMÍNIO: só diálogos com texto entram.
+     * <p>INVARIANTES DO DOMÍNIO: só diálogos com texto entram. Só serve quando as duas legendas têm a
+     * mesma quantidade de linhas.
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem legenda inglesa, devolve mapa vazio; a revisão segue com
      * o que o cache oferecer.
      */
