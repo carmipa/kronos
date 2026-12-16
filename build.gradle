@@ -162,8 +162,11 @@ test {
     // O worker de teste do Gradle nasce com 512m; a suíte completa (com os
     // @QuarkusTest subindo a aplicação) estoura o heap nesse padrão.
     // 1g ainda estoura na suíte de MEDICAO (kronos.medicao=true): as ITs carregam o acervo real
-    // e traduzem ao vivo. Configurável para não obrigar edição — default 1g na suíte normal.
-    maxHeapSize = System.getProperty('kronos.test.heap', '1g')
+    // e traduzem ao vivo. Configurável para não obrigar edição.
+    // Medido em 16/12/2026: a suíte normal terminava com 1.023 MB ocupados de 1.024, e mais 25 testes
+    // a derrubaram. A queda da JVM não aparece como teste reprovado: as classes que faltavam (as da
+    // vitrine, que são as últimas) só deixam de rodar. Confira sempre o total de testes.
+    maxHeapSize = System.getProperty('kronos.test.heap', '1536m')
 
     // Redireciona a raiz dos artefatos operacionais do KRONOS (logs/,
     // relatorios/, cache/, backups/) para uma árvore descartável sob build/
