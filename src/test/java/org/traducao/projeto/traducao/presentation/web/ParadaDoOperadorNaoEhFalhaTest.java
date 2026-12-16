@@ -14,6 +14,7 @@ import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.lore.domain.ProvedorContexto;
 import org.traducao.projeto.lore.domain.SnapshotContexto;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
+import org.traducao.projeto.traducao.application.ConferenciaDoCacheDaObraTest;
 import org.traducao.projeto.traducao.application.ProcessarArquivoUseCase;
 import org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo;
 import org.traducao.projeto.traducao.domain.TelemetriaTraducao;
@@ -34,6 +35,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -166,7 +168,7 @@ class ParadaDoOperadorNaoEhFalhaTest {
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: reprova se o fim não chegar em 10 s.
      */
-    private String consoleDe(Path raiz, CasoDeUsoQueAborta casoDeUso) throws Exception {
+    private String consoleDe(Path raiz, ProcessarArquivoUseCase casoDeUso) throws Exception {
         PrintStream original = System.out;
         ByteArrayOutputStream saida = new ByteArrayOutputStream();
         try (PrintStream captura = new PrintStream(saida, true, StandardCharsets.UTF_8)) {
@@ -178,24 +180,37 @@ class ParadaDoOperadorNaoEhFalhaTest {
         return saida.toString(StandardCharsets.UTF_8);
     }
 
-    private String rodar(Path raiz, CasoDeUsoQueAborta casoDeUso, TelemetriaEspia telemetria) throws Exception {
+    /**
+     * PROPÓSITO DE NEGÓCIO: roda pela rota do painel um lote de dois episódios e devolve como ele terminou.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a legenda que o teste já criou não é trocada; a outra é só o cabeçalho dos eventos. A
+     * conferência do cache é a de produção.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: reprova se o fim não chegar em 10 s.
+     */
+    private String rodar(Path raiz, ProcessarArquivoUseCase casoDeUso, TelemetriaEspia telemetria) throws Exception {
         Path entrada = Files.createDirectories(raiz.resolve("Obra").resolve("legendas_originais"));
-        Files.writeString(entrada.resolve("ep01.ass"), "[Events]\n", StandardCharsets.UTF_8);
-        Files.writeString(entrada.resolve("ep02.ass"), "[Events]\n", StandardCharsets.UTF_8);
+        for (String nome : List.of("ep01.ass", "ep02.ass")) {
+            if (!Files.exists(entrada.resolve(nome))) {
+                Files.writeString(entrada.resolve(nome), "[Events]\n", StandardCharsets.UTF_8);
+            }
+        }
         TradutorProperties props = new TradutorProperties(entrada.toString(), raiz.resolve("saida").toString(),
             raiz.resolve("cache").toString(), 20, List.of(), "en", "pt-BR");
         LogStreamEspiao espiao = new LogStreamEspiao();
+        PastasExecucao pastas = new PastasExecucao();
         TraducaoController controller = new TraducaoController(
             new PipelineWebSupport(new FilaExecucaoPipeline(), espiao),
             casoDeUso,
             new LlmNoAr(),
             new GerenciadorContexto(List.of(new ContextoTeste())),
-            new PastasExecucao(),
+            pastas,
             props,
             telemetria,
             new GuardaCaminhoEntrada(),
             espiao,
-            new AvisoSonoroMudo());
+            new AvisoSonoroMudo(),
+            ConferenciaDoCacheDaObraTest.com(pastas));
 
         controller.traduzir(new OperacaoRequest(
             entrada.toString(), null, "parada_teste", null, false, null, null, false));
@@ -248,7 +263,8 @@ class ParadaDoOperadorNaoEhFalhaTest {
         TraducaoController controller = new TraducaoController(
             new PipelineWebSupport(new FilaExecucaoPipeline(), espiao), new CasoDeUsoQueConclui(), new LlmNoAr(),
             new GerenciadorContexto(List.of(new ContextoTeste())), pastas, props, new TelemetriaEspia(),
-            new GuardaCaminhoEntrada(), espiao, new AvisoSonoroMudo());
+            new GuardaCaminhoEntrada(), espiao, new AvisoSonoroMudo(),
+            ConferenciaDoCacheDaObraTest.com(pastas));
 
         controller.traduzir(new OperacaoRequest(
             "\"" + entrada + "\"", "\"" + saida + "\"", "parada_teste", null, false, null, null, false));
@@ -257,6 +273,34 @@ class ParadaDoOperadorNaoEhFalhaTest {
         assertEquals("CONCLUÍDO", espiao.desfecho(), "o lote tem de rodar, nao cair em FALHA GERAL");
         assertEquals(entrada, pastas.diretorioEntrada(), "a pasta de entrada vai sem as aspas");
         assertEquals(saida, pastas.diretorioSaida(), "a pasta de saida vai sem as aspas");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a pasta da obra mudou de nome. O painel avisa antes do primeiro arquivo, quando parar ainda
+     * não custa nada, e de novo no fim, para quem só voltou depois.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o aviso não segura a tradução: todos os arquivos são processados. Obra nova, sem cache em
+     * lugar nenhum, não recebe aviso.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aviso que falta numa das pontas, que sobra na obra nova ou que para o lote reprova.
+     */
+    @Test
+    void pastaComOutroNomeEAvisadaAntesENoFim(@TempDir Path raiz) throws Exception {
+        Path obra = raiz.resolve("trocada");
+        ConferenciaDoCacheDaObraTest.episodioComOCacheNoNomeAntigo(
+            Files.createDirectories(obra.resolve("Obra/legendas_originais")), obra.resolve("cache"), "ep01");
+        Files.writeString(Files.createDirectories(obra.resolve("Obra/traducao_ptbr")).resolve("ep01_PT-BR.ass"), "traduzida");
+        String console = consoleDe(obra, new CasoDeUsoQueConclui());
+        String aviso = "[ ATENÇÃO ] 2 de 2 legenda(s) sem cache em cache/Obra, e 1 com cache em cache/Nome Antigo,";
+
+        assertEquals(3, console.split(Pattern.quote(aviso), -1).length, console);
+        assertTrue(console.indexOf(aviso) < console.indexOf("Processando arquivo [1/2]"), console);
+        assertTrue(console.contains("[ ATENÇÃO ] 1 legenda(s) em português já estão em "), console);
+        int noFim = console.indexOf("Avisos do início deste lote:");
+        assertTrue(noFim > console.indexOf("[OK] Traduzido: ep02.ass") && noFim < console.lastIndexOf(aviso), console);
+
+        String semAviso = consoleDe(raiz.resolve("nova"), new CasoDeUsoQueConclui());
+        assertFalse(semAviso.contains("ATENÇÃO") || semAviso.contains("Avisos do início"), semAviso);
     }
 
     @Test

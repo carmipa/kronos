@@ -645,6 +645,15 @@ final class PublicadorLegendaMescla {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: diz se o que foi corrigido nesta legenda tem como ser mantido na próxima publicação.
+     * <p>INVARIANTES DO DOMÍNIO: usa o mesmo registro que a publicação usaria.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    static boolean temRegistro(Path arquivoCache, Path arquivoSaida) {
+        return registroDe(arquivoCache, arquivoSaida) != null;
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: acha o registro do que o programa gerou na última publicação deste arquivo.
      *
      * <p>INVARIANTES DO DOMÍNIO: vale o da pasta de saída; sem ele, o antigo, que era só pelo nome do arquivo

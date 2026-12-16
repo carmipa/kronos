@@ -19,6 +19,7 @@ O núcleo do pipeline: traduz cada fala de uma legenda `.ass`/`.ssa`/`.srt` do i
 | `ProcessarArquivoUseCase` (fatia `traducao`, `application`) | Orquestra um arquivo: guarda obra×contexto, lê a legenda, consulta o cache, manda as pendências ao `TradutorLotesService`, aplica as pós-transformações e o portão, publica (mescla de três vias) e grava o cache |
 | `GuardaContextoObraTraducao` (`traducao/application`) | Portão de entrada: bloqueia o arquivo cuja pasta é reconhecida como de **outra** obra (ou de várias) — antes de ler a legenda, chamar o LLM ou gravar qualquer coisa |
 | `ResolvedorCacheTraducao` (`traducao/application`) | Endereço do cache do episódio e carimbo de proveniência, a partir do contexto congelado do job |
+| `ConferenciaDoCacheDaObra` (`traducao/application`) | Antes do primeiro arquivo do lote, avisa que o cache destas legendas está em outra pasta, porque [a pasta da obra mudou de nome](#a-pasta-da-obra-mudou-de-nome) |
 | `AvaliadorTraducaoCache` (`traducao/application`) | Decide se uma entrada de cache pode ser reaproveitada (ou reparada sem chamar o modelo) e se o resultado final é tradução válida |
 | `TradutorLotesService` (`traducao/application`) | Mascara as tags, monta os lotes (inclusive o agrupamento de frase partida) e restaura as tags na resposta |
 | `ProcessarEpisodioUseCase` (`traducao/application`) | Envia os lotes ao LLM, com novas tentativas em temperatura maior e segunda opinião opcional, e registra a causa de cada fala em que desiste |
@@ -84,7 +85,7 @@ sequenceDiagram
 ## Cache de tradução
 
 - **Formato:** JSON, objeto `{"proveniencia": ProvenienciaCache, "entradas": [EntradaCache(indice, estilo, original, traduzido, idiomaOriginal, idiomaTraduzido, origem, impressao), ...]}` (`CacheDocumento`). Os dois últimos campos são opcionais e dizem quem escreveu a tradução: `origem` marca a [fala que você revisou](#falas-que-você-revisou-no-cache), e `impressao` é a assinatura que o programa põe no texto que ele mesmo gravou. Uma versão anterior a 16/12/2026 não conhece esses campos e não abre o arquivo que os tem. O formato antigo — a lista de entradas solta, sem proveniência — ainda é lido e passa a ser gravado no formato novo.
-- **Localização:** `cache/<pasta da obra>/<nomeLegenda>.cache.json` — a pasta da obra é a **avó** do arquivo (`<Obra>/legendas_extraidas_ass/ep.ass` → `cache/<Obra>/ep.cache.json`). Consequência medida em 25/09/2026: duas pastas com o mesmo nome de obra e o mesmo nome de arquivo **compartilham o cache** — uma cópia de teste precisa de nome de obra próprio para não ler nem gravar o cache real. Exceção: a [Tradução sem Lore (2.2)](etapa-2.2-traducao-sem-lore.md) grava em `cache/<obra>/sem_lore/`, que a 2.1 nunca lê.
+- **Localização:** `cache/<pasta da obra>/<nomeLegenda>.cache.json` — a pasta da obra é a **avó** do arquivo (`<Obra>/legendas_extraidas_ass/ep.ass` → `cache/<Obra>/ep.cache.json`). Consequência medida em 25/09/2026: duas pastas com o mesmo nome de obra e o mesmo nome de arquivo **compartilham o cache** — uma cópia de teste precisa de nome de obra próprio para não ler nem gravar o cache real. E a obra que troca de nome deixa o cache para trás: a tela [avisa](#a-pasta-da-obra-mudou-de-nome). Exceção: a [Tradução sem Lore (2.2)](etapa-2.2-traducao-sem-lore.md) grava em `cache/<obra>/sem_lore/`, que a 2.1 nunca lê.
 - **Gravação:** o cache é gravado **uma vez por arquivo**, no fim — e também quando a execução para no meio, com o que já foi traduzido —, não a cada fala. Desde 28/10/2026 ele é gravado **antes** da publicação da legenda: uma falha ao publicar (disco cheio, arquivo travado pelo player) não joga fora o trabalho do modelo, e a reexecução publica a partir do cache sem retraduzir.
 - **Parada no meio (15/12/2026):** a gravação de uma execução que parou (Sair, ou queda do LM Studio) só troca o valor de uma entrada quando há tradução nova e aceita para ela. Sem isso, a entrada que já estava no cache fica como estava: a que o portão recusou e ainda não voltou do modelo, a que voltou reprovada, a que só o modelo de recuperação traduziu e a que estava vazia, esperando tradução. Na próxima execução a recusada é recusada de novo, pelo mesmo motivo, e volta ao modelo. Antes ela sumia do arquivo, e quem parava a tradução para corrigi-la não a encontrava mais. Fala repetida que está com valores diferentes no cache (corrigida à mão só numa das vezes, por exemplo) fica com o de cada evento. O arquivo também fica com a **data de modificação que tinha**: a [Revisão de Legendas (3.1)](etapa-3.1-revisao-legendas.md) leva o cache para a legenda quando ele é o mais novo dos dois, e parar uma tradução não muda o que ela faria com as entradas que já estavam no cache. Se essa data não puder ser mantida, o cache não é trocado: vale o mesmo aviso e a mesma cópia ao lado de uma gravação que falhou, descritos abaixo. A execução completa, a retradução concluída e o episódio sem cache anterior continuam gravando com a data de agora. Na retradução liberada e na troca de lore ou de modelo que param no meio, as entradas antigas não voltam, menos as [que você revisou](#falas-que-você-revisou-no-cache), e a data também se mantém. A cópia de todas está em `backups/traducao-cache/`, e a linha `[ CACHE ] <arquivo>: a execução parou antes de refazer tudo. <n> entrada(s) da versão anterior do cache ainda não têm tradução nova e estão agora só nesta cópia: <caminho>` diz quantas faltam e qual é a cópia.
 - **Entrada que sai do cache (16/12/2026):** o cache guarda as falas que a legenda de agora tem para traduzir. A entrada com tradução que deixa de ter fala — a legenda foi refeita, o texto da fonte mudou, o estilo passou a ser ignorado, ou o arquivo é outro com o mesmo nome — sai na gravação, no fim ou na parada, e a linha `[ CACHE ] <arquivo>: <n> entrada(s) do cache saíram na gravação, porque a fala não está mais na legenda, mudou de texto ou deixou de ser traduzida. Elas continuam nesta cópia: <caminho>` diz quantas foram e onde estão. Um número grande é sinal de arquivo errado. A fala que só mudou de número não conta, nem a entrada que já estava vazia. Se a gravação falhar, nada saiu e não há aviso. Não é aviso do episódio: não muda o resultado dele.
@@ -248,6 +249,27 @@ Com a caixa desmarcada, a legenda que já existe é mesclada, e não substituíd
 **Quando apagar os arquivos que sobram:** só apague o `.conflito_`, ou o cache que você moveu, depois de abrir a legenda e conferir que ela está com a tradução que você quer. O KRONOS nunca lê um `.conflito_` como cache, nenhuma tela o corrige, e eles não são apagados sozinhos.
 
 Para não passar por isso: feche o episódio no editor antes de mandar traduzir, e não rode o mesmo episódio em duas janelas. Um editor que reformata o JSON ao salvar também muda o arquivo, mesmo sem mudar nenhuma fala. E o contrário o KRONOS não tem como ver: com o cache aberto no editor desde **antes** da tradução, salvar no fim põe a versão velha por cima do que o KRONOS gravou. Reabra o arquivo antes de corrigir.
+
+### A pasta da obra mudou de nome
+
+O cache fica em `cache/<pasta da obra>/`. Com a pasta em outro nome, o KRONOS não acha o cache, e todas as falas voltam ao
+modelo, sem as revisões que você fez nele. Desde 16/12/2026 a tela avisa antes do primeiro arquivo, e de novo no fim do lote:
+
+```text
+[ ATENÇÃO ] 24 de 24 legenda(s) sem cache em cache/Obra Nova, e 24 com cache em cache/Obra, com o mesmo nome e as mesmas falas em inglês. A pasta da obra mudou de nome? Assim, todas as falas delas voltam ao modelo. Para aproveitar o que já existe, pare e devolva à pasta o nome "Obra".
+[ ATENÇÃO ] 24 legenda(s) em português já estão em D:/animes/Obra Nova/traducao_ptbr, sem cache em cache/Obra Nova: serão trocadas pelas novas, com cópia.
+```
+
+| Você quer | O que fazer |
+|---|---|
+| aproveitar o que já existe | **Sair** antes de o primeiro arquivo terminar, e devolver à pasta da obra o nome do aviso: o cache, as suas revisões e as correções feitas na legenda voltam a valer |
+| traduzir tudo de novo com o nome novo | nada: a tradução segue sozinha, o cache antigo não é apagado e cada legenda trocada tem cópia |
+| voltar atrás com arquivos já traduzidos | devolver o nome antigo, pôr de volta na pasta de saída as legendas da cópia (a linha `[ BACKUP ]` diz onde) e tirar dela as que não tinham cópia |
+
+O KRONOS só avisa: não usa, não copia e não muda o cache da outra pasta. Ele reconhece o episódio pelo nome do arquivo e pelas
+falas em inglês, com pelo menos dez iguais e oito em cada dez do cache antigo; `01.ass` de outra obra não conta. Se o cache do mesmo
+episódio está em mais de uma pasta, vem primeiro a que tem mais legendas deste lote. O segundo aviso sai quando não há registro do
+que o KRONOS publicou ali, e por isso ele não tem como saber o que alguém corrigiu naquelas legendas.
 
 ---
 

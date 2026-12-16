@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.traducao.projeto.lore.domain.SnapshotContexto;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
+import org.traducao.projeto.traducao.application.ConferenciaDoCacheDaObraTest;
 import org.traducao.projeto.traducao.application.ProcessarArquivoUseCase;
 import org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo;
 import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
@@ -89,7 +90,7 @@ class TradutorCLIAlucinacaoCaracterizacaoTest {
     }
 
     /** Devolve PARCIAL para quem tem "parcial" no nome e CONCLUIDO para o resto, sem lançar. */
-    private static final class ProcessarArquivoComDesfecho extends ProcessarArquivoUseCase {
+    private static class ProcessarArquivoComDesfecho extends ProcessarArquivoUseCase {
         final List<String> processados = new java.util.ArrayList<>();
         ProcessarArquivoComDesfecho() {
             super(null, null, null, null, null, null, null, null, null, null,
@@ -132,6 +133,50 @@ class TradutorCLIAlucinacaoCaracterizacaoTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a linha de comando montada para um lote, com o servidor do modelo no ar.
+     * <p>INVARIANTES DO DOMÍNIO: a conferência do cache usa as mesmas pastas da execução.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: propaga o que {@code executar} lançar.
+     */
+    private static void executar(ProcessarArquivoUseCase processar, UiLoggerCaptor uiLogger, TradutorProperties props)
+            throws Exception {
+        PastasExecucao pastas = new PastasExecucao();
+        new TradutorCLI(processar, uiLogger, props, pastas, new LlmDisponivel(), new GerenciadorContexto(List.of()),
+            ConferenciaDoCacheDaObraTest.com(pastas)).executar();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a pasta da obra mudou de nome. A linha de comando avisa antes do primeiro arquivo e repete no
+     * relatório final.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o aviso não segura a tradução.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aviso que falta numa das pontas, ou arquivo que deixa de ser processado, reprova.
+     */
+    @Test
+    @DisplayName("pasta da obra com outro nome: avisa antes do primeiro arquivo e no fim")
+    void pastaComOutroNomeEAvisadaAntesENoFim(@TempDir Path raiz) throws Exception {
+        Path entrada = Files.createDirectories(raiz.resolve("Obra/legendas_originais"));
+        ConferenciaDoCacheDaObraTest.episodioComOCacheNoNomeAntigo(entrada, raiz.resolve("cache"), "ep1");
+        UiLoggerCaptor uiLogger = new UiLoggerCaptor();
+        ProcessarArquivoComDesfecho processar = new ProcessarArquivoComDesfecho() {
+            @Override
+            public ResultadoTraducaoArquivo processar(Path arquivo, boolean permitir, SnapshotContexto contexto) {
+                uiLogger.linhas.add("processou");
+                return super.processar(arquivo, permitir, contexto);
+            }
+        };
+
+        executar(processar, uiLogger, new TradutorProperties(entrada.toString(), raiz.resolve("saida").toString(),
+            raiz.resolve("cache").toString(), 20, List.of(), "en", "pt-BR"));
+
+        List<String> ordem = uiLogger.linhas.stream().filter(l -> l.equals("processou") || l.contains("ATENÇÃO")
+            || l.contains("1 sucesso(s)") || l.contains("início deste lote")).map(l -> l.contains("cache/Nome Antigo")
+            ? "aviso" : l.contains("sucesso") ? "relatório" : l).toList();
+        assertEquals(List.of("aviso", "processou", "relatório", "Avisos do início deste lote:", "aviso"), ordem,
+            uiLogger.linhas::toString);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: na linha de comando, o arquivo que parou no meio dizia "Salvas: N antes
      * de abortar" mesmo quando a gravação do progresso falhou — e a lista final repetia "N salvas".
      *
@@ -153,8 +198,7 @@ class TradutorCLIAlucinacaoCaracterizacaoTest {
         UiLoggerCaptor uiLogger = new UiLoggerCaptor();
         TradutorProperties props = new TradutorProperties(
             entrada.toString(), entrada.toString(), entrada.toString(), 20, List.of(), "en", "pt-BR");
-        new TradutorCLI(new ProcessarArquivoQueParaNoMeio(), uiLogger, props, new PastasExecucao(),
-            new LlmDisponivel(), new GerenciadorContexto(List.of())).executar();
+        executar(new ProcessarArquivoQueParaNoMeio(), uiLogger, props);
 
         assertTrue(uiLogger.linhas.contains(
                 "[ PARCIAL ] ep1-naogravou.ass (as 2 linha(s) obtidas NÃO foram gravadas no cache (disco cheio))"),
@@ -186,8 +230,7 @@ class TradutorCLIAlucinacaoCaracterizacaoTest {
         ProcessarArquivoComDesfecho processar = new ProcessarArquivoComDesfecho();
         TradutorProperties props = new TradutorProperties(
             entrada.toString(), entrada.toString(), entrada.toString(), 20, List.of(), "en", "pt-BR");
-        new TradutorCLI(processar, uiLogger, props, new PastasExecucao(), new LlmDisponivel(),
-            new GerenciadorContexto(List.of())).executar();
+        executar(processar, uiLogger, props);
 
         assertEquals(3, processar.processados.size(), "o .srt tem de entrar: " + processar.processados);
         assertTrue(uiLogger.linhas.stream().anyMatch(l -> l.contains("2 sucesso(s), 1 falha(s) de 3 arquivo(s)")),
@@ -208,12 +251,7 @@ class TradutorCLIAlucinacaoCaracterizacaoTest {
         ProcessarArquivoAlucina processar = new ProcessarArquivoAlucina();
         TradutorProperties props = new TradutorProperties(
             entrada.toString(), entrada.toString(), entrada.toString(), 20, List.of(), "en", "pt-BR");
-        PastasExecucao pastas = new PastasExecucao();
-
-        GerenciadorContexto gerenciador = new GerenciadorContexto(List.of());
-        TradutorCLI cli = new TradutorCLI(
-            processar, uiLogger, props, pastas, new LlmDisponivel(), gerenciador);
-        cli.executar();
+        executar(processar, uiLogger, props);
 
         // Continuidade do lote: os DOIS arquivos foram processados apesar da falha no primeiro.
         assertEquals(2, processar.chamadas.get(), "o lote deve continuar após a falha do primeiro arquivo");

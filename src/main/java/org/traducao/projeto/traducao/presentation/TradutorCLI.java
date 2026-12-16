@@ -6,6 +6,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.traducao.projeto.lore.domain.SnapshotContexto;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
+import org.traducao.projeto.traducao.application.ConferenciaDoCacheDaObra;
 import org.traducao.projeto.traducao.application.ProcessarArquivoUseCase;
 import org.traducao.projeto.llm.domain.StatusLlm;
 import org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo;
@@ -83,6 +84,7 @@ public class TradutorCLI {
     private final PastasExecucao pastasExecucao;
     private final LlmPort llmPort;
     private final GerenciadorContexto gerenciadorContexto;
+    private final ConferenciaDoCacheDaObra conferenciaDoCache;
 
     /**
      * PROPÓSITO DE NEGÓCIO: injeta os colaboradores da execução CLI, incluindo o catálogo de
@@ -100,7 +102,8 @@ public class TradutorCLI {
         TradutorProperties propriedades,
         PastasExecucao pastasExecucao,
         LlmPort llmPort,
-        GerenciadorContexto gerenciadorContexto
+        GerenciadorContexto gerenciadorContexto,
+        ConferenciaDoCacheDaObra conferenciaDoCache
     ) {
         this.processarArquivoUseCase = processarArquivoUseCase;
         this.uiLogger = uiLogger;
@@ -108,6 +111,7 @@ public class TradutorCLI {
         this.pastasExecucao = pastasExecucao;
         this.llmPort = llmPort;
         this.gerenciadorContexto = gerenciadorContexto;
+        this.conferenciaDoCache = conferenciaDoCache;
     }
 
     /**
@@ -179,6 +183,10 @@ public class TradutorCLI {
         log.info("Contexto congelado para o lote: {} ({})",
             contextoDoJob.nomeExibicao(), contextoDoJob.id());
 
+        // Antes do primeiro arquivo, quando ainda dá para parar sem perder nada, e de novo no relatório final.
+        List<String> avisosDoLote = conferenciaDoCache.conferir(arquivos, contextoDoJob.id(), false);
+        avisosDoLote.forEach(uiLogger::log);
+
         int sucesso = 0;
         int falha = 0;
         List<String> arquivosComFalha = new ArrayList<>();
@@ -242,10 +250,16 @@ public class TradutorCLI {
         }
 
         log.info("Processamento finalizado: {} sucesso(s), {} falha(s) de {} arquivo(s)", sucesso, falha, arquivos.size());
-        imprimirRelatorioFinal(arquivos.size(), sucesso, falha, arquivosComFalha);
+        imprimirRelatorioFinal(arquivos.size(), sucesso, falha, arquivosComFalha, avisosDoLote);
     }
 
-    private void imprimirRelatorioFinal(int totalArquivos, int sucesso, int falha, List<String> arquivosComFalha) {
+    /**
+     * PROPÓSITO DE NEGÓCIO: o fechamento do lote: quantos arquivos deram certo, quanto foi ao modelo e o que pede atenção.
+     * <p>INVARIANTES DO DOMÍNIO: repete os avisos do lote inteiro, que saíram antes do primeiro arquivo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; sem falha e sem aviso, as linhas deles não saem.
+     */
+    private void imprimirRelatorioFinal(int totalArquivos, int sucesso, int falha, List<String> arquivosComFalha,
+            List<String> avisosDoLote) {
         uiLogger.log("");
         uiLogger.log("==================== RELATÓRIO FINAL ====================");
         uiLogger.log(String.format("Concluido: %d sucesso(s), %d falha(s) de %d arquivo(s).", sucesso, falha, totalArquivos));
@@ -255,6 +269,7 @@ public class TradutorCLI {
         if (!arquivosComFalha.isEmpty()) {
             uiLogger.log("[ WARN ] Arquivos com falha ou tradução parcial: " + String.join(", ", arquivosComFalha));
         }
+        ConferenciaDoCacheDaObra.paraOFim(avisosDoLote).forEach(uiLogger::log);
         uiLogger.log("===========================================================");
     }
 

@@ -286,6 +286,36 @@ class CacheTraducaoServiceTest {
         assertArrayEquals(antes, Files.readAllBytes(f));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: para saber de que episódio é um cache de outra pasta, as falas em inglês bastam, e olhar não
+     * pode custar nada ao cache.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: abre o cache de qualquer lore e modelo e a lista antiga, sem cópia, sem arquivo ao lado e
+     * sem mudar o formato. Cache ausente não tem falas, e a entrada sem o inglês fica de fora.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala que falta, arquivo mudado, vizinho novo ou cópia feita reprova.
+     */
+    @Test
+    void originaisSoLe() throws IOException {
+        Path f = dir.resolve("ep.cache.json");
+        svc.salvar(f, prov("outra lore"), List.of(ent("Hi", "Oi"), ent("Bye", "")));
+        Path lista = dir.resolve("antigo.cache.json");
+        Files.writeString(lista, "[{\"indice\":0,\"original\":\"Old\",\"traduzido\":\"Velho\"},{\"indice\":1}]");
+        byte[] antes = Files.readAllBytes(f);
+        byte[] listaAntes = Files.readAllBytes(lista);
+
+        assertEquals(List.of("Hi", "Bye"), svc.originais(f));
+        assertEquals(List.of("Old"), svc.originais(lista));
+        assertEquals(List.of(), svc.originais(dir.resolve("nao_existe.cache.json")));
+
+        assertArrayEquals(antes, Files.readAllBytes(f));
+        assertArrayEquals(listaAntes, Files.readAllBytes(lista));
+        try (Stream<Path> s = Files.list(dir)) {
+            assertEquals(List.of(lista, f), s.sorted().toList(), "nada é criado ao lado do cache");
+        }
+        assertEquals(List.of(), copiasDaGeracao());
+    }
+
     // ------------------------------------------------------------------------------------------
     // ENGANO DE BOA-FÉ: os testes acima provam que a cópia da geração é CRIADA. Nenhum
     // prova que ela SERVE. A promessa feita ao operador — "o trabalho daquela geração continua

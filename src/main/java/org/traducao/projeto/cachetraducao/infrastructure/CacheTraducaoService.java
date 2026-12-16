@@ -1259,6 +1259,21 @@ public class CacheTraducaoService {
         return lido == null ? null : arquivarGeracao(arquivoCache, lido.bytes(), null);
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: as falas em inglês de um cache, para saber de que episódio ele é.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só lê: não copia, não grava e não muda o formato. Serve para qualquer lore e modelo,
+     * porque não entrega tradução nenhuma.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache que não existe devolve vazio; o que existe e não abre lança, sem tocar no
+     * arquivo, como em {@link #carregar(Path, ProvenienciaCache)}.
+     */
+    public List<String> originais(Path arquivoCache) {
+        CacheLido lido = ler(arquivoCache, false);
+        return lido == null ? List.of()
+            : lido.documento().entradas().stream().map(EntradaCache::original).filter(Objects::nonNull).toList();
+    }
+
     // --- Formato antigo (lista pura), mantido para os fluxos que ainda nao
     // --- versionam o cache (ex.: traducao de karaoke). ---
 

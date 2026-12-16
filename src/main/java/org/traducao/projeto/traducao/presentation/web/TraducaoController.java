@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.traducao.projeto.traducao.domain.TelemetriaTraducao;
 import org.traducao.projeto.traducao.domain.ports.TelemetriaTraducaoPort;
+import org.traducao.projeto.traducao.application.ConferenciaDoCacheDaObra;
 import org.traducao.projeto.traducao.application.ProcessarArquivoUseCase;
 import org.traducao.projeto.llm.domain.StatusLlm;
 import org.traducao.projeto.llm.domain.LlmPort;
@@ -65,6 +66,7 @@ public class TraducaoController {
     private final org.traducao.projeto.core.io.GuardaCaminhoEntrada guardaCaminho;
     private final org.traducao.projeto.core.presentation.web.LogStreamService logStreamService;
     private final org.traducao.projeto.traducao.infrastructure.AvisoSonoroSistema avisoSonoro;
+    private final ConferenciaDoCacheDaObra conferenciaDoCache;
 
     /**
      * Sufixo do canal SSE que anuncia o FIM do lote — {@code traducao-finalizada} e
@@ -92,7 +94,8 @@ public class TraducaoController {
             TelemetriaTraducaoPort telemetriaTraducao,
             org.traducao.projeto.core.io.GuardaCaminhoEntrada guardaCaminho,
             org.traducao.projeto.core.presentation.web.LogStreamService logStreamService,
-            org.traducao.projeto.traducao.infrastructure.AvisoSonoroSistema avisoSonoro) {
+            org.traducao.projeto.traducao.infrastructure.AvisoSonoroSistema avisoSonoro,
+            ConferenciaDoCacheDaObra conferenciaDoCache) {
         this.pipelineWebSupport = pipelineWebSupport;
         this.processarArquivoUseCase = processarArquivoUseCase;
         this.llmPort = llmPort;
@@ -103,6 +106,7 @@ public class TraducaoController {
         this.guardaCaminho = guardaCaminho;
         this.logStreamService = logStreamService;
         this.avisoSonoro = avisoSonoro;
+        this.conferenciaDoCache = conferenciaDoCache;
     }
 
     /**
@@ -113,7 +117,8 @@ public class TraducaoController {
      *
      * <p>INVARIANTES DO DOMÍNIO: contexto congelado uma vez por lote; parada pedida pelo operador
      * sai como cancelamento, não como falha; a linha de um episódio que parou só diz "N linha(s)
-     * salvas no cache" quando a gravação do progresso deu certo ({@link MensagemTraducaoParcial}).
+     * salvas no cache" quando a gravação do progresso deu certo ({@link MensagemTraducaoParcial}); os avisos
+     * do lote inteiro saem antes do primeiro arquivo e de novo no fim ({@link ConferenciaDoCacheDaObra}).
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: entrada em branco ou contexto inválido devolve HTTP 400;
      * falha por arquivo é contada, registrada na telemetria e mostrada no console, sem derrubar a
@@ -264,6 +269,9 @@ public class TraducaoController {
 
                 java.util.List<org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo> resultados = new java.util.ArrayList<>();
                 boolean permitir = Boolean.TRUE.equals(req.permitirRetraducao());
+                // Antes do primeiro arquivo, quando ainda dá para parar sem perder nada, e de novo no fim.
+                List<String> avisosDoLote = conferenciaDoCache.conferir(arquivos, req.contextoId(), permitir);
+                avisosDoLote.forEach(System.out::println);
                 // Rótulo de lore do RELATÓRIO e da telemetria: sai do snapshot do job, não do
                 // ativo global — do contrário uma troca de obra no meio do lote renomearia,
                 // no relatório, arquivos que foram traduzidos com a obra anterior.
@@ -375,6 +383,7 @@ public class TraducaoController {
                 String rotuloStatus = statusLote.getRotulo().toUpperCase();
                 System.out.println(org.traducao.projeto.traducao.presentation.ui.RelatorioLoteRenderer.render(
                     resultados, rotuloStatus, propriedades.tamanhoLote()));
+                ConferenciaDoCacheDaObra.paraOFim(avisosDoLote).forEach(System.out::println);
                 log.info("[{}] Traducao via LLM finalizada. {} concluido(s), {} parcial(is), {} falha/bloqueio de {}.",
                     statusLote.name(), okCount, parcialCount, falhaCount, resultados.size());
                 desfecho = rotuloStatus;

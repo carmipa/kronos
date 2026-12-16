@@ -135,7 +135,8 @@ class AvisoFimDeLoteTest {
             null,
             new GuardaCaminhoEntrada(),
             espiao,
-            new AvisoSonoroMudo());
+            new AvisoSonoroMudo(),
+            null);
 
         controller.traduzir(new OperacaoRequest(
             entrada.toString(), null, "gundam_unicorn", null, false, null, null, false));
