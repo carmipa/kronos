@@ -24,16 +24,20 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -56,17 +60,6 @@ public class RenomeadorUseCase {
     private static final String PREFIXO_ARQUIVO_UNDO = "kronos_undo_renomeacao_";
     private static final int TAMANHO_MAXIMO_NOME_PADRAO = 180;
 
-    // Marcador canônico de tracker "S01E02" (com separador opcional): é a origem
-    // MAIS confiável do número do episódio e precisa ter prioridade sobre o
-    // fallback numérico. O EPISODE_LABEL_PATTERN abaixo NÃO o captura porque o
-    // "E" dentro de "01E02" não tem fronteira de palavra (\b) após o dígito.
-    private static final Pattern SEASON_EPISODE_PATTERN = Pattern.compile(
-        "(?i)\\bS(\\d{1,2})[\\s._]?E(\\d{1,4})(?=$|[\\s._\\-\\[(]|v\\d)");
-    private static final Pattern EPISODE_SEPARATOR_PATTERN = Pattern.compile(
-        "(?:^|[\\s._])[-–—][\\s._]*(\\d{1,4})(?=$|[\\s._(\\[]|v\\d)", Pattern.CASE_INSENSITIVE);
-    private static final Pattern EPISODE_LABEL_PATTERN = Pattern.compile(
-        "\\b(?:Ep|Epis[oó]dio|Episode|E)\\s*(\\d{1,4})(?=$|[\\s._(\\[]|v\\d)", Pattern.CASE_INSENSITIVE);
-    private static final Pattern EPISODE_FALLBACK = Pattern.compile("(?<!\\d)(\\d{1,4})(?!\\d)");
     private static final Pattern TEMPORADA_PATTERN = Pattern.compile(
         "(?i)\\b(?:season|temporada|temp(?:orada)?|s)\\s*[-_. ]?(\\d{1,2})\\b");
     private static final Pattern CONTEUDO_ESPECIAL_PATTERN = Pattern.compile(
@@ -75,10 +68,6 @@ public class RenomeadorUseCase {
     // tomava o lugar do episódio 1 real: no ZZ o especial de 58 MB ficou com o nome do E01 (1.038 MB),
     // e o 08th MS Team perdeu o E13 para o S00E13 (auditoria de 08/10/2026, achado R2).
     private static final Pattern TEMPORADA_ZERO_PATTERN = Pattern.compile("(?i)\\bS0{1,2}[\\s._]?E\\d{1,4}");
-    // Depois do SxxEyy: "-5", ".5", "_5" (meio episódio) ou "-E04" (arquivo com dois episódios). O
-    // número do SxxEyy NÃO é o episódio inteiro, e renomear como tal tomava o nome do episódio real:
-    // no 0083 o "S01E03-5" virou "S01E03" e o E03 de verdade ficou de fora.
-    private static final Pattern SUB_EPISODIO_PATTERN = Pattern.compile("(?i)[-_.]E?\\d{1,2}(?!\\d)");
     private static final Pattern CARACTERE_CONTROLE = Pattern.compile("[\\p{Cc}]");
     private static final Pattern TRAVERSAL_CAMINHO = Pattern.compile("(?:^|[/\\\\])\\.\\.(?:[/\\\\]|$)");
     private static final Pattern SEPARADOR_EDITORIAL_INVALIDO_WINDOWS = Pattern.compile("\\s*[:/\\\\|]+\\s*");
@@ -309,7 +298,7 @@ public class RenomeadorUseCase {
             String mensagem = "Manifesto de reversão não encontrado para esta pasta.";
             publicarFinal("Renomear Arquivos (reversão)", inicioMs, "SEM_MANIFESTO", 0, 0);
             return new ResultadoRenomeacao("REVERSAO", "SEM_MANIFESTO", 0, 0, 0, 0, 0, 0, 0,
-                mensagem, List.of());
+                mensagem, List.of(), "");
         }
 
         OperacaoRenomeacao operacao;
@@ -321,7 +310,7 @@ public class RenomeadorUseCase {
             logStream.publicarLog("renomear-arquivos", "[ERRO] " + mensagem);
             publicarFinal("Renomear Arquivos (reversão)", inicioMs, "FALHOU", 0, 1);
             return new ResultadoRenomeacao("REVERSAO", "FALHOU", 0, 0, 0, 0, 0, 1, 1,
-                mensagem, List.of());
+                mensagem, List.of(), "");
         }
 
         List<OperacaoRenomeacao.ItemRenomeado> pendentes = new ArrayList<>();
@@ -373,7 +362,7 @@ public class RenomeadorUseCase {
         String mensagem = "Reversão " + status.toLowerCase(Locale.ROOT).replace('_', ' ')
             + ": " + revertidos.size() + " revertido(s), " + jaResolvidos
             + " já estava(m) original(is), " + pendentes.size() + " pendente(s).";
-        PlanoRenomeacao plano = new PlanoRenomeacao(operacao.itens(), operacao.itens().size(), 0, 0);
+        PlanoRenomeacao plano = new PlanoRenomeacao(operacao.itens(), operacao.itens().size(), 0, 0, "");
         registrarTelemetria("Reverter Renomeação", status, inicioMs, plano, concluidos, pendentes.size());
         publicarFinal("Renomear Arquivos (reversão)", inicioMs, status, concluidos, pendentes.size());
         return resultado("REVERSAO", status, plano, concluidos, falhas, pendentes.size(), mensagem, revertidos);
@@ -384,8 +373,9 @@ public class RenomeadorUseCase {
      * série, especiais, conflitos e múltiplas faixas de legenda.
      *
      * <p>INVARIANTES DO DOMÍNIO: filme único sem marcador explícito não usa ano
-     * ou número do título como episódio; nomes duplicados recebem descritor de
-     * faixa somente quando forem legendas distintas.
+     * ou número do título como episódio; número solto que outro vídeo também tem
+     * não vale; nomes duplicados recebem descritor de faixa somente quando forem
+     * legendas distintas.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: erro de leitura da pasta interrompe o
      * plano com exceção; arquivos ambíguos são ignorados, não movidos.
@@ -411,7 +401,11 @@ public class RenomeadorUseCase {
         logStream.publicarLog("renomear-arquivos", "Classificação automática: "
             + (pastaEhFilme ? "FILME" : "SÉRIE") + " | temporada usada: S" + String.format("%02d", temporada));
 
-        List<OperacaoRenomeacao.ItemRenomeado> itens = new ArrayList<>();
+        Map<Path, EpisodioNoNome> episodios = new LinkedHashMap<>();
+        renomeaveis.forEach(a -> episodios.put(a, EpisodioNoNome.ler(a.getFileName().toString())));
+        Set<Path> disputados = pastaEhFilme ? Set.of()
+            : NumeroSoltoDisputado.entre(soDe(videos, episodios), soDe(legendas, episodios));
+        List<ConfirmacaoDaRenomeacao.Troca> trocas = new ArrayList<>();
         Set<String> nomesGerados = new HashSet<>();
         int conflitos = 0;
         int ignorados = 0;
@@ -425,7 +419,13 @@ public class RenomeadorUseCase {
             }
 
             String extensao = obterExtensao(original);
-            EpisodioDetectado detectado = extrairEpisodio(original);
+            EpisodioNoNome detectado = episodios.get(arquivo);
+            if (disputados.contains(arquivo)) {
+                ignorados++;
+                logStream.publicarLog("renomear-arquivos", "[IGNORADO] " + original + " — o número "
+                    + detectado.numero() + " está solto no nome e há outro arquivo com o mesmo número.");
+                continue;
+            }
             String episodio = pastaEhFilme ? null : detectado.numero();
             String novo = gerarNomeNovo(original, nomePadrao, extensao, episodio, pastaEhFilme, temporada);
             if (original.equals(novo)) {
@@ -438,7 +438,7 @@ public class RenomeadorUseCase {
 
             String chave = novo.toLowerCase(Locale.ROOT);
             if (nomesGerados.contains(chave) && isLegendaFile(arquivo)) {
-                novo = gerarNomeLegendaAlternativo(novo, original, itens.size() + 1);
+                novo = gerarNomeLegendaAlternativo(novo, original, trocas.size() + 1);
                 chave = novo.toLowerCase(Locale.ROOT);
             }
             Path destino = resolverDestinoSeguro(pasta, novo);
@@ -449,13 +449,29 @@ public class RenomeadorUseCase {
                 continue;
             }
             nomesGerados.add(chave);
-            itens.add(new OperacaoRenomeacao.ItemRenomeado(original, novo));
+            boolean trocaTemporada = episodio != null && detectado.temporada() != null
+                && detectado.temporada() != temporada;
+            trocas.add(new ConfirmacaoDaRenomeacao.Troca(new OperacaoRenomeacao.ItemRenomeado(original, novo),
+                trocaTemporada ? detectado.temporada() : null, episodio != null && detectado.soNumeroSolto()));
             logStream.publicarLog("renomear-arquivos", "[DRY-RUN] " + original + " -> " + novo);
         }
         if (arquivos.isEmpty()) {
             logStream.publicarLog("renomear-arquivos", "Nenhum vídeo ou legenda compatível foi encontrado.");
         }
-        return new PlanoRenomeacao(itens, arquivos.size(), conflitos, ignorados);
+        ConfirmacaoDaRenomeacao.avisos(trocas, temporada).forEach(aviso ->
+            logStream.publicarLog("renomear-arquivos", "[ATENÇÃO] " + aviso));
+        return new PlanoRenomeacao(trocas.stream().map(ConfirmacaoDaRenomeacao.Troca::item).toList(),
+            arquivos.size(), conflitos, ignorados,
+            ConfirmacaoDaRenomeacao.pergunta(pasta, trocas, temporada, conflitos + ignorados));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: separa as leituras de nome só dos vídeos, ou só das legendas.
+     * INVARIANTES DO DOMÍNIO: todo arquivo da lista já foi lido.
+     * COMPORTAMENTO EM CASO DE FALHA: função pura.
+     */
+    private static Map<Path, EpisodioNoNome> soDe(List<Path> arquivos, Map<Path, EpisodioNoNome> episodios) {
+        return arquivos.stream().collect(Collectors.toMap(Function.identity(), episodios::get));
     }
 
     /**
@@ -470,10 +486,10 @@ public class RenomeadorUseCase {
      */
     private boolean detectarPastaDeFilme(List<Path> videos, List<Path> legendas) {
         if (videos.size() == 1) {
-            return !extrairEpisodio(videos.get(0).getFileName().toString()).explicito();
+            return !EpisodioNoNome.ler(videos.get(0).getFileName().toString()).explicito();
         }
         return videos.isEmpty() && legendas.size() == 1
-            && !extrairEpisodio(legendas.get(0).getFileName().toString()).explicito();
+            && !EpisodioNoNome.ler(legendas.get(0).getFileName().toString()).explicito();
     }
 
     /**
@@ -523,63 +539,6 @@ public class RenomeadorUseCase {
         }
         String sufixo = descritores.isEmpty() ? "Faixa " + indice : String.join(" ", descritores);
         return semExtensao + " - " + sufixo + extensao;
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: extrai episódio dando prioridade a marcadores
-     * explícitos de trackers e separando-os do fallback numérico ambíguo.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: números possuem de 1 a 4 dígitos e são formatados
-     * com ao menos dois; metadados técnicos não participam do fallback.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve episódio nulo; números encontrados
-     * apenas pelo fallback são marcados como não explícitos.
-     */
-    private EpisodioDetectado extrairEpisodio(String nome) {
-        // Só a ÚLTIMA extensão sai. A regex anterior, "(?:\.[A-Za-z0-9]{1,5})+$", removia todo segmento
-        // curto do fim: "Show.Name.05.mkv" virava "Show" (episódio perdido) e "Gundam.0083.Stardust.
-        // Memory.05.mkv" deixava o 0083 ganhar o fallback (auditoria de 08/10/2026, achado R7). O que
-        // ela engolia por acaso (versão "v2", ano "2023") sai agora no ruído do fallback, nomeado.
-        String semExtensao = nome.replaceFirst("\\.[A-Za-z0-9]{1,5}$", "");
-        String semBrackets = semExtensao.replaceAll("\\[.*?\\]", " ").trim();
-        Matcher seasonEp = SEASON_EPISODE_PATTERN.matcher(semBrackets);
-        if (seasonEp.find()) {
-            if (SUB_EPISODIO_PATTERN.matcher(semBrackets).region(seasonEp.end(), semBrackets.length()).lookingAt()) {
-                return new EpisodioDetectado(null, false);
-            }
-            return new EpisodioDetectado(formatarNumero(seasonEp.group(2)), true);
-        }
-        Matcher separador = EPISODE_SEPARATOR_PATTERN.matcher(semBrackets);
-        if (separador.find()) return new EpisodioDetectado(formatarNumero(separador.group(1)), true);
-        Matcher rotulo = EPISODE_LABEL_PATTERN.matcher(semBrackets);
-        if (rotulo.find()) return new EpisodioDetectado(formatarNumero(rotulo.group(1)), true);
-
-        String semRuido = semBrackets.replaceAll("\\([^\\)]*\\)", " ")
-            // Codecs de áudio com contagem de canais colada por ponto (AAC2.0,
-            // DDP5.1, DTS-HD MA...) removidos ANTES de trocar separadores por
-            // espaço, enquanto o ponto ainda os une. Sem isto, "AAC2.0" vira
-            // "AAC2 0" e o "0" solto vence o fallback como falso episódio 00.
-            .replaceAll("(?i)\\b(?:AAC|AC-?3|E-?AC-?3|DDP?|DTS(?:[-. ]?HD)?(?:[-. ]?MA)?|TrueHD|FLAC|Opus|MP3|PCM)[\\s._]?\\d?(?:[._]\\d)?\\b", " ")
-            .replaceAll("[_.-]+", " ")
-            .replaceAll("(?i)\\b(1080p|720p|2160p|4k|BD|BDRip|WEBRip|WEB\\s*DL|Dual\\s*Audio|Multi\\s*Audio|10bit|8bit|HEVC|AV1|x264|x265|Track\\s*\\d+|PTBR|PT\\s*BR|v\\d{1,2}|(?:19|20)\\d{2})\\b", " ")
-            .replaceAll("\\s+", " ").trim();
-        Matcher fallback = EPISODE_FALLBACK.matcher(semRuido);
-        String ultimo = null;
-        while (fallback.find()) ultimo = fallback.group(1);
-        return new EpisodioDetectado(ultimo == null ? null : formatarNumero(ultimo), false);
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: formata números de episódio sem truncar episódios
-     * acima de 99.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: entrada aceita pelo regex está entre 0 e 9999.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: número inválido propaga erro de formato,
-     * impedindo que um nome inconsistente seja aplicado.
-     */
-    private String formatarNumero(String numero) {
-        return String.format("%02d", Integer.parseInt(numero));
     }
 
     /**
@@ -1002,7 +961,8 @@ public class RenomeadorUseCase {
                                            List<OperacaoRenomeacao.ItemRenomeado> itens) {
         return new ResultadoRenomeacao(operacao, status, Math.max(0, plano.analisados()),
             Math.max(0, plano.itens().size()), Math.max(0, concluidos), Math.max(0, plano.conflitos()),
-            Math.max(0, plano.ignorados()), Math.max(0, falhas), Math.max(0, pendentes), mensagem, itens);
+            Math.max(0, plano.ignorados()), Math.max(0, falhas), Math.max(0, pendentes), mensagem, itens,
+            plano.confirmacao());
     }
 
     /**
@@ -1055,17 +1015,6 @@ public class RenomeadorUseCase {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: descreve o número encontrado e se sua origem é forte
-     * o suficiente para classificar arquivo único como episódio.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: número pode ser nulo; explícito só indica uso de
-     * separador ou rótulo formal.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: ausência é representada por nulo/falso.
-     */
-    private record EpisodioDetectado(String numero, boolean explicito) {}
-
-    /**
      * PROPÓSITO DE NEGÓCIO: agrega o dry-run e suas ocorrências para aplicação,
      * interface e telemetria.
      *
@@ -1078,7 +1027,8 @@ public class RenomeadorUseCase {
         List<OperacaoRenomeacao.ItemRenomeado> itens,
         int analisados,
         int conflitos,
-        int ignorados
+        int ignorados,
+        String confirmacao
     ) {
         private PlanoRenomeacao {
             itens = List.copyOf(itens);

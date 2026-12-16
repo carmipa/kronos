@@ -1,6 +1,6 @@
 import { mostrarAlerta, logNoConsole } from '../js/app.js';
 
-const PAINEL_HTML = 'renomearArquivos/renomearArquivos.html?v=3.3';
+const PAINEL_HTML = 'renomearArquivos/renomearArquivos.html?v=3.4';
 
 async function carregarPainelHtml() {
     const painel = document.getElementById('panel-renomear-arquivos');
@@ -69,17 +69,17 @@ function vincularEventos() {
     }
 
     if (btnSimular) {
-        btnSimular.addEventListener('click', async () => {
+        btnSimular.addEventListener('click', async (e) => {
+            e.preventDefault();
             if (!validarForm()) return;
             await executarOperacao('/api/renomear-arquivos/simular', 'Simulação de Renomeação (Dry-Run)');
         });
     }
 
     if (btnAplicar) {
-        btnAplicar.addEventListener('click', async (e) => {
-            e.preventDefault();
+        btnAplicar.addEventListener('click', async () => {
             if (!validarForm()) return;
-            await executarOperacao('/api/renomear-arquivos/aplicar', 'Aplicar Renomeação');
+            await aplicarDepoisDeConfirmar();
         });
     }
 
@@ -109,19 +109,46 @@ function vincularEventos() {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: lê os campos uma vez só, para a operação confirmada ser
+     * a mesma que foi mostrada na pergunta.
+     * INVARIANTES DO DOMÍNIO: a temporada vai como número inteiro.
+     * COMPORTAMENTO EM CASO DE FALHA: campo vazio vai como texto vazio e o backend recusa.
+     */
+    function lerCampos() {
+        return {
+            caminhoOrigem: document.getElementById('limpanome-entrada').value.trim(),
+            nomePadrao: document.getElementById('limpanome-padrao').value.trim(),
+            temporada: Number.parseInt(document.getElementById('limpanome-temporada').value, 10)
+        };
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: simula, mostra o que vai mudar e só renomeia com o sim da pessoa.
+     * INVARIANTES DO DOMÍNIO: sem troca para fazer não há pergunta; sem o sim nenhum
+     * arquivo muda; o que é aplicado usa os mesmos campos da pergunta.
+     * COMPORTAMENTO EM CASO DE FALHA: simulação recusada já aparece na tela e encerra aqui.
+     */
+    async function aplicarDepoisDeConfirmar() {
+        const campos = lerCampos();
+        const simulacao = await executarOperacao('/api/renomear-arquivos/simular', 'conferência antes de renomear', campos);
+        if (!simulacao?.confirmacao) return;
+        if (!confirm(simulacao.confirmacao)) {
+            logNoConsole(consoleId, 'Nada foi renomeado: a operação não foi confirmada.', 'aviso');
+            return;
+        }
+        await executarOperacao('/api/renomear-arquivos/aplicar', 'Aplicar Renomeação', campos);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: envia uma operação e mantém os botões bloqueados até
      * o backend devolver a conclusão real do lote.
      * INVARIANTES DO DOMÍNIO: a temporada enviada é inteira e a resposta HTTP é
-     * consumida uma única vez.
+     * consumida uma única vez; devolve o resultado só quando o backend aceitou.
      * COMPORTAMENTO EM CASO DE FALHA: erro estruturado ou texto simples é exibido
-     * sem ser confundido com falha de rede.
+     * sem ser confundido com falha de rede, e o retorno é nulo.
      */
-    async function executarOperacao(url, descricao) {
-        const entrada = document.getElementById('limpanome-entrada').value.trim();
-        const padrao = document.getElementById('limpanome-padrao').value.trim();
-        const temporada = Number.parseInt(document.getElementById('limpanome-temporada').value, 10);
-
-        logNoConsole(consoleId, `Iniciando ${descricao} em: ${entrada}`, 'info');
+    async function executarOperacao(url, descricao, campos = lerCampos()) {
+        logNoConsole(consoleId, `Iniciando ${descricao} em: ${campos.caminhoOrigem}`, 'info');
 
         // Desabilita botões
         const botoes = form.querySelectorAll('button');
@@ -131,11 +158,7 @@ function vincularEventos() {
             const resp = await fetch(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    caminhoOrigem: entrada,
-                    nomePadrao: padrao,
-                    temporada
-                })
+                body: JSON.stringify(campos)
             });
 
             // SSE capturará os logs visuais caso a api lance eventos no backend,
@@ -151,6 +174,7 @@ function vincularEventos() {
                         logNoConsole(consoleId, dados.mensagem, tipo);
                         mostrarAlerta(dados.mensagem, tipo);
                     }
+                    return dados;
                 }
             } else {
                 let msgErro = `Erro HTTP ${resp.status}`;
@@ -172,6 +196,7 @@ function vincularEventos() {
         } finally {
             botoes.forEach(b => b.disabled = false);
         }
+        return null;
     }
 }
 

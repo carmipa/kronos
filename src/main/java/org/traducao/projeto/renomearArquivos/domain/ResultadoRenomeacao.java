@@ -8,7 +8,9 @@ import java.util.List;
  *
  * <p>INVARIANTES DO DOMÍNIO: contadores nunca são negativos; {@code itens}
  * contém somente mapeamentos pertencentes à pasta processada; o status não
- * pode anunciar sucesso quando existem falhas ou pendências.
+ * pode anunciar sucesso quando existem falhas ou pendências; {@code confirmacao}
+ * é a pergunta que a tela faz antes de aplicar, vazia quando não há nada para
+ * renomear.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: operações recusadas antes da execução são
  * respondidas pelo controller como erro HTTP; falhas durante um lote retornam
@@ -25,7 +27,8 @@ public record ResultadoRenomeacao(
     int falhas,
     int pendentes,
     String mensagem,
-    List<OperacaoRenomeacao.ItemRenomeado> itens
+    List<OperacaoRenomeacao.ItemRenomeado> itens,
+    String confirmacao
 ) {
     /**
      * PROPÓSITO DE NEGÓCIO: congela a lista de mapeamentos antes de expor o

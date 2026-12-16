@@ -28,11 +28,11 @@
                             </div>
                             
                             <div class="correcao-actions">
-                                <button type="button" class="btn btn-secondary btn-yellow" id="btn-limpanome-simular" data-tooltip="Apenas lista as alterações para conferência sem renomear nenhum arquivo (Dry-Run).">
+                                <button type="submit" class="btn btn-secondary btn-yellow" id="btn-limpanome-simular" data-tooltip="Só lista o que mudaria, sem renomear nenhum arquivo. A tecla Enter nos campos faz o mesmo.">
                                     <span class="material-symbols-outlined btn-icon">science</span>
                                     <span>Simular (Dry-Run)</span>
                                 </button>
-                                <button type="submit" class="btn btn-primary btn-green" id="btn-limpanome-aplicar" data-tooltip="Aplica a renomeação em disco. Primeiro prepara um manifesto .json reversível em logs/renomear-arquivos/undo dentro do projeto.">
+                                <button type="button" class="btn btn-primary btn-green" id="btn-limpanome-aplicar" data-tooltip="Mostra o que vai mudar e pergunta antes de renomear. Grava um manifesto em logs/renomear-arquivos/undo, usado pelo Reverter.">
                                     <span class="material-symbols-outlined btn-icon">cleaning_services</span>
                                     <span>Aplicar Renomeação</span>
                                 </button>
@@ -60,7 +60,7 @@
                 <span class="op-marca"><span class="material-symbols-outlined">preview</span></span>
                 <div class="op-texto">
                     <span class="op-titulo">Simulação primeiro (dry-run)</span>
-                    <span class="op-desc">Você vê a lista de <em>de → para</em> antes de qualquer arquivo mudar de nome.</span>
+                    <span class="op-desc">Você vê a lista de <em>de → para</em> antes de qualquer arquivo mudar de nome. Aplicar também simula primeiro e pergunta, avisando quando o nome traz outra temporada.</span>
                     <span class="op-selos">
                         <span class="op-selo op-selo-seguro">não renomeia nada</span>
                     </span>
@@ -70,7 +70,7 @@
                 <span class="op-marca"><span class="material-symbols-outlined">block</span></span>
                 <div class="op-texto">
                     <span class="op-titulo">Sem número identificável, o arquivo fica INTACTO</span>
-                    <span class="op-desc">A ferramenta <strong>nunca renomeia no chute</strong>. Arquivo que não deu para ler o episódio sai da lista e continua com o nome que tinha.</span>
+                    <span class="op-desc">A ferramenta <strong>nunca renomeia no chute</strong>. Arquivo que não deu para ler o episódio sai da lista e continua com o nome que tinha, e o mesmo vale para dois vídeos que só trazem um número solto igual.</span>
                     <span class="op-selos">
                         <span class="op-selo op-selo-seguro">não adivinha</span>
                     </span>

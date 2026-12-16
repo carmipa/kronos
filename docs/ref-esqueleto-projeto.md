@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **580** |
-| classes em `src/test` | **609** |
+| classes em `src/main` | **583** |
+| classes em `src/test` | **610** |
 
 ---
 
@@ -39,7 +39,7 @@ graph TB
     G1["<b>Tradução</b><br/>traducao (88)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
-    G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
+    G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (9)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
     PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (18)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (20)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (41)"]:::base
@@ -669,11 +669,14 @@ remuxer/
     └── RemuxerCLI.java
 ```
 
-#### `renomearArquivos` — 6 classes
+#### `renomearArquivos` — 9 classes
 
 ```text
 renomearArquivos/
 ├── application/
+│   ├── ConfirmacaoDaRenomeacao.java
+│   ├── EpisodioNoNome.java
+│   ├── NumeroSoltoDisputado.java
 │   ├── OperacaoRenomeacaoEmAndamentoException.java
 │   └── RenomeadorUseCase.java
 ├── domain/
@@ -1000,7 +1003,7 @@ core/
 
 ---
 
-## Testes — 609 classes
+## Testes — 610 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1583,11 +1586,12 @@ remuxer/
     └── RemuxerCLITest.java
 ```
 
-#### `renomearArquivos` — 2 classes
+#### `renomearArquivos` — 3 classes
 
 ```text
 renomearArquivos/
 └── application/
+    ├── NumeroETemporadaNoNomeTest.java
     ├── RenomeadorExclusaoMutuaTest.java
     └── RenomeadorUseCaseTest.java
 ```

@@ -16,7 +16,10 @@ Painel **"5.2 Renomear Arquivos"** da SPA (grupo **Finalização**). Renomeia em
 
 | Classe | Papel |
 |--------|-------|
-| `RenomeadorUseCase` (`application`) | Simula, aplica e reverte a renomeação; extrai o episódio por regex; salva o manifesto de reversão dentro do projeto |
+| `RenomeadorUseCase` (`application`) | Simula, aplica e reverte a renomeação; salva o manifesto de reversão dentro do projeto |
+| `EpisodioNoNome` (`application`) | Lê do nome do arquivo o episódio e a temporada escrita, por regex |
+| `NumeroSoltoDisputado` (`application`) | Acha os arquivos de número solto repetido na pasta, que ficam com o nome que têm |
+| `ConfirmacaoDaRenomeacao` (`application`) | Escreve a pergunta que a tela faz antes de renomear |
 | `OperacaoRenomeacao` (`domain`) | Record da operação (id, data, pasta, lista de `ItemRenomeado` original → novo) |
 | `RenomearArquivosController` (`presentation/web`) | Endpoints REST (JAX-RS) — simular, aplicar e reverter **síncronos**: a resposta só sai com o resultado final |
 | `RenomearArquivosRequest` (`presentation/web`) | Record do payload `{caminhoOrigem, nomePadrao, temporada}` |
@@ -26,10 +29,14 @@ Painel **"5.2 Renomear Arquivos"** da SPA (grupo **Finalização**). Renomeia em
 ## Como o episódio é extraído
 
 1. Tags entre colchetes (`[SubsPlease]`, `[ABCD1234]`) são removidas antes da análise.
-2. **`SxxEyy` tem prioridade** sobre tudo. Sub-episódio logo depois dele (`S01E03-5`, `S01E03-E04`) **não** é renomeado — o número do `SxxEyy` não é o episódio inteiro.
+2. **`SxxEyy` e `1x02` têm prioridade** sobre tudo.
 3. **Padrão de separador ou rótulo**: `- 01`, `Ep 03`, `Episódio 03`, `E04`, `Episode 12`.
-4. **Fallback**: o **último** número isolado de 1 a 4 dígitos, depois de tirar do nome codec, resolução, ano e versão (`v2`).
+4. **Número solto**: sem marcador, vale o **último** número de 1 a 4 dígitos que não esteja colado em letra. `H264`, `480p`, `60fps` e `ED1` não contam; `05v2` conta como 05. Codec de áudio (`AAC2.0`) e ano saem antes.
 5. Sem número identificável → o arquivo é **mantido intacto** (nunca renomeia no chute).
+
+**Número solto repetido não vale.** Quando dois vídeos da pasta têm o mesmo número e um deles só o traz solto, esse fica com o nome que tem: `CM 01` ao lado de `Anime - 01` não vira episódio, e entre `CM 01` e `Tactical Forecast 01` nenhum muda. A legenda segue o vídeo dela.
+
+**Meio episódio e arquivo duplo** (`S01E03-5`, `- 05.5`, `S01E03-E04`) não são renomeados: tomariam o nome do episódio inteiro.
 
 **Conteúdo especial é ignorado**: `NCOP`, `NCED`, `OVA`, `OAD`, `SP`, `PV`, `Menu`, `Preview`, `Special` e a temporada `S00Eyy`.
 
@@ -55,6 +62,9 @@ sequenceDiagram
     API-->>UI: resultado final
 
     Op->>UI: Confere e clica "Aplicar Renomeação"
+    UI->>API: POST /api/renomear-arquivos/simular
+    UI->>Op: Pergunta com exemplos, avisos e totais
+    Op->>UI: Confirma
     UI->>API: POST /api/renomear-arquivos/aplicar
     API->>UC: aplicarRenomeacao (síncrono)
     UC->>UC: Files.move ATOMIC_MOVE por arquivo
@@ -68,7 +78,8 @@ sequenceDiagram
     API-->>UI: resultado final
 ```
 
-- **Dry-run primeiro, sempre**: a simulação lista cada `antes → depois` sem tocar em nada.
+- **Dry-run primeiro, sempre**: a simulação lista cada `antes → depois` sem tocar em nada, e a tecla Enter nos campos só simula.
+- **Aplicar pergunta antes**: a tela simula de novo e mostra quantos arquivos mudam, em que pasta, até cinco exemplos (os duvidosos primeiro) e os avisos: quantos têm outra temporada no nome (`12 arquivos têm S02 no nome e vão virar S01`), quantos só têm número solto e quantos ficam com o nome de hoje. Sem a confirmação nada é renomeado.
 - **Undo garantido sem sujar a mídia**: ao aplicar, um manifesto `kronos_undo_renomeacao_<hash>.json` é salvo em `logs/renomear-arquivos/undo/` dentro do projeto; "Reverter" o lê e desfaz os `move` (o manifesto só é apagado se a reversão terminar sem erros). Aplicar de novo na mesma pasta **não apaga** o desfazer anterior: ele vai para uma pilha (`kronos_undo_renomeacao_<hash>.pilha-NNNN.json`), e cada "Reverter" completo devolve o anterior — reverter duas vezes volta ao nome de antes da primeira aplicação (antes de 08/10/2026 a segunda aplicação sobrescrevia o manifesto e o nome original se perdia).
 - Conflitos (destino já existe) são **pulados com erro logado** — nunca sobrescreve.
 - Cada arquivo renomeado incrementa a métrica `arquivosSanitizados` na [Telemetria](modulo-telemetria.md).
@@ -93,7 +104,8 @@ sequenceDiagram
 
 ## Pontos de atenção
 
-- A temporada vale para a pasta inteira — para várias temporadas, renomeie uma pasta por temporada, informando o número de cada uma.
+- A temporada vale para a pasta inteira, mesmo quando o nome traz outra — para várias temporadas, renomeie uma pasta por temporada, informando o número de cada uma. O campo começa em 1; leia o aviso da pergunta.
+- Extra sozinho com número solto (`Tactical Forecast 03` numa pasta só de extras) ainda vira episódio. Quem segura é o aviso de número solto: se não for episódio, cancele.
 - Renomear vídeos **depois** de traduzir/remuxar quebra o pareamento vídeo ↔ legenda do [Remuxer](etapa-5.1-remuxer.md) — o lugar natural do Renomear Arquivos é **antes** da Análise de Mídia ou **após o remux final**, na coleção pronta.
 - A pasta alvo de mídia não recebe manifesto, backup ou arquivo operacional do KRONOS. O undo fica em `logs/renomear-arquivos/undo/` dentro do projeto.
 
