@@ -1749,7 +1749,7 @@ public class ProcessarArquivoUseCase {
         // de aspas, do carimbo de cabeçalho e da serialização — e a auditoria de 09/09 apontou
         // exatamente isso: "os ensaios não comprovaram o fluxo completo até a gravação do .ass".
         conferirArquivoGravado(arquivoSaida, ehSrt, entradasCache, jaNoIdiomaAlvo.keySet(),
-            publicacao.preservadasDoArquivo());
+            publicacao);
 
         // Depois de a legenda estar em disco: o dataset e ACESSORIO e a porta engole a propria
         // falha, entao perder o registro nunca custa o arquivo que acabou de ser publicado.
@@ -1884,13 +1884,15 @@ public class ProcessarArquivoUseCase {
      */
     void conferirArquivoGravado(Path arquivoSaida, boolean ehSrt, List<EntradaCache> entradasCache,
             Set<String> mantidasPorFonteNoAlvo) {
-        conferirArquivoGravado(arquivoSaida, ehSrt, entradasCache, mantidasPorFonteNoAlvo, Set.of());
+        conferirArquivoGravado(arquivoSaida, ehSrt, entradasCache, mantidasPorFonteNoAlvo,
+            new PublicadorLegendaMescla.ResultadoPublicacao(null, Set.of(), Map.of()));
     }
 
     /**
      * PROPÓSITO DE NEGÓCIO: a mesma conferência, sabendo quais falas a mesclagem de três vias
      * MANTEVE do arquivo (corrigidas nele por outra tela ou à mão). Elas diferem do validado por
-     * decisão, não por defeito: são declaradas no placar e não viram divergência.
+     * decisão, não por defeito: são declaradas no placar e não viram divergência. A publicação diz também
+     * onde está a fala que saiu do lugar, quando a legenda da pasta tem anotação a mais ou linha a menos.
      *
      * <p>INVARIANTES DO DOMÍNIO: os da sobrecarga de quatro argumentos. Da fala revisada por uma pessoa confere
      * só se o disco tem o texto dela: o portão não a julga. A fala e a causa citadas no
@@ -1900,7 +1902,7 @@ public class ProcessarArquivoUseCase {
      * <p>COMPORTAMENTO EM CASO DE FALHA: igual à sobrecarga de quatro argumentos.
      */
     void conferirArquivoGravado(Path arquivoSaida, boolean ehSrt, List<EntradaCache> entradasCache,
-            Set<String> mantidasPorFonteNoAlvo, Set<Integer> preservadasDoArquivo) {
+            Set<String> mantidasPorFonteNoAlvo, PublicadorLegendaMescla.ResultadoPublicacao publicacao) {
         if (entradasCache.isEmpty()) {
             uiLogger.log("   [ CONFERENCIA ] nada a conferir no arquivo gravado: nenhuma fala traduzida nesta execucao");
             return;
@@ -1928,11 +1930,11 @@ public class ProcessarArquivoUseCase {
         int revisadas = 0;
         for (EntradaCache entrada : entradasCache) {
             boolean revisada = AutoriaDaFala.de(entrada).revisao();
-            if (preservadasDoArquivo.contains(entrada.indice())) {
+            if (publicacao.preservadasDoArquivo().contains(entrada.indice())) {
                 preservadasDaEdicao++;
                 continue;
             }
-            String gravado = noDisco.get(entrada.indice());
+            String gravado = noDisco.get(publicacao.lugarDe(entrada.indice()));
             if (gravado == null) {
                 divergentes++;
                 log.warn("Conferencia do arquivo gravado: fala {} foi traduzida e NAO esta no arquivo gravado", entrada.indice());

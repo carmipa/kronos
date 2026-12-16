@@ -9,6 +9,9 @@ import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaSrt;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaSrt;
+import org.traducao.projeto.lore.domain.SnapshotContexto;
+import org.traducao.projeto.traducao.application.ProcessarArquivoUseCaseCaracterizacaoTest.FakeLlmPort;
+import org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo;
 import org.traducao.projeto.traducao.presentation.ui.ConsoleUILogger;
 
 import java.io.IOException;
@@ -18,6 +21,8 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -44,12 +49,16 @@ final class PublicacaoDeTeste implements AutoCloseable {
         Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         """;
 
+    private static final SnapshotContexto LORE = new SnapshotContexto("caracterizacao", "Caracterizacao",
+        "Traduza fielmente para PT-BR.", "", Set.of(), Map.of(), Set.of(), Map.of());
+
     final List<String> tela = new ArrayList<>();
     final List<String> avisos = new ArrayList<>();
     final Path saida;
     Path cache;
     private final Path raiz;
     private final String baseAnterior;
+    private final ConsoleUILogger console;
     private final PublicadorLegendaMescla publicador;
 
     /**
@@ -72,7 +81,7 @@ final class PublicacaoDeTeste implements AutoCloseable {
         System.setProperty(DiretorioBaseKronos.PROPRIEDADE_BASE, raiz.toString());
         saida = Files.createDirectories(raiz.resolve("saida"));
         cache = raiz.resolve("cache").resolve("Obra").resolve("ep.cache.json");
-        ConsoleUILogger console = new ConsoleUILogger() {
+        console = new ConsoleUILogger() {
             @Override
             public synchronized void log(String mensagem) {
                 tela.add(mensagem);
@@ -160,6 +169,18 @@ final class PublicacaoDeTeste implements AutoCloseable {
         tela.clear();
         avisos.clear();
         return publicador.publicar(destino, gerada, destino.toString().endsWith(".srt"), refazer, avisos, cache);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: roda o caso de uso inteiro da 2.1 sobre a mesma obra, com o modelo de mentira.
+     * <p>INVARIANTES DO DOMÍNIO: a tela guardada é só a desta execução; a saída é a mesma pasta dos outros métodos.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro da tradução propaga.
+     */
+    ResultadoTraducaoArquivo traduzir(Path entrada, FakeLlmPort modelo) throws Exception {
+        tela.clear();
+        var pecas = new ProcessarArquivoUseCaseCaracterizacaoTest();
+        pecas.raiz = raiz;
+        return pecas.montar(modelo, console).processar(entrada, false, LORE, false);
     }
 
     /**

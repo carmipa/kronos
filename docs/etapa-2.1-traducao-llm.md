@@ -264,21 +264,43 @@ Para não passar por isso: feche o episódio no editor antes de mandar traduzir,
   Lore, Concordância, edição manual) e não mudada no cache é **mantida**; mudou dos dois lados é
   conflito — mantém a do arquivo e avisa com exemplo (`[ MESCLA ]`). Conteúdo final idêntico ao
   publicado não é regravado; qualquer substituição tem backup em `backups/traducao/`.
+- **O que você mexe na legenda e o que o cache traz são decididos em separado (16/12/2026).** Acertou o
+  tempo, o estilo ou a posição de uma fala no editor, e o texto dela foi corrigido no cache: a legenda sai
+  com os dois. O mesmo vale entre o estilo, as margens, a camada e o tempo: trocou só o estilo, e a legenda em
+  inglês foi sincronizada de novo, a linha sai com o seu estilo e o tempo novo. O começo e o fim da fala andam
+  juntos. Salvar no editor também não segura mais nada:
+
+  | O que mudou na legenda publicada | O que sai |
+  |---|---|
+  | tempo, estilo, margem, camada, nome, efeito, ou a fala escondida como comentário | fica o que você mudou; o resto da linha, inclusive o texto, vem do cache e da legenda em inglês |
+  | texto, ou uma marcação `{...}` dentro dele | fica o da legenda; se o cache também mudou, é conflito, com aviso |
+  | margem `0000` regravada como `0` pelo editor | é a mesma margem, não conta como mudança |
+  | anotação (linha de comentário), seção do editor ou linha vazia, a mais ou a menos | fica como está na legenda, e as falas são comparadas uma a uma |
+  | fala incluída ou apagada | a legenda é trocada pela do cache, com cópia e `[ ATENÇÃO ]` |
+
+- **Se a legenda em inglês mudou:** só sincronizada de novo, com as mesmas falas, nenhuma correção se perde e
+  vale o tempo novo, menos na fala em que você mesmo acertou o tempo, que fica com o seu. Trocada por outra versão, em que naquele trecho mudaram o tempo e as falas, a correção que
+  você tinha feito ali não é levada, porque cairia em outra fala. A tela diz quantas são e onde está a cópia:
+
+  ```text
+  [ ATENÇÃO ] ep05_PT-BR.ass: 2 fala(s) mudada(s) direto na legenda não foram levadas, porque a legenda em inglês mudou nesse trecho. Elas estão na cópia: D:/kronos/backups/traducao/sobrescrita_123/ep05_PT-BR.ass
+  ```
 - **Legenda parcial corrigida à mão (16/12/2026):** enquanto falta fala, a legenda sai como
   `<nome>_PT-BR.parcial.ass`, e a final sai em outro arquivo quando a última pendência se resolve. O que
   alguém mudou direto na parcial vai para a final pela mesma mescla: a fala mudada é mantida, e a que
   ninguém tocou, inclusive a que estava em inglês, recebe a tradução nova. Isso vale quando a parcial foi a
   última versão publicada naquela pasta; com a final publicada depois dela, a parcial não é mais
-  consultada. Ela nunca é alterada nem apagada. Na tela:
+  consultada. Se a mesma fala tinha outra mudança na final, fica a da final, e a tela mostra as duas. A
+  parcial nunca é alterada nem apagada. Na tela:
 
   ```text
   [ MESCLA ] ep05_PT-BR.ass: primeira versão final. 3 fala(s) mudada(s) direto em ep05_PT-BR.parcial.ass vieram para ela.
   ```
 
-  Se não der para saber o que mudou nela (sem o registro, arquivo que não abre, linhas a mais ou a
-  menos), nada é trazido e um `[ ATENÇÃO ]` diz o motivo e o caminho, para você conferir. Com **refazer
+  Se não der para saber o que mudou nela (sem o registro, arquivo que não abre, fala incluída ou
+  apagada), nada é trazido e um `[ ATENÇÃO ]` diz o motivo e o caminho, para você conferir. Com **refazer
   tudo**, nada é trazido, e a tela conta quantas falas mudadas ficaram só na parcial.
-- **Sem o registro** (legendas publicadas antes de 25/09/2026, ou linhas incluídas/removidas no
+- **Sem o registro** (legendas publicadas antes de 25/09/2026, ou fala incluída ou apagada no
   arquivo), não dá para separar os dois casos: a reexecução publica a versão do cache, com backup
   obrigatório e `[ ATENÇÃO ]` explicando os dois cenários.
 - **Parar:** "Sair" e queda do LM Studio no meio salvam no cache o que já foi traduzido; a próxima

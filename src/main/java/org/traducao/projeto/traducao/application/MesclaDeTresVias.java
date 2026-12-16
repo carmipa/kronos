@@ -7,22 +7,60 @@ import org.traducao.projeto.legenda.domain.EventoLegenda;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 /**
  * PROPÓSITO DE NEGÓCIO: junta a legenda que está na pasta com a que a tradução acabou de gerar. A base, que é o que
  * o programa gerou na publicação anterior, diz quem mudou cada fala: se a legenda difere da base, alguém mexeu nela;
  * se a gerada difere da base, o cache ou o modelo trouxe texto novo.
  *
- * <p>INVARIANTES DO DOMÍNIO: só faz a conta, sem disco nem tela; quem publica decide o que gravar e o que dizer. Fala
- * que ninguém mudou na legenda recebe a gerada; fala mudada na legenda fica, mesmo quando a gerada também mudou. O
- * carimbo do cabeçalho é sempre o da gerada.
+ * <h2>Invariantes do domínio</h2>
+ * <ul>
+ *   <li>Só faz a conta, sem disco nem tela; quem publica decide o que gravar e o que dizer.</li>
+ *   <li>Cada parte da linha é de quem a mudou: o texto, o tempo, o estilo, o nome, cada margem, o efeito e o tipo da
+ *       linha com a camada. Mudada na legenda, fica a da legenda, mesmo quando a gerada também mudou. O começo e o fim
+ *       da fala são uma parte só.</li>
+ *   <li>A margem {@code 0000} e a margem {@code 0} são a mesma: o editor de legendas reescreve todas ao salvar.</li>
+ *   <li>O texto é comparado como fica gravado: a quebra de linha crua do cache vale a marca {@code \N}.</li>
+ *   <li>Quando o número de linhas difere, compara só as que são fala ou comentário e, se ainda diferir, só as falas.
+ *       Anotação, seção do editor e linha vazia a mais ou a menos não impedem a mescla.</li>
+ *   <li>Onde a legenda em inglês mudou de lugar, a mudança feita na legenda não é levada: cairia em outra fala. O
+ *       resultado diz quantas ficaram de fora.</li>
+ *   <li>Cada fala publicada guarda o índice que tem no cache, mesmo quando a anotação a mais a tira do lugar.</li>
+ *   <li>O carimbo do cabeçalho é sempre o da gerada.</li>
+ * </ul>
  *
- * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; legendas com número de linhas diferente devolvem vazio, porque as
- * linhas não têm mais par.
+ * <h2>Comportamento em caso de falha</h2>
+ * Não lança; legendas com outro número de falas devolvem vazio, porque as falas não têm mais par.
  */
 final class MesclaDeTresVias {
+
+    /**
+     * Os critérios para achar o par de cada linha, do mais exato para o mais tolerante. O do meio guarda a fala que
+     * a pessoa escondeu como comentário quando o editor também mexeu nas linhas vazias.
+     */
+    private static final List<Predicate<EventoLegenda>> O_QUE_TEM_PAR = List.of(
+        evento -> true, evento -> !evento.tipoLinha().isEmpty(), EventoLegenda::isDialogo);
+
+    /** Quantos pedaços tem o começo de uma linha do {@code .ass}, no mínimo, para dar para decidir campo a campo. */
+    private static final int CAMPOS_DO_ASS = 9;
+
+    /** O campo do tipo da linha, que vem junto da camada. */
+    private static final int TIPO = 0;
+
+    /** O campo do começo da fala; o seguinte é o do fim. */
+    private static final int COMECO = 1;
+
+    /** O campo do estilo. */
+    private static final int ESTILO = 3;
+
+    /** O primeiro e o último dos três campos de margem. */
+    private static final int PRIMEIRA_MARGEM = 5;
+    private static final int ULTIMA_MARGEM = 7;
 
     /**
      * PROPÓSITO DE NEGÓCIO: a classe é só a conta; não há o que guardar entre uma mescla e outra.
@@ -33,8 +71,8 @@ final class MesclaDeTresVias {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: uma fala que mudou na legenda e também no que o programa gera agora, para a tela mostrar
-     * os dois textos.
+     * PROPÓSITO DE NEGÓCIO: uma fala cujo texto mudou na legenda e também no que o programa gera agora, para a tela
+     * mostrar os dois.
      *
      * <p>INVARIANTES DO DOMÍNIO: vale a da legenda; a outra é só para mostrar.
      *
@@ -45,64 +83,143 @@ final class MesclaDeTresVias {
     /**
      * PROPÓSITO DE NEGÓCIO: a legenda a publicar e a conta de onde veio cada mudança.
      *
-     * <p>INVARIANTES DO DOMÍNIO: {@code mantidas} traz os índices das falas que ficaram como estão na legenda e
-     * diferem da gerada, inclusive as dos conflitos; {@code atualizadas} conta as que receberam texto novo.
+     * <p>INVARIANTES DO DOMÍNIO: os índices são os da gerada. {@code mantidas}: o texto é o da legenda e difere do
+     * gerado, inclusive nos conflitos. {@code ajustadas}: o tempo, o estilo ou outro campo é da legenda e difere do
+     * gerado, qualquer que seja o texto. {@code naoLevadas}: mudadas na legenda e publicadas como geradas, porque a
+     * inglesa mudou de lugar ali. {@code atualizadas} conta as linhas em que entrou coisa nova da gerada.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica; só guarda o resultado.
      */
-    record Resultado(DocumentoLegenda documento, Set<Integer> mantidas, int atualizadas, List<Conflito> conflitos,
-            boolean cabecalhoMantido) {
+    record Resultado(DocumentoLegenda documento, Set<Integer> mantidas, Set<Integer> ajustadas,
+            Set<Integer> naoLevadas, int atualizadas, List<Conflito> conflitos, boolean cabecalhoMantido) {
 
         /**
-         * PROPÓSITO DE NEGÓCIO: diz se a legenda da pasta contribuiu com alguma coisa que a gerada não tem.
-         * <p>INVARIANTES DO DOMÍNIO: conta fala e cabeçalho.
+         * PROPÓSITO DE NEGÓCIO: as falas em que ficou alguma coisa da legenda.
+         * <p>INVARIANTES DO DOMÍNIO: cada fala uma vez, mesmo com texto e tempo mudados.
          * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
          */
-        boolean temAlgoDaLegenda() {
-            return !mantidas.isEmpty() || cabecalhoMantido;
+        Set<Integer> comAlgoDaLegenda() {
+            Set<Integer> todas = new LinkedHashSet<>(mantidas);
+            todas.addAll(ajustadas);
+            return todas;
         }
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: faz a mescla linha a linha.
+     * PROPÓSITO DE NEGÓCIO: uma linha vista dos três lados.
      *
-     * <p>INVARIANTES DO DOMÍNIO: a ordem e o número de linhas são os da gerada; nenhum dos três documentos é alterado.
+     * <p>INVARIANTES DO DOMÍNIO: {@code legenda} está na pasta, {@code base} é a da publicação anterior e
+     * {@code gerada} é a de agora; o texto é comparado sem a quebra crua, e o resto sem os zeros da margem.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve vazio quando o número de linhas não é o mesmo nos três.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha sem texto é comparada como nula; não lança.
+     */
+    private record Trio(EventoLegenda legenda, EventoLegenda base, EventoLegenda gerada) {
+        boolean textoMudouNaLegenda() {
+            return !mesmoTexto(legenda, base);
+        }
+
+        boolean textoMudouNaGerada() {
+            return !mesmoTexto(gerada, base);
+        }
+
+        boolean prefixoMudouNaLegenda() {
+            return !mesmoPrefixo(legenda, base);
+        }
+
+        boolean tempoMudouNaGerada() {
+            return !tempoDe(gerada).equals(tempoDe(base));
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: faz a mescla.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: nenhum dos três documentos é alterado. As linhas que não têm par vêm da legenda
+     * quando alguém mexeu nelas desde a base; senão, vêm da gerada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve vazio quando o número de falas não é o mesmo nos três.
      *
      * @param legenda o que está na pasta de saída
      * @param base o que o programa gerou na publicação anterior dessa legenda
      * @param gerada o que o programa gerou agora
      */
     static Optional<Resultado> mesclar(DocumentoLegenda legenda, DocumentoLegenda base, DocumentoLegenda gerada) {
-        List<EventoLegenda> d = legenda.eventos();
-        List<EventoLegenda> b = base.eventos();
-        List<EventoLegenda> n = gerada.eventos();
-        if (d.size() != b.size() || b.size() != n.size()) {
-            return Optional.empty();
+        for (Predicate<EventoLegenda> temPar : O_QUE_TEM_PAR) {
+            List<EventoLegenda> d = legenda.eventos().stream().filter(temPar).toList();
+            List<EventoLegenda> b = base.eventos().stream().filter(temPar).toList();
+            List<EventoLegenda> n = gerada.eventos().stream().filter(temPar).toList();
+            if (saoDosMesmosTipos(d, b) && saoDosMesmosTipos(b, n)) {
+                List<Trio> trios = new ArrayList<>(n.size());
+                for (int i = 0; i < n.size(); i++) {
+                    trios.add(new Trio(d.get(i), b.get(i), n.get(i)));
+                }
+                return Optional.of(mesclar(legenda, base, gerada, trios, temPar));
+            }
         }
-        List<EventoLegenda> saida = new ArrayList<>(n.size());
+        return Optional.empty();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se as duas listas podem ser pareadas linha a linha.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: têm o mesmo tamanho, e linha com fala ou comentário só faz par com outra assim. Sem
+     * isso, uma anotação a mais e a linha vazia do fim a menos davam o mesmo total com tudo fora do lugar.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private static boolean saoDosMesmosTipos(List<EventoLegenda> a, List<EventoLegenda> b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (int i = 0; i < a.size(); i++) {
+            if (a.get(i).tipoLinha().isEmpty() != b.get(i).tipoLinha().isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: decide cada linha já pareada e monta a legenda.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: uma linha entra em cada conta no máximo uma vez.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private static Resultado mesclar(DocumentoLegenda legenda, DocumentoLegenda base, DocumentoLegenda gerada,
+            List<Trio> trios, Predicate<EventoLegenda> temPar) {
+        List<EventoLegenda> linhas = new ArrayList<>(trios.size());
         Set<Integer> mantidas = new LinkedHashSet<>();
+        Set<Integer> ajustadas = new LinkedHashSet<>();
+        Set<Integer> naoLevadas = new LinkedHashSet<>();
         List<Conflito> conflitos = new ArrayList<>();
         int atualizadas = 0;
-        for (int i = 0; i < n.size(); i++) {
-            String kd = chaveDaLinha(d.get(i));
-            String kb = chaveDaLinha(b.get(i));
-            String kn = chaveDaLinha(n.get(i));
-            if (kd.equals(kb)) {
-                saida.add(n.get(i));
-                if (!kn.equals(kb)) {
-                    atualizadas++;
+        for (int i = 0; i < trios.size(); i++) {
+            Trio trio = trios.get(i);
+            EventoLegenda nova = trio.gerada();
+            boolean textoDaLegenda = trio.textoMudouNaLegenda();
+            boolean prefixoDaLegenda = trio.prefixoMudouNaLegenda();
+            if ((textoDaLegenda || prefixoDaLegenda) && !mesmoTexto(trio.legenda(), nova) && mudouDeLugar(trios, i)) {
+                naoLevadas.add(nova.indice());
+                linhas.add(nova);
+                atualizadas++;
+                continue;
+            }
+            EventoLegenda comPrefixo = juntarCampos(trio);
+            EventoLegenda comTexto = textoDaLegenda ? trio.legenda() : nova;
+            linhas.add(new EventoLegenda(nova.indice(), comPrefixo.tipoLinha(), comPrefixo.estilo(),
+                comPrefixo.prefixo(), comTexto.texto()));
+            if (textoDaLegenda && !mesmoTexto(trio.legenda(), nova)) {
+                mantidas.add(nova.indice());
+                if (trio.textoMudouNaGerada()) {
+                    conflitos.add(new Conflito(trio.legenda(), nova));
                 }
-                continue;
             }
-            saida.add(d.get(i));
-            if (kn.equals(kd)) {
-                continue;
+            if (!mesmoPrefixo(comPrefixo, nova)) {
+                ajustadas.add(nova.indice());
             }
-            mantidas.add(d.get(i).indice());
-            if (!kn.equals(kb)) {
-                conflitos.add(new Conflito(d.get(i), n.get(i)));
+            if (!mesmoTexto(comTexto, trio.legenda()) || !mesmoPrefixo(comPrefixo, trio.legenda())) {
+                atualizadas++;
             }
         }
         // O CARIMBO NÃO ENTRA NA COMPARAÇÃO (auditoria de 28/10/2026). Ele muda a cada execução, e
@@ -115,18 +232,152 @@ final class MesclaDeTresVias {
         boolean cabecalhoMantido = !hd.equals(CarimboCabecalhoLegenda.remover(base.cabecalho()))
             && !hd.equals(CarimboCabecalhoLegenda.remover(hn));
         String cabecalho = cabecalhoMantido ? CarimboCabecalhoLegenda.aplicar(hd, linhasDoCarimbo(hn)) : hn;
-        return Optional.of(new Resultado(
-            new DocumentoLegenda(cabecalho, saida, gerada.quebraDeLinha(), gerada.comBom()),
-            mantidas, atualizadas, conflitos, cabecalhoMantido));
+        List<EventoLegenda> montada = linhasSemPar(legenda, temPar).equals(linhasSemPar(base, temPar))
+            ? encaixar(gerada.eventos(), linhas, temPar) : encaixar(legenda.eventos(), linhas, temPar);
+        return new Resultado(
+            new DocumentoLegenda(cabecalho, montada, gerada.quebraDeLinha(), gerada.comBom()),
+            mantidas, ajustadas, naoLevadas, atualizadas, conflitos, cabecalhoMantido);
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: o que tem de ser igual para duas linhas serem a mesma.
-     * <p>INVARIANTES DO DOMÍNIO: junta tempo, estilo e texto; linha sem texto vale pelo resto.
+     * PROPÓSITO DE NEGÓCIO: decide o que vem antes do texto, campo a campo. Quem só trocou o estilo de uma fala fica com
+     * ele e recebe o tempo novo da inglesa, em vez de uma linha fora de sincronia no meio das outras.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o começo e o fim vêm do mesmo lado. O tipo e o estilo da linha devolvida são os
+     * escritos nela. O campo que só muda no jeito de escrever a margem fica como está na legenda: trocá-lo faria
+     * regravar o arquivo e gastar uma cópia sem mudar nada na tela. O texto devolvido é o da gerada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: com outro número de campos, ou sem campos, como no {@code .srt}, vale o começo
+     * da linha inteiro, da legenda se alguém mexeu nele; não lança.
+     */
+    private static EventoLegenda juntarCampos(Trio trio) {
+        EventoLegenda nova = trio.gerada();
+        String[] legenda = campos(trio.legenda());
+        String[] base = campos(trio.base());
+        String[] junto = campos(nova);
+        if (junto.length < CAMPOS_DO_ASS || legenda.length != junto.length || base.length != junto.length) {
+            return trio.prefixoMudouNaLegenda() ? trio.legenda() : nova;
+        }
+        boolean tempoDaLegenda = !tempoDe(trio.legenda()).equals(tempoDe(trio.base()));
+        EventoLegenda doTipo = nova;
+        EventoLegenda doEstilo = nova;
+        for (int i = 0; i < junto.length; i++) {
+            boolean doTempo = i == COMECO || i == COMECO + 1;
+            boolean daLegenda = doTempo ? tempoDaLegenda
+                : !mesmoCampo(i, legenda[i], base[i]) || mesmoCampo(i, legenda[i], junto[i]);
+            if (daLegenda) {
+                junto[i] = legenda[i];
+                doTipo = i == TIPO ? trio.legenda() : doTipo;
+                doEstilo = i == ESTILO ? trio.legenda() : doEstilo;
+            }
+        }
+        return new EventoLegenda(
+            nova.indice(), doTipo.tipoLinha(), doEstilo.estilo(), String.join(",", junto), nova.texto());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as anotações, as linhas vazias e as do editor, com o lugar de cada uma, para saber se
+     * alguém mexeu nelas.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: cada linha que tem par entra como vazio, só para guardar a posição.
+     *
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
      */
-    private static String chaveDaLinha(EventoLegenda evento) {
-        return evento.prefixo() + '\u0000' + (evento.texto() == null ? "" : evento.texto());
+    private static List<Optional<String>> linhasSemPar(DocumentoLegenda documento, Predicate<EventoLegenda> temPar) {
+        return documento.eventos().stream().map(linha -> temPar.test(linha) ? Optional.<String>empty()
+            : Optional.of(linha.prefixo() + Objects.toString(linha.texto(), ""))).toList();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: põe as linhas decididas no lugar das que têm par, e deixa as outras onde estavam.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a ordem é a de {@code estrutura}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; quem chama garante uma linha decidida para cada par.
+     */
+    private static List<EventoLegenda> encaixar(List<EventoLegenda> estrutura, List<EventoLegenda> decididas,
+            Predicate<EventoLegenda> temPar) {
+        List<EventoLegenda> montada = new ArrayList<>(estrutura.size());
+        int proxima = 0;
+        for (EventoLegenda linha : estrutura) {
+            montada.add(temPar.test(linha) ? decididas.get(proxima++) : linha);
+        }
+        return montada;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se, nesta linha, a legenda em inglês de agora traz outra fala, e não a mesma fala com
+     * outro tempo ou outra tradução.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: é preciso que o tempo e o texto gerados tenham mudado juntos, e que pelo menos uma
+     * das vizinhas também tenha mudado de texto. Só o tempo mudado é a inglesa sincronizada de novo; só o texto mudado
+     * é tradução nova; com as duas vizinhas no lugar, a fala do meio também está.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: na ponta da legenda vale a única vizinha que existe; não lança.
+     */
+    private static boolean mudouDeLugar(List<Trio> trios, int i) {
+        Trio trio = trios.get(i);
+        return trio.tempoMudouNaGerada() && trio.textoMudouNaGerada()
+            && (i > 0 && trios.get(i - 1).textoMudouNaGerada()
+                || i + 1 < trios.size() && trios.get(i + 1).textoMudouNaGerada());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: compara o texto de duas linhas como ele fica gravado.
+     * <p>INVARIANTES DO DOMÍNIO: a quebra crua que veio do cache vale a marca que a gravação põe no lugar.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha sem texto só é igual a outra sem texto; não lança.
+     */
+    private static boolean mesmoTexto(EventoLegenda a, EventoLegenda b) {
+        return Objects.equals(EventoLegenda.semQuebraCrua(a.texto()), EventoLegenda.semQuebraCrua(b.texto()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: compara tudo o que vem antes do texto: tipo da linha, tempo, estilo e posição.
+     * <p>INVARIANTES DO DOMÍNIO: os zeros à esquerda da margem não contam.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private static boolean mesmoPrefixo(EventoLegenda a, EventoLegenda b) {
+        String[] deA = campos(a);
+        String[] deB = campos(b);
+        return deA.length == deB.length && IntStream.range(0, deA.length).allMatch(i ->
+            deA.length < CAMPOS_DO_ASS ? deA[i].equals(deB[i]) : mesmoCampo(i, deA[i], deB[i]));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: compara o mesmo campo de duas linhas do {@code .ass}.
+     * <p>INVARIANTES DO DOMÍNIO: na margem, {@code 0000} e {@code 0} são iguais; nos outros, vale o que está escrito.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: margem que não é número é comparada como está; não lança.
+     */
+    private static boolean mesmoCampo(int campo, String a, String b) {
+        return a.equals(b) || campo >= PRIMEIRA_MARGEM && campo <= ULTIMA_MARGEM && semZeros(a).equals(semZeros(b));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: escreve a margem de um jeito só, para comparar.
+     * <p>INVARIANTES DO DOMÍNIO: a margem zero fica com um zero.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private static String semZeros(String margem) {
+        return margem.strip().replaceFirst("^0+(?=\\d)", "");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: separa o que vem antes do texto em campos.
+     * <p>INVARIANTES DO DOMÍNIO: juntá-los com vírgula devolve o que estava escrito.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem vírgula, devolve um campo só; não lança.
+     */
+    private static String[] campos(EventoLegenda linha) {
+        return linha.prefixo().split(",", -1);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o começo e o fim da fala.
+     * <p>INVARIANTES DO DOMÍNIO: no {@code .ass} são o segundo e o terceiro campos; no {@code .srt}, a linha inteira.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha com menos campos volta inteira; não lança.
+     */
+    private static String tempoDe(EventoLegenda evento) {
+        String[] campos = campos(evento);
+        return campos.length < CAMPOS_DO_ASS ? evento.prefixo() : campos[COMECO] + "," + campos[COMECO + 1];
     }
 
     /**

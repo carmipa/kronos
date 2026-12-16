@@ -8,18 +8,14 @@ import org.junit.jupiter.api.io.TempDir;
 import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
-import org.traducao.projeto.lore.domain.SnapshotContexto;
 import org.traducao.projeto.traducao.application.ProcessarArquivoUseCaseCaracterizacaoTest.FakeLlmPort;
 import org.traducao.projeto.traducao.domain.StatusArquivoTraducao;
-import org.traducao.projeto.traducao.presentation.ui.ConsoleUILogger;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -42,8 +38,6 @@ class CorrecaoNoParcialTest {
 
     private static final String PARCIAL = "ep_PT-BR.parcial.ass";
     private static final String FINAL = "ep_PT-BR.ass";
-    private static final SnapshotContexto LORE = new SnapshotContexto("caracterizacao", "Caracterizacao",
-        "Traduza fielmente para PT-BR.", "", Set.of(), Map.of(), Set.of(), Map.of());
 
     @TempDir
     Path raiz;
@@ -221,7 +215,7 @@ class CorrecaoNoParcialTest {
 
         obra.publicar(FINAL, obra.ass("Oi.", "Fique comigo."));
 
-        conferirAvisoDeQueNadaVeio("o número de linhas mudou desde que ela foi gravada");
+        conferirAvisoDeQueNadaVeio("o número de falas mudou desde que ela foi gravada");
         assertEquals(List.of("Oi.", "Fique comigo."), obra.falas(FINAL));
     }
 
@@ -306,9 +300,10 @@ class CorrecaoNoParcialTest {
 
     /**
      * PROPÓSITO DE NEGÓCIO: a mesma fala mudada na final e, depois, na parcial: fica a da final, como em todo
-     * conflito, e a tela não diz que a da parcial veio.
-     * <p>INVARIANTES DO DOMÍNIO: as duas versões aparecem na linha do conflito.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: correção da final trocada, ou contada como trazida, reprova.
+     * conflito. A tela diz que o outro texto é o da parcial, que não veio, e onde ele está.
+     * <p>INVARIANTES DO DOMÍNIO: o texto da parcial nunca é mostrado como se fosse do cache.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: correção da final trocada, a da parcial contada como trazida, ou o silêncio
+     * sobre ela, reprova.
      */
     @Test
     void falaMudadaNasDuasFicaADaFinal() throws Exception {
@@ -325,10 +320,40 @@ class CorrecaoNoParcialTest {
         assertEquals(List.of("Olá da final.", "Fique comigo.", "Até mais ver."), obra.falas(FINAL));
         assertEquals(Set.of(0, 2), resultado.preservadasDoArquivo());
         assertEquals(2, obra.recados().size(), obra.recados()::toString);
-        assertTrue(obra.recados().getFirst().contains("\"Olá da final.\""), obra.recados()::toString);
-        assertTrue(obra.recados().getFirst().contains("\"Olá da parcial.\""), obra.recados()::toString);
+        assertFalse(obra.recados().getFirst().contains("CONFLITO"), obra.recados()::toString);
+        assertFalse(obra.recados().getFirst().contains("Olá da parcial."), obra.recados()::toString);
         assertEquals("[ MESCLA ] ep_PT-BR.ass: a última versão publicada tinha sido a parcial. 1 fala(s) mudada(s) "
-            + "direto em ep_PT-BR.parcial.ass vieram para ela.", obra.recados().getLast());
+            + "direto em ep_PT-BR.parcial.ass vieram para ela. 1 fala(s) tinham outra mudança na final, e ficou a da"
+            + " final; a da parcial continua só em " + obra.saida.resolve(PARCIAL)
+            + ". Ex.: na final: \"Olá da final.\" | na parcial: \"Olá da parcial.\".", obra.recados().getLast());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as duas legendas têm o tempo da mesma fala acertado de jeitos diferentes, e mais nada: fica
+     * o da final, e a tela conta, mesmo sem nada ter vindo da parcial.
+     * <p>INVARIANTES DO DOMÍNIO: sem texto diferente não há exemplo. A fala mudada só na final, com outro texto do
+     * cache, continua sendo conflito com o cache.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: silêncio, ou conflito atribuído à parcial, reprova.
+     */
+    @Test
+    void tempoMudadoNasDuasFicaODaFinalEATelaConta() throws Exception {
+        obra.publicar(FINAL, obra.ass("Oi.", "Fique comigo.", "Até logo."));
+        obra.editar(FINAL, "0:00:01.00,0:00:02.00", "0:00:01.10,0:00:02.00");
+        obra.editar(FINAL, ",Até logo.", ",Até a próxima.");
+        obra.publicar(PARCIAL, obra.ass("Oi.", "Stay with me.", "Até logo."));
+        obra.editar(PARCIAL, "0:00:01.00,0:00:02.00", "0:00:01.20,0:00:02.00");
+        obra.datarRegistro(FINAL, 1_000);
+        obra.datarRegistro(PARCIAL, 2_000);
+
+        obra.publicar(FINAL, obra.ass("Oi.", "Fique comigo.", "Até mais."));
+
+        assertTrue(obra.texto(FINAL).contains("0:00:01.10,0:00:02.00"), obra.texto(FINAL));
+        assertTrue(obra.recados().getFirst().contains("1 CONFLITO(s)"), obra.recados()::toString);
+        assertTrue(obra.recados().getFirst().contains("no cache") || obra.recados().getFirst().contains("o cache gera"),
+            obra.recados()::toString);
+        assertEquals("[ MESCLA ] ep_PT-BR.ass: a última versão publicada tinha sido a parcial. 1 fala(s) tinham outra "
+            + "mudança na final, e ficou a da final; a da parcial continua só em " + obra.saida.resolve(PARCIAL) + ".",
+            obra.recados().getLast());
     }
 
     /**
@@ -435,37 +460,17 @@ class CorrecaoNoParcialTest {
         Files.writeString(entrada, PublicacaoDeTeste.CABECALHO
             + PublicacaoDeTeste.linha(0, "Captain Bright is here") + "\n"
             + PublicacaoDeTeste.linha(1, "KEEPME please sir") + "\n", StandardCharsets.UTF_8);
-        var comPendencia = processar(entrada, FakeLlmPort.comResposta("Captain", "O capitão Bright chegou"));
+        var comPendencia = obra.traduzir(entrada, FakeLlmPort.comResposta("Captain", "O capitão Bright chegou"));
         assertEquals(StatusArquivoTraducao.PARCIAL, comPendencia.status());
         obra.editar(PARCIAL, "O capitão Bright chegou", "O capitão Bright acaba de chegar");
 
-        var concluido = processar(entrada, FakeLlmPort.comResposta("KEEPME", "fique comigo, por favor"));
+        var concluido = obra.traduzir(entrada, FakeLlmPort.comResposta("KEEPME", "fique comigo, por favor"));
 
         assertEquals(StatusArquivoTraducao.CONCLUIDO, concluido.status());
         assertEquals(List.of("O capitão Bright acaba de chegar", "fique comigo, por favor"), obra.falas(FINAL));
-        String conferencia = telaDoEpisodio.stream().filter(l -> l.contains("[ CONFERENCIA ]")).findFirst().orElseThrow();
+        String conferencia = obra.tela.stream().filter(l -> l.contains("[ CONFERENCIA ]")).findFirst().orElseThrow();
         assertTrue(conferencia.contains("nenhuma divergencia"), conferencia);
         assertTrue(conferencia.contains("1 mantida(s) da correção feita no arquivo"), conferencia);
-    }
-
-    private final List<String> telaDoEpisodio = new ArrayList<>();
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: roda o caso de uso da 2.1 sobre a mesma obra, com as respostas dadas.
-     * <p>INVARIANTES DO DOMÍNIO: a tela guardada é só a desta execução.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: erro da tradução propaga.
-     */
-    private org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo processar(Path entrada, FakeLlmPort modelo)
-            throws Exception {
-        telaDoEpisodio.clear();
-        var pecas = new ProcessarArquivoUseCaseCaracterizacaoTest();
-        pecas.raiz = raiz;
-        return pecas.montar(modelo, new ConsoleUILogger() {
-            @Override
-            public synchronized void log(String mensagem) {
-                telaDoEpisodio.add(mensagem);
-            }
-        }).processar(entrada, false, LORE, false);
     }
 
     /**
