@@ -3,6 +3,7 @@ package org.traducao.projeto.raspagemRevisao.application;
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.qualidadeTraducao.application.NormalizadorAcentosComuns;
 
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -15,7 +16,8 @@ import java.util.regex.Pattern;
  *
  * <h2>Invariantes do domínio</h2>
  * <ul>
- *   <li>Nenhuma correção depende do inglês: só transformações válidas olhando apenas o PT.</li>
+ *   <li>Nenhuma correção depende do inglês: só transformações válidas olhando apenas o PT. Quem tem
+ *       o inglês da fala informa as palavras que não podem ser tocadas, e elas ficam como estão.</li>
  *   <li>Reusa os blocos já testados: {@link NormalizadorAcentosComuns} (acentos inequívocos) e
  *       {@link CorretorDeterministicoConcordanciaService} chamado com {@code original = null}
  *       (aplica só o subconjunto PT-only: "graças a Deus", possessivos de parentesco).</li>
@@ -73,16 +75,30 @@ public class RevisorPtOnlyService {
      * <p>COMPORTAMENTO EM CASO DE FALHA: entrada vazia devolve resultado inalterado.
      */
     public ResultadoFala revisarFala(String pt) {
+        return revisarFala(pt, Set.of());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mesma cadeia, sem tocar os nomes da fala. Nome de ficção não leva acento do
+     * português: "Familias", do DanMachi, virava "Famílias".
+     * <p>INVARIANTES DO DOMÍNIO: a palavra intocável fica fora dos dois corretores de acento; as outras são
+     * corrigidas como sempre.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada vazia devolve resultado inalterado.
+     *
+     * @param pt a fala em português
+     * @param intocaveis as palavras e os termos que os corretores de acento não mudam
+     */
+    public ResultadoFala revisarFala(String pt, Set<String> intocaveis) {
         if (pt == null || pt.isBlank()) {
             return new ResultadoFala(pt, false, false);
         }
-        String r = acentos.normalizar(pt);
+        String r = acentos.normalizar(pt, intocaveis);
         r = QUEBRA_ANTES_PONTUACAO.matcher(r).replaceAll("$1\\\\N");
         r = concordancia.corrigir(null, r).orElse(r);
         // DEPOIS dos deterministicos: o que a lista e a regra ja resolveram nao gasta consulta.
         // Sem hunspell instalado devolve o texto intacto e se declara indisponivel — a revisao
         // nunca apresenta 'sem erros' quando na verdade nao verificou.
-        r = dicionario == null ? r : dicionario.corrigir(r);
+        r = dicionario == null ? r : dicionario.corrigir(r, intocaveis);
         String visivel = TAG_ASS.matcher(r).replaceAll("");
         boolean temAsterisco = ASTERISCO.matcher(visivel).find();
         return new ResultadoFala(r, !r.equals(pt), temAsterisco);

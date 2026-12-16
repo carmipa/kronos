@@ -8,6 +8,7 @@ import org.traducao.projeto.qualidadeTraducao.application.IsoladorQuebraDialogo;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.qualidadeTraducao.application.nomeProprio.PalavrasIntocaveisDaFala;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
 import org.traducao.projeto.raspagemCorrecao.application.ProtetorTermosLoreService;
 import org.traducao.projeto.raspagemRevisao.domain.ContextoRevisao;
@@ -19,6 +20,7 @@ import org.traducao.projeto.raspagemRevisao.domain.ports.RecuperacaoExternaRevis
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * PROPÓSITO DE NEGÓCIO: pede a um provedor externo uma tradução melhor para uma fala com problema —
@@ -186,14 +188,17 @@ public class ProvedorCorrecaoFala {
      * e mantê-lo aqui evita uma terceira aresta cross-fatia para o protetor de lore — a catraca de
      * arquitetura reprovou a primeira tentativa, e ela estava certa.
      *
-     * <p>INVARIANTES DO DOMÍNIO: na dúvida, o dicionário perde a vez, nunca a fala. A verificação
+     * <p>INVARIANTES DO DOMÍNIO: o nome que a fala em inglês usa, e o plural de termo da lore, ficam fora
+     * dos corretores de acento, pela mesma regra da Tradução Local: "Familias" não vira "Famílias".
+     * Na dúvida, o dicionário perde a vez, nunca a fala. A verificação
      * usa o mesmo {@code termosCanonicosAlterados} do portão, e não uma regra nova.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: dicionário sem resultado devolve a proposta intacta.
      */
     private Resultado comDicionarioSemQuebrarLore(
         String originalEn, String proposta, ContextoRevisao contexto) {
-        String ajustado = revisorPtOnly.revisarFala(proposta).texto();
+        Set<String> intocaveis = PalavrasIntocaveisDaFala.daLore(contexto.termosProtegidos()).em(originalEn, proposta);
+        String ajustado = revisorPtOnly.revisarFala(proposta, intocaveis).texto();
         if (ajustado == null || ajustado.equals(proposta)) {
             return new Resultado.Obtida(proposta, false);
         }

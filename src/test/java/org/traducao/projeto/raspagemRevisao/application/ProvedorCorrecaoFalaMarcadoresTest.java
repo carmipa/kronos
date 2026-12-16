@@ -1,7 +1,12 @@
 package org.traducao.projeto.raspagemRevisao.application;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.traducao.projeto.core.texto.SaidaCapturada;
+import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoDeTeste;
+import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
 import org.traducao.projeto.llm.domain.LlmPort;
 import org.traducao.projeto.llm.domain.Lote;
 import org.traducao.projeto.llm.domain.StatusLlm;
@@ -21,6 +26,7 @@ import org.traducao.projeto.raspagemRevisao.domain.StatusRecuperacaoExterna;
 import org.traducao.projeto.raspagemRevisao.domain.ports.RecuperacaoExternaRevisaoPort;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -197,6 +203,11 @@ class ProvedorCorrecaoFalaMarcadoresTest {
 
     private ProvedorCorrecaoFala novoProvedor(
         LlmCapturador llm, ValidadorTraducaoService validador) {
+        return novoProvedor(llm, validador, new CorretorOrtograficoLegenda());
+    }
+
+    private ProvedorCorrecaoFala novoProvedor(
+        LlmCapturador llm, ValidadorTraducaoService validador, CorretorOrtograficoLegenda dicionario) {
         return new ProvedorCorrecaoFala(
             llm,
             null,
@@ -210,7 +221,34 @@ class ProvedorCorrecaoFalaMarcadoresTest {
             new RevisorPtOnlyService(
                 new org.traducao.projeto.qualidadeTraducao.application.NormalizadorAcentosComuns(),
                 new CorretorDeterministicoConcordanciaService(),
-                new org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda()));
+                dicionario));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a proposta do modelo passa pelos dicionários de acento antes de ir para a legenda.
+     * Eles acentuavam também o nome: "Familias", do DanMachi, saía "Famílias", e "Gros", do 08th MS Team, saía
+     * "Grós".
+     * <p>INVARIANTES DO DOMÍNIO: o nome que a fala em inglês usa fica como o modelo o escreveu, com ou sem lore;
+     * a palavra comum, na mesma fala ou sozinha, continua ganhando o acento.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nome acentuado, ou palavra comum sem acento, reprova.
+     */
+    @ParameterizedTest(name = "[{index}] {1} -> {2}")
+    @CsvSource(delimiter = '|', value = {
+        "Both familias agreed to help.|As duas Familias concordaram em ajudar a familia.|As duas Familias concordaram em ajudar a família.",
+        "Lido and Gros fell behind.|Lido e Gros ficaram para tras.|Lido e Gros ficaram para trás.",
+        "The families of the village agreed.|As familias do vilarejo concordaram.|As famílias do vilarejo concordaram.",
+        "He walked into the fog.|Gros passos ele deu na neblina.|Grós passos ele deu na neblina."
+    })
+    @DisplayName("o dicionário da proposta não acentua o nome que a fala em inglês usa")
+    void nomeDaFalaNaoGanhaAcento(String ingles, String doModelo, String esperada) {
+        ProvedorCorrecaoFala.Resultado resultado = novoProvedor(new LlmCapturador(doModelo),
+            new ValidadorTraducaoService(LORE_VAZIA),
+            CorretorOrtograficoDeTeste.com(Map.of("Gros", "Grós", "tras", "trás"))).obter(
+                ModoRevisaoLegendas.LLM_CONCORDANCIA, ingles, ingles, List.of(PoliticaRetraducao.NAO_TRADUZIDA),
+                new ContextoRevisao("danmachi", "", Set.of("Hestia Familia", "Orario")));
+
+        assertEquals(esperada, assertInstanceOf(
+            ProvedorCorrecaoFala.Resultado.Obtida.class, resultado, resultado.toString()).texto());
     }
 
     private static int contarQuebras(String texto) {

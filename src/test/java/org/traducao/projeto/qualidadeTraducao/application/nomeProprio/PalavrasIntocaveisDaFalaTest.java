@@ -1,4 +1,4 @@
-package org.traducao.projeto.traducao.application;
+package org.traducao.projeto.qualidadeTraducao.application.nomeProprio;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

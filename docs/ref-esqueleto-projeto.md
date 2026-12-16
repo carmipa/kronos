@@ -36,12 +36,12 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (80)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (60)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (34)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
-    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (8)<br/>legenda (15)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (18)"]:::peer
+    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (8)<br/>legenda (15)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (19)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (37)"]:::base
     G0 --> PEERS
     G1 --> PEERS
@@ -217,7 +217,7 @@ auditorConteudoLegendas/
 
 ### Tradução
 
-#### `traducao` — 81 classes
+#### `traducao` — 80 classes
 
 ```text
 traducao/
@@ -237,7 +237,6 @@ traducao/
 │   ├── MontadorTelemetriaTraducao.java
 │   ├── NormalizadorAspasService.java
 │   ├── NormalizadorCartaoDataService.java
-│   ├── PalavrasIntocaveisDaFala.java
 │   ├── PoliticaBackupTraducao.java
 │   ├── ProcessarArquivoUseCase.java
 │   ├── ProcessarEpisodioUseCase.java
@@ -855,7 +854,7 @@ lore/
     └── CorrecoesTerminologiaMacrossRevisao.java
 ```
 
-#### `qualidadeTraducao` — 18 classes
+#### `qualidadeTraducao` — 19 classes
 
 ```text
 qualidadeTraducao/
@@ -863,6 +862,7 @@ qualidadeTraducao/
 │   ├── nomeProprio/
 │   │   ├── DetectorNomeProprioTraduzido.java
 │   │   ├── ExtratorCandidatosNomeProprio.java
+│   │   ├── PalavrasIntocaveisDaFala.java
 │   │   └── VeredictoNomeProprio.java
 │   ├── CorretorHomografoComOriginal.java
 │   ├── DetectorTraducaoIdenticaService.java
@@ -1365,7 +1365,7 @@ novoKaraoke/
     └── DestinoPadraoKaraokeSimplesTest.java
 ```
 
-#### `qualidadeTraducao` — 42 classes
+#### `qualidadeTraducao` — 43 classes
 
 ```text
 qualidadeTraducao/
@@ -1373,7 +1373,8 @@ qualidadeTraducao/
 │   ├── nomeProprio/
 │   │   ├── DetectorNomeProprioTraduzidoTest.java
 │   │   ├── ExtratorCandidatosNomeProprioTest.java
-│   │   └── MedicaoNomeProprioAcervoIT.java
+│   │   ├── MedicaoNomeProprioAcervoIT.java
+│   │   └── PalavrasIntocaveisDaFalaTest.java
 │   ├── AcentoDoFuturoComOriginalTest.java
 │   ├── ConectivoDeDiscursoNaoEhLocutorInventadoTest.java
 │   ├── CorretorHomografoComOriginalTest.java
@@ -1596,7 +1597,7 @@ telemetria/
 └── TelemetriaServiceRevisaoLoreTest.java
 ```
 
-#### `traducao` — 75 classes
+#### `traducao` — 74 classes
 
 ```text
 traducao/
@@ -1623,7 +1624,6 @@ traducao/
 │   ├── MontadorTelemetriaTraducaoTest.java
 │   ├── NormalizadorAspasServiceTest.java
 │   ├── NormalizadorCartaoDataServiceTest.java
-│   ├── PalavrasIntocaveisDaFalaTest.java
 │   ├── ParadaNoMeioERevisaoDaLegendaTest.java
 │   ├── PortaoPosTransformacaoTest.java
 │   ├── ProcessarArquivoUseCaseCaracterizacaoTest.java

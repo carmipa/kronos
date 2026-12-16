@@ -1,4 +1,4 @@
-package org.traducao.projeto.traducao.application;
+package org.traducao.projeto.qualidadeTraducao.application.nomeProprio;
 
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança. Original ou tradução ausente devolve só os termos; termos nulos
  * valem como nenhum, e a regra (1) continua valendo na tradução sem lore.
  */
-final class PalavrasIntocaveisDaFala {
+public final class PalavrasIntocaveisDaFala {
 
     /** O que separa palavras na legenda sem ser letra do texto: tag, quebra e espaço fixo. */
     private static final Pattern MARCACAO = Pattern.compile("\\{[^{}]*}|\\\\[Nnh]");
@@ -55,7 +55,7 @@ final class PalavrasIntocaveisDaFala {
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@code null} vale como obra sem termos.
      */
-    static PalavrasIntocaveisDaFala daLore(Set<String> termos) {
+    public static PalavrasIntocaveisDaFala daLore(Set<String> termos) {
         return new PalavrasIntocaveisDaFala(termos == null ? Set.of() : termos);
     }
 
@@ -66,7 +66,7 @@ final class PalavrasIntocaveisDaFala {
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: texto nulo devolve só os termos.
      */
-    Set<String> em(String original, String traducao) {
+    public Set<String> em(String original, String traducao) {
         if (original == null || traducao == null) {
             return termos;
         }

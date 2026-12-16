@@ -259,6 +259,26 @@ class CorrecaoViaLlmChegaAoArquivoTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: "Familia" é nome no DanMachi, e o plural dele também. A correção de acento da proposta
+     * o trocava por "Famílias", e a legenda ficava com as duas grafias.
+     * <p>INVARIANTES DO DOMÍNIO: no arquivo gravado e relido o nome está como o modelo o escreveu, e a palavra
+     * comum da mesma fala ganhou o acento.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nome acentuado na legenda, ou fala que não foi gravada, reprova.
+     */
+    @Test
+    @DisplayName("o nome da obra chega ao .ass sem ganhar acento; a palavra comum ao lado ganha")
+    void nomeDaObraChegaAoArquivoSemAcento(@TempDir Path temp) throws IOException {
+        String ingles = "Both familias also agreed to help.";
+        llm.ensinar(ingles, "As duas Familias tambem concordaram em ajudar.");
+        Path pastaPt = montar(temp, List.of(new Fala(ingles, ingles),
+            new Fala("The weather is nice today.", "O tempo está bom hoje.")));
+
+        String saida = revisar(temp, pastaPt).orElseThrow(() -> new AssertionError("nada foi gravado"));
+
+        assertTrue(saida.contains(",,As duas Familias também concordaram em ajudar."), saida);
+    }
+
+    /**
      * BOTÃO 1 ISOLADO (Paulo, 2026-09-16: "isola o botão 1 e deixa o 2 com o Google apenas"): a
      * passada "Traduzir o que faltou" é do LLM local + dicionários. Quando o LLM não resolve, a fala
      * fica <b>PENDENTE</b> e preservada — o Google <b>NÃO</b> é acionado na mesma passada.

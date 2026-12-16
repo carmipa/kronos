@@ -469,6 +469,10 @@ class FronteiraTraducaoArchTest {
         // sozinha é o que produziu 57,7% de falso positivo na versão anterior desta ideia, e
         // fora do peer alguém a usaria sem o filtro do dicionário que a torna utilizável.
         RAIZ + ".qualidadeTraducao.application.nomeProprio.DetectorNomeProprioTraduzido",
+        // PalavrasIntocaveisDaFala movida de traducao.application em 16/12/2026: a Revisão de Legendas
+        // acentuava o nome que esta fatia já protegia ("Familias" -> "Famílias"), porque a regra morava
+        // aqui e a outra não podia importá-la. A regra é a mesma e a Tradução Local a usa como antes.
+        RAIZ + ".qualidadeTraducao.application.nomeProprio.PalavrasIntocaveisDaFala",
         RAIZ + ".qualidadeTraducao.application.nomeProprio.VeredictoNomeProprio",
         RAIZ + ".qualidadeTraducao.domain.AlucinacaoDetectadaException",
         RAIZ + ".qualidadeTraducao.domain.LoreAtivaPort"

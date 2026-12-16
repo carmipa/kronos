@@ -46,6 +46,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico;
+import org.traducao.projeto.qualidadeTraducao.application.nomeProprio.PalavrasIntocaveisDaFala;
 
 /**
  * PROPÓSITO DE NEGÓCIO: orquestra a tradução de uma legenda, reaproveitando o

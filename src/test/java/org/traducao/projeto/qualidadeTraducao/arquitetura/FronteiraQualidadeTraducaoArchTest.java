@@ -111,7 +111,7 @@ class FronteiraQualidadeTraducaoArchTest {
     }
 
     @Test
-    @DisplayName("inventário nominal EXATO por FQN: exatamente os dezoito proprietários top-level do peer qualidadeTraducao (identidade de obra saiu para o peer contexto)")
+    @DisplayName("inventário nominal EXATO por FQN: exatamente os dezenove proprietários top-level do peer qualidadeTraducao (identidade de obra saiu para o peer contexto)")
     void inventarioNominalExato() {
         TreeSet<String> topLevelsFqn = new TreeSet<>();
         for (JavaClass classe : classesProducao) {
@@ -189,8 +189,13 @@ class FronteiraQualidadeTraducaoArchTest {
                 // palavra pertence a algum dos quatro idiomas.
                 PKG_QT_NOME_PROPRIO + ".DetectorNomeProprioTraduzido",
                 PKG_QT_NOME_PROPRIO + ".ExtratorCandidatosNomeProprio",
+                // DÉCIMO NONO, 16/12/2026. Veio de traducao.application: a Revisão de Legendas passava a
+                // proposta do modelo pelos corretores de acento e trocava "Familias" por "Famílias", e a
+                // regra que protege o nome morava em outra fatia. Recebe os termos da obra de quem a
+                // chama e não guarda nenhum; duas fatias a consomem.
+                PKG_QT_NOME_PROPRIO + ".PalavrasIntocaveisDaFala",
                 PKG_QT_NOME_PROPRIO + ".VeredictoNomeProprio")), topLevelsFqn,
-            "qualidadeTraducao deve conter EXATAMENTE os dezoito proprietários top-level homologados, por FQN "
+            "qualidadeTraducao deve conter EXATAMENTE os dezenove proprietários top-level homologados, por FQN "
                 + "(o nested MascaradorTags$Mascarado normaliza para MascaradorTags e não é um nono top-level). "
                 + "GuardaObraContextoService/VeredictoObraContexto NÃO voltam: identidade de obra é do peer contexto. "
                 + "Encontrado: " + topLevelsFqn);

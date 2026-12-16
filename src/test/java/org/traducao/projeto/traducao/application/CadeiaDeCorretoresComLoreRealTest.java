@@ -16,6 +16,7 @@ import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.lore.domain.SnapshotContexto;
 import org.traducao.projeto.lore.infrastructure.CatalogoLoreSqlite;
 import org.traducao.projeto.qualidadeTraducao.application.NormalizadorAcentosComuns;
+import org.traducao.projeto.qualidadeTraducao.application.nomeProprio.PalavrasIntocaveisDaFala;
 import org.traducao.projeto.traducao.application.ProcessarArquivoUseCaseCaracterizacaoTest.FakeLlmPort;
 import org.traducao.projeto.traducao.presentation.ui.ConsoleUILogger;
 

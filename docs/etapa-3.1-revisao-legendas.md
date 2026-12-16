@@ -67,6 +67,9 @@ só roda na passada 2, quando o operador escolhe. Os dois botões são isolados 
 retraduz o inglês inteiro e substituiria o que já estava traduzido numa fala parcial. No Google,
 fala com tag inline (`{\i1}…{\i0}`) pode voltar como `TAG_CORROMPIDA` e também fica pendente.
 
+Os dicionários põem acento na proposta, mas não tocam o nome que a fala em inglês usa, nem o plural de
+um termo da lore: `Familias`, do DanMachi, não vira `Famílias`. É a mesma regra da [2.1](etapa-2.1-traducao-llm.md).
+
 Fragmento de frase partida **entre eventos** é preservado sem traduzir (`FRAGMENTO_CROSS_EVENTO`):
 traduzido isolado, o modelo completaria a frase com conteúdo inventado.
 
