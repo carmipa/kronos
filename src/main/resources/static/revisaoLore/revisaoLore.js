@@ -173,7 +173,7 @@ export async function initRevisaoLore() {
         ligarAtalhoDaPassada();
         // A trava cobre o .panel INTEIRO, e e por isso que ela serve aqui: esta tela tem DOIS
         // formularios e UM seletor de obra — travar so o form mais proximo deixaria o outro aberto.
-        const { travarAteEscolherLore } = await import('../js/travaLore.js');
+        const { travarAteEscolherLore } = await import('../js/travaLore.js?v=1.1');
         travarAteEscolherLore('revisao-lore-contexto');
         document.dispatchEvent(new CustomEvent('revisao-lore:painel-carregado'));
     } catch (err) {

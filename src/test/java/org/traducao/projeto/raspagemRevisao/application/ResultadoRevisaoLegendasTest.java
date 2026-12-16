@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * PROPÓSITO DE NEGÓCIO: garante que o painel da Opção 6 diferencie conclusão
  * integral de uma execução estável que ainda deixou falas sem solução.
  *
- * <p>INVARIANTES DO DOMÍNIO: qualquer pendência impede banner verde.
+ * <p>INVARIANTES DO DOMÍNIO: qualquer pendência, ou arquivo com falha, impede banner verde.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: status divergente reprova o teste.
  */
@@ -21,7 +21,7 @@ class ResultadoRevisaoLegendasTest {
      */
     @Test
     void semPendenciasConcluiIntegralmente() {
-        assertEquals("CONCLUIDO", new ResultadoRevisaoLegendas(1, 3, 3, 0, 0).status());
+        assertEquals("CONCLUIDO", new ResultadoRevisaoLegendas(1, 3, 3, 0, 0, 0).status());
     }
 
     /**
@@ -34,7 +34,7 @@ class ResultadoRevisaoLegendasTest {
     @Test
     void cegueiraImpedeSucessoLimpoMesmoSemPendencia() {
         assertEquals("CONCLUIDO_SEM_REFERENCIA",
-            new ResultadoRevisaoLegendas(1, 0, 0, 0, 1).status());
+            new ResultadoRevisaoLegendas(1, 0, 0, 0, 1, 0).status());
     }
 
     /**
@@ -46,7 +46,7 @@ class ResultadoRevisaoLegendasTest {
     @Test
     void cegueiraTemPrecedenciaSobrePendencia() {
         assertEquals("CONCLUIDO_SEM_REFERENCIA",
-            new ResultadoRevisaoLegendas(2, 0, 1, 1, 1).status());
+            new ResultadoRevisaoLegendas(2, 0, 1, 1, 1, 0).status());
     }
 
     /**
@@ -57,6 +57,21 @@ class ResultadoRevisaoLegendasTest {
     @Test
     void pendenciaImpedeFalsoSucesso() {
         assertEquals("CONCLUIDO_COM_PENDENCIAS",
-            new ResultadoRevisaoLegendas(1, 0, 1, 1, 0).status());
+            new ResultadoRevisaoLegendas(1, 0, 1, 1, 0, 0).status());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: arquivo que não abriu ou não gravou não foi revisado, e isso é o que a
+     * pessoa precisa saber primeiro.
+     * <p>INVARIANTES DO DOMÍNIO: uma falha vence cegueira e pendência; quando todos falham, o estado diz
+     * que a operação falhou; sem arquivo nenhum, continua sendo falta de arquivo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: falha escondida atrás de outro estado reprova.
+     */
+    @Test
+    void arquivoComFalhaVemPrimeiro() {
+        assertEquals("CONCLUIDO_COM_FALHAS", new ResultadoRevisaoLegendas(3, 2, 2, 0, 0, 1).status());
+        assertEquals("CONCLUIDO_COM_FALHAS", new ResultadoRevisaoLegendas(3, 0, 1, 1, 1, 1).status());
+        assertEquals("FALHOU", new ResultadoRevisaoLegendas(3, 0, 0, 0, 0, 3).status());
+        assertEquals("SEM_ARQUIVOS", new ResultadoRevisaoLegendas(0, 0, 0, 0, 0, 0).status());
     }
 }

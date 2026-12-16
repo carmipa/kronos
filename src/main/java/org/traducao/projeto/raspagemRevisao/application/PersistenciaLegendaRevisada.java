@@ -1,6 +1,7 @@
 package org.traducao.projeto.raspagemRevisao.application;
 
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.raspagemRevisao.domain.exceptions.RaspagemRevisaoException;
@@ -33,9 +34,10 @@ import java.nio.file.StandardCopyOption;
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
- * Caminho de backup fora da pasta designada ou falha de I/O lançam
- * {@link RaspagemRevisaoException} e BLOQUEIAM a escrita da nova legenda — nunca se grava por cima
- * do que não se conseguiu preservar.
+ * Falha de disco, no backup ou na escrita, lança {@link ArquivoLegendaException}: é falha daquele
+ * arquivo, e o lote segue. Caminho de backup fora da pasta designada lança
+ * {@link RaspagemRevisaoException} e encerra o lote. Os dois BLOQUEIAM a escrita da nova legenda —
+ * nunca se grava por cima do que não se conseguiu preservar.
  */
 @Service
 public class PersistenciaLegendaRevisada {
@@ -88,8 +90,9 @@ public class PersistenciaLegendaRevisada {
      * <p>INVARIANTES DO DOMÍNIO: backup só é necessário quando origem e destino são o mesmo
      * arquivo; a primeira fotografia da sessão nunca é substituída.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: lança exceção de domínio e bloqueia a escrita da nova
-     * legenda.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: bloqueia a escrita da nova legenda. Cópia que não pôde ser
+     * feita lança {@link ArquivoLegendaException}; caminho fora da pasta de backup,
+     * {@link RaspagemRevisaoException}.
      */
     Path criarBackupSeSobrescrever(Path origem, Path destino, Path pastaBackup) {
         Path origemAbs = origem.toAbsolutePath().normalize();
@@ -108,7 +111,7 @@ public class PersistenciaLegendaRevisada {
             }
             return backup;
         } catch (IOException e) {
-            throw new RaspagemRevisaoException("Falha ao criar backup da legenda: " + origem, e);
+            throw new ArquivoLegendaException("Falha ao criar backup da legenda: " + origem, e);
         }
     }
 }

@@ -46,6 +46,8 @@ public class TotaisLoteRevisao {
      */
     private int arquivosCegos;
 
+    private int arquivosComFalha;
+
     /**
      * PROPÓSITO DE NEGÓCIO: incorpora o resultado de um arquivo ao total da varredura.
      * <p>INVARIANTES DO DOMÍNIO: soma campo a campo, sem interpretar nenhum.
@@ -68,6 +70,26 @@ public class TotaisLoteRevisao {
         if (sessao.ficouCego()) {
             arquivosCegos++;
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: conta o arquivo que não abriu ou não gravou. Ele não devolve sessão.
+     * <p>INVARIANTES DO DOMÍNIO: entra no total de arquivos e no de falhas, e em nenhum outro: nada do
+     * que se decidiu para ele foi ao disco.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: contador simples; nunca lança.
+     */
+    public void somarFalha() {
+        arquivos++;
+        arquivosComFalha++;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quantos arquivos do lote não foram revisados por falha de leitura ou gravação.
+     * <p>INVARIANTES DO DOMÍNIO: maior que zero impede apresentar o lote como sucesso.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: contador simples; nunca lança.
+     */
+    public int arquivosComFalha() {
+        return arquivosComFalha;
     }
 
     /**

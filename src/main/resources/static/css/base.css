@@ -1072,7 +1072,9 @@ span.console-action-icon.material-symbols-outlined {
     cursor: not-allowed;
 }
 
-.op-linha .btn:disabled:hover {
+/* Só no botão de contorno. O cheio tem texto escuro: sem o fundo, o texto sumia com o mouse em cima,
+   que é quando a pessoa lê na dica por que ele está desligado. */
+.op-linha .btn:not(.btn-primary):disabled:hover {
     background-color: transparent;
 }
 

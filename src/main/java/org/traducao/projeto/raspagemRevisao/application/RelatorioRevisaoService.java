@@ -61,6 +61,7 @@ public class RelatorioRevisaoService {
      * @param italicoRemovido falas de que a regra do itálico tirou a tag — SEMPRE impresso,
                              inclusive zero: a operação rodou, então zero aqui é "medi e deu
                              zero", nunca "não medi"
+     * @param arquivosComFalha arquivos que não abriram ou não gravaram; impresso inclusive zero
      * @return a pasta onde os relatórios daquela entrada são gravados, para o chamador informar
      */
     public Path registrar(
@@ -73,6 +74,7 @@ public class RelatorioRevisaoService {
         int semOriginal,
         int pendentes,
         int italicoRemovido,
+        int arquivosComFalha,
         ModoRevisaoLegendas modo,
         String contextoId,
         List<DetalheRevisao> detalhes
@@ -98,6 +100,7 @@ public class RelatorioRevisaoService {
             %s: %d
             Falas pendentes: %d
             Itálico removido (regra de 2026-08-22): %d
+            Arquivos com falha: %d
             """.formatted(
             cabecalho,
             pastaLegendasPt.toAbsolutePath(),
@@ -110,7 +113,8 @@ public class RelatorioRevisaoService {
             rotuloCorrigidas,
             corrigidas,
             pendentes,
-            italicoRemovido);
+            italicoRemovido,
+            arquivosComFalha);
 
         relatorio += formatarDetalhes(detalhes, corrigidas);
         telemetria.registrarComRelatorio(

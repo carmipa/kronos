@@ -14,6 +14,8 @@
  *  - O escopo é o .panel da tela. Telas com DOIS formulários e UM seletor (revisão de
  *    lore) são cobertas por inteiro justamente por isso — travar só o form mais próximo
  *    deixaria o segundo aberto.
+ *  - Botão com `data-em-andamento="true"` continua desligado: a tela o desligou porque o trabalho
+ *    dele está rodando, e trocar a obra no meio não pode religá-lo.
  *  - A opção de escape (ex.: tradução sem lore) é declarada em `idsLiberadores`: quando
  *    selecionada, libera como se fosse uma obra.
  *
@@ -84,7 +86,7 @@ export function travarAteEscolherLore(seletor, opcoes = {}) {
 
     function aplicar() {
         const liberado = escolheu();
-        alvos().forEach(el => { el.disabled = !liberado; });
+        alvos().forEach(el => { el.disabled = !liberado || el.dataset.emAndamento === 'true'; });
         aviso.classList.toggle('hidden', liberado);
         escopo.classList.toggle('lore-pendente', !liberado);
     }

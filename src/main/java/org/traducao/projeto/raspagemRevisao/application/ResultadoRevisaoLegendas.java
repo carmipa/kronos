@@ -15,7 +15,8 @@ public record ResultadoRevisaoLegendas(
     int falasCorrigidas,
     int falasComProblema,
     int falasPendentes,
-    int arquivosCegos
+    int arquivosCegos,
+    int arquivosComFalha
 ) {
     public ResultadoRevisaoLegendas {
         arquivosAnalisados = Math.max(0, arquivosAnalisados);
@@ -23,14 +24,16 @@ public record ResultadoRevisaoLegendas(
         falasComProblema = Math.max(0, falasComProblema);
         falasPendentes = Math.max(0, falasPendentes);
         arquivosCegos = Math.max(0, arquivosCegos);
+        arquivosComFalha = Math.max(0, arquivosComFalha);
     }
 
     /**
      * PROPÓSITO DE NEGÓCIO: fornece um estado único para cor, banner e telemetria.
      *
-     * <p>INVARIANTES DO DOMÍNIO: cegueira tem precedência sobre pendência, e pendência sobre
-     * conclusão. A ordem não é estética: <b>pendência é "eu olhei e falta"; cegueira é "eu não
-     * olhei"</b>, e não saber é pior que saber que falta.
+     * <p>INVARIANTES DO DOMÍNIO: arquivo com falha vem primeiro: ele não foi revisado. Todos com
+     * falha é {@code FALHOU}; algum, {@code CONCLUIDO_COM_FALHAS}. Depois, cegueira tem precedência
+     * sobre pendência, e pendência sobre conclusão. A ordem não é estética: <b>pendência é "eu olhei
+     * e falta"; cegueira é "eu não olhei"</b>, e não saber é pior que saber que falta.
      *
      * <p><b>Prejuízo medido em 17/08/2026:</b> com a pasta de legendas em inglês apontada para o
      * lugar errado, 4 falas atravessaram a revisão sem serem comparadas com nada e o desfecho saiu
@@ -43,6 +46,8 @@ public record ResultadoRevisaoLegendas(
      */
     public String status() {
         if (arquivosAnalisados == 0) return "SEM_ARQUIVOS";
+        if (arquivosComFalha >= arquivosAnalisados) return "FALHOU";
+        if (arquivosComFalha > 0) return "CONCLUIDO_COM_FALHAS";
         if (arquivosCegos > 0) return "CONCLUIDO_SEM_REFERENCIA";
         if (falasPendentes > 0) return "CONCLUIDO_COM_PENDENCIAS";
         return "CONCLUIDO";

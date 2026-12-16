@@ -1,6 +1,6 @@
 import { logNoConsole, mostrarAlerta } from '../js/app.js';
 import { montarOpcoesContextos } from '../js/selectContextos.js';
-import { travarAteEscolherLore } from '../js/travaLore.js';
+import { travarAteEscolherLore } from '../js/travaLore.js?v=1.1';
 // O aviso sonoro mora em js/avisoSonoro.js desde 17/08/2026, quando a Revisao de Lore passou a
 // usa-lo tambem: componente repetido vira compartilhado (invariante 10), e duas copias do mesmo
 // audio divergiriam no dia em que uma ganhasse ajuste e a outra nao.

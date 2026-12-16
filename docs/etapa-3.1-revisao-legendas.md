@@ -190,6 +190,19 @@ novo **não** substitui a cópia já feita: a primeira é a que interessa quando
 
 ---
 
+## Quando uma legenda não abre ou não grava
+
+Ela não para o lote. Nada dela é gravado, a tela mostra `[FALHA]` com o arquivo, o motivo e o que fazer, e as
+outras seguem. O resumo e o relatório dizem quantos arquivos falharam, e o quadro final não sai como sucesso:
+`CONCLUIDO_COM_FALHAS`, em amarelo, quando foram alguns; `FALHOU`, em vermelho, quando foram todos.
+
+Obra desconhecida, ou cache de outra obra, continua encerrando o lote: vale para todos os arquivos.
+
+Enquanto uma passada roda, os dois botões ficam desligados e a dica diz por quê. Recarregar a página os
+religa: a tela não pergunta ao servidor se já há uma revisão em andamento.
+
+---
+
 ## Contrato de tags — o que impede a legenda de quebrar
 
 A revisão herda o mesmo contrato da tradução: toda proposta que **perca, duplique, reordene ou
@@ -346,6 +359,9 @@ vale para cache em dúvida (ver [Qual cache ela usa](#qual-cache-ela-usa-e-em-qu
 | `CatracaCartaoDoAlvoTemDonoUnicoTest` | o cartão do alvo divergir entre as telas |
 | `CacheCertoNaRevisaoTest` | a legenda receber fala de outra obra, das letras de música ou da linha vizinha |
 | `FalaRevisadaNaRevisaoDeLegendasTest` | a fala revisada por uma pessoa ser trocada pela regra, pelo modelo ou pelo Google |
+| `TraducaoRecusadaNaoVaiParaALegendaTest` | a tradução que a 2.1 recusaria, ou com o número trocado, ir do cache para a legenda |
+| `ArquivoComFalhaNaoParaOLoteTest` | uma legenda quebrada deixar as outras sem revisão, ou o lote com falha sair como sucesso |
+| `CatracaBotoesDesligadosNaRevisaoTest` | um segundo clique pôr outra passada na fila no meio da primeira |
 | `LegendaComOutraQuantidadeDeLinhasTest` | a fala ser comparada com o inglês da vizinha quando as duas legendas têm quantidades diferentes de linhas |
 | `CatracaEscritaDeFalaVetaMusicaTest` | escrita em fala de estilo musical (música é da 4.1) |
 | `CatracaTokenDeControleEmTodaPortaLlmTest` | token de template do modelo vazar para a legenda |

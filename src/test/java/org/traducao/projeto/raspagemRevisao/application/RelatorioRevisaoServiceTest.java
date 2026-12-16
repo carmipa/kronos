@@ -63,7 +63,7 @@ class RelatorioRevisaoServiceTest {
     @DisplayName("Modo Google: cabeçalho, rótulo e ordem das linhas idênticos aos de antes da extração")
     void relatorioDoModoGoogle() {
         servico.registrar(Path.of("animes", "pt"), 90_000,
-            3, 12, 7, 400, 5, 5, 9, ModoRevisaoLegendas.GOOGLE, "gundam_zeta", List.of());
+            3, 12, 7, 400, 5, 5, 9, 2, ModoRevisaoLegendas.GOOGLE, "gundam_zeta", List.of());
 
         String r = telemetria.relatorios.get(0);
         assertTrue(r.startsWith("""
@@ -104,6 +104,7 @@ class RelatorioRevisaoServiceTest {
             "Falas corrigidas via Google: 7",
             "Falas pendentes: 5",
             "Itálico removido (regra de 2026-08-22): 9",
+            "Arquivos com falha: 2",
             "",
             "DETALHES POR OCORRÊNCIA",
             "=======================",
@@ -119,7 +120,7 @@ class RelatorioRevisaoServiceTest {
     @DisplayName("Modo LLM: cabeçalho e rótulo próprios — os dois modos não se confundem no histórico")
     void relatorioDoModoLlm() {
         servico.registrar(Path.of("animes", "pt"), 5_000,
-            1, 2, 2, 10, 0, 0, 0, ModoRevisaoLegendas.LLM_CONCORDANCIA, "gundam_zeta", List.of());
+            1, 2, 2, 10, 0, 0, 0, 0, ModoRevisaoLegendas.LLM_CONCORDANCIA, "gundam_zeta", List.of());
 
         String r = telemetria.relatorios.get(0);
         assertTrue(r.startsWith("""
@@ -128,6 +129,7 @@ class RelatorioRevisaoServiceTest {
             Pasta: """), "cabeçalho e sublinhado do modo LLM:\n" + r);
         assertTrue(r.contains("Falas corrigidas via LLM: 2\n"));
         assertFalse(r.contains("via Google"), "o rótulo do outro modo não pode vazar");
+        assertTrue(r.contains("Arquivos com falha: 0\n"), "zero também é dito: nenhum arquivo falhou");
         assertEquals("Revisão Concordância (.ass LLM)", telemetria.operacao);
         assertEquals("revisao_concordancia_legendas", telemetria.prefixo,
             "prefixo distinto é o que separa as duas revisões no histórico de relatórios");
@@ -217,7 +219,7 @@ class RelatorioRevisaoServiceTest {
     @DisplayName("a lore ativa fica registrada no relatório")
     void loreAtivaApareceNoRelatorio() {
         servico.registrar(Path.of("animes", "pt"), 1_000,
-            1, 0, 0, 10, 0, 0, 0, ModoRevisaoLegendas.GOOGLE, "gundam_zeta", List.of());
+            1, 0, 0, 10, 0, 0, 0, 0, ModoRevisaoLegendas.GOOGLE, "gundam_zeta", List.of());
 
         assertTrue(telemetria.relatorios.get(0).contains("Lore ativa: gundam_zeta\n"),
             "sem a lore no relatório não há como auditar a proteção de nomes depois");
@@ -231,7 +233,7 @@ class RelatorioRevisaoServiceTest {
     @DisplayName("sem lore selecionada o relatório diz (nenhuma), não fica em branco")
     void loreAusenteApareceComoNenhuma() {
         servico.registrar(Path.of("animes", "pt"), 1_000,
-            1, 0, 0, 10, 0, 0, 0, ModoRevisaoLegendas.GOOGLE, "  ", List.of());
+            1, 0, 0, 10, 0, 0, 0, 0, ModoRevisaoLegendas.GOOGLE, "  ", List.of());
 
         assertTrue(telemetria.relatorios.get(0).contains("Lore ativa: (nenhuma)\n"));
     }

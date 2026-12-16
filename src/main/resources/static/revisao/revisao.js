@@ -8,6 +8,11 @@ import { ligarCartaoAlvoAtivo } from '../js/cartaoAlvoAtivo.js?v=1.1';
 
 const STORAGE_PASTA_PT = 'revisao.ultimaPastaPt';
 
+// Os botões que começam uma passada. Todos ficam desligados enquanto uma delas roda.
+const BOTOES_DE_PASSADA = ['btn-revisao-concordancia', 'btn-revisao-submit'];
+const MOTIVO_DESLIGADO = 'Desligado porque há uma revisão em andamento. '
+    + 'Volta a funcionar quando ela terminar; acompanhe no console desta tela.';
+
 let contextosCarregados = false;
 
 // Fonte de referência escolhida na aba (Ambos = EN+cache; Cache = só cache).
@@ -192,7 +197,54 @@ async function acompanharConclusao() {
     }
 }
 
+/**
+ * PROPÓSITO DE NEGÓCIO: desliga os botões que começam uma passada e troca a dica deles pelo motivo.
+ * Clicar de novo no meio punha outra passada na fila, que regravava as mesmas legendas depois.
+ *
+ * INVARIANTES DO DOMÍNIO: a marca `data-em-andamento` impede a trava da obra de religar o botão no meio
+ * da passada; ao terminar, o botão volta como a trava da obra o deixaria, com a dica de antes.
+ * COMPORTAMENTO EM CASO DE FALHA: botão ausente da tela é ignorado.
+ *
+ * @returns {() => void} religa os botões
+ */
+function desligarPassadas() {
+    const desligados = BOTOES_DE_PASSADA.map(id => document.getElementById(id)).filter(Boolean).map(botao => {
+        // A dica já convertida mora fora do botão; antes disso, ainda está no atributo.
+        const dica = botao.dataset.tooltip || document.getElementById(botao.dataset.dica)?.textContent || '';
+        botao.dataset.emAndamento = 'true';
+        botao.disabled = true;
+        botao.dataset.tooltip = MOTIVO_DESLIGADO;
+        return { botao, dica };
+    });
+    return () => desligados.forEach(({ botao, dica }) => {
+        delete botao.dataset.emAndamento;
+        botao.disabled = Boolean(botao.closest('.lore-pendente'));
+        botao.dataset.tooltip = dica;
+    });
+}
+
+/**
+ * PROPÓSITO DE NEGÓCIO: manda a passada ao servidor e mantém os botões desligados até ela terminar.
+ *
+ * INVARIANTES DO DOMÍNIO: um clique, uma passada; os botões voltam também quando o servidor recusa o pedido.
+ * COMPORTAMENTO EM CASO DE FALHA: o erro segue para quem chamou, que o mostra no console da tela.
+ */
 async function enviarRevisao(endpoint, payload, mensagemInicio) {
+    const religar = desligarPassadas();
+    try {
+        await dispararEAcompanhar(endpoint, payload, mensagemInicio);
+    } finally {
+        religar();
+    }
+}
+
+/**
+ * PROPÓSITO DE NEGÓCIO: põe a passada na fila do servidor, espera ela terminar e toca o aviso.
+ *
+ * INVARIANTES DO DOMÍNIO: o POST só enfileira; a volta desta função é o fim do trabalho de verdade.
+ * COMPORTAMENTO EM CASO DE FALHA: pedido recusado lança com a mensagem do servidor.
+ */
+async function dispararEAcompanhar(endpoint, payload, mensagemInicio) {
     logNoConsole('console-revisao', mensagemInicio, 'info');
     logNoConsole('console-revisao', `Pasta PT: ${payload.entrada}`, 'info');
     if (payload.modoReferencia) {

@@ -12,6 +12,7 @@ import org.traducao.projeto.raspagemRevisao.domain.ModoRevisaoLegendas;
 import org.traducao.projeto.raspagemRevisao.domain.ResultadoDeteccaoConcordancia;
 import org.traducao.projeto.raspagemRevisao.domain.exceptions.RaspagemRevisaoException;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
+import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
@@ -202,7 +203,10 @@ public class RevisarLegendasUseCase {
      * e são revisadas sem proteção semântica, nunca comparadas em silêncio.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: pasta inválida devolve resultado vazio;
-     * falha de listagem lança exceção de domínio sem alterar legendas.
+     * falha de listagem lança exceção de domínio sem alterar legendas. Legenda que
+     * não abre ou não grava vira falha daquele arquivo: nada dele é gravado, e os
+     * outros seguem. Obra desconhecida ou incompatível encerra o lote, porque
+     * vale para todos os arquivos.
      */
     public ResultadoRevisaoLegendas executar(
         Path pastaLegendasPt,
@@ -223,7 +227,7 @@ public class RevisarLegendasUseCase {
 
         if (!Files.isDirectory(pastaLegendasPt)) {
             out(AnsiCores.RED + "Erro: pasta de legendas traduzidas inválida." + AnsiCores.RESET);
-            return new ResultadoRevisaoLegendas(0, 0, 0, 0, 0);
+            return new ResultadoRevisaoLegendas(0, 0, 0, 0, 0, 0);
         }
 
         Path pastaEn = pastaLegendasEn != null ? pastaLegendasEn : pastaLegendasPt;
@@ -248,8 +252,8 @@ public class RevisarLegendasUseCase {
                     + AnsiCores.RESET);
                 out("Relatório salvo em: " + relatorio.registrar(
                     pastaLegendasPt, System.currentTimeMillis() - inicioMs,
-                    0, 0, 0, 0, 0, 0, 0, modo, contextoId, detalhesRevisao));
-                return new ResultadoRevisaoLegendas(0, 0, 0, 0, 0);
+                    0, 0, 0, 0, 0, 0, 0, 0, modo, contextoId, detalhesRevisao));
+                return new ResultadoRevisaoLegendas(0, 0, 0, 0, 0, 0);
             }
 
             out("Originais EN: .ass em " + pastaEn.toAbsolutePath()
@@ -263,9 +267,17 @@ public class RevisarLegendasUseCase {
                         + "arquivos restantes não foram processados." + AnsiCores.RESET);
                     break;
                 }
-                lote.somar(processarArquivo(
-                    arquivoPt, pastaEn, cacheDir, saidaDir, pastaBackup, modo, referencia,
-                    contextoId, detalhesRevisao));
+                int detalhesAntes = detalhesRevisao.size();
+                try {
+                    lote.somar(processarArquivo(
+                        arquivoPt, pastaEn, cacheDir, saidaDir, pastaBackup, modo, referencia,
+                        contextoId, detalhesRevisao));
+                } catch (ArquivoLegendaException e) {
+                    // O que se decidiu para este arquivo não foi ao disco: sai do relatório.
+                    detalhesRevisao.subList(detalhesAntes, detalhesRevisao.size()).clear();
+                    detalhesRevisao.add(avisarFalhaDoArquivo(arquivoPt, e));
+                    lote.somarFalha();
+                }
             }
         } catch (IOException e) {
             out(AnsiCores.RED + "Erro ao listar legendas: " + e.getMessage() + AnsiCores.RESET);
@@ -273,6 +285,11 @@ public class RevisarLegendasUseCase {
         }
 
         out("Arquivos analisados: " + lote.arquivos());
+        if (lote.arquivosComFalha() > 0) {
+            out(AnsiCores.RED + "Arquivos com falha: " + lote.arquivosComFalha() + " de " + lote.arquivos()
+                + ". Nada foi gravado neles. O motivo de cada um está acima, na linha [FALHA]."
+                + AnsiCores.RESET);
+        }
         out("Falas auditadas: " + lote.auditadas());
         if (referencia == ModoReferenciaRevisao.CACHE) {
             out("Falas sem referência segura no cache: " + lote.semReferenciaSegura());
@@ -299,10 +316,30 @@ public class RevisarLegendasUseCase {
         out("Relatório salvo em: " + relatorio.registrar(
             pastaLegendasPt, System.currentTimeMillis() - inicioMs,
             lote.arquivos(), lote.problemas(), lote.corrigidas(), lote.auditadas(),
-            lote.semOriginal(), lote.pendentes(), lote.italicoRemovido(), modo, contextoId, detalhesRevisao));
+            lote.semOriginal(), lote.pendentes(), lote.italicoRemovido(), lote.arquivosComFalha(),
+            modo, contextoId, detalhesRevisao));
         return new ResultadoRevisaoLegendas(
             lote.arquivos(), lote.corrigidas(), lote.problemas(), lote.pendentes(),
-            lote.arquivosCegos());
+            lote.arquivosCegos(), lote.arquivosComFalha());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz qual legenda não foi revisada, por quê e o que fazer, e registra a falha no
+     * relatório.
+     * <p>INVARIANTES DO DOMÍNIO: sai numa linha só, com o caminho do arquivo que não abriu ou não gravou e o
+     * erro que o disco deu.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro sem mensagem sai com o nome dele, nunca em branco.
+     */
+    private DetalheRevisao avisarFalhaDoArquivo(Path arquivoPt, ArquivoLegendaException erro) {
+        String motivo = RelatorioRevisaoService.mensagemFalha(erro)
+            + (erro.getCause() instanceof Exception causa
+                ? " (" + causa.getClass().getSimpleName() + ": " + RelatorioRevisaoService.mensagemFalha(causa) + ")" : "");
+        out(AnsiCores.RED + TextoEmUmaLinha.semControles("  [FALHA] " + arquivoPt.getFileName()
+            + " não foi revisado. Nada dele foi gravado: a legenda ficou como estava, e os outros arquivos seguem. "
+            + "Motivo: " + motivo + ". O que fazer: confira se a legenda em português e a em inglês deste episódio "
+            + "abrem e se nenhuma está aberta em outro programa; depois rode de novo.") + AnsiCores.RESET);
+        return new DetalheRevisao(arquivoPt.getFileName().toString(), -1, "ARQUIVO", "FALHA_ARQUIVO",
+            List.of("Legenda que não abriu ou não gravou"), motivo, null, null, null);
     }
 
     /**
@@ -451,7 +488,8 @@ public class RevisarLegendasUseCase {
      * limpeza de formato: nem regra, nem modelo, nem Google mudam o texto dela.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: exceções de leitura/escrita interrompem
-     * o arquivo atual sem produzir uma substituição parcial.
+     * o arquivo atual sem produzir uma substituição parcial; quem chama segue para
+     * o próximo.
      */
     private SessaoRevisaoArquivo processarArquivo(
         Path arquivoPt,
