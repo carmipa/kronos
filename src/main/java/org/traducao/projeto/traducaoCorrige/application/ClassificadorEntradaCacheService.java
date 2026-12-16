@@ -118,7 +118,8 @@ public class ClassificadorEntradaCacheService {
      * PROPÓSITO DE NEGÓCIO: confere o texto da entrada, sem perguntar quem o escreveu.
      *
      * <p>INVARIANTES DO DOMÍNIO: a ordem das proteções é a descrita em {@link #classificar}; nunca responde
-     * {@code REVISADA}.
+     * {@code REVISADA}; a tradução é julgada com o original ao lado, como na Tradução Local, e a fala que ele
+     * sustenta ("não recebi", "Take", "déjà vu") não é defeito.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: conteúdo inválido vira classificação, não exceção.
      */
@@ -172,7 +173,7 @@ public class ClassificadorEntradaCacheService {
             return new Classificacao(Status.NAO_TRADUZIDA, "Tradução igual ao original, sem termo da lore que a justifique");
         }
         try {
-            validador.validarFala(traduzido);
+            validador.validarFala(traduzido, original);
             return new Classificacao(Status.VALIDA, "Tradução válida");
         } catch (AlucinacaoDetectadaException e) {
             return new Classificacao(Status.INVALIDA, e.getMessage());

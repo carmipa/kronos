@@ -4,6 +4,8 @@ import org.traducao.projeto.traducao.application.ContextoCongeladoDaExecucao;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.qualidadeTraducao.application.DetectorTraducaoIdenticaService;
@@ -170,6 +172,54 @@ class ClassificadorEntradaCacheServiceTest {
             service.classificar(entrada("Run!", "").put("origem", "REVISAO_HUMANA")).status());
         assertEquals(ClassificadorEntradaCacheService.Status.VALIDA,
             service.classificar(entrada("Run!", "Corra!").put("origem", "REVISAO_HUMANA")).status());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a 2.1 aceita "Não recebi nenhum relatório assim!" porque o inglês diz "I've received
+     * no such report!". A correção do cache julgava a mesma fala sem o inglês, tomava-a por recusa do modelo e a
+     * apagava.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a fala que o original sustenta é {@code VALIDA}; as falas são do acervo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: tradução boa marcada para correção reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "What? I've received no such report!|O quê? Não recebi nenhum relatório assim!",
+        "I promise to provide you with information \\Non the remnants of Evilus."
+            + "|Eu prometo fornecer informações\\Nsobre os remanescentes de Evilus.",
+        "I have no way of knowing whether or not you have inherited my ideals."
+            + "|Não tenho como saber se você herdou ou não os meus ideais.",
+        "So those are your children, Take?|Então esses são seus filhos, Take?",
+        "This whole night's sort of been giving me déjà vu...|Essa noite toda tem me dado uma sensação de déjà vu..."
+    })
+    void aFalaQueOOriginalSustentaNaoEDefeito(String original, String traduzido) {
+        ClassificadorEntradaCacheService.Classificacao cls = service.classificar(entrada(original, traduzido));
+        assertEquals(ClassificadorEntradaCacheService.Status.VALIDA, cls.status(), cls.motivo());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o original serve para absolver a fala que ele diz, e não para soltar a recusa do
+     * modelo nem o inglês que sobrou.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a mesma tradução, com um original que não a sustenta, continua
+     * {@code INVALIDA}, e o motivo cita o trecho estranhado.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: defeito tomado por fala válida reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "What? There was nothing there!|O quê? Não recebi nenhum relatório assim!|não recebi",
+        "I promise to hunt down the remnants of Evilus.|Eu prometo fornecer informações sobre os remanescentes."
+            + "|fornecer",
+        "You have inherited my will.|Não tenho como saber se você herdou a minha vontade.|não tenho como saber",
+        "So those are your children, then take them!|Então esses são seus filhos, take!|take",
+        "This whole night's been so weird...|Essa noite toda tem me dado uma sensação de déjà vu...|déjà"
+    })
+    void aMesmaTraducaoSemApoioNoOriginalContinuaDefeito(String original, String traduzido, String trecho) {
+        ClassificadorEntradaCacheService.Classificacao cls = service.classificar(entrada(original, traduzido));
+        assertEquals(ClassificadorEntradaCacheService.Status.INVALIDA, cls.status(), cls.motivo());
+        assertTrue(cls.motivo().contains("(\"" + trecho), cls.motivo());
     }
 
     private ObjectNode entrada(String original, String traduzido) {
