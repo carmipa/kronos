@@ -1277,13 +1277,18 @@ public class ProcessarArquivoUseCase {
         corretorOrtografico.aquecerComTextos(traducoesValidadas.values().stream()
             .filter(t -> t != null && !t.isBlank())
             .toList());
+        // Nome próprio não leva acento do português. Além dos termos da lore, ficam fora dos dois
+        // corretores o nome que a fala copiou do inglês e o plural de termo: sem isso, "Gros" virava
+        // "Grós" e "Familias" virava "Famílias" a cada execução, inclusive sobre o cache corrigido à mão.
+        PalavrasIntocaveisDaFala nomes = PalavrasIntocaveisDaFala.daLore(contexto.termosProtegidos());
         for (Map.Entry<String, String> traducao : traducoesValidadas.entrySet()) {
             String traduzido = traducao.getValue();
             if (traduzido != null && !traduzido.isBlank()) {
                 String normalizado = normalizadorAspas.normalizar(traducao.getKey(), traduzido);
+                Set<String> intocaveis = nomes.em(traducao.getKey(), normalizado);
                 // Os termos da lore também ficam fora do normalizador: o reforço de lore acabou de
                 // escrevê-los, e "Hestia Familia" virava "Família" logo depois (28/10/2026).
-                normalizado = normalizadorAcentos.normalizar(normalizado, contexto.termosProtegidos());
+                normalizado = normalizadorAcentos.normalizar(normalizado, intocaveis);
                 // DEPOIS do normalizador determinístico, e não antes: o que a lista e a regra de
                 // terminação já resolvem não chega a custar consulta ao dicionário. Sobra o que
                 // nenhuma regra alcança — fatidico, minimo, aereo, psicicas, medidos no Unicorn em
@@ -1297,8 +1302,7 @@ public class ProcessarArquivoUseCase {
                 // flare to the Bosnia"), e "Bósnia" a transformou num pais. O resultado e
                 // portugues impecavel, o que torna o defeito invisivel para quem nao confere
                 // contra o ingles.
-                normalizado = corretorOrtografico.corrigir(
-                    normalizado, contexto.termosProtegidos());
+                normalizado = corretorOrtografico.corrigir(normalizado, intocaveis);
                 if (!normalizado.equals(antesDoDicionario)) {
                     corrigidasPeloDicionario++;
                 }

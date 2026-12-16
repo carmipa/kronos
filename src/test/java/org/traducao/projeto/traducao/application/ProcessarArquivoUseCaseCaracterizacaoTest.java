@@ -2232,7 +2232,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /** Corretor ortográfico do caso de uso; {@code null} usa o real. */
-    private org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda ortografiaTeste;
+    org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda ortografiaTeste;
 
     /**
      * 28/10/2026: a 2.1 chamava o dicionário fala a fala, sem o aquecimento em lote que a 3.3 usa

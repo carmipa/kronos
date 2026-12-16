@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **522** |
-| classes em `src/test` | **519** |
+| classes em `src/main` | **523** |
+| classes em `src/test` | **522** |
 
 ---
 
@@ -36,7 +36,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (79)<br/>traducaoCorrige (17)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (80)<br/>traducaoCorrige (17)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (58)<br/>revisaoLore (23)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (33)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
@@ -217,7 +217,7 @@ auditorConteudoLegendas/
 
 ### Tradução
 
-#### `traducao` — 79 classes
+#### `traducao` — 80 classes
 
 ```text
 traducao/
@@ -236,6 +236,7 @@ traducao/
 │   ├── MontadorTelemetriaTraducao.java
 │   ├── NormalizadorAspasService.java
 │   ├── NormalizadorCartaoDataService.java
+│   ├── PalavrasIntocaveisDaFala.java
 │   ├── PoliticaBackupTraducao.java
 │   ├── ProcessarArquivoUseCase.java
 │   ├── ProcessarEpisodioUseCase.java
@@ -942,7 +943,7 @@ core/
 
 ---
 
-## Testes — 519 classes
+## Testes — 522 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1092,7 +1093,7 @@ config/
 └── ModoExecucaoDispatcherTest.java
 ```
 
-#### `core` — 36 classes
+#### `core` — 37 classes
 
 ```text
 core/
@@ -1114,6 +1115,7 @@ core/
 │   │   ├── AquecimentoDoDicionarioTest.java
 │   │   ├── ClassificadorQuatroIdiomasTest.java
 │   │   ├── CorretorNoKaraokePreservaTest.java
+│   │   ├── CorretorOrtograficoDeTeste.java
 │   │   ├── CorretorOrtograficoLegendaMemoriaTest.java
 │   │   ├── CorretorPropriedadesTest.java
 │   │   ├── DicionarioNaoAcentuaTermoDeLoreTest.java
@@ -1569,13 +1571,14 @@ telemetria/
 └── TelemetriaServiceRevisaoLoreTest.java
 ```
 
-#### `traducao` — 73 classes
+#### `traducao` — 75 classes
 
 ```text
 traducao/
 ├── application/
 │   ├── AvaliadorReparoRevalidaTest.java
 │   ├── AvaliadorTraducaoCacheTest.java
+│   ├── CadeiaDeCorretoresComLoreRealTest.java
 │   ├── CatracaCorretorIndependeDeLoreTest.java
 │   ├── CatracaPortaoDistinguePastaGenericaTest.java
 │   ├── ClassificadorPendenciaTelemetriaTest.java
@@ -1595,6 +1598,7 @@ traducao/
 │   ├── MontadorTelemetriaTraducaoTest.java
 │   ├── NormalizadorAspasServiceTest.java
 │   ├── NormalizadorCartaoDataServiceTest.java
+│   ├── PalavrasIntocaveisDaFalaTest.java
 │   ├── ParadaNoMeioERevisaoDaLegendaTest.java
 │   ├── PortaoPosTransformacaoTest.java
 │   ├── ProcessarArquivoUseCaseCaracterizacaoTest.java

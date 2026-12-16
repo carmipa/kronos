@@ -221,7 +221,13 @@ Para não passar por isso: feche o episódio no editor antes de mandar traduzir,
   ("Quin\NMantha") e duas falas iam ao ar numa linha só. A troca agora devolve a quebra no lugar.
 - **Dicionário, termos de lore e a quebra `\N`:** o dicionário nunca acentua termo de lore, nem
   palavra de dentro de termo de lore composto — o "Aida" de "Aida Rayhunton" fica sem acento, e
-  "o virus" comum continua virando "vírus". Um termo não casa a partir do `N` da quebra `\N`
+  "o virus" comum continua virando "vírus". Desde 16/12/2026 também não ganham acento, nem pelo
+  dicionário nem pela lista de acentos, dois tipos de palavra com inicial maiúscula: a que o inglês da
+  fala traz igual ("Gros", "Miura", mesmo fora da lore) e o plural em "s" de termo da lore
+  ("Familias"). Antes eles viravam "Grós", "Miúra" e "Famílias" a cada execução, inclusive por cima do
+  cache corrigido à mão. Palavra comum continua corrigida: "todas as familias do vilarejo" vira
+  "famílias". O limite: nome que o português escreve com acento, como "Austrália", fica sem ele se o
+  modelo copiar a forma inglesa. Um termo não casa a partir do `N` da quebra `\N`
   ("informação\Nao controle" não vira "\Não controle"), e o homógrafo lê como coordenador o "and"
   colado na quebra `\N` do inglês. A linha `[ ORTOGRAFIA ]` sai sempre, com um de três estados:
   dicionário indisponível, 0 fala corrigida ou N falas corrigidas.
