@@ -106,6 +106,7 @@ class LlmEmFalaSemIndicioDeLoreEInerteTest {
     @Inject CorretorLoreDeterministico corretorLore;
     @Inject org.traducao.projeto.lore.infrastructure.GerenciadorContexto gerenciadorContexto;
     @Inject org.traducao.projeto.lore.application.ValidadorCompatibilidadeObraContexto validadorObraContexto;
+    @Inject org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService cacheService;
 
     @Test
     @DisplayName("fala sem indicio de lore nao vai ao LLM, e nada e gravado nela")
@@ -149,7 +150,8 @@ class LlmEmFalaSemIndicioDeLoreEInerteTest {
             leitor, escritor, mascarador, detector, validador,
             llmQuePropoe, gerenciadorPromptRevisaoLore, telemetriaService,
             logPersistencia, auditoriaCache, alcance, protecaoAss, corretorLore,
-            gerenciadorContexto, validadorObraContexto);
+            gerenciadorContexto, validadorObraContexto,
+            new LeitorRevisadasDaObra(cacheService, base.resolve("cache").toString()));
 
         ResultadoRevisaoLore resultado = useCase.executar(pastaEn, pastaPt, CONTEXTO, true);
 

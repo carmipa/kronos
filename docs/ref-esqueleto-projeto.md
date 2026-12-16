@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **531** |
-| classes em `src/test` | **532** |
+| classes em `src/main` | **533** |
+| classes em `src/test` | **534** |
 
 ---
 
@@ -37,11 +37,11 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (82)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (12)"]:::fatia
-    G2["<b>Qualidade</b><br/>raspagemRevisao (59)<br/>revisaoLore (23)<br/>revisaoConcordancia (9)"]:::fatia
+    G2["<b>Qualidade</b><br/>raspagemRevisao (59)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (33)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
-    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (7)<br/>legenda (15)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (17)"]:::peer
+    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (8)<br/>legenda (15)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (17)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (37)"]:::base
     G0 --> PEERS
     G1 --> PEERS
@@ -476,7 +476,7 @@ raspagemRevisao/
 └── RevisorRaspagemCLI.java
 ```
 
-#### `revisaoLore` — 23 classes
+#### `revisaoLore` — 24 classes
 
 ```text
 revisaoLore/
@@ -485,6 +485,7 @@ revisaoLore/
 │   ├── CorretorLoreDeterministico.java
 │   ├── DetectorTermosLoreService.java
 │   ├── GerenciadorPromptRevisaoLore.java
+│   ├── LeitorRevisadasDaObra.java
 │   ├── RevisarLoreUseCase.java
 │   └── ValidadorCandidatoLoreService.java
 ├── domain/
@@ -765,7 +766,7 @@ vitrine/
 Superfície pública **congelada por tipo exato**: cada peer tem o próprio
 `Fronteira<Peer>ArchTest`, e um tipo novo cruzando a fronteira reprova o build.
 
-#### `cachetraducao` — 7 classes
+#### `cachetraducao` — 8 classes
 
 ```text
 cachetraducao/
@@ -773,6 +774,7 @@ cachetraducao/
 │   ├── AutoriaDaFala.java
 │   ├── CacheDocumento.java
 │   ├── EntradaCache.java
+│   ├── FalasRevisadas.java
 │   └── ProvenienciaCache.java
 └── infrastructure/
     ├── CacheManutencaoService.java
@@ -951,7 +953,7 @@ core/
 
 ---
 
-## Testes — 532 classes
+## Testes — 534 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1073,7 +1075,7 @@ auditoria/
 └── OndeOAchatamentoValeriaIT.java
 ```
 
-#### `cachetraducao` — 16 classes
+#### `cachetraducao` — 17 classes
 
 ```text
 cachetraducao/
@@ -1081,6 +1083,7 @@ cachetraducao/
 │   └── FronteiraCacheTraducaoArchTest.java
 ├── domain/
 │   ├── AutoriaDaFalaTest.java
+│   ├── FalasRevisadasTest.java
 │   └── ProvenienciaCacheTest.java
 └── infrastructure/
     ├── CacheEmVolumeSemData.java
@@ -1516,7 +1519,7 @@ revisaoConcordancia/
     └── TelemetriaDaCadeiaDeCorretoresTest.java
 ```
 
-#### `revisaoLore` — 30 classes
+#### `revisaoLore` — 31 classes
 
 ```text
 revisaoLore/
@@ -1529,6 +1532,7 @@ revisaoLore/
 │   ├── DetectorTermosLoreServiceTest.java
 │   ├── EquivalenciaDaObraCalaAcusacaoTest.java
 │   ├── EscopoDaRevisaoLoreTest.java
+│   ├── FalaRevisadaNaRevisaoDeLoreTest.java
 │   ├── LetreiroNaoEhFalaTest.java
 │   ├── LlmEmFalaSemIndicioDeLoreEInerteTest.java
 │   ├── MaiusculaDeInicioDeFraseNaoEhNomeTest.java

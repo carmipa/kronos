@@ -6,6 +6,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
 import org.traducao.projeto.core.texto.SaidaCapturada;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
@@ -77,6 +78,7 @@ class TextoCitadoNaRevisaoDeLoreTest {
     @Inject CorretorLoreDeterministico corretorLore;
     @Inject GerenciadorContexto gerenciadorContexto;
     @Inject ValidadorCompatibilidadeObraContexto validadorObraContexto;
+    @Inject CacheManutencaoService cacheService;
 
     @TempDir
     Path base;
@@ -209,7 +211,8 @@ class TextoCitadoNaRevisaoDeLoreTest {
         };
         new RevisarLoreUseCase(leitor, escritor, mascarador, detector, validador, modelo, prompts, telemetria,
             logPersistencia, guardaAuditoria, alcance, protecaoAss, corretorLore, gerenciadorContexto,
-            validadorObraContexto).executar(pastaEn, pastaPt, CONTEXTO, true);
+            validadorObraContexto, new LeitorRevisadasDaObra(cacheService, base.resolve("cache").toString()))
+            .executar(pastaEn, pastaPt, CONTEXTO, true);
         return Files.readString(legenda, StandardCharsets.UTF_8);
     }
 }

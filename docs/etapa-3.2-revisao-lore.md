@@ -92,6 +92,7 @@ graph TD
     PAR --> ALC{"🎯 AlcanceRevisaoLore<br/>a linha é do escopo?"}
     ALC -->|"música · karaokê · desenho vetorial<br/>letreiro · estilo ignorado"| FORA["🚫 fora do alcance"]
     ALC -->|"diálogo"| DET["🔍 DetectorTermosLoreService<br/>regex, sem LLM"]
+    ALC -->|"você revisou no cache"| MANT["✋ fica como está<br/>e a tela avisa"]
     DET --> CONH{"o termo está no<br/>termosProtegidos da obra?"}
     CONH -->|"não"| CALA["🤫 não acusa<br/>(a inversão de 18/08)"]
     CONH -->|"sim"| DETERM["⚙️ CorretorLoreDeterministico<br/>+ EnforcadorTermosLore"]
@@ -111,13 +112,39 @@ graph TD
     class A,B,PAR entrada
     class DET,DETERM det
     class LLM motor
-    class GRAVA ok
+    class GRAVA,MANT ok
     class FORA,DESC,CALA ruim
     class ALC,CONH,RESOLVEU,VAL neutro
 ```
 
 **O determinístico vem primeiro; o LLM é último recurso.** O prompt **pede** ao modelo; o
 `EnforcadorTermosLore` **garante** nas formas-ruim conhecidas.
+
+---
+
+## Falas que você revisou
+
+Desde 16/12/2026, a fala que uma pessoa [revisou no cache](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache) fica como está: nem a tabela da obra nem o modelo mudam o texto dela. A legenda não diz quem escreveu cada fala, então a tela lê antes os caches da obra escolhida e reconhece a fala pela dupla inglês e português. Marcação, quebra de linha e espaço não contam; letra, acento e pontuação contam.
+
+```text
+Falas que você revisou no cache desta obra: 2528 (caches lidos: 50). Nenhuma delas é trocada.
+[REVISADA] ep05_PT-BR.ass, evento 12: você revisou esta fala, e ela ficou como está. Para conferir: a terminologia da obra escreveria "Os Titans estão aqui.". Tradução: "Os Titãs estão aqui.". Original: "The Titans are here.".
+```
+
+- A fala mantida não conta como correção nem pendência, e na auditoria entra como `MANTIDA_REVISAO`. A revisada em que a tela não mexeria não aparece.
+- A fala que você deixou igual ao inglês não é mais mandada para a 3.1.
+- Outra fala da mesma obra com o mesmo inglês e o mesmo português também fica como está: para a tela, é a mesma decisão.
+- Se você mudou a fala só no `.ass`, e não no cache, a tela não tem como reconhecer.
+- As revisões feitas no cache da [tradução sem lore (2.2)](etapa-2.2-traducao-sem-lore.md) não são lidas aqui.
+
+**Quando um cache não abre**, a tela não tem como saber o que você revisou nele:
+
+| Onde está o arquivo que não abre | O que a tela faz |
+|---|---|
+| na mesma pasta de outro cache desta obra | não começa; nenhuma legenda muda. A mensagem traz o arquivo, a linha e o que fazer |
+| em qualquer pasta, e nenhum cache desta obra abriu | também não começa: pode ser o dela |
+| na pasta de outra obra | avisa e segue |
+| não há cache desta obra nem arquivo ilegível | segue como antes, com o aviso de que não reconheceu as falas revisadas |
 
 ---
 
@@ -212,10 +239,11 @@ E o que sobra **mudou de natureza**: onde havia "Bridge", "Level", "Area" e "War
 ## A fatia por dentro
 
 ```
-revisaoLore/                                         23 classes
+revisaoLore/                                         24 classes
 ├── application/
 │   ├── RevisarLoreUseCase.java          casa pares, audita, chama o LLM só nas suspeitas
 │   ├── AlcanceRevisaoLore.java          a ÚNICA pergunta: esta linha é do escopo?
+│   ├── LeitorRevisadasDaObra.java       lê no cache da obra as falas que uma pessoa revisou
 │   ├── DetectorTermosLoreService.java   heurística regex, antes de gastar chamada
 │   ├── CorretorLoreDeterministico.java  garante as formas-ruim conhecidas (sem LLM)
 │   ├── ValidadorCandidatoLoreService.java  impede a suspeita virar retradução
@@ -277,6 +305,7 @@ desfechos gravados:
 | sem resposta do LLM | `SEM_RESPOSTA` |
 | descartada | `DESCARTADA_ASS_PESADO`, `DESCARTADA_TAGS`, `DESCARTADA_VALIDACAO` |
 | pendente | `PENDENTE_REGRA_LORE_INCOMPLETA`, `PENDENTE_SEM_MELHORIA`, `PENDENTE_ESCOPO_LORE`, `PENDENTE_LORE_NAO_RESOLVIDA` |
+| revisada por uma pessoa | `MANTIDA_REVISAO` (a legenda fica como está) |
 | fora do escopo | `ENCAMINHADA_OPCAO_6` (fala inteira em inglês: é falta de tradução, da 3.1) |
 
 É o que permite reverter cirurgicamente uma regressão sem retraduzir nada.
@@ -291,6 +320,7 @@ desfechos gravados:
 
 | guarda | o que impede |
 |---|---|
+| `FalaRevisadaNaRevisaoDeLoreTest` | a fala revisada por uma pessoa ser trocada pela tabela ou pelo modelo |
 | `CatracaCicatrizNaLoreSqlTest` | a cicatriz da lore (medição escrita em comentário) ser apagada |
 | `CatracaTerminologiaDeLoreUnificadaTest` | as listas de terminologia divergirem entre si |
 | `CatracaEscritaDeFalaVetaMusicaLoreTest` | a fatia escrever em fala de estilo musical |

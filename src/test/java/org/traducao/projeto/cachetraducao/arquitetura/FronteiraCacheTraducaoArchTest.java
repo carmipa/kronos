@@ -139,7 +139,7 @@ class FronteiraCacheTraducaoArchTest {
     }
 
     @Test
-    @DisplayName("cachetraducao mantém 3 records e a regra de autoria em domain, 2 serviços e a porta interna de gravação em infrastructure")
+    @DisplayName("cachetraducao mantém 3 records, a regra de autoria e a lista das falas revisadas em domain, 2 serviços e a porta interna de gravação em infrastructure")
     void cacheMantemEstruturaHomologada() {
         TreeSet<String> domain = new TreeSet<>();
         TreeSet<String> infra = new TreeSet<>();
@@ -161,10 +161,11 @@ class FronteiraCacheTraducaoArchTest {
             }
         }
         assertTrue(domain.equals(new TreeSet<>(List.of(
-                "AutoriaDaFala", "CacheDocumento", "EntradaCache", "ProvenienciaCache"))),
-            () -> "cachetraducao.domain deve conter exatamente os 3 modelos e a regra de autoria da fala, que "
+                "AutoriaDaFala", "CacheDocumento", "EntradaCache", "FalasRevisadas", "ProvenienciaCache"))),
+            () -> "cachetraducao.domain deve conter exatamente os 3 modelos, a regra de autoria da fala, que "
                 + "lê só os campos da entrada e é usada pela carga, pela gravação, pela manutenção e pela "
-                + "tradução. Encontrado: " + domain);
+                + "tradução, e a lista das falas revisadas, com que as telas que trabalham na legenda pronta "
+                + "reconhecem a revisão. Encontrado: " + domain);
         assertTrue(infra.equals(new TreeSet<>(List.of(
                 "CacheManutencaoService", "CacheTraducaoService", "GravacaoSeguraCache"))),
             () -> "cachetraducao.infrastructure deve conter exatamente os 2 serviços e a porta interna de "

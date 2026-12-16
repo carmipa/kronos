@@ -68,7 +68,7 @@ class RevisarLoreUseCaseRevisorFakeIT {
         RevisarLoreUseCase useCase = new RevisarLoreUseCase(
             null, null, null, null, null,
             fakeIndisponivel, gerenciadorPromptRevisaoLore, null, null, null, null, null, null,
-            gerenciadorContexto, validadorObraContexto);
+            gerenciadorContexto, validadorObraContexto, null);
 
         RevisaoLoreException excecao = assertThrows(RevisaoLoreException.class,
             () -> useCase.executar(pastaOriginal, pastaTraduzida, "eight_six", false));

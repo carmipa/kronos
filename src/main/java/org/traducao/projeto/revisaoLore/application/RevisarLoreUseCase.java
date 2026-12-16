@@ -5,6 +5,8 @@ import org.traducao.projeto.lore.domain.PromptRevisaoLore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
+import org.traducao.projeto.cachetraducao.domain.FalasRevisadas;
 import org.traducao.projeto.revisaoLore.domain.LogEventoRevisaoLore;
 import org.traducao.projeto.revisaoLore.domain.RevisaoLoreRelatorioJson;
 import org.traducao.projeto.revisaoLore.domain.EntradaAuditoriaRevisaoLore;
@@ -91,6 +93,7 @@ public class RevisarLoreUseCase {
     // grava a lore errada por cima da legenda. A traducao ja protege o cache assim.
     private final org.traducao.projeto.lore.infrastructure.GerenciadorContexto gerenciadorContexto;
     private final org.traducao.projeto.lore.application.ValidadorCompatibilidadeObraContexto validadorObraContexto;
+    private final LeitorRevisadasDaObra leitorRevisadas;
 
     /**
      * Estado de UMA execução de revisão (log de eventos + relógio da sessão).
@@ -187,7 +190,8 @@ public class RevisarLoreUseCase {
         ProtecaoLegendaAssService protecaoAss,
         CorretorLoreDeterministico corretorLore,
         org.traducao.projeto.lore.infrastructure.GerenciadorContexto gerenciadorContexto,
-        org.traducao.projeto.lore.application.ValidadorCompatibilidadeObraContexto validadorObraContexto
+        org.traducao.projeto.lore.application.ValidadorCompatibilidadeObraContexto validadorObraContexto,
+        LeitorRevisadasDaObra leitorRevisadas
     ) {
         this.leitor = leitor;
         this.escritor = escritor;
@@ -204,15 +208,18 @@ public class RevisarLoreUseCase {
         this.corretorLore = corretorLore;
         this.gerenciadorContexto = gerenciadorContexto;
         this.validadorObraContexto = validadorObraContexto;
+        this.leitorRevisadas = leitorRevisadas;
     }
 
     /**
      * PROPÓSITO DE NEGÓCIO: executa uma sessão completa de revisão de lore e
      * devolve o desfecho real com contadores e caminho do dataset detalhado.
      * <p>INVARIANTES DO DOMÍNIO: contexto válido e pastas existentes são
-     * exigidos; a sessão não compartilha estado mutável com outra execução.
+     * exigidos; a sessão não compartilha estado mutável com outra execução; a
+     * fala que uma pessoa revisou no cache da obra fica como está.
      * <p>COMPORTAMENTO EM CASO DE FALHA: entrada inválida lança
-     * {@link RevisaoLoreException}; falhas por arquivo viram pendências.
+     * {@link RevisaoLoreException}, e cache que pode ser desta obra e não abre
+     * também, antes de qualquer legenda mudar; falhas por arquivo viram pendências.
      */
     public ResultadoRevisaoLore executar(
         Path pastaOriginal,
@@ -242,6 +249,7 @@ public class RevisarLoreUseCase {
         if (!status.modeloCarregado()) {
             throw new RevisaoLoreException("LLM indisponivel para revisao de lore: " + status.mensagem());
         }
+        LeitorRevisadasDaObra.Leitura revisadas = leitorRevisadas.ler(contextoId);
 
         String nomePromptRevisao = gerenciadorPromptRevisaoLore.obterNome(contextoId);
         String promptSistemaRevisaoLore = gerenciadorPromptRevisaoLore.obterPromptSistema(contextoId);
@@ -269,6 +277,10 @@ public class RevisarLoreUseCase {
         // para nao invalidar dataset antigo; ela nao decide mais nada no laco.
         sessao.out("Modo: corretor deterministico em TODA fala no alcance; "
             + "LLM (ultimo recurso) so nas sinalizadas pela heuristica de lore");
+        sessao.out("Falas que você revisou no cache desta obra: " + revisadas.falas().quantidade()
+            + " (caches lidos: " + revisadas.caches() + "). Nenhuma delas é trocada.");
+        revisadas.avisos().forEach(aviso ->
+            sessao.out(AnsiCores.YELLOW + "  [Aviso] " + aviso + AnsiCores.RESET));
 
         int[] arquivosAnalisados = {0};
         int[] arquivosAlterados = {0};
@@ -279,6 +291,7 @@ public class RevisarLoreUseCase {
         int[] falasSemResposta = {0};
         int[] falasDescartadas = {0};
         int[] falasEncaminhadasOpcao6 = {0};
+        int[] falasMantidas = {0};
         boolean[] cancelado = {false};
         boolean semArquivos = false;
         List<String> erros = new ArrayList<>();
@@ -313,7 +326,7 @@ public class RevisarLoreUseCase {
                     indiceArquivo + 1, originais.size(), totalFalasGlobais,
                     arquivosAnalisados, arquivosAlterados, falasAuditadas, falasSinalizadas,
                     falasCorrigidas, falasSemAlteracao, falasSemResposta, falasDescartadas,
-                    falasEncaminhadasOpcao6, cancelado, erros
+                    falasEncaminhadasOpcao6, revisadas.falas(), falasMantidas, cancelado, erros
                 );
             }
         } catch (IOException e) {
@@ -343,6 +356,9 @@ public class RevisarLoreUseCase {
         sessao.out("Falas descartadas (travas): " + falasDescartadas[0]);
         sessao.out("Falas encaminhadas para a Opção 6: " + falasEncaminhadasOpcao6[0]);
         sessao.out("Falas pendentes (sinalizadas sem correcao): " + falasPendentes);
+        if (falasMantidas[0] > 0) {
+            sessao.out(AnsiCores.CYAN + AutoriaDaFala.resumoDeMantidas(falasMantidas[0]) + AnsiCores.RESET);
+        }
         sessao.out("Status: " + statusFinal.rotulo());
 
         if (statusFinal == StatusRevisaoLore.CONCLUIDO) {
@@ -609,7 +625,9 @@ public class RevisarLoreUseCase {
      * PROPÓSITO DE NEGÓCIO: revisa um par EN/PT-BR, preservando falas que não
      * podem ser corrigidas com segurança e acumulando métricas da sessão.
      * <p>INVARIANTES DO DOMÍNIO: o par precisa ter estrutura alinhada; somente
-     * candidato validado estrutural e semanticamente altera o documento.
+     * candidato validado estrutural e semanticamente altera o documento; a fala
+     * revisada por uma pessoa não é trocada nem vai ao modelo, e a tela diz o que
+     * estranhou nela.
      * <p>COMPORTAMENTO EM CASO DE FALHA: registra o erro do arquivo, mantém a
      * legenda anterior e permite que os demais pares continuem.
      */
@@ -638,6 +656,8 @@ public class RevisarLoreUseCase {
         int[] falasSemResposta,
         int[] falasDescartadas,
         int[] falasEncaminhadasOpcao6,
+        FalasRevisadas revisadas,
+        int[] falasMantidas,
         boolean[] cancelado,
         List<String> erros
     ) {
@@ -687,6 +707,7 @@ public class RevisarLoreUseCase {
             // reservado ao arquivo que realmente nao tinha nada — antes ele aparecia
             // igual para "lore conforme" e para "90 pendencias que ninguem resolveu".
             int pendentesNoArquivo = 0;
+            int mantidasNoArquivo = 0;
             int totalDialogos = contarDialogosAuditaveis(docOriginal, docTraduzido);
             int dialogoAtual = 0;
             List<EventoLegenda> novosEventos = new ArrayList<>(docTraduzido.eventos().size());
@@ -737,12 +758,14 @@ public class RevisarLoreUseCase {
 
                 MascaradorTags.Mascarado mascaraEn = mascarador.mascarar(textoEn);
                 MascaradorTags.Mascarado mascaraPt = mascarador.mascarar(textoPt);
+                boolean revisadaPorPessoa = revisadas.contem(textoEn, textoPt);
 
                 // FORA DO ESCOPO (item C, 17/08/2026): fala inteira em ingles e FALTA DE
                 // TRADUCAO, que e a tela 3.1. A 3.2 avisa e segue — nao conta como sinalizada
                 // (nao foi a heuristica de lore que a achou) e nao entra em falasPendentes, que
-                // deixava a tela amarela por trabalho alheio.
-                if (ehFalaNaoTraduzida(mascaraEn.texto(), mascaraPt.texto())) {
+                // deixava a tela amarela por trabalho alheio. A fala que uma pessoa deixou igual ao
+                // ingles foi decidida: nao ha o que encaminhar.
+                if (!revisadaPorPessoa && ehFalaNaoTraduzida(mascaraEn.texto(), mascaraPt.texto())) {
                     falasEncaminhadasOpcao6[0]++;
                     sessao.out(AnsiCores.YELLOW + marcadorFala
                         + " [FORA DO ESCOPO DE LORE] PT-BR está idêntico ao original EN; "
@@ -775,6 +798,25 @@ public class RevisarLoreUseCase {
                 Map<String, String> correcoesLore = gerenciadorPromptRevisaoLore.correcoesTerminologia(contextoId);
                 Optional<String> correcaoDeterministica =
                     corretorLore.corrigir(mascaraEn.texto(), mascaraPt.texto(), correcoesLore);
+                // A revisao da pessoa vence a tabela e o modelo. So aparece a fala em que a tela mexeria.
+                if (revisadaPorPessoa && (correcaoDeterministica.isPresent() || deteccao.suspeito())) {
+                    falasMantidas[0]++;
+                    mantidasNoArquivo++;
+                    String motivo = correcaoDeterministica
+                        .map(sugestao -> "a terminologia da obra escreveria \""
+                            + mascarador.desmascarar(sugestao, mascaraPt.tags()) + "\"")
+                        .orElseGet(() -> formatarMotivos(deteccao.motivos()));
+                    sessao.out(AnsiCores.CYAN + AutoriaDaFala.avisoDeMantida(
+                        arqTraduzido.getFileName() + ", evento " + (i + 1), motivo, textoEn, textoPt)
+                        + AnsiCores.RESET);
+                    registrarAuditoria(
+                        contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
+                        dialogoAtual, totalDialogos, "MANTIDA_REVISAO", deteccao.motivos(),
+                        textoEn, textoPt, null, textoPt, motivo
+                    );
+                    novosEventos.add(evtTraduzido);
+                    continue;
+                }
                 if (correcaoDeterministica.isPresent()) {
                     String revisada = mascarador.desmascarar(correcaoDeterministica.get(), mascaraPt.tags());
                     try {
@@ -1013,7 +1055,8 @@ public class RevisarLoreUseCase {
                     + " (" + pendentesNoArquivo + " fala(s) sinalizada(s) sem correcao)"
                     + AnsiCores.RESET);
             } else {
-                sessao.out(AnsiCores.DIM + "  [OK]     " + arqTraduzido.getFileName() + " (lore conforme)" + AnsiCores.RESET);
+                sessao.out(AnsiCores.DIM + "  [OK]     " + arqTraduzido.getFileName()
+                    + (mantidasNoArquivo > 0 ? " (nenhuma fala trocada)" : " (lore conforme)") + AnsiCores.RESET);
             }
 
         } catch (Exception e) {
