@@ -78,7 +78,8 @@ public final class CorretorAcentoPorDicionario {
 
     /** Piso do resultado: sem ele, uma sílaba de romaji como {@code paoa} viraria {@code pão}. */
     private static final int MINIMO_RESULTADO = 6;
-    private static final Pattern TAG_ASS = Pattern.compile("\\{[^{}]*}");
+    /** O que separa palavras na legenda sem ser letra do texto: tag, quebra e espaço fixo. */
+    private static final Pattern MARCACAO_ASS = Pattern.compile("\\{[^{}]*}|\\\\[Nnh]");
 
     private final DicionarioOrtograficoPort dicionario;
 
@@ -90,7 +91,9 @@ public final class CorretorAcentoPorDicionario {
      * PROPÓSITO DE NEGÓCIO: colhe as palavras de um texto que valem uma consulta ao dicionário.
      *
      * <p>INVARIANTES DO DOMÍNIO: ignora o conteúdo das tags {@code {...}} e só devolve formas que
-     * JÁ estão sem acento — palavra acentuada não precisa de correção e gastaria consulta.
+     * JÁ estão sem acento — palavra acentuada não precisa de correção e gastaria consulta. A letra das
+     * quebras {@code \N}, {@code \n} e {@code \h} não é da palavra seguinte: até 16/12/2026
+     * {@code "\Nfatidico"} era perguntada como {@code "Nfatidico"} e nunca era corrigida.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: texto nulo devolve conjunto vazio.
      */
@@ -98,9 +101,9 @@ public final class CorretorAcentoPorDicionario {
         if (texto == null || texto.isBlank()) {
             return Set.of();
         }
-        String semTags = TAG_ASS.matcher(texto).replaceAll(" ");
+        String semMarcacao = MARCACAO_ASS.matcher(texto).replaceAll(" ");
         Set<String> fora = new LinkedHashSet<>();
-        Matcher m = PALAVRA.matcher(semTags);
+        Matcher m = PALAVRA.matcher(semMarcacao);
         while (m.find()) {
             String p = m.group();
             if (p.equals(semAcento(p))) {
