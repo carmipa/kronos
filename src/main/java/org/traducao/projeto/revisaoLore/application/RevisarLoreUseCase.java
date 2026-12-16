@@ -287,6 +287,7 @@ public class RevisarLoreUseCase {
         int[] falasAuditadas = {0};
         int[] falasSinalizadas = {0};
         int[] falasCorrigidas = {0};
+        int[] falasCorrigidasEmParte = {0};
         int[] falasSemAlteracao = {0};
         int[] falasSemResposta = {0};
         int[] falasDescartadas = {0};
@@ -325,7 +326,7 @@ public class RevisarLoreUseCase {
                     revisarTodasFalas, promptSistemaRevisaoLore, loreCanonica, equivalenciasDaObra, nomesDaObra, pastaBackup,
                     indiceArquivo + 1, originais.size(), totalFalasGlobais,
                     arquivosAnalisados, arquivosAlterados, falasAuditadas, falasSinalizadas,
-                    falasCorrigidas, falasSemAlteracao, falasSemResposta, falasDescartadas,
+                    falasCorrigidas, falasCorrigidasEmParte, falasSemAlteracao, falasSemResposta, falasDescartadas,
                     falasEncaminhadasOpcao6, revisadas.falas(), falasMantidas, cancelado, erros
                 );
             }
@@ -338,10 +339,11 @@ public class RevisarLoreUseCase {
         // Pendentes = falas sinalizadas cujo problema NÃO foi resolvido (LLM sem
         // resposta ou correção proposta barrada por trava). Ficam como estavam,
         // ainda merecendo revisão humana — distinto de "conforme" e "corrigida".
+        // A fala que a tabela consertou e em que outro nome ainda falta conferir também é pendente.
         // falasEncaminhadasOpcao6 SAIU da conta em 17/08/2026 (item C): fala inteira em ingles e
         // falta de traducao, trabalho da 3.1. Contá-la aqui fazia a 3.2 fechar amarela por
         // pendencia que nunca foi dela.
-        int falasPendentes = falasSemResposta[0] + falasDescartadas[0];
+        int falasPendentes = falasSemResposta[0] + falasDescartadas[0] + falasCorrigidasEmParte[0];
 
         avisoDeFolhaNaoComparada(falasAuditadas[0], falasEncaminhadasOpcao6[0]).ifPresent(erros::add);
         StatusRevisaoLore statusFinal = determinarStatus(semArquivos, cancelado[0], erros, falasPendentes);
@@ -351,11 +353,14 @@ public class RevisarLoreUseCase {
         sessao.out("Falas auditadas: " + falasAuditadas[0]);
         sessao.out("Falas sinalizadas (heuristica/LLM): " + falasSinalizadas[0]);
         sessao.out("Falas corrigidas: " + falasCorrigidas[0]);
+        if (falasCorrigidasEmParte[0] > 0) {
+            sessao.out("Falas corrigidas com nome ainda para conferir: " + falasCorrigidasEmParte[0]);
+        }
         sessao.out("Falas ja conformes: " + falasSemAlteracao[0]);
         sessao.out("Falas sem resposta do LLM: " + falasSemResposta[0]);
         sessao.out("Falas descartadas (travas): " + falasDescartadas[0]);
         sessao.out("Falas encaminhadas para a 3.1: " + falasEncaminhadasOpcao6[0]);
-        sessao.out("Falas pendentes (sinalizadas sem correcao): " + falasPendentes);
+        sessao.out("Falas pendentes (ainda para conferir): " + falasPendentes);
         if (falasMantidas[0] > 0) {
             sessao.out(AnsiCores.CYAN + AutoriaDaFala.resumoDeMantidas(falasMantidas[0]) + AnsiCores.RESET);
         }
@@ -654,6 +659,7 @@ public class RevisarLoreUseCase {
         int[] falasAuditadas,
         int[] falasSinalizadas,
         int[] falasCorrigidas,
+        int[] falasCorrigidasEmParte,
         int[] falasSemAlteracao,
         int[] falasSemResposta,
         int[] falasDescartadas,
@@ -836,33 +842,43 @@ public class RevisarLoreUseCase {
 
                     ResultadoDeteccaoLore deteccaoPosterior = detector.auditar(
                         mascaraEn.texto(), mascarador.mascarar(revisada).texto(), loreCanonica, equivalenciasDaObra, nomesDaObra);
-                    if (!problemaLoreFoiResolvido(deteccao, deteccaoPosterior)) {
+                    if (!deteccao.nomesCitados().containsAll(deteccaoPosterior.nomesCitados())) {
                         falasDescartadas[0]++;
-                    pendentesNoArquivo++;
+                        pendentesNoArquivo++;
                         sessao.out(AnsiCores.YELLOW + marcadorFala
-                            + " pendente: correção determinística não eliminou todos os indícios de lore | motivos: "
-                            + formatarMotivos(deteccaoPosterior.motivos()) + AnsiCores.RESET);
+                            + " pendente: a correção da tabela criaria outra diferença de nome e não foi usada"
+                            + " | motivos: " + formatarMotivos(deteccaoPosterior.motivos()) + AnsiCores.RESET);
                         registrarAuditoria(
                             contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                             dialogoAtual, totalDialogos, "PENDENTE_REGRA_LORE_INCOMPLETA",
                             deteccaoPosterior.motivos(), textoEn, textoPt,
                             correcaoDeterministica.get(), textoPt,
-                            "Correção determinística não eliminou todos os indícios de lore"
+                            "A correção da tabela criaria outra diferença de nome"
                         );
                         novosEventos.add(evtTraduzido);
                         continue;
                     }
 
+                    // O que a tabela consertou é gravado mesmo quando outro nome da fala continua para
+                    // conferir. Exigir a fala inteira limpa jogava fora a correção certa.
+                    boolean sobrouNome = deteccaoPosterior.suspeito();
                     novosEventos.add(evtTraduzido.comTexto(revisada));
                     houveModificacao = true;
                     corrigidasNoArquivo++;
                     falasCorrigidas[0]++;
-                    sessao.out(AnsiCores.GREEN + marcadorFala + " corrigida por regra de lore | Antes: "
-                        + trecho(textoPt) + " | Depois: " + trecho(revisada) + AnsiCores.RESET);
+                    if (sobrouNome) {
+                        falasCorrigidasEmParte[0]++;
+                        pendentesNoArquivo++;
+                    }
+                    sessao.out((sobrouNome ? AnsiCores.YELLOW : AnsiCores.GREEN) + marcadorFala
+                        + " corrigida por regra de lore | Antes: " + trecho(textoPt) + " | Depois: " + trecho(revisada)
+                        + (sobrouNome ? " | Ainda para conferir: " + formatarMotivos(deteccaoPosterior.motivos()) : "")
+                        + AnsiCores.RESET);
                     registrarAuditoria(
                         contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
                         dialogoAtual, totalDialogos, "CORRIGIDA_REGRA_LORE", deteccao.motivos(),
-                        textoEn, textoPt, correcaoDeterministica.get(), revisada, null
+                        textoEn, textoPt, correcaoDeterministica.get(), revisada,
+                        sobrouNome ? "Ainda para conferir: " + String.join(" | ", deteccaoPosterior.motivos()) : null
                     );
                     continue;
                 }

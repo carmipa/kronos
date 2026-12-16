@@ -27,7 +27,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | peers | **5** |
 | infra transversal | **2** |
 | classes em `src/main` | **574** |
-| classes em `src/test` | **595** |
+| classes em `src/test` | **598** |
 
 ---
 
@@ -994,7 +994,7 @@ core/
 
 ---
 
-## Testes — 595 classes
+## Testes — 598 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1600,13 +1600,15 @@ revisaoConcordancia/
     └── FimDaRevisaoConcordanciaTest.java
 ```
 
-#### `revisaoLore` — 31 classes
+#### `revisaoLore` — 34 classes
 
 ```text
 revisaoLore/
 ├── application/
+│   ├── CenaDaRevisaoDeLore.java
 │   ├── ConsoleDaRevisaoLoreNaoCegaOPortaoTest.java
 │   ├── ContrasteDeNomesNaoEhFormaRuimTest.java
+│   ├── CorrecaoDaTabelaComSobraTest.java
 │   ├── CorrecaoPreservaTudoMenosOTermoTest.java
 │   ├── CorretorLoreDeterministicoTest.java
 │   ├── DescritorLocalizadoCalaAcusacaoTest.java
@@ -1617,6 +1619,7 @@ revisaoLore/
 │   ├── LetreiroNaoEhFalaTest.java
 │   ├── LlmEmFalaSemIndicioDeLoreEInerteTest.java
 │   ├── MaiusculaDeInicioDeFraseNaoEhNomeTest.java
+│   ├── NomesCitadosNaConferenciaDeLoreTest.java
 │   ├── NomesDaObraDecidemPalavraUnicaTest.java
 │   ├── PastasIguaisNaoDaoVerdeTest.java
 │   ├── PatenteMilitarNaoEhNomeProprioTest.java
