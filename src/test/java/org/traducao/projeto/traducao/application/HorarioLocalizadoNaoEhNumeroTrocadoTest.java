@@ -26,8 +26,9 @@ import org.traducao.projeto.qualidadeTraducao.application.LoreAtivaFake;
  * <ul>
  *   <li>O desconto é ARITMÉTICO e conferido contra os valores que a tradução realmente tem:
  *       1500 só é explicado por 15 e 00, e 3 só por 15 quando havia {@code pm}.</li>
- *   <li>A marca textual é obrigatória. Sem {@code hours} no original, {@code 1500} continua
- *       sendo identificador comum e sua troca continua reprovando.</li>
+ *   <li>A marca textual é obrigatória: {@code hours}, {@code am}/{@code pm}, ou a preposição de
+ *       tempo antes dos quatro dígitos ({@code at 2200}). Sem ela, {@code 1500} continua sendo
+ *       identificador comum e sua troca continua reprovando.</li>
  *   <li>A cicatriz que criou a guarda — {@code "04th Team!"} publicado como {@code "Equipe
  *       08!"} — continua sendo recusada.</li>
  * </ul>
@@ -126,5 +127,105 @@ class HorarioLocalizadoNaoEhNumeroTrocadoTest {
             "o pm absolve so o numero colado nele; o 5 da unidade continua sob a guarda");
         assertNull(verificador.divergencia("Unit 5, move out at 3 pm.", "Unidade 5, saiam às 15h."),
             "CONTROLE: com o 5 preservado, a hora convertida passa");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a legenda costuma dizer a hora militar sem {@code hours}, e a tradução certa era
+     * recusada: a fala ia em inglês para a legenda.
+     * <p>INVARIANTES DO DOMÍNIO: com {@code at}, vale toda hora que existe; com as outras preposições, só o
+     * número que não pode ser ano. A tradução tem de trazer o mesmo instante em formato de hora.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: horário certo recusado reprova, com o par na mensagem.
+     */
+    @Test
+    @DisplayName("CASO DOENTE (16/12): hora militar depois de preposição de tempo, sem 'hours'")
+    void horaDepoisDePreposicaoEhAceita() {
+        for (String[] par : new String[][] {
+                {"Ah! Lieutenant! At 0130!", "Ah! Tenente! Às 01h30!"},
+                {"The mission begins at 2200.", "A missão começa às 22h."},
+                {"The mission begins at 2200.", "A missão inicia às 22h00."},
+                {"We leave at 1945.", "Partimos às 19h45."},
+                {"Be there at\\N2200.", "Esteja lá\\Nàs 22h."},
+                {"At 2200? Yes, at 2200.", "Às 22h? Sim, às 22h."},
+                {"Hold until 0600.", "Aguentem até as 6h."},
+                {"Be back before 2200.", "Volte antes das 22h."},
+                {"Be back before 2359.", "Volte antes das 23h59."},
+                {"Be back by 2100.", "Volte até as 21h."}}) {
+            assertNull(verificador.divergencia(par[0], par[1]), par[0] + " -> " + par[1]);
+        }
+        for (String preposicao : java.util.List.of("at", "by", "until", "till", "before", "after", "from", "since",
+                "around")) {
+            assertNull(verificador.divergencia("Hold " + preposicao + " 0900.", "Aguentem, 9 horas."), preposicao);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: {@code 1h30min} é hora escrita em português, e a guarda não a lia.
+     * <p>INVARIANTES DO DOMÍNIO: vale para toda marca de hora do original; o instante continua conferido.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: horário certo recusado, ou trocado aceito, reprova.
+     */
+    @Test
+    @DisplayName("CASO DOENTE (16/12): a hora da tradução escrita com 'min'")
+    void horaComMinutosPorExtensoEhLida() {
+        assertNull(verificador.divergencia("At 0130!", "À 01h30min!"));
+        assertNull(verificador.divergencia("At 0130!", "À 1h30min!"));
+        assertNull(verificador.divergencia("At 0130!", "À 1h30 min!"));
+        assertNull(verificador.divergencia("The raid is at 0130 hours.", "O ataque é à 1h30min."));
+        assertNotNull(verificador.divergencia("At 0130!", "Às 3h10min!"));
+        assertNotNull(verificador.divergencia("At 0130!", "À 1h30mina!"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: {@code since 1945} é ano. Aceitar "desde as 19h45" trocaria o sentido da fala.
+     * <p>INVARIANTES DO DOMÍNIO: fora de {@code at}, número que pode ser ano (1000 a 2099) nunca é hora, nem
+     * quando a tradução parece certa: na dúvida a fala fica pendente.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: ano aceito como hora reprova.
+     */
+    @Test
+    @DisplayName("CASO SÃO (16/12): depois das outras preposições, número que pode ser ano não é hora")
+    void anoNaoViraHora() {
+        for (String[] par : new String[][] {
+                {"We've been at war since 1945.", "Estamos em guerra desde as 19h45."},
+                {"Nobody lived here before 2010.", "Ninguém morava aqui antes das 20h10."},
+                {"It was built around 1830.", "Foi construído por volta das 18h30."},
+                {"Finish it by 1800.", "Terminem até as 18h."},
+                {"Finish it by 2059.", "Terminem até as 20h59."},
+                {"After 1000, they vanished.", "Depois das 10h, sumiram."}}) {
+            assertNotNull(verificador.divergencia(par[0], par[1]), par[0] + " -> " + par[1]);
+        }
+        assertNull(verificador.divergencia("We've been at war since 1945.", "Estamos em guerra desde 1945."),
+            "CONTROLE: o ano preservado passa");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a preposição não pode virar licença para trocar número.
+     * <p>INVARIANTES DO DOMÍNIO: recusa instante diferente, número sem preposição, hora que não existe,
+     * tradução que não é hora e número que aparece também fora da hora.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: número trocado aceito reprova.
+     */
+    @Test
+    @DisplayName("CASO SÃO (16/12): outro instante, sem preposição ou sem formato de hora continua reprovando")
+    void aPreposicaoNaoAbsolveNumeroTrocado() {
+        for (String[] par : new String[][] {
+                {"At 0130!", "Às 03h10!"},
+                {"At 0130!", "Às 13h30!"},
+                {"Universal Century 0001.", "Século Universal 0096."},
+                {"Room 12 is over there.", "A sala 21 fica ali."},
+                {"Unit 2200, move out.", "Unidade 2300, saiam."},
+                {"Unit 2200, move out.", "Unidade, saiam às 22h."},
+                {"That 2200 is ours.", "Aquele das 22h é nosso."},
+                {"Altitude holding at 1500.", "Altitude mantida em 1600."},
+                {"Hold at 1500m.", "Mantenha às 15h."},
+                {"Meet at 2560.", "Encontro às 25h60."},
+                {"Meet at 2275.", "Encontro às 22h75."},
+                {"Meet at 2275.", "Encontro às 23h15."},
+                {"Meet at 2430.", "Encontro à 0h30."},
+                {"Fire at 2200 targets.", "Atirem em 22 alvos."},
+                {"Meet at 22001.", "Encontro às 22h."},
+                {"Meet at 2200.5.", "Encontro às 22h."},
+                {"Unit 2200, leave at 2200.", "Unidade 2300, saia às 22h."}}) {
+            assertNotNull(verificador.divergencia(par[0], par[1]), par[0] + " -> " + par[1]);
+        }
+        assertNull(verificador.divergencia("Universal Century 0001.", "Século Universal 0001."),
+            "CONTROLE: o número preservado passa");
     }
 }

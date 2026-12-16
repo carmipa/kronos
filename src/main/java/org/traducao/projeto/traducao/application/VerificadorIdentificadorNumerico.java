@@ -274,15 +274,23 @@ public class VerificadorIdentificadorNumerico {
     /** Militar: {@code 1500 hours}, {@code 0800 hrs}. */
     private static final Pattern HORA_MILITAR = Pattern.compile(
         "(?<![\\d.,:])(\\d{3,4})\\s*(?i:hours?|hrs?)(?!\\p{L})");
+    /**
+     * Militar sem {@code hours}, depois de preposição de tempo: {@code at 0130}. Fora de {@code at}, só o
+     * número que não pode ser ano: {@code until 0600}, {@code before 2200}, nunca {@code since 1945}.
+     */
+    private static final Pattern HORA_APOS_PREPOSICAO = Pattern.compile(
+        "(?<!\\p{L})(?i:at(?:\\s|\\\\[Nnh])+(?=[01]|2[0-3])"
+            + "|(?:by|until|till|before|after|from|since|around)(?:\\s|\\\\[Nnh])+(?=0|2[1-3]))"
+            + "(\\d{2})(\\d{2})(?!\\p{L})");
     /** Com separador: {@code 16.20 hours}, {@code 16:20 hours}. */
     private static final Pattern HORA_SEPARADA = Pattern.compile(
         "(?<![\\d.,:])(\\d{1,2})[.:](\\d{2})\\s*(?i:hours?|hrs?)(?!\\p{L})");
     /** Relógio de 12 horas: {@code 3:40 pm}, {@code 1:00PM}, {@code 3 p.m.}. */
     private static final Pattern HORA_AM_PM = Pattern.compile(
         "(?<![\\d.,:])(\\d{1,2})(?::(\\d{2}))?\\s*(?i:([ap])\\.?\\s?m\\.?)(?!\\p{L})");
-    /** Na tradução: {@code 15h}, {@code 8h00}, {@code 16h20}, {@code 15 h}. */
+    /** Na tradução: {@code 15h}, {@code 8h00}, {@code 16h20}, {@code 15 h}, {@code 1h30min}. */
     private static final Pattern HORA_H_BR = Pattern.compile(
-        "(?<![\\d.,:])(\\d{1,2})\\s?h\\s?(\\d{2})?(?![\\p{L}\\d])");
+        "(?<![\\d.,:])(\\d{1,2})\\s?h\\s?(?:(\\d{2})(?:\\s?min)?)?(?![\\p{L}\\d])");
     /** Na tradução: {@code 15:40}. */
     private static final Pattern HORA_DOIS_PONTOS = Pattern.compile("(?<![\\d.,:])(\\d{1,2}):(\\d{2})(?!\\d)");
     /** Na tradução: {@code 15 horas}. */
@@ -309,6 +317,10 @@ public class VerificadorIdentificadorNumerico {
      *   <li>Só o original marca hora: militar e {@code HH.MM} exigem {@code hours}/{@code hrs};
      *       12h exige {@code am}/{@code pm} COLADO ao número. Sem a marca, {@code 1500} continua
      *       identificador comum.</li>
+     *   <li>Quatro dígitos depois de preposição de tempo ({@code at 0130}) também são hora. Fora de
+     *       {@code at}, número que pode ser ano não é: {@code since 1945} nunca vira 19h45, e
+     *       {@code by 1800} fica pendente mesmo quando era hora. Se o mesmo número aparece em outro
+     *       lugar da fala, pode ser outra coisa, e nada é explicado.</li>
      *   <li>Só os valores DA expressão de hora são explicados — o resto da fala continua sob a
      *       guarda.</li>
      * </ul>
@@ -327,6 +339,15 @@ public class VerificadorIdentificadorNumerico {
         while (m.find()) {
             int v = Integer.parseInt(m.group(1));
             explicarSe(instante(v / 100, v % 100), instantesNaTraducao, m.group(1), explicados);
+        }
+        Set<String> foraDaHora = valores(HORA_APOS_PREPOSICAO.matcher(origem).replaceAll(" "));
+        m = HORA_APOS_PREPOSICAO.matcher(origem);
+        while (m.find()) {
+            String hhmm = m.group(1) + m.group(2);
+            if (!foraDaHora.contains(hhmm)) {
+                explicarSe(instante(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2))),
+                    instantesNaTraducao, hhmm, explicados);
+            }
         }
         m = HORA_SEPARADA.matcher(origem);
         while (m.find()) {
