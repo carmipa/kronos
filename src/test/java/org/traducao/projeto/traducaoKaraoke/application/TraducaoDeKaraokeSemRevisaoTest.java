@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.traducaoKaraoke.domain.ResultadoTraducaoKaraoke;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -50,7 +51,6 @@ class TraducaoDeKaraokeSemRevisaoTest {
            [MÚSICA-JP] mantida: kimi no heart ni fly away
            [LLM] You old Earthlings  =>  Vocês, velhos terráqueos
            [CAMADA] mesma letra ja traduzida nesta execucao: Vocês, velhos terráqueos
-           [LLM] You old Earthlings  =>  Vocês, velhos terráqueos
            [LLM] You old Earthlings  =>  Vocês, velhos terráqueos
            [LLM] Even if the world ends tomorrow  =>  Mesmo que o mundo acabe amanhã
            [LLM] Even if the world ends tomorrow  =>  Mesmo que o mundo acabe amanhã
@@ -167,7 +167,6 @@ class TraducaoDeKaraokeSemRevisaoTest {
                [MÚSICA-JP] mantida: kimi no heart ni fly away
                [CACHE] reaproveitada: Vocês, terráqueos velhos
                [CAMADA] mesma letra ja traduzida nesta execucao: Vocês, terráqueos velhos
-               [LLM] You old Earthlings  =>  Vocês, terráqueos velhos
                [LLM] You old Earthlings  =>  Vocês, velhos terráqueos
                [LLM] Even if the world ends tomorrow  =>  Mesmo que o mundo acabe amanhã
                [LLM] Even if the world ends tomorrow  =>  Mesmo que o mundo acabe amanhã
@@ -177,9 +176,9 @@ class TraducaoDeKaraokeSemRevisaoTest {
                [AVISO] LLM não traduziu (o modelo recusou a letra) — letra mantida: Nobody answers this one
                [LLM] I will find you in the dark  =>  Vou te achar no escuro
                [GRAVADO] <pasta>/legendas-karaoke-ptbr/Ep01.ass
-               Resumo: 12 evento(s) | KFX preservado: 0 | letra original: 1 | já PT: 0 | traduzível: 10 (LLM 7, cache 2, sem tradução 1) | acento reposto: 1 | fora do dicionário: 0 | KFX só PT: 0 frase(s), 0 palavra(s) do efeito fora da tela | romaji em sílabas: 0 linha(s) sem o inglês | fonte do diálogo: 0 linha(s) (fontes da música: NAO_VERIFICADAS: estilo do dialogo nao identificado)
+               Resumo: 12 evento(s) | KFX preservado: 0 | letra original: 1 | já PT: 0 | traduzível: 10 (LLM 6, cache 3, sem tradução 1) | acento reposto: 1 | fora do dicionário: 0 | KFX só PT: 0 frase(s), 0 palavra(s) do efeito fora da tela | romaji em sílabas: 0 linha(s) sem o inglês | fonte do diálogo: 0 linha(s) (fontes da música: NAO_VERIFICADAS: estilo do dialogo nao identificado)
                [CACHE] 1 entrada(s) do cache não foram usadas nesta execução e saem na regravação (linha que sumiu do arquivo, mudou de classe ou deixou de ser música pelo critério de 19/08/2026). A versão anterior do cache está na cópia: <copia>
-            [ATENÇÃO] Tradução completa: 1 arquivo(s), 0 falha(s) | letras originais preservadas: 1 | traduzíveis: 10 (LLM: 7, cache: 2, sem tradução: 1)
+            [ATENÇÃO] Tradução completa: 1 arquivo(s), 0 falha(s) | letras originais preservadas: 1 | traduzíveis: 10 (LLM: 6, cache: 3, sem tradução: 1)
             PEDIDOS AO MODELO
             You old Earthlings
             Even if the world ends tomorrow
@@ -248,7 +247,6 @@ class TraducaoDeKaraokeSemRevisaoTest {
                [MÚSICA-JP] mantida: kimi no heart ni fly away
                [CACHE] reaproveitada: Vocês, terráqueos velhos
                [CAMADA] mesma letra ja traduzida nesta execucao: Vocês, terráqueos velhos
-               [LLM] You old Earthlings  =>  Vocês, terráqueos velhos
                [LLM] You old Earthlings  =>  Vocês, velhos terráqueos
                [LLM] Even if the world ends tomorrow  =>  Mesmo que o mundo acabe amanhã
                [LLM] Even if the world ends tomorrow  =>  Mesmo que o mundo acabe amanhã
@@ -274,7 +272,57 @@ class TraducaoDeKaraokeSemRevisaoTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: a simulação lista as letras sem chamar o modelo e sem gravar nada.
+     * PROPÓSITO DE NEGÓCIO: o resumo diz de onde veio cada letra, para quem lê saber quanto o modelo trabalhou.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a linha repetida e a da outra camada contam como a letra que as originou: a do
+     * cache é cache, a que o modelo traduziu nesta execução é LLM. A que o modelo recusou refazer ficou com o
+     * texto do cache, e também é cache. A soma continua sendo o total de linhas a traduzir.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: refrão do cache contado como LLM faz uma execução sem modelo nenhum
+     * parecer uma tradução inteira.
+     */
+    @Test
+    void refraoECamadaContamComoALetraDeOndeVieram() throws IOException {
+        karaoke.legenda(
+            "01:00,01:05,OP - English,{\\fad(100,100)}You old Earthlings",
+            "01:00,01:05,OP - English,{\\fad(200,200)}You old Earthlings",
+            "01:10,01:15,OP - English,{\\fad(100,100)}You old Earthlings",
+            "01:10,01:15,OP - English,{\\fad(200,200)}You old Earthlings",
+            "01:20,01:25,OP - English,{\\an8}Nobody answers\\Nthis one",
+            "01:30,01:35,OP - English,{\\an8}Nobody answers\\Nthis one",
+            "01:40,01:45,OP - English,{\\fad(100,100)}I will find you in the dark",
+            "01:40,01:45,OP - English,I will find you in the dark",
+            "01:40,01:45,OP - English,{\\fad(200,200)}I will find you in the dark",
+            "01:50,01:55,OP - English,{\\fad(200,200)}I will find you in the dark");
+        karaoke.cache(
+            KaraokeDeTeste.entrada(0, "{\\fad(100,100)}You old Earthlings", "{\\fad(100,100)}Vocês, terráqueos velhos"),
+            KaraokeDeTeste.entrada(4, "{\\an8}Nobody answers\\Nthis one", "{\\an8}Ninguém responde"),
+            KaraokeDeTeste.entrada(7, "I will find you in the dark", "{\\an8}Vou te encontrar no escuro"));
+
+        ResultadoTraducaoKaraoke resultado = karaoke.aplicar(KaraokeDeTeste.LORE).getFirst();
+
+        assertEquals(List.of("""
+            [CACHE] retraduzindo letra com verso perdido: "{\\an8}Ninguém responde" (original: "{\\an8}Nobody answers\\Nthis one")
+            [CACHE] reaproveitada: Vocês, terráqueos velhos
+            [CAMADA] mesma letra ja traduzida nesta execucao: Vocês, terráqueos velhos
+            [CACHE] reaproveitada: Vocês, terráqueos velhos
+            [CACHE] reaproveitada: Vocês, terráqueos velhos
+            [CACHE] reaproveitada: Ninguém responde
+            [CACHE] reaproveitada: Ninguém responde
+            [LLM] I will find you in the dark  =>  Vou te achar no escuro
+            [CACHE] reaproveitada: Vou te encontrar no escuro
+            [CAMADA] mesma letra ja traduzida nesta execucao: Vou te achar no escuro
+            [LLM] I will find you in the dark  =>  Vou te achar no escuro
+            """.split("\n")),
+            karaoke.telaDosArquivos().stream().map(String::strip)
+                .filter(l -> l.startsWith("[CACHE]") || l.startsWith("[CAMADA]") || l.startsWith("[LLM]")).toList());
+        assertEquals(List.of(10, 7, 3, 0), List.of(resultado.paraTraduzir(), resultado.reaproveitadasCache(),
+            resultado.traduzidas(), resultado.mantidasSemTraducao()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a simulação lista as letras sem chamar o modelo e sem gravar nada, e não promete que
+     * todas irão ao modelo: ela não abre o cache, e a maioria pode já estar lá.
      *
      * <p>INVARIANTES DO DOMÍNIO: o cache fica byte a byte como estava.
      *
@@ -290,17 +338,18 @@ class TraducaoDeKaraokeSemRevisaoTest {
             TELA
             >> Ep01.ass
                [MÚSICA-JP] mantida: kimi no heart ni fly away
-               [MÚSICA-EN → LLM] será traduzida: You old Earthlings
-               [MÚSICA-EN → LLM] será traduzida: You old Earthlings
-               [MÚSICA-EN → LLM] será traduzida: You old Earthlings
-               [MÚSICA-EN → LLM] será traduzida: Even if the world ends tomorrow
-               [MÚSICA-EN → LLM] será traduzida: Even if the world ends tomorrow
-               [MÚSICA-EN → LLM] será traduzida: Hold on to love tonight
-               [MÚSICA-EN → LLM] será traduzida: Have a little break We're running through the lights of the city
-               [MÚSICA-EN → LLM] será traduzida: The world keeps turning
-               [MÚSICA-EN → LLM] será traduzida: Nobody answers this one
-               [MÚSICA-EN → LLM] será traduzida: I will find you in the dark
+               [MÚSICA-EN] a traduzir, ou a aproveitar do cache: You old Earthlings
+               [MÚSICA-EN] a traduzir, ou a aproveitar do cache: You old Earthlings
+               [MÚSICA-EN] a traduzir, ou a aproveitar do cache: You old Earthlings
+               [MÚSICA-EN] a traduzir, ou a aproveitar do cache: Even if the world ends tomorrow
+               [MÚSICA-EN] a traduzir, ou a aproveitar do cache: Even if the world ends tomorrow
+               [MÚSICA-EN] a traduzir, ou a aproveitar do cache: Hold on to love tonight
+               [MÚSICA-EN] a traduzir, ou a aproveitar do cache: Have a little break We're running through the lights of the city
+               [MÚSICA-EN] a traduzir, ou a aproveitar do cache: The world keeps turning
+               [MÚSICA-EN] a traduzir, ou a aproveitar do cache: Nobody answers this one
+               [MÚSICA-EN] a traduzir, ou a aproveitar do cache: I will find you in the dark
                Resumo: 12 evento(s) | KFX preservado: 0 | letra original: 1 | já PT: 0 | traduzível: 10 (LLM 0, cache 0, sem tradução 0) | acento reposto: 0 | fora do dicionário: 0 | KFX só PT: 0 frase(s), 0 palavra(s) do efeito fora da tela | romaji em sílabas: 0 linha(s) sem o inglês | fonte do diálogo: 0 linha(s) (fontes da música: NAO_VERIFICADAS: estilo do dialogo nao identificado)
+            [SIMULAÇÃO] Nada foi gravado, o cache não foi aberto e o modelo não foi chamado. Na tradução, a letra que já está no cache é aproveitada, e só a que falta vai ao modelo.
             [SUCESSO] Simulação (Dry-Run) completa: 1 arquivo(s), 0 falha(s) | letras originais preservadas: 1 | traduzíveis: 10 (LLM: 0, cache: 0, sem tradução: 0)
             PEDIDOS AO MODELO
             CACHE

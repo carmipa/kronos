@@ -14,7 +14,16 @@ public record ResultadoTraducaoKaraoke(
     int preservadasOriginalJapones,
     int jaEmPortugues,
     int paraTraduzir,
+    /**
+     * Linhas cuja letra estava no cache, com as repetidas e as de outra camada que a herdaram. Com
+     * {@code traduzidas} e {@code mantidasSemTraducao}, soma {@code paraTraduzir} na tradução.
+     */
     int reaproveitadasCache,
+    /**
+     * Linhas cuja letra o modelo traduziu nesta execução, com as que a herdaram; não é o número de chamadas.
+     * Até 16/12/2026 toda linha repetida ou de outra camada entrava aqui, mesmo vinda do cache: o número de um
+     * registro anterior não se compara com o de um posterior.
+     */
     int traduzidas,
     int mantidasSemTraducao,
     /**

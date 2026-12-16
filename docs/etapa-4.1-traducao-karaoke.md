@@ -27,7 +27,7 @@ O problema central que o módulo resolve: **cantores japoneses misturam inglês 
 | `TraduzirKaraokeUseCase` (`application`) | Orquestra: classifica, consulta cache, chama o LLM linha a linha, grava a saída |
 | `LetrasRevisadas` (`application`) | Que texto cada letra recebe das correções que uma pessoa fez no cache, e os avisos sobre elas |
 | `ClasseLinhaKaraoke` (`domain`) | Enum das 5 classes de linha |
-| `ResultadoTraducaoKaraoke` (`domain`) | Métricas por arquivo (preservadas, traduzidas, cache, sem tradução) |
+| `ResultadoTraducaoKaraoke` (`domain`) | Métricas por arquivo (preservadas, traduzidas, cache, sem tradução); traduzidas e cache seguem a origem da letra |
 | `TraducaoKaraokePersistencia` (`infrastructure`) | Manifesto de auditoria em `logs/traducao-karaoke/manifestos/` |
 | `TraducaoKaraokeController` (`presentation`) | Endpoints REST — simulação assíncrona; aplicação via fila do pipeline |
 
@@ -115,7 +115,7 @@ sequenceDiagram
 ## Garantias de segurança
 
 - **Entrada intocada**: a saída vai para a pasta irmã `<entrada>-karaoke-ptbr`, com o **mesmo nome de arquivo** (o pareamento do [Remuxer](etapa-5.1-remuxer.md) continua funcionando).
-- **Cache editável por arquivo, chaveado pelo NOME**: `<dir-cache>/karaoke/<nome sem .ass>.cache.json` — mesmo fluxo de correção manual da [Tradução Local](etapa-2.1-traducao-llm.md); refrão repetido gasta **uma** chamada de LLM. Como a chave é só o nome, arquivos **homônimos de pastas diferentes dividem o mesmo cache**. Proveniência divergente (outra lore, modelo ou idiomas) **arquiva** o cache antigo, sem apagar, e retraduz tudo, menos as [letras que você revisou](#letras-que-você-revisou-no-cache); entrada com **verso perdido** é retraduzida, se não for revisão sua. O simular não lê nem grava cache.
+- **Cache editável por arquivo, chaveado pelo NOME**: `<dir-cache>/karaoke/<nome sem .ass>.cache.json` — mesmo fluxo de correção manual da [Tradução Local](etapa-2.1-traducao-llm.md); refrão repetido gasta **uma** chamada de LLM. Como a chave é só o nome, arquivos **homônimos de pastas diferentes dividem o mesmo cache**. Proveniência divergente (outra lore, modelo ou idiomas) **arquiva** o cache antigo, sem apagar, e retraduz tudo, menos as [letras que você revisou](#letras-que-você-revisou-no-cache); entrada com **verso perdido** é retraduzida, se não for revisão sua. O simular não lê nem grava cache: por isso lista cada letra como "a traduzir, ou a aproveitar do cache", sem dizer qual já está pronta.
 - Recusa, resposta inválida ou alucinação do LLM numa linha **mantém a linha original** com aviso **e a causa** que o adaptador deu (resposta truncada, recusa do pedido). **Servidor fora do ar no meio** (falha que o adaptador não classifica como recusa) **para a execução** (`ABORTADA`) em vez de gravar o resto da pasta em inglês; o que já foi traduzido fica no cache (desde 28/10/2026).
 - **"Parar" dentro de um arquivo** fecha a execução `INTERROMPIDA`, **sem gravar** aquele arquivo (sairia meio em inglês) e com o que o LLM já devolveu guardado no cache — antes fechava `COMPLETA` com `[SUCESSO]`. As letras do cache que não estão nesta legenda também ficam, como estavam (16/12/2026): como o cache é achado só pelo nome, parar depois de abrir o arquivo errado esvaziava o cache do certo. As do programa só saem quando a execução termina, com o aviso que diz quantas foram; as que você revisou não saem.
 - O banner final só diz `[SUCESSO]` quando nenhuma linha de música ficou sem tradução; senão é `[ATENÇÃO]`.
@@ -271,11 +271,18 @@ Notice                                                     =>  Notem.
 rely                                                       =>  rely\NConfie.   (sem romaji naquele instante: empilha, como desenhado)
 ```
 
-> **Leitura do resumo:** o "LLM: N" do relatório conta toda linha que não veio do cache — inclusive
-> a repetida no mesmo arquivo e a reaproveitada de outra camada (`[CAMADA]`), que não chamam o
-> modelo. Na rodada do Guilty Crown foram 99 no resumo = 50 originais distintos que foram ao
-> modelo (cada um em dois tiros: 100 chamadas; são as 50 entradas novas do cache) + 25 repetições
-> no mesmo arquivo + 24 reaproveitamentos de camada.
+> **Leitura do resumo:** "LLM" e "cache" contam **linhas**, pela origem da letra. A linha repetida no
+> mesmo arquivo e a de outra camada (`[CAMADA]`) contam como a que as originou: LLM, se o modelo
+> traduziu aquela letra nesta execução; cache, se ela já estava lá. LLM + cache + sem tradução dá o
+> total de linhas a traduzir. Não é o número de chamadas ao modelo, que é menor: na rodada do Guilty
+> Crown foram 99 linhas = 50 originais distintos que foram ao modelo (cada um em dois tiros: 100
+> chamadas; são as 50 entradas novas do cache) + 25 repetições no mesmo arquivo + 24
+> reaproveitamentos de camada.
+>
+> **Mudou em 16/12/2026:** antes, toda linha repetida e toda linha de outra camada contava como LLM,
+> mesmo quando a letra vinha do cache. Uma execução inteira pelo cache aparecia com milhares de
+> "traduzidas". Os manifestos e a telemetria gravados antes dessa data ficaram como estavam: neles,
+> `traduzidas` e `reaproveitadasCache` não se comparam com os de depois. A soma dos dois, sim.
 
 ---
 

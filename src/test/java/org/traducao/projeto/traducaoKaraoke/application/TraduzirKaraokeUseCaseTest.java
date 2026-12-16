@@ -1577,7 +1577,7 @@ class TraduzirKaraokeUseCaseTest {
             () -> temLinha(simulado, "   [MÚSICA-JP] mantida: kimi no heart" + SEPARADOR_NA_LINHA + "ni fly away"),
             () -> temLinha(simulado, "   [MÚSICA-PT] já traduzida: Você não está" + SEPARADOR_NA_LINHA
                 + "sozinho no coração"),
-            () -> temLinha(simulado, "   [MÚSICA-EN → LLM] será traduzida: " + inglesNoPainel),
+            () -> temLinha(simulado, "   [MÚSICA-EN] a traduzir, ou a aproveitar do cache: " + inglesNoPainel),
             () -> temLinha(aplicado, "   [LLM] " + inglesNoPainel + "  =>  " + traducaoNoPainel),
             () -> temLinha(aplicado, "   [CAMADA] mesma letra ja traduzida nesta execucao: " + traducaoNoPainel),
             () -> temLinha(repetido, "   [CACHE] reaproveitada: " + traducaoNoPainel),

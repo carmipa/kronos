@@ -46,11 +46,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
@@ -305,6 +307,11 @@ public class TraduzirKaraokeUseCase {
                     logStream.publicarLog(CANAL_LOG, "[ERRO] " + arquivo.getFileName() + ": " + e.getMessage());
                 }
             }
+            if (!gravar) {
+                logStream.publicarLog(CANAL_LOG, "[SIMULAÇÃO] Nada foi gravado, o cache não foi aberto e o modelo não "
+                    + "foi chamado. Na tradução, a letra que já está no cache é aproveitada, e só a que falta vai ao "
+                    + "modelo.");
+            }
         } catch (RuntimeException e) {
             // ABORTADA é o "não verificou" desta fatia. A exceção segue para o chamador — mas
             // agora deixa artefato antes, no finally, em vez de existir só numa linha de log.
@@ -429,7 +436,8 @@ public class TraduzirKaraokeUseCase {
      *
      * <p>INVARIANTES DO DOMÍNIO: o arquivo de entrada nunca é alterado; falas repetidas gastam
      * uma só tradução (dedup por texto original); em dry-run nenhuma linha vai ao LLM e nada é
-     * gravado. A letra que uma pessoa revisou no cache vence a camada irmã, o resto do cache e o modelo, e
+     * gravado. No resumo, a linha repetida e a de outra camada contam como a letra que as originou:
+     * LLM só quando o modelo a traduziu nesta execução. A letra que uma pessoa revisou no cache vence a camada irmã, o resto do cache e o modelo, e
      * nenhum corretor toca nela ({@link LetrasRevisadas}). O {@code sequencialLote} recebido é o contador local da execução, repassado ao
      * LLM para numerar os lotes desta run.
      *
@@ -507,6 +515,11 @@ public class TraduzirKaraokeUseCase {
         // Só vale quando as tags estão na BORDA (TextoSemTags): com tag no meio a tradução de
         // uma camada não tem onde reencaixar os marcadores da outra.
         Map<String, String> traducaoPorTextoVisivel = new HashMap<>();
+        // As letras que vieram do cache, pelo original e pelo texto visível: a linha repetida e a de outra
+        // camada contam como a que as originou. Até 16/12/2026 toda repetição contava como LLM, e o 86 saiu
+        // no manifesto com 6.257 "traduzidas" para 175 letras.
+        Set<String> originaisDoCache = new HashSet<>();
+        Set<String> visiveisDoCache = new HashSet<>();
         List<EventoLegenda> eventosFinais = new ArrayList<>(documento.eventos().size());
 
         // Quais instantes JÁ têm uma camada original preservada (japonês/romaji). Precisa ser
@@ -572,7 +585,8 @@ public class TraduzirKaraokeUseCase {
                     String original = evento.texto();
                     LetrasRevisadas.Letra revisada = revisadas.para(original);
                     String traduzido = revisada != null ? revisada.texto() : traducoes.get(original);
-                    boolean veioDoCache = revisada != null;
+                    boolean veioDoCache = revisada != null || originaisDoCache.contains(original);
+                    boolean deOutraCamada = false;
 
                     // Mesma letra, moldura diferente: reaproveita a tradução já obtida e veste-a
                     // com a tag DESTA camada. Evita a segunda chamada ao LLM e, sobretudo, evita
@@ -583,6 +597,8 @@ public class TraduzirKaraokeUseCase {
                             String jaTraduzido = traducaoPorTextoVisivel.get(molde.get().textoLimpo());
                             if (jaTraduzido != null) {
                                 traduzido = molde.get().recompor(jaTraduzido);
+                                deOutraCamada = true;
+                                veioDoCache = visiveisDoCache.contains(molde.get().textoLimpo());
                                 logStream.publicarLog(CANAL_LOG,
                                     "   [CAMADA] mesma letra ja traduzida nesta execucao: "
                                         + RegistroDaExecucao.resumidoParaTela(traduzido));
@@ -635,7 +651,8 @@ public class TraduzirKaraokeUseCase {
                         if (gravar) {
                             semTraducao++;
                         } else {
-                            logStream.publicarLog(CANAL_LOG, "   [MÚSICA-EN → LLM] será traduzida: " + RegistroDaExecucao.resumidoParaTela(original));
+                            logStream.publicarLog(CANAL_LOG, "   [MÚSICA-EN] a traduzir, ou a aproveitar do cache: "
+                                + RegistroDaExecucao.resumidoParaTela(original));
                         }
                         continue;
                     }
@@ -647,14 +664,20 @@ public class TraduzirKaraokeUseCase {
                     // Medido no Unicorn em 13/08: 88 ocorrencias de acento faltando em 372 linhas ja
                     // traduzidas (ED - EN com 11, ED2 com 77) — 'tras', 'mascara', 'nao', 'voce'.
                     traducoes.put(original, traduzido);
+                    if (veioDoCache) {
+                        originaisDoCache.add(original);
+                    }
                     // Registra pelo texto VISÍVEL para que a próxima camada com a mesma letra
                     // reaproveite em vez de gastar outra chamada e divergir. A revisada fica de fora: quem a
                     // leva às outras camadas é LetrasRevisadas, que não espalha a que tem engano de digitação.
                     if (revisada == null) {
-                        TextoSemTags.decompor(traduzido).ifPresent(t ->
-                            traducaoPorTextoVisivel.putIfAbsent(
-                                TextoSemTags.decompor(original).map(TextoSemTags::textoLimpo).orElse(original),
-                                t.textoLimpo()));
+                        String visivel = TextoSemTags.decompor(original).map(TextoSemTags::textoLimpo).orElse(original);
+                        Optional<TextoSemTags> semTags = TextoSemTags.decompor(traduzido);
+                        if (semTags.isPresent()
+                                && traducaoPorTextoVisivel.putIfAbsent(visivel, semTags.get().textoLimpo()) == null
+                                && veioDoCache) {
+                            visiveisDoCache.add(visivel);
+                        }
                     }
                     // AQUI e nao no traducoes.put(): por este ponto passa TUDO que vai para o arquivo,
                     // inclusive o que veio do CACHE. Plugado na origem, a rodada de 13/08 17:53 saiu sem
@@ -694,13 +717,19 @@ public class TraduzirKaraokeUseCase {
                         logStream.publicarLog(CANAL_LOG, "   [REVISÃO] " + (revisada.deOutraCamada()
                             ? "a mesma letra em outra camada recebeu a sua revisão: " : "mantida: ")
                             + RegistroDaExecucao.resumidoParaTela(traduzido));
-                    } else if (veioDoCache) {
-                        doCache++;
-                        logStream.publicarLog(CANAL_LOG, "   [CACHE] reaproveitada: " + RegistroDaExecucao.resumidoParaTela(traduzido));
                     } else {
-                        traduzidas++;
-                        logStream.publicarLog(CANAL_LOG, "   [LLM] " + RegistroDaExecucao.resumidoParaTela(original)
-                            + "  =>  " + RegistroDaExecucao.resumidoParaTela(traduzido));
+                        if (veioDoCache) {
+                            doCache++;
+                        } else {
+                            traduzidas++;
+                        }
+                        // A de outra camada já teve a linha [CAMADA].
+                        if (!deOutraCamada) {
+                            logStream.publicarLog(CANAL_LOG, veioDoCache
+                                ? "   [CACHE] reaproveitada: " + RegistroDaExecucao.resumidoParaTela(traduzido)
+                                : "   [LLM] " + RegistroDaExecucao.resumidoParaTela(original)
+                                    + "  =>  " + RegistroDaExecucao.resumidoParaTela(traduzido));
+                        }
                     }
                 }
             }

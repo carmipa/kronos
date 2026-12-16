@@ -962,6 +962,12 @@ public class TelemetriaDatasetService {
           `efeitosKfxPreservados`, `acentosRepostos`, `entradasCacheDescartadas` — do not exist in
           the dialogue schema. `kronos-karaoke-avisos.csv` is its tidy warning table, joinable by
           `registradoEm` + `arquivo`.
+        - In `kronos-karaoke.csv`, `traduzidas` and `reaproveitadasCache` count **lines, by where the
+          lyric came from**, not calls to the model. **The meaning changed on 2026-12-16**: a
+          repeated line, or the same lyric in another layer, now counts as the lyric it came from;
+          before that date it always counted as `traduzidas`, even when the lyric came from the
+          cache. Older rows were not rewritten: do not compare the two columns across that date.
+          Their sum means the same on both sides.
         - `origemDoRegistro` diz **quais campos de uma linha de karaokê significam alguma coisa**.
           Linha `EXECUCAO` foi medida por uma execução ao vivo e tem todos os campos preenchidos.
           Linha `MANIFESTO_HISTORICO` foi reconstruída de manifestos de auditoria escritos antes
@@ -1105,6 +1111,12 @@ public class TelemetriaDatasetService {
           `entradasCacheDescartadas` — não existem no schema do diálogo.
           `kronos-karaoke-avisos.csv` é a tabela tidy de avisos dela, ligada por
           `registradoEm` + `arquivo`.
+        - Em `kronos-karaoke.csv`, `traduzidas` e `reaproveitadasCache` contam **linhas, pela origem
+          da letra**, e não chamadas ao modelo. **O sentido mudou em 16/12/2026**: a linha repetida,
+          ou a mesma letra em outra camada, passou a contar como a letra que a originou; antes
+          dessa data contava sempre como `traduzidas`, mesmo com a letra vinda do cache. As linhas
+          antigas não foram reescritas: não compare as duas colunas através dessa data. A soma das
+          duas significa a mesma coisa dos dois lados.
 
         Abrindo no Excel: importe como UTF-8 / separado por vírgula em vez de dar duplo clique,
         senão acento e título com vírgula saem errados.
