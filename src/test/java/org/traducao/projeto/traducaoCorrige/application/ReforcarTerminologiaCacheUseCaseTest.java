@@ -622,6 +622,55 @@ class ReforcarTerminologiaCacheUseCaseTest {
                 + telemetria.publicacoes.get(0).itensDetectados());
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a pessoa pode ter preferido, numa fala, a forma que o mapa da obra troca. O reforço
+     * a trocava de volta, em lote.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: no arquivo gravado e relido, a fala revisada continua igual, com a marca; a
+     * mesma fala do programa é reforçada; o ensaio conta o mesmo que a aplicação e não grava; a fala revisada
+     * que o mapa não mudaria não aparece na tela nem no total.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: revisão trocada, ensaio diferente da aplicação ou fala do programa
+     * esquecida reprova.
+     */
+    @Test
+    @DisplayName("fala revisada por pessoa não é reforçada; a mesma fala do programa é")
+    void falaRevisadaNaoEReforcada() throws Exception {
+        Path cache = escreverCacheZZ();
+        var documento = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(cache.toFile());
+        var entradas = (com.fasterxml.jackson.databind.node.ArrayNode) documento.get("entradas");
+        entradas.insertObject(0).put("indice", 900).put("original", "Activate the Beam Saber!")
+            .put("traduzido", "Ative o Sabre de Raio!").put("origem", "REVISAO_HUMANA");
+        entradas.insertObject(1).put("indice", 901).put("original", "Good morning, Judau.")
+            .put("traduzido", "Bom dia, Judau.").put("origem", "REVISAO_HUMANA");
+        mapper.writeValue(cache.toFile(), documento);
+
+        java.io.PrintStream original = System.out;
+        java.io.ByteArrayOutputStream tela = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(tela, true, java.nio.charset.StandardCharsets.UTF_8));
+        ResultadoReforcoTerminologia ensaio;
+        ResultadoReforcoTerminologia aplicado;
+        try {
+            ensaio = useCase.ensaiar(temp.resolve("cache"), null);
+            aplicado = useCase.executar(temp.resolve("cache"), null, true);
+        } finally {
+            System.setOut(original);
+        }
+
+        var salvas = mapper.readTree(cache.toFile()).get("entradas");
+        assertEquals(entradas.get(0), salvas.get(0), "a fala revisada fica como estava, com a marca");
+        assertEquals("Ative o Beam Saber!", salvas.get(2).get("traduzido").asText(), "a do programa é reforçada");
+        assertEquals(4, ensaio.falasAlteradas(), "o ensaio não conta a fala revisada");
+        assertEquals(4, aplicado.falasAlteradas());
+        assertEquals(ensaio.restauracoesPorTermo(), aplicado.restauracoesPorTermo());
+        String lido = tela.toString(java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(2, lido.split("evento 900: você revisou esta fala", -1).length - 1, "ensaio e aplicação: " + lido);
+        assertFalse(lido.contains("evento 901"), lido);
+        assertTrue(lido.contains("Falas revisadas por você e mantidas como estão: 1."), lido);
+        assertEquals(1, auditoria.entradas.stream().filter(e -> "MANTIDA_REVISAO".equals(e.resultado())).count(),
+            "o ensaio não entra no histórico do acervo");
+    }
+
     private Path escreverCacheZZ() throws Exception {
         Path cache = temp.resolve("cache/Mobile Suit Gundam ZZ/ep01.cache.json");
         Files.createDirectories(cache.getParent());

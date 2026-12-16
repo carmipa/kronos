@@ -13,6 +13,7 @@ import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssServ
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
 import org.traducao.projeto.lore.domain.ContextoPrompt;
 import org.traducao.projeto.lore.domain.ProvedorContexto;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
 import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
 import org.traducao.projeto.lore.application.ValidadorCompatibilidadeObraContexto;
@@ -198,6 +199,92 @@ class LimparCacheUseCaseTest {
             "a auditoria não pode afirmar uma limpeza que não chegou ao disco");
         assertTrue(lido.contains("[FALHA] ep.cache.json | [CACHE EM CONFLITO] ep.cache.json"), lido);
         assertFalse(lido.contains("entrada(s) invalidadas"), lido);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a limpeza apagava a fala que uma pessoa deixou de propósito igual ao inglês, e a
+     * tradução seguinte a refazia no modelo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: no arquivo gravado e relido, as três formas de revisão (marcada, reconhecida
+     * pelo histórico, texto mudado à mão) continuam iguais, com a marca; a mesma fala escrita pelo programa,
+     * com e sem registro, é limpa; a tradução apagada numa fala marcada conta como vazia; a tela cita cada fala
+     * mantida e o total; a auditoria não diz que ela foi invalidada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: revisão mudada, defeito poupado ou fala mantida sem aviso reprova.
+     */
+    @Test
+    void falaRevisadaContinuaNoCacheEAMesmaFalaDoProgramaELimpa() throws Exception {
+        Path cache = temp.resolve("cache-revisado");
+        Path arquivo = cache.resolve("anime/ep.cache.json");
+        Files.createDirectories(arquivo.getParent());
+        Files.writeString(arquivo, """
+            {"proveniencia":{"schemaVersion":1,"contextoId":"danmachi","contextoHash":"abc","modeloLlm":"gemma",
+               "idiomaOrigem":"en","idiomaDestino":"pt-br"},
+             "entradas":[
+               {"indice":1,"estilo":"Default","original":"Run!","traduzido":"Run!","origem":"REVISAO_HUMANA"},
+               {"indice":2,"estilo":"Default","original":"Run!","traduzido":"Run!","origem":"REVISAO_INFERIDA"},
+               {"indice":3,"estilo":"Default","original":"Run!","traduzido":"Run!","impressao":"%s"},
+               {"indice":4,"estilo":"Default","original":"Run!","traduzido":"Run!","impressao":"%s"},
+               {"indice":5,"estilo":"Default","original":"Run!","traduzido":"Run!"},
+               {"indice":6,"estilo":"Default","original":"Help!","traduzido":"","origem":"REVISAO_HUMANA"}
+             ]}
+            """.formatted(AutoriaDaFala.impressaoDe("Run!", "Corra!"), AutoriaDaFala.impressaoDe("Run!", "Run!")));
+        var antes = mapper.readTree(arquivo.toFile()).path("entradas");
+
+        java.io.PrintStream original = System.out;
+        java.io.ByteArrayOutputStream tela = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(tela, true, java.nio.charset.StandardCharsets.UTF_8));
+        ResultadoManutencaoCache resultado;
+        try {
+            resultado = useCase.executar(cache, null);
+        } finally {
+            System.setOut(original);
+        }
+
+        var depois = mapper.readTree(arquivo.toFile()).path("entradas");
+        for (int i = 0; i < 3; i++) {
+            assertEquals(antes.get(i), depois.get(i), "a fala revisada fica como estava, com a marca");
+        }
+        assertEquals("", depois.get(3).path("traduzido").asText(), "a fala do programa é limpa");
+        assertEquals("", depois.get(4).path("traduzido").asText(), "a fala sem registro é limpa");
+        assertEquals(2, resultado.itensCorrigidos());
+        assertEquals("CONCLUIDO", resultado.status());
+        assertEquals(List.of("MANTIDA_REVISAO", "MANTIDA_REVISAO", "MANTIDA_REVISAO", "JA_VAZIA", "INVALIDADA",
+            "INVALIDADA"), auditoria.entradas.stream().map(EntradaAuditoriaCorrecaoCache::resultado).toList());
+        String lido = tela.toString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(lido.contains("[REVISADA] ep.cache.json, evento 1: você revisou esta fala, e ela ficou como está."),
+            lido);
+        assertTrue(lido.contains("evento 3: você revisou"), lido);
+        assertFalse(lido.contains("evento 4: você revisou"), lido);
+        assertTrue(lido.contains("Falas revisadas por você e mantidas como estão: 3."), lido);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: num cache em que só há falas revisadas para estranhar, a limpeza não tem o que
+     * gravar, e regravar mudaria a data que a revisão de legendas usa para saber qual texto é mais novo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o arquivo fica byte a byte igual e nenhuma cópia é criada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo regravado ou cópia criada reprova.
+     */
+    @Test
+    void cacheSoComFalaRevisadaNaoERegravado() throws Exception {
+        Path cache = temp.resolve("cache-so-revisado");
+        Path arquivo = cache.resolve("anime/ep.cache.json");
+        Files.createDirectories(arquivo.getParent());
+        String conteudo = """
+            {"proveniencia":{"schemaVersion":1,"contextoId":"danmachi","contextoHash":"abc","modeloLlm":"gemma",
+               "idiomaOrigem":"en","idiomaDestino":"pt-br"},
+             "entradas":[
+               {"indice":1,"estilo":"Default","original":"Run!","traduzido":"Run!","origem":"REVISAO_HUMANA"}]}
+            """;
+        Files.writeString(arquivo, conteudo);
+
+        ResultadoManutencaoCache resultado = useCase.executar(cache, null);
+
+        assertEquals(conteudo, Files.readString(arquivo));
+        assertEquals(0, resultado.arquivosAlterados());
+        assertFalse(Files.exists(temp.resolve("backups")), "nada foi gravado, então não há cópia");
     }
 
     /**

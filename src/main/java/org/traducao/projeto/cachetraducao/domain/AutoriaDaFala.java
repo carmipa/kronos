@@ -1,5 +1,7 @@
 package org.traducao.projeto.cachetraducao.domain;
 
+import org.traducao.projeto.core.texto.TextoEmUmaLinha;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -14,7 +16,8 @@ import java.util.HexFormat;
  * traduzir, com ou sem marca; {@code origem} preenchida é revisão, inclusive com um valor que esta
  * versão não conhece; {@code impressao} que não corresponde ao texto é revisão, porque alguém mudou o
  * que o programa gravou; a que corresponde é do programa; sem os dois campos, não se sabe. Único lugar
- * que interpreta esses dois campos e que calcula a impressão.
+ * que interpreta esses dois campos e que calcula a impressão; as telas de correção dizem com as palavras
+ * daqui que mantiveram uma fala revisada.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança para dado do arquivo; campo nulo ou em branco vale como
  * ausente.
@@ -98,6 +101,37 @@ public enum AutoriaDaFala {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 indisponível nesta JVM", e);
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a linha que uma tela de correção mostra quando estranha uma fala revisada e, por
+     * ser revisada, a deixa como está. Sem ela, quem espera a correção não sabe por que não veio.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: diz onde a fala está, que ela não mudou, o que a tela estranhou e os dois
+     * textos; sai numa linha só, seja qual for o texto citado.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto ausente aparece como {@code null}; não lança.
+     *
+     * @param lugar o arquivo e a fala, como a tela os chama
+     * @param motivo o que a tela estranhou, com ou sem ponto final
+     */
+    public static String avisoDeMantida(String lugar, String motivo, String original, String traduzido) {
+        String semPonto = String.valueOf(motivo).strip().replaceAll("\\.+$", "");
+        return TextoEmUmaLinha.semControles("[REVISADA] " + lugar + ": você revisou esta fala, e ela ficou como está. "
+            + "Para conferir: " + semPonto + ". Tradução: \"" + traduzido + "\". Original: \"" + original + "\".");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o total de falas revisadas que uma tela de correção manteve, com o que fazer se a
+     * pessoa quiser que o programa refaça alguma.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só conta; quem chama decide mostrar, e com zero não há o que dizer.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    public static String resumoDeMantidas(int quantidade) {
+        return "Falas revisadas por você e mantidas como estão: " + quantidade
+            + ". Para o programa refazer uma delas, apague a tradução dela no cache.";
     }
 
     /**

@@ -10,6 +10,7 @@ import org.traducao.projeto.raspagemCorrecao.domain.StatusRaspagem;
 import org.traducao.projeto.raspagemCorrecao.domain.ports.RecuperacaoExternaPort;
 import org.traducao.projeto.raspagemCorrecao.domain.ports.TelemetriaRaspagemCorrecaoPort;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
 import org.traducao.projeto.traducaoCorrige.application.ClassificadorEntradaCacheService;
@@ -29,8 +30,8 @@ import java.time.Instant;
  *
  * <p>INVARIANTES DO DOMÍNIO: somente candidatos do classificador canônico são
  * enviados ao Google; nomes/termos protegidos vêm da lore do próprio cache;
- * tags e efeitos protegidos não são tocados; toda gravação tem backup e troca
- * atômica.
+ * tags, efeitos protegidos e falas revisadas por uma pessoa não são tocados; toda
+ * gravação tem backup e troca atômica.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: falhas de rede permanecem pendentes no
  * cache, são auditadas e não impedem salvar correções válidas já obtidas.
@@ -125,7 +126,8 @@ public class CorrigirComGoogleUseCase {
      *
      * <p>INVARIANTES DO DOMÍNIO: resposta só substitui a entrada com status
      * {@code SUCESSO}; idioma de destino é normalizado para pt-br; a mensagem final só cita
-     * cópia de segurança que existe no disco.
+     * cópia de segurança que existe no disco; a fala revisada que a conferência estranha não vai
+     * ao Google, aparece na tela e não conta como pendência.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: audita o motivo, mantém o valor anterior
      * e salva atomicamente qualquer progresso válido do mesmo arquivo; falha do
@@ -158,12 +160,19 @@ public class CorrigirComGoogleUseCase {
                     continue;
                 }
                 ClassificadorEntradaCacheService.Classificacao cls = classificador.classificar(entrada);
-                if (!cls.precisaCorrecao()) continue;
-                atual++;
-                c.itensDetectados++;
                 String original = ClassificadorEntradaCacheService.texto(entrada, "original");
                 String antes = ClassificadorEntradaCacheService.texto(entrada, "traduzido");
                 int indice = entrada.path("indice").asInt(-1);
+                if (cls.status() == ClassificadorEntradaCacheService.Status.REVISADA) {
+                    c.revisadas++;
+                    out(AnsiCores.CYAN + AutoriaDaFala.avisoDeMantida(arquivo.getFileName() + ", evento " + indice,
+                        cls.motivo(), original, antes) + AnsiCores.RESET);
+                    auditar(arquivo, entrada, prov, contextoId, "MANTIDA_REVISAO", cls.motivo(), antes, antes, null);
+                    continue;
+                }
+                if (!cls.precisaCorrecao()) continue;
+                atual++;
+                c.itensDetectados++;
                 out("[CORRIGINDO " + atual + "/" + totalCandidatos + "] Evento " + indice
                     + " — " + resumirParaPainel(original));
 
@@ -289,7 +298,8 @@ public class CorrigirComGoogleUseCase {
      * PROPÓSITO DE NEGÓCIO: finaliza a contingência com métricas confiáveis.
      *
      * <p>INVARIANTES DO DOMÍNIO: status e falhas constam na telemetria e no
-     * relatório; correções contam somente respostas aplicadas.
+     * relatório; correções contam somente respostas aplicadas; fala revisada
+     * mantida tem total próprio, fora das pendências.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: devolve o resultado mesmo se o relatório
      * não puder ser persistido.
@@ -308,18 +318,22 @@ public class CorrigirComGoogleUseCase {
             Entradas corrigidas: %d
             Entradas pendentes: %d
             Entradas não corrigidas/ignoradas: %d
+            Falas revisadas por você e mantidas: %d
             Falhas: %d
             Cancelado: %s
             Observação: execute novamente a Tradução Local para regenerar o ASS/SRT a partir do cache corrigido.
             """.formatted(pasta.toAbsolutePath(), r.status(), r.arquivosAnalisados(), r.arquivosAlterados(),
             r.itensDetectados(), r.itensCorrigidos(), r.itensPendentes(), r.itensIgnorados(),
-            r.falhas(), r.cancelado());
+            c.revisadas, r.falhas(), r.cancelado());
         telemetria.registrar("Correção Google (cache)",
             "status=" + r.status() + "; pendentes=" + r.itensPendentes() + "; falhas=" + r.falhas(),
             "correcao_google_cache", pasta, duracao,
             r.arquivosAnalisados(), r.itensDetectados(), r.itensCorrigidos(), relatorio);
         out("Resultado da correção Google: " + r.status() + " | corrigidas=" + r.itensCorrigidos()
             + " pendentes=" + r.itensPendentes() + " falhas=" + r.falhas());
+        if (c.revisadas > 0) {
+            out(AnsiCores.CYAN + AutoriaDaFala.resumoDeMantidas(c.revisadas) + AnsiCores.RESET);
+        }
         return r;
     }
 
@@ -345,6 +359,7 @@ public class CorrigirComGoogleUseCase {
         int itensCorrigidos;
         int itensIgnorados;
         int itensPendentes;
+        int revisadas;
         int falhas;
         boolean cancelado;
 

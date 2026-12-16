@@ -12,6 +12,7 @@ import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoServi
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
 import org.traducao.projeto.llm.domain.LlmPort;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
@@ -36,8 +37,9 @@ import java.util.Optional;
  *
  * <p>INVARIANTES DO DOMÍNIO: entradas vazias/inválidas ficam para tradução ou
  * contingência, não para revisão; uma pasta com vários animes nunca compartilha
- * a mesma lore por engano; tags, karaokê e linhas gráficas são preservados;
- * toda alteração possui backup, escrita atômica e auditoria.
+ * a mesma lore por engano; tags, karaokê, linhas gráficas e falas revisadas por
+ * uma pessoa são preservados; toda alteração possui backup, escrita atômica e
+ * auditoria.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: resposta ausente, alucinada ou que não
  * reduz o problema é descartada; falhas por arquivo não destroem o cache nem
@@ -145,7 +147,8 @@ public class RevisarCacheUseCase {
      * ao detector; uma proposta só é aplicada se passar validação e reduzir os
      * indícios; o arquivo é salvo uma vez; a fala só conta como corrigida, e só entra na
      * auditoria, depois de o arquivo estar gravado; a mensagem só cita cópia de segurança que
-     * existe no disco.
+     * existe no disco; a fala revisada por uma pessoa em que o detector vê problema não vai ao
+     * modelo, aparece na tela e não conta como suspeita nem como pendência.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: registra descarte/falha no dataset,
      * mantém o texto anterior e preserva o arquivo original; propostas aceitas que não chegaram
@@ -176,6 +179,16 @@ public class RevisarCacheUseCase {
                 String traduzido = ClassificadorEntradaCacheService.texto(entrada, "traduzido");
                 ResultadoDeteccaoConcordancia deteccao = detector.analisar(original, traduzido);
                 if (!deteccao.suspeito()) continue;
+                if (ClassificadorEntradaCacheService.revisada(entrada)) {
+                    String estranhado = String.join("; ", deteccao.motivos());
+                    c.revisadas++;
+                    out(AnsiCores.CYAN + AutoriaDaFala.avisoDeMantida(
+                        arquivo.getFileName() + ", evento " + entrada.path("indice").asInt(-1), estranhado,
+                        original, traduzido) + AnsiCores.RESET);
+                    auditar(arquivo, entrada, prov, contextoId, "MANTIDA_REVISAO", estranhado, traduzido, traduzido,
+                        null);
+                    continue;
+                }
 
                 candidatos.add(new CandidatoRevisao(entrada, original, traduzido, deteccao));
             }
@@ -381,7 +394,8 @@ public class RevisarCacheUseCase {
      * orientação para regenerar a legenda final.
      *
      * <p>INVARIANTES DO DOMÍNIO: falhas, descartes e cancelamento aparecem nas
-     * métricas; somente correções persistidas contam como corrigidas.
+     * métricas; somente correções persistidas contam como corrigidas; fala revisada
+     * mantida tem total próprio, fora das pendências.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: devolve o resultado ainda que a escrita
      * do relatório operacional não esteja disponível.
@@ -402,16 +416,20 @@ public class RevisarCacheUseCase {
             Falhas: %d
             Cancelado: %s
             Falas pendentes: %d
+            Falas revisadas por você e mantidas: %d
             Observação: avance para a Opção 6; ela sincroniza o cache mais novo no ASS antes da revisão.
             """.formatted(pasta.toAbsolutePath(), r.status(), r.arquivosAnalisados(), r.arquivosAlterados(),
             r.itensDetectados(), r.itensCorrigidos(), r.itensIgnorados(), r.falhas(), r.cancelado(),
-            r.itensPendentes());
+            r.itensPendentes(), c.revisadas);
         telemetria.registrarComRelatorio("Revisão Gramatical (cache LLM)",
             "status=" + r.status() + "; falhas=" + r.falhas(),
             "revisao_gramatical_cache", pasta, duracao,
             r.arquivosAnalisados(), r.itensDetectados(), r.itensCorrigidos(), relatorio);
         out("Resultado da revisão LLM: " + r.status() + " | corrigidas=" + r.itensCorrigidos()
             + " pendentes=" + r.itensPendentes() + " falhas=" + r.falhas());
+        if (c.revisadas > 0) {
+            out(AnsiCores.CYAN + AutoriaDaFala.resumoDeMantidas(c.revisadas) + AnsiCores.RESET);
+        }
         return r;
     }
 
@@ -428,6 +446,7 @@ public class RevisarCacheUseCase {
         int itensCorrigidos;
         int itensIgnorados;
         int itensPendentes;
+        int revisadas;
         int falhas;
         boolean cancelado;
 

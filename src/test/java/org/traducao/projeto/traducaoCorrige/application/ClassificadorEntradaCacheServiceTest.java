@@ -4,6 +4,7 @@ import org.traducao.projeto.traducao.application.ContextoCongeladoDaExecucao;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.qualidadeTraducao.application.DetectorTraducaoIdenticaService;
 import org.traducao.projeto.traducao.infrastructure.adapters.LoreAtivaContextoAdapter;
@@ -137,6 +138,38 @@ class ClassificadorEntradaCacheServiceTest {
             "estilo musical é veto absoluto: quem cuida de letra é a fatia traducaoKaraoke");
         assertNotEquals(ClassificadorEntradaCacheService.Status.ROMAJI_TRADUZIDO, cls.status(),
             "proteger não pode virar acusação de dano — a tradução da letra latina é legítima");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a pessoa pode ter deixado no cache uma fala que esta conferência estranha (a
+     * interjeição igual ao inglês, por exemplo). A correção a tratava como defeito e a apagava.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: fala revisada que seria defeito sai {@code REVISADA}, com o motivo que teria,
+     * e não é candidata; vale para a marca, para a revisão reconhecida pelo histórico e para o texto mudado à
+     * mão sem marca nenhuma; a mesma fala gravada pelo programa, ou sem registro de quem a escreveu, continua
+     * defeito; tradução apagada não é revisão; fala revisada sem defeito continua {@code VALIDA}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: revisão tomada por defeito, ou defeito do programa poupado, reprova.
+     */
+    @Test
+    void falaRevisadaPorPessoaNaoEDefeitoMasAMesmaFalaDoProgramaE() {
+        String motivo = service.classificar(entrada("Run!", "Run!")).motivo();
+        ObjectNode marcada = entrada("Run!", "Run!").put("origem", "REVISAO_HUMANA");
+        ObjectNode peloHistorico = entrada("Run!", "Run!").put("origem", "REVISAO_INFERIDA");
+        ObjectNode editada = entrada("Run!", "Run!").put("impressao", AutoriaDaFala.impressaoDe("Run!", "Corra!"));
+        for (ObjectNode revisada : List.of(marcada, peloHistorico, editada)) {
+            ClassificadorEntradaCacheService.Classificacao cls = service.classificar(revisada);
+            assertEquals(ClassificadorEntradaCacheService.Status.REVISADA, cls.status(), revisada.toString());
+            assertEquals(motivo, cls.motivo());
+            assertFalse(cls.precisaCorrecao());
+        }
+
+        ObjectNode doPrograma = entrada("Run!", "Run!").put("impressao", AutoriaDaFala.impressaoDe("Run!", "Run!"));
+        assertEquals(ClassificadorEntradaCacheService.Status.NAO_TRADUZIDA, service.classificar(doPrograma).status());
+        assertEquals(ClassificadorEntradaCacheService.Status.VAZIA,
+            service.classificar(entrada("Run!", "").put("origem", "REVISAO_HUMANA")).status());
+        assertEquals(ClassificadorEntradaCacheService.Status.VALIDA,
+            service.classificar(entrada("Run!", "Corra!").put("origem", "REVISAO_HUMANA")).status());
     }
 
     private ObjectNode entrada(String original, String traduzido) {

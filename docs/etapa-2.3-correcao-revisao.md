@@ -61,7 +61,7 @@ graph TD
 
 ## Fluxo 1 — Limpeza de cache (`traducaoCorrige`)
 
-`LimparCacheUseCase` varre os `*.cache.json` e **invalida** (`traduzido = ""`) as entradas que o `ClassificadorEntradaCacheService` marca como `NAO_TRADUZIDA` (idêntica ao original sem que a lore autorize), `INVALIDA` (reprovada pela validação da tradução) ou `ROMAJI_TRADUZIDO` (camada de romaji com tradução gravada). Tradução idêntica que a lore autoriza (nome, sigla, termo protegido) e linhas protegidas (karaokê, estilos musicais, linhas gráficas) ficam como estão. Cada arquivo alterado ganha backup e escrita atômica. Não chama nenhum serviço externo; o objetivo é só preparar o terreno para que a próxima execução de [`/api/traduzir`](etapa-2.1-traducao-llm.md) trate essas falas como pendentes de novo.
+`LimparCacheUseCase` varre os `*.cache.json` e **invalida** (`traduzido = ""`) as entradas que o `ClassificadorEntradaCacheService` marca como `NAO_TRADUZIDA` (idêntica ao original sem que a lore autorize), `INVALIDA` (reprovada pela validação da tradução) ou `ROMAJI_TRADUZIDO` (camada de romaji com tradução gravada). A fala que seria uma dessas, mas que [você revisou](#falas-que-você-revisou), sai `REVISADA` e fica como está. Tradução idêntica que a lore autoriza (nome, sigla, termo protegido) e linhas protegidas (karaokê, estilos musicais, linhas gráficas) ficam como estão. Cada arquivo alterado ganha backup e escrita atômica. Não chama nenhum serviço externo; o objetivo é só preparar o terreno para que a próxima execução de [`/api/traduzir`](etapa-2.1-traducao-llm.md) trate essas falas como pendentes de novo.
 
 ---
 
@@ -92,9 +92,21 @@ graph TD
 
 ## Falas que você revisou
 
-Desde 16/12/2026 a [2.1](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache) mantém como está a fala do cache que uma pessoa revisou. **Estas telas ainda não fazem essa diferença:** a limpeza, o Google, a revisão gramatical e o reforço tratam a fala revisada como qualquer outra e podem trocá-la. A versão anterior fica no backup e na auditoria, como sempre. Numa obra revisada à mão, confira a lista do que mudou antes de seguir.
+Desde 16/12/2026, a limpeza, o Google, a revisão gramatical e o reforço deixam como está a fala que uma pessoa revisou no cache, como a [2.1](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache) já fazia. Vale para as três formas de reconhecer a revisão: o texto que você mudou no arquivo, a marca `REVISAO_HUMANA` e a `REVISAO_INFERIDA`. A fala revisada não é apagada, não vai ao Google nem ao modelo e não muda de terminologia.
 
-O texto que uma destas telas grava leva a assinatura do programa e perde a marca de revisão que houvesse, porque deixou de ser o que você escreveu. Se você o corrigir de novo no cache, ele volta a valer como revisado. As colunas `humanas_antes` e `humanas_depois` de `backups/traducao-cache/MANIFESTO.tsv` mostram se uma gravação tirou revisões.
+Quando a tela estranha uma dessas falas, ela avisa e segue:
+
+```text
+[REVISADA] ep05.cache.json, evento 12: você revisou esta fala, e ela ficou como está. Para conferir: Tradução igual ao original, sem termo da lore que a justifique. Tradução: "Ah, Take.". Original: "Ah, Take.".
+Falas revisadas por você e mantidas como estão: 1. Para o programa refazer uma delas, apague a tradução dela no cache.
+```
+
+- A fala mantida não conta como problema, correção nem pendência. No relatório ela tem linha própria, e na auditoria (`cache/auditoria/correcao_cache.jsonl`) entra como `MANTIDA_REVISAO`. O ensaio do reforço mostra o aviso, mas não escreve na auditoria.
+- A fala revisada em que a tela não vê problema não aparece.
+- Apagar a tradução (`"traduzido" : ""`) devolve a fala ao programa, mesmo com a marca. O texto que ele puser leva a assinatura dele, e a marca sai.
+- Cache antigo, sem assinatura e sem marca, continua como antes: a tela não tem como saber que a fala foi revisada e pode trocá-la. A versão anterior fica no backup e na auditoria. Para marcar de uma vez as revisões antigas, há [uma ferramenta](ref-solucao-problemas.md#marcar-de-uma-vez-as-revisões-antigas-do-cache).
+
+As colunas `humanas_antes` e `humanas_depois` de `backups/traducao-cache/MANIFESTO.tsv` mostram se uma gravação tirou revisões.
 
 ## Cache que não abre
 

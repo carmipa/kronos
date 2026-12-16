@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.traducaoCorrige.domain.ports.TelemetriaCorrecaoPort;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
 import org.traducao.projeto.traducaoCorrige.domain.EntradaAuditoriaCorrecaoCache;
@@ -26,8 +27,9 @@ import java.util.List;
  * Tradução Local sem apagar nomes e termos legitimamente preservados pela lore.
  *
  * <p>INVARIANTES DO DOMÍNIO: cache versionado/legado é preservado; linhas
- * protegidas não mudam; cada arquivo alterado recebe backup e escrita atômica;
- * cache vazio já representa trabalho pendente e não é regravado.
+ * protegidas e falas revisadas por uma pessoa não mudam; cada arquivo alterado
+ * recebe backup e escrita atômica; cache vazio já representa trabalho pendente e
+ * não é regravado.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: a falha é contabilizada e auditada por
  * arquivo, o original permanece no disco e o lote termina com status
@@ -122,7 +124,8 @@ public class LimparCacheUseCase {
      * <p>INVARIANTES DO DOMÍNIO: salva uma única vez por arquivo; backup precede
      * a troca atômica; decisões relevantes entram no dataset; a entrada só conta como
      * invalidada, e só entra na auditoria, depois de o arquivo estar gravado; a mensagem só cita
-     * cópia de segurança que existe no disco.
+     * cópia de segurança que existe no disco; a fala revisada que a conferência estranha fica como
+     * está, aparece na tela e não conta como problema.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: contabiliza, audita e mostra na tela o
      * arquivo com o motivo, sem propagar dano ou substituir o original.
@@ -149,9 +152,18 @@ public class LimparCacheUseCase {
                     continue;
                 }
                 ClassificadorEntradaCacheService.Classificacao cls = classificador.classificar(entrada);
+                String antes = ClassificadorEntradaCacheService.texto(entrada, "traduzido");
+                if (cls.status() == ClassificadorEntradaCacheService.Status.REVISADA) {
+                    c.revisadas++;
+                    out(AnsiCores.CYAN + AutoriaDaFala.avisoDeMantida(
+                        arquivo.getFileName() + ", evento " + entrada.path("indice").asInt(-1), cls.motivo(),
+                        ClassificadorEntradaCacheService.texto(entrada, "original"), antes) + AnsiCores.RESET);
+                    auditoria.registrar(entradaDeAuditoria("limpeza", arquivo, entrada, prov, contextoId,
+                        "MANTIDA_REVISAO", cls.motivo(), antes, antes, null));
+                    continue;
+                }
                 if (!cls.precisaCorrecao()) continue;
                 c.itensDetectados++;
-                String antes = ClassificadorEntradaCacheService.texto(entrada, "traduzido");
                 if (cls.status() == ClassificadorEntradaCacheService.Status.VAZIA) {
                     c.itensIgnorados++;
                     auditoria.registrar(entradaDeAuditoria("limpeza", arquivo, entrada, prov, contextoId, "JA_VAZIA",
@@ -208,7 +220,8 @@ public class LimparCacheUseCase {
      * relatório persistente dentro do projeto.
      *
      * <p>INVARIANTES DO DOMÍNIO: falhas e cancelamento aparecem no detalhe e no
-     * relatório; nenhum banner de sucesso é inferido apenas por ausência de exceção.
+     * relatório; nenhum banner de sucesso é inferido apenas por ausência de exceção; fala
+     * revisada mantida tem total próprio, fora dos problemas e das pendências.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: a telemetria trata internamente falhas
      * de relatório e o resultado ainda é devolvido ao chamador.
@@ -226,17 +239,21 @@ public class LimparCacheUseCase {
             Entradas problemáticas: %d
             Entradas invalidadas: %d
             Entradas ignoradas: %d
+            Falas revisadas por você e mantidas: %d
             Falhas: %d
             Cancelado: %s
             Observação: execute novamente a Tradução Local para regenerar o ASS/SRT a partir do cache corrigido.
             """.formatted(pasta.toAbsolutePath(), r.status(), r.arquivosAnalisados(), r.arquivosAlterados(),
-            r.itensDetectados(), r.itensCorrigidos(), r.itensIgnorados(), r.falhas(), r.cancelado());
+            r.itensDetectados(), r.itensCorrigidos(), r.itensIgnorados(), c.revisadas, r.falhas(), r.cancelado());
         telemetria.registrar("Limpeza de Cache",
             "status=" + r.status() + "; falhas=" + r.falhas(),
             "limpeza_cache", pasta, duracao,
             r.arquivosAnalisados(), r.itensDetectados(), r.itensCorrigidos(), relatorio);
         out("Resultado da limpeza: " + r.status() + " | arquivos=" + r.arquivosAnalisados()
             + " alterados=" + r.arquivosAlterados() + " falhas=" + r.falhas());
+        if (c.revisadas > 0) {
+            out(AnsiCores.CYAN + AutoriaDaFala.resumoDeMantidas(c.revisadas) + AnsiCores.RESET);
+        }
         return r;
     }
 
@@ -252,6 +269,7 @@ public class LimparCacheUseCase {
         int itensDetectados;
         int itensCorrigidos;
         int itensIgnorados;
+        int revisadas;
         int falhas;
         boolean cancelado;
 

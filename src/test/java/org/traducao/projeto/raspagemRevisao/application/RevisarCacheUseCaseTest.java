@@ -16,6 +16,7 @@ import org.traducao.projeto.llm.domain.StatusLlm;
 import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.llm.domain.LlmPort;
 import org.traducao.projeto.lore.domain.ProvedorContexto;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
 import org.traducao.projeto.core.texto.SaidaCapturada;
 import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
@@ -183,6 +184,73 @@ class RevisarCacheUseCaseTest {
         assertTrue(mensagens.contains("[FALHA] 01-danmachi.cache.json | [CACHE EM CONFLITO]"), mensagens);
         assertTrue(mensagens.contains("1 proposta(s) aceita(s) neste arquivo NÃO foram gravadas no cache."), mensagens);
         assertTrue(mensagens.contains("corrigidas=0"), mensagens);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala que uma pessoa revisou ia ao modelo quando o detector de concordância a
+     * estranhava, e voltava trocada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: no arquivo gravado e relido, a fala revisada, com marca ou com o texto mudado
+     * à mão, continua igual e não vai ao modelo; a mesma fala sem marca, ao lado, é revisada como sempre; a
+     * revisada em que o detector não vê problema não aparece na tela.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: revisão trocada ou enviada, ou fala do programa esquecida, reprova.
+     */
+    @Test
+    void falaRevisadaNaoVaiAoModeloEAMesmaFalaDoProgramaVai() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        GerenciadorContexto contexto = new GerenciadorContexto(List.of(
+            new ContextoTeste("danmachi", "DanMachi", "Bell Cranel")));
+        Path cache = Files.createDirectories(temp.resolve("cache-revisado"));
+        Path arquivo = cache.resolve("01-danmachi.cache.json");
+        Files.writeString(arquivo, """
+            {"proveniencia":{"schemaVersion":1,"contextoId":"danmachi","contextoHash":"abc","modeloLlm":"gemma",
+               "idiomaOrigem":"en","idiomaDestino":"pt-br"},
+             "entradas":[
+               {"indice":1,"original":"She is tired.","traduzido":"ele está cansado.","origem":"REVISAO_INFERIDA"},
+               {"indice":2,"original":"She is tired.","traduzido":"ele está cansado.","impressao":"%s"},
+               {"indice":3,"original":"She is tired.","traduzido":"ele está cansado."},
+               {"indice":4,"original":"She is tired.","traduzido":"ela está cansada.","origem":"REVISAO_HUMANA"}
+             ]}
+            """.formatted(AutoriaDaFala.impressaoDe("She is tired.", "ela está cansada.")));
+        var antes = mapper.readTree(arquivo.toFile()).path("entradas");
+        LlmStub llm = new LlmStub(contexto);
+        AuditoriaStub auditoria = new AuditoriaStub();
+
+        String mensagens;
+        ResultadoManutencaoCache resultado;
+        ByteArrayOutputStream console = new ByteArrayOutputStream();
+        PrintStream saidaAnterior = System.out;
+        try {
+            System.setOut(new PrintStream(console, true, StandardCharsets.UTF_8));
+            resultado = new RevisarCacheUseCase(
+                new CacheServiceTeste(mapper, temp.resolve("backups")),
+                new ClassificadorEntradaCacheService(new DetectorTraducaoIdenticaService(
+                    new LoreAtivaContextoAdapter(contexto, new ContextoCongeladoDaExecucao())),
+                    new ValidadorTraducaoService(LoreAtivaFake.vazia()), new PoliticaEstiloMusical(List.of("Song JP")),
+                    new DetectorEfeitoKaraokeService(), new ProtecaoLegendaAssService()),
+                new ContextoManutencaoCacheService(contexto, new ValidadorCompatibilidadeObraContexto()),
+                new DetectorConcordanciaService(), llm, new ValidadorTraducaoService(LoreAtivaFake.vazia()),
+                new MascaradorTags(), new ProtecaoLegendaAssService(), auditoria, new TelemetriaStub())
+                .executar(cache, null);
+        } finally {
+            System.setOut(saidaAnterior);
+        }
+        mensagens = console.toString(StandardCharsets.UTF_8);
+
+        var depois = mapper.readTree(arquivo.toFile()).path("entradas");
+        assertEquals(antes.get(0), depois.get(0), "a fala marcada fica como estava");
+        assertEquals(antes.get(1), depois.get(1), "a fala mudada à mão fica como estava");
+        assertEquals("ela está cansada.", depois.get(2).path("traduzido").asText(), "a do programa é revisada");
+        assertEquals(antes.get(3), depois.get(3));
+        assertEquals(1, llm.contextosUsados.size(), "só a fala do programa vai ao modelo");
+        assertEquals(1, resultado.itensDetectados());
+        assertEquals("CONCLUIDO", resultado.status(), "fala mantida não é pendência");
+        assertEquals(List.of("MANTIDA_REVISAO", "MANTIDA_REVISAO", "CORRIGIDA"),
+            auditoria.entradas.stream().map(EntradaAuditoriaCorrecaoCache::resultado).toList());
+        assertTrue(mensagens.contains("[REVISADA] 01-danmachi.cache.json, evento 1: você revisou esta fala"), mensagens);
+        assertFalse(mensagens.contains("evento 4: você revisou"), mensagens);
+        assertTrue(mensagens.contains("Falas revisadas por você e mantidas como estão: 2."), mensagens);
     }
 
     /**

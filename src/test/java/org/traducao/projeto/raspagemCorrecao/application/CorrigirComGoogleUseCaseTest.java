@@ -14,6 +14,7 @@ import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssServ
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
 import org.traducao.projeto.lore.domain.ContextoPrompt;
 import org.traducao.projeto.lore.domain.ProvedorContexto;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
 import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
 import org.traducao.projeto.lore.application.ValidadorCompatibilidadeObraContexto;
@@ -32,6 +33,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.traducao.projeto.qualidadeTraducao.application.LoreAtivaFake;
 
@@ -183,6 +185,75 @@ class CorrigirComGoogleUseCaseTest {
             assertEquals(1, conflitos.size(), "um arquivo de conflito: " + conflitos);
             assertTrue(conflitos.getFirst().startsWith("ep1.cache.json.conflito_"), conflitos.toString());
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala que uma pessoa deixou igual ao inglês ia ao Google e voltava trocada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: no arquivo gravado e relido, a fala revisada, com marca ou com o texto mudado
+     * à mão, continua igual e nem chega ao Google; a mesma fala do programa é corrigida; a tradução que a pessoa
+     * apagou é preenchida, e a marca velha sai, porque o texto novo não é dela; o total anunciado conta só as
+     * que vão ao Google, e a tela cita cada fala mantida uma vez.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: revisão trocada ou enviada, ou fala do programa esquecida, reprova.
+     */
+    @Test
+    void falaRevisadaNaoVaiAoGoogleEAMesmaFalaDoProgramaVai() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        GerenciadorContexto contexto = new GerenciadorContexto(List.of(new ContextoTeste()));
+        ClassificadorEntradaCacheService classificador = new ClassificadorEntradaCacheService(
+            new DetectorTraducaoIdenticaService(
+                new LoreAtivaContextoAdapter(contexto, new ContextoCongeladoDaExecucao())),
+            new ValidadorTraducaoService(LoreAtivaFake.vazia()), new PoliticaEstiloMusical(List.of("Song JP")),
+            new DetectorEfeitoKaraokeService(), new ProtecaoLegendaAssService());
+        Path cache = Files.createDirectories(temp.resolve("cache-revisado"));
+        Path arquivo = cache.resolve("ep.cache.json");
+        Files.writeString(arquivo, """
+            {"proveniencia":{"schemaVersion":1,"contextoId":"danmachi","contextoHash":"abc","modeloLlm":"gemma",
+               "idiomaOrigem":"en","idiomaDestino":"pt-br"},
+             "entradas":[
+               {"indice":1,"estilo":"Default","original":"Help!","traduzido":"Help!","origem":"REVISAO_HUMANA"},
+               {"indice":2,"estilo":"Default","original":"Help!","traduzido":"Help!","impressao":"%s"},
+               {"indice":3,"estilo":"Default","original":"Help!","traduzido":"Help!","impressao":"%s"},
+               {"indice":4,"estilo":"Default","original":"Help!","traduzido":"","origem":"REVISAO_HUMANA"}
+             ]}
+            """.formatted(AutoriaDaFala.impressaoDe("Help!", "Socorro!"),
+                AutoriaDaFala.impressaoDe("Help!", "Help!")));
+        var antes = mapper.readTree(arquivo.toFile()).path("entradas");
+        AtomicInteger pedidos = new AtomicInteger();
+        RecuperacaoExternaPort google = texto -> {
+            pedidos.incrementAndGet();
+            return ResultadoRaspagem.sucesso("Ajude!");
+        };
+        CorrigirComGoogleUseCase useCase = new CorrigirComGoogleUseCase(
+            new CacheServiceTeste(mapper, temp.resolve("backups-revisado")), classificador,
+            new ContextoManutencaoCacheService(contexto, new ValidadorCompatibilidadeObraContexto()),
+            new ProtetorTermosLoreService(), google, new AuditoriaStub(), new TelemetriaStub());
+
+        java.io.PrintStream original = System.out;
+        java.io.ByteArrayOutputStream tela = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(tela, true, java.nio.charset.StandardCharsets.UTF_8));
+        ResultadoManutencaoCache resultado;
+        try {
+            resultado = useCase.executar(cache, null);
+        } finally {
+            System.setOut(original);
+        }
+
+        var depois = mapper.readTree(arquivo.toFile()).path("entradas");
+        assertEquals(antes.get(0), depois.get(0), "a fala marcada fica como estava");
+        assertEquals(antes.get(1), depois.get(1), "a fala mudada à mão fica como estava");
+        assertEquals("Ajude!", depois.get(2).path("traduzido").asText(), "a fala do programa é corrigida");
+        assertEquals("Ajude!", depois.get(3).path("traduzido").asText(), "a tradução apagada é preenchida");
+        assertFalse(depois.get(3).has("origem"), "o texto do Google não é da pessoa");
+        assertEquals(2, pedidos.get(), "a fala revisada não sai da máquina");
+        assertEquals(2, resultado.itensCorrigidos());
+        assertEquals("CONCLUIDO", resultado.status(), "fala mantida não é pendência");
+        String lido = tela.toString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(lido.contains("2 entrada(s) pendente(s) para correção."), lido);
+        assertEquals(2, lido.split("\\[REVISADA\\]", -1).length - 1, lido);
+        assertTrue(lido.contains("[REVISADA] ep.cache.json, evento 1: você revisou esta fala"), lido);
+        assertTrue(lido.contains("Falas revisadas por você e mantidas como estão: 2."), lido);
     }
 
     /**

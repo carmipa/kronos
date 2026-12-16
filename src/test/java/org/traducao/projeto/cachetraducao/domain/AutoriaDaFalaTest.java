@@ -116,6 +116,27 @@ class AutoriaDaFalaTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a pessoa precisa saber que fala ficou como ela deixou, o que o programa estranhou e
+     * como pedir que ele a refaça.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a frase sai numa linha só, mesmo com quebra dentro do texto citado; o motivo
+     * que já termina em ponto não ganha outro; a quebra da legenda aparece como ela é.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha partida, ponto dobrado ou informação a menos reprova.
+     */
+    @Test
+    @DisplayName("o aviso da fala mantida diz onde, por quê e os dois textos, numa linha só")
+    void avisoDaFalaMantida() {
+        assertEquals("[REVISADA] ep05.ass, evento 12: você revisou esta fala, e ela ficou como está. Para conferir: "
+                + "igual ao inglês. Tradução: \"Ah,\\NTake.\". Original: \"Oh, Take.\".",
+            AutoriaDaFala.avisoDeMantida("ep05.ass, evento 12", "igual ao inglês.", "Oh, Take.", "Ah,\\NTake."));
+        String comQuebra = AutoriaDaFala.avisoDeMantida("ep05.ass", "motivo", "a" + (char) 10 + "b", "c");
+        assertFalse(comQuebra.contains(String.valueOf((char) 10)), comQuebra);
+        assertEquals("Falas revisadas por você e mantidas como estão: 3. Para o programa refazer uma delas, apague a "
+            + "tradução dela no cache.", AutoriaDaFala.resumoDeMantidas(3));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: os caches gravados antes deste registro não dizem quem escreveu, e continuam
      * se comportando como antes: ninguém é presumido autor.
      *

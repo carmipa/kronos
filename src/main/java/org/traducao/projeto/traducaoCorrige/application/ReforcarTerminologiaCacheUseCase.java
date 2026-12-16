@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
@@ -50,6 +51,8 @@ import java.util.Set;
  *       "corrigido" com a terminologia de outra obra.</li>
  *   <li><b>Nunca degrada.</b> O enforcer só restaura quando o original inglês sustenta o termo;
  *       arquivo só é reescrito se algo mudou; backup precede a troca atômica.</li>
+ *   <li><b>A revisão vence.</b> A fala que uma pessoa revisou fica como está, no ensaio e na
+ *       aplicação; a tela diz o que a terminologia da obra escreveria no lugar.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
@@ -228,6 +231,9 @@ public class ReforcarTerminologiaCacheUseCase {
             rotulo, r.status(), r.arquivosAnalisados(), r.arquivosAlterados(),
             r.arquivosNaoVerificaveis(), r.falhas(), r.falasAlteradas(), r.totalRestauracoes());
         r.porFrequencia().forEach((termo, n) -> log.info("[{}]   {}x {}", rotulo, n, termo));
+        if (acc.revisadas > 0) {
+            System.out.println(AnsiCores.CYAN + AutoriaDaFala.resumoDeMantidas(acc.revisadas) + AnsiCores.RESET);
+        }
 
         telemetria.registrar(rotulo,
             "status=" + r.status() + "; pulados=" + r.arquivosNaoVerificaveis()
@@ -236,7 +242,7 @@ public class ReforcarTerminologiaCacheUseCase {
             System.currentTimeMillis() - inicioMs,
             r.arquivosAnalisados(), r.falasAlteradas(),
             r.aplicado() ? r.falasAlteradas() : 0,
-            relatorioDe(r, raizCache));
+            relatorioDe(r, raizCache, acc.revisadas));
         return r;
     }
 
@@ -246,10 +252,10 @@ public class ReforcarTerminologiaCacheUseCase {
      * consertou".
      * <p>INVARIANTES DO DOMÍNIO: o modo (ensaio/aplicado) vem ANTES dos números; termos ordenados
      * do mais restaurado para o menos, com empate por nome, para o arquivo ser comparável entre
-     * execuções.
+     * execuções; as falas revisadas e mantidas têm linha própria, fora das alteradas.
      * <p>COMPORTAMENTO EM CASO DE FALHA: função pura; sem I/O.
      */
-    private static String relatorioDe(ResultadoReforcoTerminologia r, Path raizCache) {
+    private static String relatorioDe(ResultadoReforcoTerminologia r, Path raizCache, int revisadas) {
         StringBuilder sb = new StringBuilder();
         sb.append("REFORÇO DE TERMINOLOGIA SOBRE CACHE JÁ GRAVADO\n")
             .append("==============================================\n")
@@ -263,6 +269,7 @@ public class ReforcarTerminologiaCacheUseCase {
             .append('\n')
             .append("Falhas: ").append(r.falhas()).append('\n')
             .append("Falas alteradas: ").append(r.falasAlteradas()).append('\n')
+            .append("Falas revisadas por você e mantidas: ").append(revisadas).append('\n')
             .append("Restaurações: ").append(r.totalRestauracoes()).append('\n')
             .append("\nPor termo canônico:\n");
         if (r.restauracoesPorTermo().isEmpty()) {
@@ -360,6 +367,9 @@ public class ReforcarTerminologiaCacheUseCase {
      * <p>O texto novo só é gravado no nó quando {@code aplicar} é verdadeiro; em ensaio a contagem
      * é idêntica e o documento fica intocado, que é o que torna o ensaio previsão e não estimativa.
      *
+     * <p>A fala revisada por uma pessoa nunca muda nem entra na contagem: sai numa linha da tela, com o
+     * texto que a terminologia da obra daria, nos dois modos.
+     *
      * <p>COMPORTAMENTO EM CASO DE FALHA: fala sem original, sem tradução (campo ausente, nulo ou em
      * branco) ou sem mudança não registra nada e não impede as outras do arquivo.
      */
@@ -391,6 +401,16 @@ public class ReforcarTerminologiaCacheUseCase {
         if (depois.equals(antes)) {
             return;
         }
+        if (ClassificadorEntradaCacheService.revisada(entrada)) {
+            String motivo = "a terminologia da obra escreveria \"" + depois + "\"";
+            pendente.revisadas++;
+            System.out.println(AnsiCores.CYAN + AutoriaDaFala.avisoDeMantida(
+                arquivo.getFileName() + ", evento " + entrada.path("indice").asInt(-1), motivo, original, antes)
+                + AnsiCores.RESET);
+            pendente.auditorias.add(entradaAuditoria(arquivo, entrada, doc.proveniencia(), contextoId,
+                "MANTIDA_REVISAO", motivo, antes, antes));
+            return;
+        }
         pendente.falasAlteradas++;
         reforco.restauracoesPorTermo().forEach((termo, n) -> pendente.porTermo.merge(termo, n, Integer::sum));
         // O contador POR TERMO é a razão de a operação existir: sem creditar a entidade
@@ -402,8 +422,8 @@ public class ReforcarTerminologiaCacheUseCase {
         if (aplicar) {
             CacheManutencaoService.gravarTraducao(entrada, depois);
         }
-        pendente.auditorias.add(
-            entradaAuditoria(arquivo, entrada, doc.proveniencia(), contextoId, antes, depois));
+        pendente.auditorias.add(entradaAuditoria(arquivo, entrada, doc.proveniencia(), contextoId,
+            "TERMINOLOGIA_REFORCADA", "mapa de terminologia da obra", antes, depois));
     }
 
     /**
@@ -431,21 +451,22 @@ public class ReforcarTerminologiaCacheUseCase {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: monta o registro de auditoria da troca, SEM publicá-lo. A publicação
-     * espera a gravação: {@code TERMINOLOGIA_REFORCADA} tem de significar "chegou ao disco".
+     * PROPÓSITO DE NEGÓCIO: monta o registro de auditoria da troca, ou da fala revisada que ficou como
+     * estava, SEM publicá-lo. A publicação espera a gravação: {@code TERMINOLOGIA_REFORCADA} tem de
+     * significar "chegou ao disco".
      * <p>INVARIANTES DO DOMÍNIO: antes/depois são exatamente os textos observados.
      * <p>COMPORTAMENTO EM CASO DE FALHA: função pura; não escreve nada.
      */
     private EntradaAuditoriaCorrecaoCache entradaAuditoria(
         Path arquivo, ObjectNode entrada, ProvenienciaCache prov, String contextoId,
-        String antes, String depois
+        String resultado, String motivo, String antes, String depois
     ) {
         return new EntradaAuditoriaCorrecaoCache(
             Instant.now().toString(), OPERACAO, arquivo.toAbsolutePath().toString(),
             entrada.path("indice").asInt(-1),
             ClassificadorEntradaCacheService.texto(entrada, "estilo"), contextoId,
             prov != null ? prov.contextoHash() : null, prov != null ? prov.modeloLlm() : null,
-            "TERMINOLOGIA_REFORCADA", "mapa de terminologia da obra",
+            resultado, motivo,
             ClassificadorEntradaCacheService.texto(entrada, "original"), antes, depois, null);
     }
 
@@ -458,6 +479,7 @@ public class ReforcarTerminologiaCacheUseCase {
         private final Map<String, Integer> porTermo = new HashMap<>();
         private final List<EntradaAuditoriaCorrecaoCache> auditorias = new ArrayList<>();
         private int falasAlteradas;
+        private int revisadas;
     }
 
     /** Estado mutável restrito a uma execução síncrona na fila única. */
@@ -468,6 +490,7 @@ public class ReforcarTerminologiaCacheUseCase {
         private int arquivosAnalisados;
         private int arquivosAlterados;
         private int falasAlteradas;
+        private int revisadas;
         private int arquivosNaoVerificaveis;
         private int falhas;
 
@@ -486,6 +509,7 @@ public class ReforcarTerminologiaCacheUseCase {
          */
         void confirmar(Pendente pendente) {
             falasAlteradas += pendente.falasAlteradas;
+            revisadas += pendente.revisadas;
             pendente.porTermo.forEach((termo, n) -> porTermo.merge(termo, n, Integer::sum));
         }
 

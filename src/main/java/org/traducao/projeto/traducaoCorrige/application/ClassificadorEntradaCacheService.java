@@ -2,6 +2,7 @@ package org.traducao.projeto.traducaoCorrige.application;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.qualidadeTraducao.application.DetectorTraducaoIdenticaService;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
@@ -16,7 +17,8 @@ import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
  *
  * <p>INVARIANTES DO DOMÍNIO: entrada protegida nunca é enviada ao Google/LLM;
  * tradução idêntica autorizada pela lore é válida; vazio, fallback não
- * autorizado e resposta rejeitada pelo validador são candidatos à correção.
+ * autorizado e resposta rejeitada pelo validador são candidatos à correção,
+ * menos a fala que uma pessoa revisou: essa vence a conferência.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: campos ausentes são classificados como
  * {@code IGNORADA}; exceções do validador viram {@code INVALIDA} com motivo.
@@ -29,8 +31,11 @@ public class ClassificadorEntradaCacheService {
      * exatamente o dano que o pipeline causou antes das correções de 2026-07-25 e que nenhuma
      * mudança de código desfaz sozinha, porque o resultado já está gravado. Precisa de correção:
      * invalidar a tradução devolve a linha ao pipeline, que agora preserva em vez de traduzir.
+     *
+     * <p>{@code REVISADA}: a conferência estranhou a tradução, mas uma pessoa a escreveu ou corrigiu. A fala
+     * fica como está, e a tela diz o que foi estranhado.
      */
-    public enum Status { VALIDA, VAZIA, NAO_TRADUZIDA, INVALIDA, PROTEGIDA, IGNORADA, ROMAJI_TRADUZIDO }
+    public enum Status { VALIDA, VAZIA, NAO_TRADUZIDA, INVALIDA, PROTEGIDA, IGNORADA, ROMAJI_TRADUZIDO, REVISADA }
 
     /**
      * PROPÓSITO DE NEGÓCIO: devolve status e justificativa estáveis para
@@ -43,7 +48,7 @@ public class ClassificadorEntradaCacheService {
     public record Classificacao(Status status, String motivo) {
         /**
          * PROPÓSITO DE NEGÓCIO: informa se a entrada deve ser limpa ou preenchida.
-         * <p>INVARIANTES DO DOMÍNIO: válida/protegida/ignorada nunca vira candidata.
+         * <p>INVARIANTES DO DOMÍNIO: válida/protegida/ignorada/revisada nunca vira candidata.
          * <p>COMPORTAMENTO EM CASO DE FALHA: retorna decisão booleana estável.
          */
         public boolean precisaCorrecao() {
@@ -82,12 +87,42 @@ public class ClassificadorEntradaCacheService {
      * invalidada ou reparada.
      *
      * <p>INVARIANTES DO DOMÍNIO: proteções visuais são avaliadas antes do
-     * conteúdo; a lore ativa participa da decisão de tradução idêntica.
+     * conteúdo; a lore ativa participa da decisão de tradução idêntica; o que
+     * seria candidato à correção e foi revisado por uma pessoa sai
+     * {@code REVISADA}, com o mesmo motivo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: conteúdo inválido retorna uma
      * classificação segura em vez de lançar para o lote inteiro.
      */
     public Classificacao classificar(ObjectNode entrada) {
+        Classificacao conferencia = conferir(entrada);
+        return conferencia.precisaCorrecao() && revisada(entrada)
+            ? new Classificacao(Status.REVISADA, conferencia.motivo()) : conferencia;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: se a tradução desta entrada é de uma pessoa, para nenhuma correção automática do
+     * cache a trocar.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a resposta é a de {@link AutoriaDaFala}; tradução vazia não é revisão, mesmo
+     * marcada, e continua sendo preenchida.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: campo ausente vale como ausente; não lança.
+     */
+    public static boolean revisada(ObjectNode entrada) {
+        return AutoriaDaFala.de(texto(entrada, "original"), texto(entrada, "traduzido"), texto(entrada, "origem"),
+            texto(entrada, "impressao")).revisao();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: confere o texto da entrada, sem perguntar quem o escreveu.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a ordem das proteções é a descrita em {@link #classificar}; nunca responde
+     * {@code REVISADA}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conteúdo inválido vira classificação, não exceção.
+     */
+    private Classificacao conferir(ObjectNode entrada) {
         String original = texto(entrada, "original");
         String traduzido = texto(entrada, "traduzido");
         String estilo = texto(entrada, "estilo");
@@ -134,7 +169,7 @@ public class ClassificadorEntradaCacheService {
             return new Classificacao(Status.VAZIA, "Tradução vazia");
         }
         if (detectorIdentica.pareceNaoTraduzida(original, traduzido)) {
-            return new Classificacao(Status.NAO_TRADUZIDA, "Fallback idêntico ao original sem proteção da lore");
+            return new Classificacao(Status.NAO_TRADUZIDA, "Tradução igual ao original, sem termo da lore que a justifique");
         }
         try {
             validador.validarFala(traduzido);
