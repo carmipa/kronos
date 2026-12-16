@@ -142,6 +142,7 @@ A mesma da 3.1 e da 3.2 — o operador não deve precisar aprender uma linguagem
 | 🟩 verde | `[Revisado]` | arquivo **escrito**, com a contagem de falas corrigidas |
 | 🟨 amarelo | `[Pendente]` | nada gravado, mas há falas que **mudariam** (simulação) |
 | ⬜ apagado | `[OK]` | o arquivo realmente não tinha nada a corrigir |
+| 🟨 amarelo | `[Parcial]` | o dicionário parou de responder no meio e algumas falas do arquivo ficaram sem conferir. O que foi corrigido vale; a linha diz quantas falas faltam |
 | 🟥 vermelho | `[Erro]` | o arquivo não pôde ser lido, copiado ou gravado — e **não** foi reescrito |
 | ⏭️ apagado | `[Ignorado]` | `.parcial` — fora do alcance por decisão, não por falha |
 
@@ -155,7 +156,13 @@ o console lista **só as falas que mudaram**, no formato `antes -> depois`.
 |---|---|---|
 | 🟨 amarelo | `[NÃO VERIFICADO]` | a pasta, ou uma subpasta, não pôde ser lida; ou não há legenda pronta nela. O motivo e o caminho aparecem, e nada foi alterado |
 | 🟨 amarelo | `[PARADO — ...]` | botão **Parar**: o arquivo em andamento termina, os seguintes não são abertos, e o banner diz quantos faltaram |
+| 🟨 amarelo | `[CONFERIDO EM PARTE — ...]` | o dicionário deixou de responder por algumas falas, ou um dos verificadores não subiu. A linha do corretor diz quantas falas (`N SEM CONFERIR`) ou `NAO VERIFICADO`. Rode a etapa de novo na mesma pasta: a palavra que ficou sem resposta é perguntada outra vez |
 | 🟥 vermelho | `[COM ERRO — ...]` | algum arquivo deu erro; a linha `Arquivos com erro` diz quantos, e eles ficaram como estavam |
+
+> **Dicionário que para no meio não é "nada a corrigir" (16/12/2026):** antes, a fala que o dicionário
+> não chegou a conferir contava como fala certa, e a tela terminava em `OK — NADA A CORRIGIR`. Agora
+> ela é contada à parte, por arquivo e no banner. O título também é esse quando o dicionário ou a
+> análise gramatical não subiram desde o começo: a linha do corretor diz `NAO VERIFICADO`.
 
 > **Achado do caminho:** as contagens subiam **antes** do backup e da escrita. Uma falha ao criar o
 > backup deixava o arquivo intacto no disco e o banner dizia *"1 fala corrigida"*. As contagens
@@ -273,13 +280,13 @@ revisaoConcordancia/                                         9 classes · 2.975 
 │   ├── CorretorConcordanciaGeneroService.java        670 l  elo 2: gênero (determinístico)
 │   ├── CorretorAcentoQueColideComVerboService.java   346 l  elo 3: acento por POS tagger
 │   ├── CorretorAcentoPorPadraoService.java           356 l  elo 4: acento por padrão
-│   ├── CorretorAcentoDeDicionarioNaFalaService.java  309 l  elo 5: acento por dicionário
-│   └── RevisarConcordanciaUseCase.java               661 l  varredura, veto, cadeia, backup, relatório
+│   ├── CorretorAcentoDeDicionarioNaFalaService.java  322 l  elo 5: acento por dicionário
+│   └── RevisarConcordanciaUseCase.java               677 l  varredura, veto, cadeia, backup, relatório
 ├── domain/
-│   ├── ContagemCorretor.java                          88 l  placar de cada elo
+│   ├── ContagemCorretor.java                         125 l  placar de cada elo
 │   └── ResultadoConcordancia.java                     87 l  value object do desfecho
 └── presentation/
-    └── RevisaoConcordanciaController.java            213 l  POST + fila + console
+    └── RevisaoConcordanciaController.java            219 l  POST + fila + console
 ```
 
 **INBOUND 0** — nenhuma outra fatia a consome. **OUTBOUND 20 tipos** — `core` (12), os peers

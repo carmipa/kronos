@@ -9,8 +9,10 @@ import org.traducao.projeto.core.io.GuardaCaminhoEntrada;
 import org.traducao.projeto.core.io.PastaNegada;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
+import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoDeTeste;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
 import org.traducao.projeto.core.texto.gramatica.RevisorGramaticalMudo;
+import org.traducao.projeto.core.texto.gramatica.RevisorGramaticalPort;
 import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
@@ -31,7 +33,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 
@@ -41,10 +45,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * PROPÓSITO DE NEGÓCIO: o quadro final da tela 3.3 não pode dizer "nada a corrigir" quando a pasta não
- * pôde ser lida, quando um arquivo deu erro ou quando a pessoa mandou parar.
+ * pôde ser lida, quando um arquivo deu erro, quando a pessoa mandou parar ou quando o dicionário e a
+ * análise gramatical não responderam.
  *
- * <p>INVARIANTES DO DOMÍNIO: a tela, os corretores, o leitor e o escritor são os de produção; só a
- * análise gramatical fica de fora. Pasta limpa continua com o mesmo quadro de sempre.
+ * <p>INVARIANTES DO DOMÍNIO: a tela, os corretores, o leitor e o escritor são os de produção; o
+ * dicionário e a análise gramatical são de mentira, e respondem, salvo onde o cenário diz o contrário.
+ * Pasta limpa continua com o mesmo quadro de sempre.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: cada cenário reprova sozinho, mostrando a tela.
  */
@@ -59,6 +65,13 @@ class FimDaRevisaoConcordanciaTest {
 
     private final List<OperacaoTelemetria> telemetria = new ArrayList<>();
     private boolean pararNoPrimeiroArquivo;
+    private CorretorOrtograficoLegenda dicionario = CorretorOrtograficoDeTeste.com(Map.of());
+    private RevisorGramaticalPort gramatica = new RevisorGramaticalMudo() {
+        @Override
+        public boolean disponivel() {
+            return true;
+        }
+    };
 
     /**
      * PROPÓSITO DE NEGÓCIO: o pedido de parar não pode chegar aos outros testes.
@@ -182,6 +195,104 @@ class FimDaRevisaoConcordanciaTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: o dicionário respondeu pelo primeiro episódio e não por uma palavra do
+     * segundo; a tela tem de dizer em qual arquivo a ortografia ficou sem conferir.
+     * <p>INVARIANTES DO DOMÍNIO: o arquivo conferido continua OK; o outro sai em amarelo, e o título
+     * não chama a pasta de limpa.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: "concordancia conforme" no segundo, ou título de pasta limpa, reprova.
+     */
+    @Test
+    @DisplayName("o dicionário não respondeu por uma fala: a tela diz o arquivo e o título diz que conferiu em parte")
+    void dicionarioSemRespostaParaUmaFala() throws IOException {
+        dicionario = CorretorOrtograficoDeTeste.com(Map.of(), Set.of("reuniao"), () -> true);
+        legenda(pasta, "ep01_PT-BR.ass", LIMPA);
+        legenda(pasta, "ep02_PT-BR.ass", "A reuniao acabou.");
+
+        String tela = rodar(pasta);
+
+        assertEquals(AnsiCores.DIM, corDaLinha(tela, "  [OK]       ep01_PT-BR.ass (concordancia conforme)"));
+        assertEquals(AnsiCores.YELLOW, corDaLinha(tela,
+            "  [Parcial]  ep02_PT-BR.ass (1 fala(s) sem conferir: o dicionário não respondeu por elas)"));
+        assertFalse(tela.contains("ep02_PT-BR.ass (concordancia conforme)"), tela);
+        assertEquals(AnsiCores.YELLOW, corDaLinha(tela,
+            "  [CONFERIDO EM PARTE — NADA GRAVADO] REVISAO DE CONCORDANCIA (genero PT-BR)"));
+        assertTrue(linhaDoDicionario(tela).startsWith(AnsiCores.YELLOW)
+            && linhaDoDicionario(tela).contains(" · 1 SEM CONFERIR (o verificador nao respondeu)"), tela);
+        assertTrue(telemetria.getFirst().detalhe().endsWith("acento por dicionario=0/1nv"), telemetria.toString());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mesma fala tem um erro de gênero, que é corrigido, e uma palavra sem
+     * resposta do dicionário.
+     * <p>INVARIANTES DO DOMÍNIO: a correção é gravada; a fala conta uma vez, embora passe duas vezes
+     * pelos corretores.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conta por consulta, ou título verde, reprova.
+     */
+    @Test
+    @DisplayName("fala corrigida com palavra sem resposta: grava, conta uma fala só e o título fica amarelo")
+    void falaCorrigidaComPalavraSemResposta() throws IOException {
+        dicionario = CorretorOrtograficoDeTeste.com(Map.of(), Set.of("reuniao"), () -> true);
+        Path legenda = legenda(pasta, "ep01_PT-BR.ass", "Vi o menina na reuniao.");
+
+        String tela = rodar(pasta);
+
+        assertEquals("Vi a menina na reuniao.", fala(legenda));
+        assertEquals(AnsiCores.YELLOW, corDaLinha(tela,
+            "  [Parcial]  ep01_PT-BR.ass (1 fala(s) sem conferir: o dicionário não respondeu por elas)"));
+        assertEquals(AnsiCores.GREEN, corDaLinha(tela, "  [Revisado] ep01_PT-BR.ass (1 fala(s) corrigida(s))"));
+        assertEquals(AnsiCores.YELLOW, corDaLinha(tela,
+            "  [CONFERIDO EM PARTE — APLICADO] REVISAO DE CONCORDANCIA (genero PT-BR)"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o dicionário corrigiu o primeiro episódio e caiu no segundo.
+     * <p>INVARIANTES DO DOMÍNIO: a linha dele mostra o que corrigiu e quantas falas faltaram, em vez
+     * de dizer que não pôde rodar.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: correção escondida atrás de NAO VERIFICADO reprova.
+     */
+    @Test
+    @DisplayName("o dicionário corrigiu e depois caiu: a linha mostra as duas coisas")
+    void dicionarioCaiDepoisDeCorrigir() throws IOException {
+        dicionario = CorretorOrtograficoDeTeste.com(Map.of("sabado", "sábado"), Set.of("reuniao"), () -> false);
+        Path primeira = legenda(pasta, "ep01_PT-BR.ass", "Ele chega no sabado.");
+        legenda(pasta, "ep02_PT-BR.ass", "A reuniao acabou.");
+
+        String tela = rodar(pasta);
+
+        assertEquals("Ele chega no sábado.", fala(primeira));
+        assertTrue(linhaDoDicionario(tela).contains("    1 agiu · ")
+            && linhaDoDicionario(tela).contains(" · 1 SEM CONFERIR"), tela);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a análise gramatical não subiu; a pasta não pode sair como limpa.
+     * <p>INVARIANTES DO DOMÍNIO: os outros corretores trabalharam, e a linha dela diz NAO VERIFICADO.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: título de pasta limpa reprova.
+     */
+    @Test
+    @DisplayName("a análise gramatical não subiu: o título diz que conferiu em parte")
+    void analiseGramaticalForaDoAr() throws IOException {
+        gramatica = new RevisorGramaticalMudo();
+        legenda(pasta, "ep01_PT-BR.ass", LIMPA);
+
+        String tela = rodar(pasta);
+
+        assertEquals(AnsiCores.YELLOW, corDaLinha(tela,
+            "  [CONFERIDO EM PARTE — NADA GRAVADO] REVISAO DE CONCORDANCIA (genero PT-BR)"));
+        assertEquals(AnsiCores.DIM, corDaLinha(tela, "  [OK]       ep01_PT-BR.ass (concordancia conforme)"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a linha do placar que conta o que o dicionário fez.
+     * <p>INVARIANTES DO DOMÍNIO: há uma só por rodada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha ausente reprova mostrando a tela.
+     */
+    private static String linhaDoDicionario(String tela) {
+        return tela.lines().filter(linha -> linha.contains("acento por dicionario ")).findFirst()
+            .orElseThrow(() -> new AssertionError("sem a linha do dicionário:\n" + tela));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: três episódios com o mesmo erro de gênero.
      * <p>INVARIANTES DO DOMÍNIO: na ordem em que a tela trabalha.
      * <p>COMPORTAMENTO EM CASO DE FALHA: erro de escrita reprova.
@@ -208,9 +319,9 @@ class FimDaRevisaoConcordanciaTest {
                     return super.corrigir(texto);
                 }
             },
-            new CorretorAcentoQueColideComVerboService(new RevisorGramaticalMudo()), new CorretorAcentoPorPadraoService(),
-            new CorretorAcentoDeDicionarioNaFalaService(new CorretorOrtograficoLegenda()),
-            new CorretorCaractereForaDoPortuguesService(new CorretorOrtograficoLegenda()),
+            new CorretorAcentoQueColideComVerboService(gramatica), new CorretorAcentoPorPadraoService(),
+            new CorretorAcentoDeDicionarioNaFalaService(dicionario),
+            new CorretorCaractereForaDoPortuguesService(dicionario),
             new TelemetriaService() {
                 @Override
                 public synchronized void registrarOperacao(OperacaoTelemetria op) {

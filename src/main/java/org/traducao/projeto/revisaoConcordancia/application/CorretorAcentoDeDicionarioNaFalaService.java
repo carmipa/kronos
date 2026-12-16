@@ -195,6 +195,19 @@ public class CorretorAcentoDeDicionarioNaFalaService {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: deixa a passada descobrir se uma fala saiu sem conferência: o número sobe
+     * quando o dicionário não responde por alguma palavra dela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só cresce, e pode subir mais de uma vez pela mesma fala. Quem conta
+     * falas compara antes e depois de cada uma.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança.
+     */
+    public int consultasSemResposta() {
+        return dicionario.totalNaoVerificadas();
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: diz se a palavra que começa em {@code posicao} <b>abre uma frase</b>.
      *
      * <h2>O bug que este método corrige</h2>

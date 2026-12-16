@@ -199,6 +199,7 @@ public class RevisarConcordanciaUseCase {
         long[] placarCaractere = new long[4];
         int voltasExtras = 0;
         int naoEstabilizaram = 0;
+        int semConferir = 0;
 
         // As guardas do elo do dicionario contam o que BARRARAM tendo o que corrigir. Zerar aqui
         // e obrigatorio: contador de servico vivo herda o placar da passada anterior, e o numero
@@ -224,6 +225,7 @@ public class RevisarConcordanciaUseCase {
                 int corrigidasArq = 0;
                 // O que a tela vai MOSTRAR de cada arquivo: so as falas que mudaram (antes->depois).
                 List<String> mudancasArq = new ArrayList<>();
+                int semConferirArq = 0;
 
                 // AQUECIMENTO, uma vez por arquivo. Sem ele o elo do dicionario custava 80 ms POR
                 // FALA — um processo externo para cada fala que trouxesse uma palavra inedita —
@@ -259,6 +261,7 @@ public class RevisarConcordanciaUseCase {
                     // contada e a passada segue, porque erro engolido em silencio some junto com
                     // a fala e ninguem descobre.
                     String antes = evento.texto();
+                    int semRespostaAntes = corretorDicionario.consultasSemResposta();
 
                     // A CADEIA FECHA EM SI MESMA: repete enquanto mudar, ate o limite.
                     //
@@ -288,6 +291,9 @@ public class RevisarConcordanciaUseCase {
                     if (volta > 1) {
                         voltasExtras += volta - 1;
                     }
+                    if (corretorDicionario.consultasSemResposta() > semRespostaAntes) {
+                        semConferirArq++;
+                    }
                     if (!depois.equals(anterior)) {
                         // Bateu no teto ainda mudando. Pode ser trabalho legitimo que nao coube,
                         // ou dois elos se desfazendo em ciclo — os dois casos precisam aparecer.
@@ -303,6 +309,14 @@ public class RevisarConcordanciaUseCase {
                     } else {
                         novos.add(evento);
                     }
+                }
+                semConferir += semConferirArq;
+                if (semConferirArq > 0) {
+                    imprimir(AnsiCores.YELLOW + "  [Parcial]  " + arquivo.getFileName() + " (" + semConferirArq
+                        + " fala(s) sem conferir: o dicionário não respondeu por elas)" + AnsiCores.RESET);
+                }
+                if (corrigidasArq == 0 && semConferirArq > 0) {
+                    continue;
                 }
                 if (corrigidasArq == 0) {
                     imprimir(AnsiCores.DIM + "  [OK]       " + arquivo.getFileName()
@@ -357,7 +371,8 @@ public class RevisarConcordanciaUseCase {
             contagem("genero (determinante)", placarGenero, true),
             contagem("acento por POS tagger", placarPos, corretorAcento.disponivel()),
             contagem("acento por padrao", placarPadrao, true),
-            contagem("acento por dicionario", placarDicionario, corretorDicionario.disponivel()));
+            contagem("acento por dicionario", placarDicionario, corretorDicionario.disponivel())
+                .comSemResposta(semConferir));
 
         long falhasTotais = placarCaractere[2] + placarGenero[2] + placarPos[2]
             + placarPadrao[2] + placarDicionario[2];
@@ -396,7 +411,8 @@ public class RevisarConcordanciaUseCase {
                 + (naoVerificados > 0 ? " | parado, sem verificar=" + naoVerificados : "")
                 + " | " + porCorretor.stream()
                     .map(c -> c.nome() + "=" + (c.disponivel() ? String.valueOf(c.agiu()) : "NV")
-                        + (c.falhou() > 0 ? "/" + c.falhou() + "f" : ""))
+                        + (c.falhou() > 0 ? "/" + c.falhou() + "f" : "")
+                        + (c.semResposta() > 0 ? "/" + c.semResposta() + "nv" : ""))
                     .collect(java.util.stream.Collectors.joining(" ")),
             System.currentTimeMillis() - inicioMs,
             analisados,

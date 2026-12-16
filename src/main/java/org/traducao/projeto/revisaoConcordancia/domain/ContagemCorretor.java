@@ -21,6 +21,9 @@ package org.traducao.projeto.revisaoConcordancia.domain;
  *       vazia ambígua é bug — aplicada ao placar.</li>
  *   <li>{@code falhou} conta a fala que lançou exceção. Ela NÃO some: a passada continua, e o
  *       número aparece no relatório. Erro engolido em silêncio é o que esta contagem impede.</li>
+ *   <li>{@code semResposta} conta a fala que passou sem conferência porque o verificador não
+ *       respondeu por ela. O verificador pode cair no meio e voltar: sem este número, a pasta
+ *       conferida pela metade sairia igual à conferida inteira.</li>
  * </ul>
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: portador de dados puro; não valida e não lança.
@@ -31,6 +34,7 @@ package org.traducao.projeto.revisaoConcordancia.domain;
  * @param falhou      falas em que ele lançou exceção — contadas, nunca escondidas
  * @param disponivel  se ele pôde rodar; {@code false} torna qualquer zero acima NÃO VERIFICADO
  * @param nanos       tempo gasto dentro deste corretor, somado sobre todas as falas
+ * @param semResposta falas que ficaram sem conferência porque o verificador não respondeu
  */
 public record ContagemCorretor(
     String nome,
@@ -38,12 +42,27 @@ public record ContagemCorretor(
     int absteve,
     int falhou,
     boolean disponivel,
-    long nanos
+    long nanos,
+    int semResposta
 ) {
 
     /** Forma sem relógio, para quem só conta. */
     public ContagemCorretor(String nome, int agiu, int absteve, int falhou, boolean disponivel) {
         this(nome, agiu, absteve, falhou, disponivel, 0L);
+    }
+
+    /** Forma de quem não depende de um verificador que possa deixar de responder. */
+    public ContagemCorretor(String nome, int agiu, int absteve, int falhou, boolean disponivel, long nanos) {
+        this(nome, agiu, absteve, falhou, disponivel, nanos, 0);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o mesmo placar, com as falas que o verificador deixou sem resposta.
+     * <p>INVARIANTES DO DOMÍNIO: o resto do placar não muda.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
+     */
+    public ContagemCorretor comSemResposta(int falas) {
+        return new ContagemCorretor(nome, agiu, absteve, falhou, disponivel, nanos, falas);
     }
 
     /** Total de falas que passaram por este corretor. */
@@ -75,14 +94,32 @@ public record ContagemCorretor(
     }
 
     /**
-     * A linha do relatório, já com o vocabulário certo: quando o corretor não pôde rodar, o zero
-     * vira NÃO VERIFICADO em vez de se passar por limpeza.
+     * PROPÓSITO DE NEGÓCIO: diz se alguma fala passou por aqui sem conferência, para o quadro final
+     * não chamar de limpa a pasta que só foi olhada em parte.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: corretor que não recebeu fala nenhuma não deixou nada para trás.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
+     */
+    public boolean deixouDeConferir() {
+        return vistas() > 0 && (!disponivel || semResposta > 0);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a linha do relatório, já com o vocabulário certo: quando o corretor não
+     * pôde rodar, o zero vira NÃO VERIFICADO em vez de se passar por limpeza.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: quem corrigiu alguma fala rodou, mesmo que o verificador tenha caído
+     * depois: a linha mostra o que ele fez e quantas falas ficaram sem conferir.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
      */
     public String linhaDeRelatorio() {
-        if (!disponivel) {
+        if (!disponivel && agiu == 0) {
             return String.format("%-26s NAO VERIFICADO (nao pode rodar)", nome);
         }
         String base = String.format("%-26s %5d agiu · %6d intactas%s", nome, agiu, absteve, tempo());
-        return falhou == 0 ? base : base + String.format(" · %d FALHARAM", falhou);
+        return base + (falhou == 0 ? "" : String.format(" · %d FALHARAM", falhou))
+            + (semResposta == 0 ? "" : String.format(" · %d SEM CONFERIR (o verificador nao respondeu)", semResposta));
     }
 }

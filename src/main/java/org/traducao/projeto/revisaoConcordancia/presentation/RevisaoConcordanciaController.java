@@ -10,6 +10,7 @@ import org.traducao.projeto.core.presentation.ui.AnsiCores;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
 import org.traducao.projeto.core.util.DuracaoUtil;
 import org.traducao.projeto.revisaoConcordancia.application.RevisarConcordanciaUseCase;
+import org.traducao.projeto.revisaoConcordancia.domain.ContagemCorretor;
 import org.traducao.projeto.revisaoConcordancia.domain.ResultadoConcordancia;
 
 import java.nio.file.Path;
@@ -109,7 +110,8 @@ public class RevisaoConcordanciaController {
     /**
      * PROPÓSITO DE NEGÓCIO: banner de fechamento deixando claro dry-run vs aplicado e as contagens.
      * <p>INVARIANTES DO DOMÍNIO: sempre imprime arquivos/falas e o modo. Pasta não verificada, arquivo
-     * com erro e revisão parada nunca saem com o quadro da pasta limpa nem em verde.
+     * com erro, revisão parada e corretor que não conferiu tudo nunca saem com o quadro da pasta limpa
+     * nem em verde.
      * <p>COMPORTAMENTO EM CASO DE FALHA: só escreve em {@code System.out}; não lança.
      */
     private void imprimirBanner(ResultadoConcordancia r, Path alvo) {
@@ -129,6 +131,10 @@ public class RevisaoConcordanciaController {
         } else if (r.arquivosComErro() > 0 || r.arquivosNaoVerificados() > 0) {
             cor = r.arquivosComErro() > 0 ? AnsiCores.RED : AnsiCores.YELLOW;
             modo = (r.arquivosComErro() > 0 ? "COM ERRO — " : "PARADO — ")
+                + (!houveTrabalho ? "NADA GRAVADO" : r.aplicado() ? "APLICADO" : "SIMULADO (dry-run, nada gravado)");
+        } else if (r.porCorretor().stream().anyMatch(ContagemCorretor::deixouDeConferir)) {
+            cor = AnsiCores.YELLOW;
+            modo = "CONFERIDO EM PARTE — "
                 + (!houveTrabalho ? "NADA GRAVADO" : r.aplicado() ? "APLICADO" : "SIMULADO (dry-run, nada gravado)");
         }
         // Em dry-run nenhuma fala foi corrigida: elas MUDARIAM. Chamar as duas coisas pelo mesmo
@@ -187,8 +193,8 @@ public class RevisaoConcordanciaController {
         if (!r.porCorretor().isEmpty()) {
             System.out.println(AnsiCores.DIM + "  • Por corretor:" + AnsiCores.RESET);
             for (var c : r.porCorretor()) {
-                String corDoElo = !c.disponivel() ? AnsiCores.YELLOW
-                    : (c.falhou() > 0 ? AnsiCores.RED : AnsiCores.DIM);
+                String corDoElo = c.falhou() > 0 ? AnsiCores.RED
+                    : !c.disponivel() || c.semResposta() > 0 ? AnsiCores.YELLOW : AnsiCores.DIM;
                 System.out.println(corDoElo + "      " + c.linhaDeRelatorio() + AnsiCores.RESET);
             }
         }
