@@ -7,6 +7,7 @@ import org.traducao.projeto.legenda.domain.EventoLegenda;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -74,11 +75,12 @@ final class MesclaDeTresVias {
      * PROPÓSITO DE NEGÓCIO: uma fala cujo texto mudou na legenda e também no que o programa gera agora, para a tela
      * mostrar os dois.
      *
-     * <p>INVARIANTES DO DOMÍNIO: vale a da legenda; a outra é só para mostrar.
+     * <p>INVARIANTES DO DOMÍNIO: vale a da legenda; a gerada é para mostrar. {@code textoDeAntes} é o que os dois lados
+     * tinham antes de mudar, e é o que faz a próxima mescla ver o conflito de novo.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica; só guarda os dois lados.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica; só guarda os três textos.
      */
-    record Conflito(EventoLegenda daLegenda, EventoLegenda gerada) {}
+    record Conflito(EventoLegenda daLegenda, String textoDeAntes, EventoLegenda gerada) {}
 
     /**
      * PROPÓSITO DE NEGÓCIO: a legenda a publicar e a conta de onde veio cada mudança.
@@ -86,12 +88,15 @@ final class MesclaDeTresVias {
      * <p>INVARIANTES DO DOMÍNIO: os índices são os da gerada. {@code mantidas}: o texto é o da legenda e difere do
      * gerado, inclusive nos conflitos. {@code ajustadas}: o tempo, o estilo ou outro campo é da legenda e difere do
      * gerado, qualquer que seja o texto. {@code naoLevadas}: mudadas na legenda e publicadas como geradas, porque a
-     * inglesa mudou de lugar ali. {@code atualizadas} conta as linhas em que entrou coisa nova da gerada.
+     * inglesa mudou de lugar ali. {@code comTextoNovo}: entrou o texto da gerada. {@code soComTempoNovo}: o texto já era
+     * o mesmo, e entrou o tempo ou outro campo dela. Nenhuma fala está em duas destas três: {@code mantidas},
+     * {@code comTextoNovo} e {@code soComTempoNovo}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica; só guarda o resultado.
      */
     record Resultado(DocumentoLegenda documento, Set<Integer> mantidas, Set<Integer> ajustadas,
-            Set<Integer> naoLevadas, int atualizadas, List<Conflito> conflitos, boolean cabecalhoMantido) {
+            Set<Integer> naoLevadas, Set<Integer> comTextoNovo, Set<Integer> soComTempoNovo,
+            List<Conflito> conflitos, boolean cabecalhoMantido) {
 
         /**
          * PROPÓSITO DE NEGÓCIO: as falas em que ficou alguma coisa da legenda.
@@ -110,15 +115,21 @@ final class MesclaDeTresVias {
      *
      * <p>INVARIANTES DO DOMÍNIO: {@code legenda} está na pasta, {@code base} é a da publicação anterior e
      * {@code gerada} é a de agora; o texto é comparado sem a quebra crua, e o resto sem os zeros da margem.
+     * {@code textoDeAntes} é o da base, menos na fala que já estava em conflito: nela é o de antes de os dois lados
+     * mudarem. Para saber se a inglesa trocou a fala, vale sempre o da base: conflito antigo não é fala trocada.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: linha sem texto é comparada como nula; não lança.
      */
-    private record Trio(EventoLegenda legenda, EventoLegenda base, EventoLegenda gerada) {
+    private record Trio(EventoLegenda legenda, EventoLegenda base, String textoDeAntes, EventoLegenda gerada) {
         boolean textoMudouNaLegenda() {
-            return !mesmoTexto(legenda, base);
+            return !mesmoTexto(legenda.texto(), textoDeAntes);
         }
 
         boolean textoMudouNaGerada() {
+            return !mesmoTexto(gerada.texto(), textoDeAntes);
+        }
+
+        boolean textoMudouDesdeABase() {
             return !mesmoTexto(gerada, base);
         }
 
@@ -141,9 +152,12 @@ final class MesclaDeTresVias {
      *
      * @param legenda o que está na pasta de saída
      * @param base o que o programa gerou na publicação anterior dessa legenda
+     * @param textosDeAntes o {@code textoDeAntes} das falas que ficaram em conflito na publicação anterior, pelo índice
+     *     delas na base
      * @param gerada o que o programa gerou agora
      */
-    static Optional<Resultado> mesclar(DocumentoLegenda legenda, DocumentoLegenda base, DocumentoLegenda gerada) {
+    static Optional<Resultado> mesclar(DocumentoLegenda legenda, DocumentoLegenda base,
+            Map<Integer, String> textosDeAntes, DocumentoLegenda gerada) {
         for (Predicate<EventoLegenda> temPar : O_QUE_TEM_PAR) {
             List<EventoLegenda> d = legenda.eventos().stream().filter(temPar).toList();
             List<EventoLegenda> b = base.eventos().stream().filter(temPar).toList();
@@ -151,7 +165,9 @@ final class MesclaDeTresVias {
             if (saoDosMesmosTipos(d, b) && saoDosMesmosTipos(b, n)) {
                 List<Trio> trios = new ArrayList<>(n.size());
                 for (int i = 0; i < n.size(); i++) {
-                    trios.add(new Trio(d.get(i), b.get(i), n.get(i)));
+                    EventoLegenda daBase = b.get(i);
+                    trios.add(new Trio(d.get(i), daBase,
+                        textosDeAntes.getOrDefault(daBase.indice(), daBase.texto()), n.get(i)));
                 }
                 return Optional.of(mesclar(legenda, base, gerada, trios, temPar));
             }
@@ -192,8 +208,9 @@ final class MesclaDeTresVias {
         Set<Integer> mantidas = new LinkedHashSet<>();
         Set<Integer> ajustadas = new LinkedHashSet<>();
         Set<Integer> naoLevadas = new LinkedHashSet<>();
+        Set<Integer> comTextoNovo = new LinkedHashSet<>();
+        Set<Integer> soComTempoNovo = new LinkedHashSet<>();
         List<Conflito> conflitos = new ArrayList<>();
-        int atualizadas = 0;
         for (int i = 0; i < trios.size(); i++) {
             Trio trio = trios.get(i);
             EventoLegenda nova = trio.gerada();
@@ -201,25 +218,28 @@ final class MesclaDeTresVias {
             boolean prefixoDaLegenda = trio.prefixoMudouNaLegenda();
             if ((textoDaLegenda || prefixoDaLegenda) && !mesmoTexto(trio.legenda(), nova) && mudouDeLugar(trios, i)) {
                 naoLevadas.add(nova.indice());
+                comTextoNovo.add(nova.indice());
                 linhas.add(nova);
-                atualizadas++;
                 continue;
             }
             EventoLegenda comPrefixo = juntarCampos(trio);
             EventoLegenda comTexto = textoDaLegenda ? trio.legenda() : nova;
             linhas.add(new EventoLegenda(nova.indice(), comPrefixo.tipoLinha(), comPrefixo.estilo(),
                 comPrefixo.prefixo(), comTexto.texto()));
-            if (textoDaLegenda && !mesmoTexto(trio.legenda(), nova)) {
+            if (mesmoTexto(trio.legenda(), nova)) {
+                if (!mesmoPrefixo(comPrefixo, trio.legenda())) {
+                    soComTempoNovo.add(nova.indice());
+                }
+            } else if (textoDaLegenda) {
                 mantidas.add(nova.indice());
                 if (trio.textoMudouNaGerada()) {
-                    conflitos.add(new Conflito(trio.legenda(), nova));
+                    conflitos.add(new Conflito(trio.legenda(), trio.textoDeAntes(), nova));
                 }
+            } else {
+                comTextoNovo.add(nova.indice());
             }
             if (!mesmoPrefixo(comPrefixo, nova)) {
                 ajustadas.add(nova.indice());
-            }
-            if (!mesmoTexto(comTexto, trio.legenda()) || !mesmoPrefixo(comPrefixo, trio.legenda())) {
-                atualizadas++;
             }
         }
         // O CARIMBO NÃO ENTRA NA COMPARAÇÃO (auditoria de 28/10/2026). Ele muda a cada execução, e
@@ -236,7 +256,7 @@ final class MesclaDeTresVias {
             ? encaixar(gerada.eventos(), linhas, temPar) : encaixar(legenda.eventos(), linhas, temPar);
         return new Resultado(
             new DocumentoLegenda(cabecalho, montada, gerada.quebraDeLinha(), gerada.comBom()),
-            mantidas, ajustadas, naoLevadas, atualizadas, conflitos, cabecalhoMantido);
+            mantidas, ajustadas, naoLevadas, comTextoNovo, soComTempoNovo, conflitos, cabecalhoMantido);
     }
 
     /**
@@ -317,9 +337,9 @@ final class MesclaDeTresVias {
      */
     private static boolean mudouDeLugar(List<Trio> trios, int i) {
         Trio trio = trios.get(i);
-        return trio.tempoMudouNaGerada() && trio.textoMudouNaGerada()
-            && (i > 0 && trios.get(i - 1).textoMudouNaGerada()
-                || i + 1 < trios.size() && trios.get(i + 1).textoMudouNaGerada());
+        return trio.tempoMudouNaGerada() && trio.textoMudouDesdeABase()
+            && (i > 0 && trios.get(i - 1).textoMudouDesdeABase()
+                || i + 1 < trios.size() && trios.get(i + 1).textoMudouDesdeABase());
     }
 
     /**
@@ -328,7 +348,16 @@ final class MesclaDeTresVias {
      * <p>COMPORTAMENTO EM CASO DE FALHA: linha sem texto só é igual a outra sem texto; não lança.
      */
     private static boolean mesmoTexto(EventoLegenda a, EventoLegenda b) {
-        return Objects.equals(EventoLegenda.semQuebraCrua(a.texto()), EventoLegenda.semQuebraCrua(b.texto()));
+        return mesmoTexto(a.texto(), b.texto());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mesma comparação, para o texto que não está numa linha de legenda.
+     * <p>INVARIANTES DO DOMÍNIO: os de {@link #mesmoTexto(EventoLegenda, EventoLegenda)}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nulo só é igual a nulo; não lança.
+     */
+    private static boolean mesmoTexto(String a, String b) {
+        return Objects.equals(EventoLegenda.semQuebraCrua(a), EventoLegenda.semQuebraCrua(b));
     }
 
     /**

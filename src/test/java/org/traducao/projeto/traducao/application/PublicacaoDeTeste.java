@@ -10,6 +10,7 @@ import org.traducao.projeto.legenda.infrastructure.EscritorLegendaSrt;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaSrt;
 import org.traducao.projeto.lore.domain.SnapshotContexto;
+import org.traducao.projeto.traducao.application.ProcessarArquivoUseCase.OrigemDaFala;
 import org.traducao.projeto.traducao.application.ProcessarArquivoUseCaseCaracterizacaoTest.FakeLlmPort;
 import org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo;
 import org.traducao.projeto.traducao.presentation.ui.ConsoleUILogger;
@@ -23,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -152,6 +154,16 @@ final class PublicacaoDeTeste implements AutoCloseable {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a mesma publicação, dizendo de onde veio cada fala.
+     * <p>INVARIANTES DO DOMÍNIO: a fala que não está em {@code origens} é a que sai com o texto da legenda de entrada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro da publicação propaga.
+     */
+    PublicadorLegendaMescla.ResultadoPublicacao publicar(String nome, DocumentoLegenda gerada,
+            Map<Integer, OrigemDaFala> origens) {
+        return publicar(saida.resolve(nome), gerada, false, origens);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: publica como a execução em que o operador mandou refazer tudo.
      * <p>INVARIANTES DO DOMÍNIO: as de {@link #publicar(String, DocumentoLegenda)}.
      * <p>COMPORTAMENTO EM CASO DE FALHA: erro da publicação propaga.
@@ -162,13 +174,24 @@ final class PublicacaoDeTeste implements AutoCloseable {
 
     /**
      * PROPÓSITO DE NEGÓCIO: publica em qualquer pasta, com ou sem o pedido de refazer tudo.
-     * <p>INVARIANTES DO DOMÍNIO: limpa a tela e os avisos antes.
+     * <p>INVARIANTES DO DOMÍNIO: todas as falas vêm do cache, que é o comum ao rodar de novo.
      * <p>COMPORTAMENTO EM CASO DE FALHA: erro da publicação propaga.
      */
     PublicadorLegendaMescla.ResultadoPublicacao publicar(Path destino, DocumentoLegenda gerada, boolean refazer) {
+        return publicar(destino, gerada, refazer, gerada.eventos().stream().filter(EventoLegenda::temTexto)
+            .collect(Collectors.toMap(EventoLegenda::indice, fala -> OrigemDaFala.ENTRADA_DO_CACHE, (a, b) -> a)));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a publicação que as outras chamam.
+     * <p>INVARIANTES DO DOMÍNIO: limpa a tela e os avisos antes.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro da publicação propaga.
+     */
+    private PublicadorLegendaMescla.ResultadoPublicacao publicar(Path destino, DocumentoLegenda gerada, boolean refazer,
+            Map<Integer, OrigemDaFala> origens) {
         tela.clear();
         avisos.clear();
-        return publicador.publicar(destino, gerada, destino.toString().endsWith(".srt"), refazer, avisos, cache);
+        return publicador.publicar(destino, gerada, destino.toString().endsWith(".srt"), refazer, avisos, cache, origens);
     }
 
     /**

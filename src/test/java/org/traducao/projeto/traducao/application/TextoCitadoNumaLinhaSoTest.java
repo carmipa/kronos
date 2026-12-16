@@ -259,15 +259,15 @@ class TextoCitadoNumaLinhaSoTest {
         PublicadorLegendaMescla publicador = publicador();
         Path cache = raiz.resolve("cache").resolve("Obra").resolve("ep.cache.json");
         Path destino = Files.createDirectories(raiz.resolve("saida")).resolve("ep_PT-BR.ass");
-        publicador.publicar(destino, documentoDeUmaFala("Oi."), false, false, new ArrayList<>(), cache);
+        publicador.publicar(destino, documentoDeUmaFala("Oi."), false, false, new ArrayList<>(), cache, Map.of());
         Files.writeString(destino, Files.readString(destino, StandardCharsets.UTF_8)
             .replace(",Oi.", ",Olá, corrigido à mão."), StandardCharsets.UTF_8);
 
         publicador.publicar(destino, documentoDeUmaFala("Oi, gente." + PEDACO_FORJADO), false, false,
-            new ArrayList<>(), cache);
+            new ArrayList<>(), cache, Map.of(0, ProcessarArquivoUseCase.OrigemDaFala.ENTRADA_DO_CACHE));
 
-        conferirLinha("[ MESCLA ] ep_PT-BR.ass: 1 fala(s)");
-        conferirLog("1 CONFLITO(s)");
+        conferirLinha("[ MESCLA ] ep_PT-BR.ass, 0:00:");
+        conferirLog("legenda: \"Olá, corrigido à mão.\" | cache: ");
         assertTrue(Files.readString(destino, StandardCharsets.UTF_8).contains(",Olá, corrigido à mão."));
     }
 
@@ -285,12 +285,12 @@ class TextoCitadoNumaLinhaSoTest {
         String comTabulacao = "Oi," + (char) 0x09 + "gente.";
         Path cache = raiz.resolve("cache");
         publicador.publicar(destino, documentoDeUmaFala("Oi."), false, false, new ArrayList<>(),
-            cache.resolve("Obra").resolve("ep.cache.json"));
+            cache.resolve("Obra").resolve("ep.cache.json"), Map.of());
         List<String> avisos = new ArrayList<>();
 
         // Outra pasta de cache: sem a base da publicação anterior, a legenda é substituída com aviso.
         publicador.publicar(destino, documentoDeUmaFala(comTabulacao), false, false, avisos,
-            cache.resolve("OutraObra").resolve("ep.cache.json"));
+            cache.resolve("OutraObra").resolve("ep.cache.json"), Map.of());
 
         String linha = linhaQueComeca("[ ATENÇÃO ] A legenda já publicada");
         assertTrue(linha.contains("Oi,\\" + "u0009gente."), linha);
@@ -311,7 +311,7 @@ class TextoCitadoNumaLinhaSoTest {
     void falhaAoLerOuRegistrarAPublicacaoSaiInteira() throws Exception {
         Path cache = raiz.resolve("cache").resolve("Obra").resolve("ep.cache.json");
         Path destino = Files.createDirectories(raiz.resolve("saida")).resolve("ep_PT-BR.ass");
-        publicador().publicar(destino, documentoDeUmaFala("Oi."), false, false, new ArrayList<>(), cache);
+        publicador().publicar(destino, documentoDeUmaFala("Oi."), false, false, new ArrayList<>(), cache, Map.of());
         LeitorLegendaAss leitorQueFalha = new LeitorLegendaAss() {
             @Override
             public DocumentoLegenda ler(Path arquivo) {
@@ -329,7 +329,7 @@ class TextoCitadoNumaLinhaSoTest {
         };
 
         publicador(leitorQueFalha, escritorQueFalha).publicar(destino, documentoDeUmaFala("Olá."), false, false,
-            new ArrayList<>(), cache);
+            new ArrayList<>(), cache, Map.of());
 
         conferirLinha("[ MESCLA ] ep_PT-BR.ass: não consegui ler o arquivo ou a base (disco ocupado");
         conferirLinha("[ MESCLA ] registro da publicação NÃO gravado (sem permissão");
@@ -606,7 +606,7 @@ class TextoCitadoNumaLinhaSoTest {
      * <p>INVARIANTES DO DOMÍNIO: recebe de todas as classes do pacote, com o texto e os valores.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; registro nulo é ignorado.
      */
-    private static final class LogQueGuarda extends java.util.logging.Handler {
+    static final class LogQueGuarda extends java.util.logging.Handler {
         private final java.util.logging.Logger pacote =
             java.util.logging.Logger.getLogger(ProcessarEpisodioUseCase.class.getPackageName());
         private final List<String> registros = java.util.Collections.synchronizedList(new ArrayList<>());

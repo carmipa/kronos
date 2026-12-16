@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -92,7 +93,7 @@ class PublicadorLegendaMesclaTest {
         Path cache = raiz.resolve("cache").resolve("Obra").resolve("ep.cache.json");
         Path destino = Files.createDirectories(raiz.resolve("saida")).resolve("ep_PT-BR.ass");
 
-        var r = publicador.publicar(destino, documento("Oi.", "Tudo bem?"), false, false, new ArrayList<>(), cache);
+        var r = publicador.publicar(destino, documento("Oi.", "Tudo bem?"), false, false, new ArrayList<>(), cache, Map.of());
 
         assertNull(r.backup(), "nada a substituir na primeira vez");
         assertTrue(Files.exists(destino));
@@ -107,10 +108,10 @@ class PublicadorLegendaMesclaTest {
     void reexecucaoIdenticaNaoRegrava() throws Exception {
         Path cache = raiz.resolve("cache").resolve("Obra").resolve("ep.cache.json");
         Path destino = Files.createDirectories(raiz.resolve("saida")).resolve("ep_PT-BR.ass");
-        publicador.publicar(destino, documento("Oi.", "Tudo bem?"), false, false, new ArrayList<>(), cache);
+        publicador.publicar(destino, documento("Oi.", "Tudo bem?"), false, false, new ArrayList<>(), cache, Map.of());
         byte[] antes = Files.readAllBytes(destino);
 
-        var r = publicador.publicar(destino, documento("Oi.", "Tudo bem?"), false, false, new ArrayList<>(), cache);
+        var r = publicador.publicar(destino, documento("Oi.", "Tudo bem?"), false, false, new ArrayList<>(), cache, Map.of());
 
         assertNull(r.backup(), "conteudo identico nao gera backup");
         assertEquals(new String(antes, StandardCharsets.UTF_8), Files.readString(destino, StandardCharsets.UTF_8));
@@ -121,11 +122,11 @@ class PublicadorLegendaMesclaTest {
     void mesclaDeTresVias() throws Exception {
         Path cache = raiz.resolve("cache").resolve("Obra").resolve("ep.cache.json");
         Path destino = Files.createDirectories(raiz.resolve("saida")).resolve("ep_PT-BR.ass");
-        publicador.publicar(destino, documento("Oi.", "Tudo bem?"), false, false, new ArrayList<>(), cache);
+        publicador.publicar(destino, documento("Oi.", "Tudo bem?"), false, false, new ArrayList<>(), cache, Map.of());
         Files.writeString(destino, Files.readString(destino, StandardCharsets.UTF_8)
             .replace(",Oi.", ",Olá, corrigido a mão."), StandardCharsets.UTF_8);
 
-        var r = publicador.publicar(destino, documento("Oi.", "Tudo certo?"), false, false, new ArrayList<>(), cache);
+        var r = publicador.publicar(destino, documento("Oi.", "Tudo certo?"), false, false, new ArrayList<>(), cache, Map.of());
 
         String publicado = Files.readString(destino, StandardCharsets.UTF_8);
         assertTrue(publicado.contains(",Olá, corrigido a mão."), "a correcao feita no arquivo fica:\n" + publicado);

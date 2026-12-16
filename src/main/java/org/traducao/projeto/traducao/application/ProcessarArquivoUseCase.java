@@ -1578,6 +1578,10 @@ public class ProcessarArquivoUseCase {
             }
         }
         int quadrosHerdados = 0;
+        // De onde veio o texto de cada fala, para o resumo da publicação. A que sai com o texto da legenda de
+        // entrada fica de fora. O quadro herdado tem a origem da irmã, que pode vir depois dele.
+        Map<Integer, OrigemDaFala> origemDeCadaFala = new HashMap<>();
+        Map<Integer, Integer> irmaDoQuadro = new HashMap<>();
         Set<EntradaCache> comTraducaoPropria = new HashSet<>();
         for (EventoLegenda evento : documento.eventos()) {
             String instante = instanteDe(evento);
@@ -1590,8 +1594,9 @@ public class ProcessarArquivoUseCase {
                     ? traducaoDaIrma.get(evento.estilo() + '\u0000' + soPrefixo.group(2)) : null;
                 if (irmas != null) {
                     Map.Entry<Integer, String> anterior = irmas.floorEntry(evento.indice());
-                    eventosFinais.add(evento.comTexto(soPrefixo.group(1)
-                        + (anterior != null ? anterior : irmas.firstEntry()).getValue()));
+                    Map.Entry<Integer, String> seguida = anterior != null ? anterior : irmas.firstEntry();
+                    eventosFinais.add(evento.comTexto(soPrefixo.group(1) + seguida.getValue()));
+                    irmaDoQuadro.put(evento.indice(), seguida.getKey());
                     quadrosHerdados++;
                     continue;
                 }
@@ -1616,6 +1621,11 @@ public class ProcessarArquivoUseCase {
             String textoValidado = traducaoDoEvento.apply(evento);
             boolean semTraducaoUtil = textoValidado == null || textoValidado.isBlank();
             String textoFinal = semTraducaoUtil ? evento.texto() : textoValidado;
+            OrigemDaFala origem = revisao != null ? OrigemDaFala.REVISAO_DE_PESSOA
+                : propria != null ? OrigemDaFala.ENTRADA_DO_CACHE : origens.de(evento.texto());
+            if (!semTraducaoUtil) {
+                origemDeCadaFala.put(evento.indice(), origem);
+            }
             if (semTraducaoUtil) {
                 naoTraduzidas.add(new FalaNaoTraduzida(evento.indice(), instante, evento.estilo(),
                     FalaNaoTraduzida.Motivo.PENDENTE,
@@ -1624,11 +1634,8 @@ public class ProcessarArquivoUseCase {
             } else if (textoFinal != null && textoFinal.equals(evento.texto())) {
                 naoTraduzidas.add(new FalaNaoTraduzida(evento.indice(), instante, evento.estilo(),
                     FalaNaoTraduzida.Motivo.TRADUCAO_IGUAL_AO_ORIGINAL,
-                    revisao != null ? rotuloDaFalaIgualAoOriginal(OrigemDaFala.REVISAO_DE_PESSOA, false)
-                        : propria != null
-                        ? rotuloDaFalaIgualAoOriginal(OrigemDaFala.ENTRADA_DO_CACHE, propria.ajustadaPeloReforco())
-                        : rotuloDaFalaIgualAoOriginal(origens.de(evento.texto()),
-                            ajustadasPeloReforco.contains(evento.texto()))));
+                    rotuloDaFalaIgualAoOriginal(origem, revisao == null && (propria != null
+                        ? propria.ajustadaPeloReforco() : ajustadasPeloReforco.contains(evento.texto())))));
             }
             // ITALICO ELIMINADO NA SAIDA — o segundo ponto da regra de 22/08/2026, e o que a
             // torna completa. O RemovedorItalico do TradutorLotesService age no que VAI ao LLM;
@@ -1656,6 +1663,8 @@ public class ProcessarArquivoUseCase {
                 comTraducaoPropria.add(entradasCache.getLast());
             }
         }
+
+        irmaDoQuadro.forEach((quadro, irma) -> origemDeCadaFala.put(quadro, origemDeCadaFala.get(irma)));
 
         // Carimbo de proveniencia NO PROPRIO ARQUIVO. Sem ele, "por que esta fala ficou em
         // ingles?" e "cade as 138 falas que sumiram?" so tem resposta recalculando por fora as
@@ -1742,7 +1751,7 @@ public class ProcessarArquivoUseCase {
         // próxima reexecução. Mora ao lado do cache da obra, fora da pasta de saída — nada ali pode
         // ser confundido com legenda pelo remux.
         PublicadorLegendaMescla.ResultadoPublicacao publicacao = publicador.publicar(arquivoSaida, documentoFinal,
-            ehSrt, permitirRetraducao && arquivoSaida.equals(arquivoSaidaFinal), avisos, arquivoCache);
+            ehSrt, permitirRetraducao && arquivoSaida.equals(arquivoSaidaFinal), avisos, arquivoCache, origemDeCadaFala);
         Path backupSobrescrita = publicacao.backup();
         // A aprovação tem de alcançar a ÚLTIMA transformação, e a última aqui é a
         // gravação. Tudo o que este método valida acontece ANTES da terminologia, da normalização

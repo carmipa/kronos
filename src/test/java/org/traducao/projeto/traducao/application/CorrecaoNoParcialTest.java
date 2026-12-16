@@ -319,13 +319,10 @@ class CorrecaoNoParcialTest {
 
         assertEquals(List.of("Olá da final.", "Fique comigo.", "Até mais ver."), obra.falas(FINAL));
         assertEquals(Set.of(0, 2), resultado.preservadasDoArquivo());
-        assertEquals(2, obra.recados().size(), obra.recados()::toString);
-        assertFalse(obra.recados().getFirst().contains("CONFLITO"), obra.recados()::toString);
-        assertFalse(obra.recados().getFirst().contains("Olá da parcial."), obra.recados()::toString);
-        assertEquals("[ MESCLA ] ep_PT-BR.ass: a última versão publicada tinha sido a parcial. 1 fala(s) mudada(s) "
+        assertEquals(List.of("[ MESCLA ] ep_PT-BR.ass: a última versão publicada tinha sido a parcial. 1 fala(s) mudada(s) "
             + "direto em ep_PT-BR.parcial.ass vieram para ela. 1 fala(s) tinham outra mudança na final, e ficou a da"
             + " final; a da parcial continua só em " + obra.saida.resolve(PARCIAL)
-            + ". Ex.: na final: \"Olá da final.\" | na parcial: \"Olá da parcial.\".", obra.recados().getLast());
+            + ". Ex.: na final: \"Olá da final.\" | na parcial: \"Olá da parcial.\"."), obra.recados());
     }
 
     /**
@@ -348,9 +345,10 @@ class CorrecaoNoParcialTest {
         obra.publicar(FINAL, obra.ass("Oi.", "Fique comigo.", "Até mais."));
 
         assertTrue(obra.texto(FINAL).contains("0:00:01.10,0:00:02.00"), obra.texto(FINAL));
-        assertTrue(obra.recados().getFirst().contains("1 CONFLITO(s)"), obra.recados()::toString);
-        assertTrue(obra.recados().getFirst().contains("no cache") || obra.recados().getFirst().contains("o cache gera"),
-            obra.recados()::toString);
+        assertEquals("[ MESCLA ] ep_PT-BR.ass: 1 fala(s) mudada(s) na legenda e também no cache. Ficou o texto da legenda, e "
+            + "este aviso volta até os dois ficarem iguais:", obra.recados().getFirst());
+        assertEquals("[ MESCLA ] ep_PT-BR.ass, 0:00:05.00: legenda: \"Até a próxima.\" | cache: \"Até mais.\"",
+            obra.recados().get(1));
         assertEquals("[ MESCLA ] ep_PT-BR.ass: a última versão publicada tinha sido a parcial. 1 fala(s) tinham outra "
             + "mudança na final, e ficou a da final; a da parcial continua só em " + obra.saida.resolve(PARCIAL) + ".",
             obra.recados().getLast());

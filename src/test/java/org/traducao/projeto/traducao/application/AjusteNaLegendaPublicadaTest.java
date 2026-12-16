@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -85,9 +86,9 @@ class AjusteNaLegendaPublicadaTest {
         assertTrue(obra.texto(FINAL).contains("Dialogue: 0,0:00:01.40,0:00:02.60,Default,,0,0,0,,Olá."),
             obra.texto(FINAL));
         assertEquals(Set.of(), resultado.preservadasDoArquivo());
-        assertTrue(obra.recados().getFirst().contains("1 com tempo, estilo ou posição da legenda"),
+        assertTrue(obra.recados().getFirst().contains("; 1 dela(s) com tempo, estilo ou posição da legenda."),
             obra.recados()::toString);
-        assertFalse(obra.recados().toString().contains("CONFLITO"), obra.recados()::toString);
+        assertFalse(obra.recados().toString().contains("fala(s) mudada(s) na legenda e também no cache"), obra.recados()::toString);
     }
 
     /**
@@ -157,7 +158,7 @@ class AjusteNaLegendaPublicadaTest {
 
         assertEquals(List.of("{\\an8}Oi.", "Tudo bem?"), obra.falas(FINAL));
         assertEquals(Set.of(0), resultado.preservadasDoArquivo());
-        assertTrue(obra.recados().getFirst().contains("1 CONFLITO(s)"), obra.recados()::toString);
+        assertTrue(obra.recados().getFirst().contains(": 1 fala(s) mudada(s) na legenda e também no cache"), obra.recados()::toString);
     }
 
     /**
@@ -178,7 +179,7 @@ class AjusteNaLegendaPublicadaTest {
         obra.publicar(FINAL, gerada);
 
         assertEquals(List.of("Oi, pessoal.", "Tudo bem?"), obra.falas(FINAL));
-        assertFalse(obra.recados().toString().contains("CONFLITO"), obra.recados()::toString);
+        assertFalse(obra.recados().toString().contains("fala(s) mudada(s) na legenda e também no cache"), obra.recados()::toString);
     }
 
     /**
@@ -215,9 +216,8 @@ class AjusteNaLegendaPublicadaTest {
 
         assertEquals(List.of("Oi.", "Tudo certo?", "Até mais ver."), obra.falas(FINAL));
         assertEquals(Set.of(2), resultado.preservadasDoArquivo());
-        assertTrue(obra.recados().getFirst().contains(": 1 fala(s) corrigida(s) direto no arquivo"),
-            obra.recados()::toString);
-        assertFalse(obra.recados().getFirst().contains("da legenda"), obra.recados()::toString);
+        assertEquals(List.of("[ MESCLA ] ep_PT-BR.ass: 1 fala(s) atualizada(s): 1 do cache ou dos corretores.",
+            "[ MESCLA ] ep_PT-BR.ass: 1 fala(s) mudada(s) direto na legenda e mantida(s)."), obra.recados());
     }
 
     /**
@@ -250,7 +250,7 @@ class AjusteNaLegendaPublicadaTest {
         obra.publicar(FINAL, comZeros("Olá.", "Tudo bem?"));
 
         assertTrue(obra.texto(FINAL).contains("0:00:02.00,Default,,0000,0000,0040,,Olá."), obra.texto(FINAL));
-        assertTrue(obra.recados().getFirst().contains("1 com tempo, estilo ou posição da legenda"),
+        assertTrue(obra.recados().getFirst().contains("; 1 dela(s) com tempo, estilo ou posição da legenda."),
             obra.recados()::toString);
     }
 
@@ -337,7 +337,7 @@ class AjusteNaLegendaPublicadaTest {
 
         assertEquals(List.of("Olá.", "Tudo bem?", "Até mais."), obra.falas(FINAL));
         assertTrue(obra.texto(FINAL).contains(nota), obra.texto(FINAL));
-        assertFalse(obra.recados().toString().contains("CONFLITO"), obra.recados()::toString);
+        assertFalse(obra.recados().toString().contains("fala(s) mudada(s) na legenda e também no cache"), obra.recados()::toString);
     }
 
     /**
@@ -461,9 +461,8 @@ class AjusteNaLegendaPublicadaTest {
 
         assertEquals(esperadas, obra.falas(FINAL));
         assertEquals(13, resultado.preservadasDoArquivo().size());
-        assertTrue(obra.recados().getFirst().contains(": 13 fala(s) corrigida(s) direto no arquivo mantida(s)"),
-            obra.recados()::toString);
-        assertTrue(obra.recados().getFirst().contains("40 atualizada(s)"), obra.recados()::toString);
+        assertEquals(List.of("[ MESCLA ] ep_PT-BR.ass: 27 fala(s) atualizada(s): 27 da legenda de entrada.",
+            "[ MESCLA ] ep_PT-BR.ass: 13 fala(s) mudada(s) direto na legenda e mantida(s)."), obra.recados());
         assertEquals(List.of(), obra.avisos);
         assertEquals(comTempos(37, falas).eventos().stream().map(e -> e.prefixo()).toList(),
             obra.lerAss(obra.texto(FINAL)).eventos().stream().map(e -> e.prefixo()).toList());
@@ -503,8 +502,8 @@ class AjusteNaLegendaPublicadaTest {
         assertEquals(List.of("0:00:00.37,0:00:02.37", "0:00:03.37,0:00:05.37", "0:00:06.37,0:00:08.37"), tempos(),
             obra.texto(FINAL));
         assertTrue(obra.texto(FINAL).lines().anyMatch(esperada::equals), esperada + "\n" + obra.texto(FINAL));
-        assertTrue(obra.recados().getFirst().contains("1 com tempo, estilo ou posição da legenda, 3 atualizada(s)"),
-            obra.recados()::toString);
+        assertEquals(List.of("[ MESCLA ] ep_PT-BR.ass: 3 fala(s) atualizada(s): 3 da legenda de entrada; 1 dela(s) com "
+            + "tempo, estilo ou posição da legenda."), obra.recados());
         assertEquals(List.of(), obra.avisos);
 
         obra.publicar(FINAL, comTempos(37, "Um.", "Dois.", "Três."));
@@ -528,8 +527,8 @@ class AjusteNaLegendaPublicadaTest {
 
         assertEquals(List.of("0:00:00.37,0:00:02.37", "0:00:03.10,0:00:05.00", "0:00:06.00,0:00:07.50"), tempos());
         assertTrue(obra.texto(FINAL).contains("0:00:05.00,Alto,,0,0,0,,Dois."), obra.texto(FINAL));
-        assertTrue(obra.recados().getFirst().contains("2 com tempo, estilo ou posição da legenda, 1 atualizada(s)"),
-            obra.recados()::toString);
+        assertEquals(List.of("[ MESCLA ] ep_PT-BR.ass: 1 fala(s) atualizada(s): 1 da legenda de entrada.",
+            "[ MESCLA ] ep_PT-BR.ass: 2 fala(s) com o tempo, o estilo ou a posição da legenda."), obra.recados());
     }
 
     /**
@@ -551,7 +550,7 @@ class AjusteNaLegendaPublicadaTest {
             + PublicacaoDeTeste.linha(1, "Dois.").replace("Dialogue:", "Comment:") + "\n"
             + PublicacaoDeTeste.linha(2, "Três.").replace("Dialogue:", "Comment:").replace("Default", "Baixo") + "\n");
 
-        var montada = MesclaDeTresVias.mesclar(legenda, base, gerada).orElseThrow().documento();
+        var montada = MesclaDeTresVias.mesclar(legenda, base, Map.of(), gerada).orElseThrow().documento();
 
         new EscritorLegendaAss().escrever(obra.saida.resolve("montada.ass"), montada);
         assertEquals(obra.lerAss(obra.texto("montada.ass")).eventos(), montada.eventos());
@@ -632,7 +631,7 @@ class AjusteNaLegendaPublicadaTest {
 
         assertEquals(List.of("Um.", "Dois, corrigido à mão.", "Três.", "Quatro, corrigido à mão."), obra.falas(FINAL));
         assertEquals(List.of(), obra.avisos);
-        assertTrue(obra.recados().getFirst().contains("2 CONFLITO(s)"), obra.recados()::toString);
+        assertTrue(obra.recados().toString().contains(": 2 fala(s) mudada(s) na legenda e também no cache"), obra.recados()::toString);
     }
 
     // ---- a parcial segue a mesma regra ----

@@ -11,17 +11,26 @@ import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaSrt;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaSrt;
+import org.traducao.projeto.traducao.application.ProcessarArquivoUseCase.OrigemDaFala;
 import org.traducao.projeto.traducao.presentation.ui.ConsoleUILogger;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * PROPÓSITO DE NEGÓCIO: publica a legenda traduzida da 2.1 sem desfazer o que outras telas e
@@ -136,8 +145,8 @@ final class PublicadorLegendaMescla {
      *       na publicação anterior DESTA pasta de saída (gravada a cada publicação em
      *       {@code cache/<obra>/.publicado/}): linha que o arquivo não mudou recebe a do cache (fluxo da
      *       2.3); linha que o arquivo mudou e o cache não é MANTIDA (correção humana ou de outra tela);
-     *       texto mudado nos dois lados é conflito, mantido o do arquivo e avisado. Tempo, estilo e posição
-     *       são decididos à parte do texto.</li>
+     *       texto mudado nos dois lados é conflito, mantido o do arquivo e avisado em toda publicação, até os
+     *       dois ficarem iguais. Tempo, estilo e posição são decididos à parte do texto.</li>
      *   <li>Mudança feita na legenda num trecho em que a legenda em inglês mudou de lugar não é levada:
      *       cairia em outra fala. A tela e {@code avisos} dizem quantas são e onde está a cópia.</li>
      *   <li>A LEGENDA PARCIAL VALE PARA A FINAL. Enquanto falta fala, a legenda sai em outro arquivo
@@ -151,9 +160,11 @@ final class PublicadorLegendaMescla {
      *       produz o arquivo byte a byte igual, então não há backup por ruído.</li>
      *   <li>Toda substituição é precedida de backup; falha no backup aborta a publicação.</li>
      *   <li>Retradução liberada é substituição PEDIDA: não mescla, faz backup e publica o cache. O que foi
-     *       mudado na parcial fica só nela, e a tela conta quantas falas são.</li>
+     *       mudado na legenda fica só na cópia, e o que foi mudado na parcial, só nela; a tela conta quantas
+     *       falas são.</li>
      *   <li>A base registrada é sempre o que o programa gerou, sem o que veio do arquivo ou da parcial: é o
-     *       que faz a correção continuar valendo na publicação seguinte.</li>
+     *       que faz a correção continuar valendo na publicação seguinte. O texto que a fala em conflito tinha
+     *       antes fica ao lado da base, e é ele que faz o aviso voltar ({@link #conflitosAoLadoDe}).</li>
      * </ul>
      *
      * <h2>Comportamento em caso de falha</h2>
@@ -161,7 +172,7 @@ final class PublicadorLegendaMescla {
      * destino ser tocado. Falha ao ler a base ou o arquivo para mesclar degrada para a substituição
      * com backup (declarada no console). Parcial que não deu para comparar não para a publicação: vira
      * {@code [ ATENÇÃO ]} na tela e em {@code avisos}. Falha ao gravar a base só é avisada — a legenda já
-     * foi publicada, e a próxima reexecução cai no caminho sem base.
+     * foi publicada, e a próxima reexecução compara com a base que havia antes.
      *
      * @param destino onde a legenda vai ficar, com o nome da final ou da parcial
      * @param gerado o que a tradução gerou agora
@@ -169,40 +180,45 @@ final class PublicadorLegendaMescla {
      * @param substituicaoPedida o operador mandou refazer tudo
      * @param avisos recebe o que precisa de atenção de uma pessoa
      * @param arquivoCache o cache do episódio; a base mora ao lado dele
+     * @param origens de onde veio o texto de cada fala, pelo índice dela no cache; a linha que sai com o texto da
+     *     legenda de entrada fica de fora
      */
-    ResultadoPublicacao publicar(Path destino, DocumentoLegenda gerado, boolean ehSrt,
-            boolean substituicaoPedida, List<String> avisos, Path arquivoCache) {
+    ResultadoPublicacao publicar(Path destino, DocumentoLegenda gerado, boolean ehSrt, boolean substituicaoPedida,
+            List<String> avisos, Path arquivoCache, Map<Integer, OrigemDaFala> origens) {
         Path base = basePorPastaDeSaida(arquivoCache, destino);
         boolean jaHaviaFinal = Files.exists(destino);
         DaParcial parcial = compararComAParcial(destino, gerado, ehSrt, arquivoCache);
         Set<Integer> preservadas = new LinkedHashSet<>();
         DocumentoLegenda novo = gerado;
-        Set<Integer> textosDaParcial = Set.of();
-        if (parcial.mescla() != null && !substituicaoPedida) {
-            novo = parcial.mescla().documento();
-            textosDaParcial = parcial.mescla().mantidas();
-            preservadas.addAll(textosDaParcial);
+        List<MesclaDeTresVias.Conflito> conflitos = new ArrayList<>();
+        MesclaDeTresVias.Resultado daParcial = substituicaoPedida ? null : parcial.mescla();
+        if (daParcial != null) {
+            novo = daParcial.documento();
+            conflitos.addAll(daParcial.conflitos());
+            preservadas.addAll(daParcial.mantidas());
         }
         Path backup = null;
         MesclaDeTresVias.Resultado daFinal = null;
         if (jaHaviaFinal) {
-            MesclaDeTresVias.Resultado mescla = substituicaoPedida ? null
-                : mesclar(destino, novo, ehSrt, registroDe(arquivoCache, destino), textosDaParcial);
-            if (mescla != null) {
-                novo = mescla.documento();
-                preservadas.addAll(mescla.mantidas());
-                daFinal = mescla;
+            // Refazendo tudo, a comparação só conta o que fica na cópia. Se não der para comparar, a cópia está lá.
+            daFinal = mesclar(destino, novo, ehSrt, registroDe(arquivoCache, destino),
+                substituicaoPedida ? motivo -> { } : uiLogger::log);
+            if (daFinal != null && !substituicaoPedida) {
+                novo = daFinal.documento();
+                // Na fala que está nas duas listas, vale o que a final tinha antes: é ela que fica na pasta.
+                conflitos.addAll(daFinal.conflitos());
+                preservadas.addAll(daFinal.mantidas());
+                contarDaMescla(destino, daFinal, daParcial, origens);
             }
-            backup = publicarPreservandoAnterior(destino, novo, ehSrt, substituicaoPedida, avisos, mescla != null);
-            if (mescla != null && !mescla.naoLevadas().isEmpty()) {
-                pedirAtencao(destino.getFileName() + ": " + mescla.naoLevadas().size() + " fala(s) mudada(s) direto na"
-                    + " legenda" + INGLESA_MUDOU + " Elas estão na cópia: " + backup, avisos);
+            backup = publicarPreservandoAnterior(destino, novo, ehSrt, substituicaoPedida, avisos, daFinal != null);
+            if (daFinal != null) {
+                contarOQueFicouNaCopia(destino, daFinal, substituicaoPedida, backup, avisos);
             }
         } else {
             escreverLegenda(destino, novo, ehSrt);
         }
-        registrarBase(base, gerado, ehSrt, destino);
-        contarDaParcial(destino, parcial, daFinal, jaHaviaFinal, substituicaoPedida, avisos);
+        registrarBase(base, gerado, conflitos, ehSrt, destino);
+        contarDaParcial(destino, parcial, daFinal, jaHaviaFinal, substituicaoPedida, avisos, origens);
         return new ResultadoPublicacao(backup, preservadas, ehSrt ? Map.of() : lugaresDe(novo));
     }
 
@@ -250,7 +266,8 @@ final class PublicadorLegendaMescla {
             if (registro == null) {
                 return new DaParcial(parcial, null, "falta o registro do que o programa tinha gravado nela");
             }
-            return MesclaDeTresVias.mesclar(ler(parcial, ehSrt), ler(registro, ehSrt), gerado)
+            return MesclaDeTresVias.mesclar(ler(parcial, ehSrt), ler(registro, ehSrt),
+                    textosDeAntes(registro, destino), gerado)
                 .map(mescla -> new DaParcial(parcial, mescla, null))
                 .orElseGet(() -> new DaParcial(parcial, null, "o número de falas mudou desde que ela foi gravada"));
         } catch (RuntimeException | IOException naoDeu) {
@@ -290,9 +307,10 @@ final class PublicadorLegendaMescla {
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
      *
      * @param daFinal a mescla com a final que já existia, ou {@code null} se ela não existia ou não deu para mesclar
+     * @param origens as de {@link #publicar}
      */
     private void contarDaParcial(Path destino, DaParcial parcial, MesclaDeTresVias.Resultado daFinal, boolean jaHaviaFinal,
-            boolean substituicaoPedida, List<String> avisos) {
+            boolean substituicaoPedida, List<String> avisos, Map<Integer, OrigemDaFala> origens) {
         String nome = destino.getFileName() + ": ";
         if (parcial.motivo() != null) {
             pedirAtencao(nome + "nada foi trazido de " + parcial.arquivo() + ", porque " + parcial.motivo()
@@ -321,7 +339,7 @@ final class PublicadorLegendaMescla {
         if (trazidas == 0 && mudadasNasDuas.isEmpty() && !mescla.cabecalhoMantido()) {
             return;
         }
-        List<MesclaDeTresVias.Conflito> conflitos = mescla.conflitos().stream()
+        List<MesclaDeTresVias.Conflito> conflitos = conflitosComOCache(mescla, origens).stream()
             .filter(c -> !mudadasNasDuas.contains(c.gerada().indice())).toList();
         contar(nome + (jaHaviaFinal ? "a última versão publicada tinha sido a parcial." : "primeira versão final.")
             + (trazidas > 0 ? " " + trazidas + " fala(s) mudada(s) direto em " + parcial.arquivo().getFileName()
@@ -399,19 +417,18 @@ final class PublicadorLegendaMescla {
      * PROPÓSITO DE NEGÓCIO: junta a legenda recém-gerada com a que já estava publicada, usando a
      * publicação anterior como base, para a correção feita direto no arquivo não ser desfeita.
      *
-     * <p>INVARIANTES DO DOMÍNIO: no conflito vale a fala do arquivo; a fala e a causa citadas no resumo
-     * saem numa linha só, no painel e no log, e a legenda devolvida leva o texto como ele é. O texto que veio da parcial
-     * não é mostrado aqui como se fosse do cache; dele fala {@link #contarDaParcial}.
+     * <p>INVARIANTES DO DOMÍNIO: no conflito vale a fala do arquivo; a causa citada sai numa linha só, e a legenda
+     * devolvida leva o texto como ele é.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem base, com arquivo ou base ilegível, ou com outro número de
-     * falas, devolve {@code null} e diz no painel que a mesclagem não foi feita.
+     * falas, devolve {@code null} e entrega o motivo a {@code naoMesclou}.
      *
-     * @param textosDaParcial as falas de {@code gerado} cujo texto foi trazido da parcial
+     * @param naoMesclou recebe a linha, pronta para a tela, que diz por que a mesclagem não foi feita
      */
     private MesclaDeTresVias.Resultado mesclar(Path destino, DocumentoLegenda gerado, boolean ehSrt, Path base,
-            Set<Integer> textosDaParcial) {
+            Consumer<String> naoMesclou) {
         if (base == null) {
-            uiLogger.log("[ MESCLA ] " + destino.getFileName() + ": sem registro da publicação anterior"
+            naoMesclou.accept("[ MESCLA ] " + destino.getFileName() + ": sem registro da publicação anterior"
                 + " — não dá para separar correção feita no arquivo de correção feita no cache.");
             return null;
         }
@@ -421,35 +438,166 @@ final class PublicadorLegendaMescla {
             noArquivo = ler(destino, ehSrt);
             publicadoAntes = ler(base, ehSrt);
         } catch (RuntimeException naoDeu) {
-            uiLogger.log("[ MESCLA ] " + destino.getFileName() + ": não consegui ler o arquivo ou a base ("
+            naoMesclou.accept("[ MESCLA ] " + destino.getFileName() + ": não consegui ler o arquivo ou a base ("
                 + TextoEmUmaLinha.semControles(naoDeu.getMessage()) + ") — mesclagem NÃO feita.");
             return null;
         }
         MesclaDeTresVias.Resultado mescla =
-            MesclaDeTresVias.mesclar(noArquivo, publicadoAntes, gerado).orElse(null);
+            MesclaDeTresVias.mesclar(noArquivo, publicadoAntes, textosDeAntes(base, destino), gerado).orElse(null);
         if (mescla == null) {
-            uiLogger.log("[ MESCLA ] " + destino.getFileName() + ": o número de falas não é o mesmo no arquivo ("
+            naoMesclou.accept("[ MESCLA ] " + destino.getFileName() + ": o número de falas não é o mesmo no arquivo ("
                 + falas(noArquivo) + "), na publicação anterior (" + falas(publicadoAntes) + ") e na de agora ("
                 + falas(gerado) + ") — não dá para saber qual é qual, mesclagem NÃO feita.");
-            return null;
-        }
-        int daLegenda = mescla.comAlgoDaLegenda().size();
-        if (daLegenda > 0 || mescla.cabecalhoMantido() || mescla.atualizadas() > 0) {
-            List<MesclaDeTresVias.Conflito> conflitos = mescla.conflitos().stream()
-                .filter(c -> !textosDaParcial.contains(c.gerada().indice())).toList();
-            String exemplo = conflitos.stream().filter(c -> c.daLegenda().temTexto() && c.gerada().temTexto())
-                .findFirst().map(c -> ". Ex.: " + exemplo(c, "no arquivo", "o cache gera agora")).orElse("");
-            contar(destino.getFileName() + ": " + daLegenda
-                + " fala(s) corrigida(s) direto no arquivo mantida(s) (o cache não as conhece), "
-                + (mescla.ajustadas().isEmpty() ? "" : mescla.ajustadas().size()
-                    + " com tempo, estilo ou posição da legenda, ")
-                + mescla.atualizadas() + " atualizada(s) pelo cache"
-                + (conflitos.isEmpty() ? "" : ", " + conflitos.size()
-                    + " CONFLITO(s) — mudou no arquivo E no cache; mantida a do arquivo" + exemplo)
-                + (mescla.cabecalhoMantido() ? "; cabeçalho editado no arquivo (estilos/fonte) mantido" : "")
-                + ".");
         }
         return mescla;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: de onde veio uma fala atualizada, como a tela diz. Quem corrigiu o cache confere ali que a
+     * correção chegou, e não a confunde com o que o modelo refez agora.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a ordem é a da tela.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica; tipo fechado.
+     */
+    private enum DeOndeVeio {
+        REVISAO("revisada(s) por você no cache"),
+        MODELO("refeita(s) agora pelo modelo"),
+        TRADUTOR_DE_MAQUINA("refeita(s) agora pelo tradutor de máquina"),
+        CACHE("do cache ou dos corretores"),
+        ENTRADA("da legenda de entrada");
+
+        private final String naTela;
+
+        DeOndeVeio(String naTela) {
+            this.naTela = naTela;
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: junta as origens da tradução nas que interessam a quem lê a tela.
+         * <p>INVARIANTES DO DOMÍNIO: só o que saiu do modelo nesta execução é dito refeito por ele.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: sem origem, o texto é o da legenda de entrada; não lança.
+         */
+        static DeOndeVeio de(OrigemDaFala origem) {
+            return switch (origem) {
+                case null -> ENTRADA;
+                case FONTE_NO_IDIOMA_ALVO -> ENTRADA;
+                case REVISAO_DE_PESSOA -> REVISAO;
+                case MODELO -> MODELO;
+                case TRADUTOR_DE_MAQUINA -> TRADUTOR_DE_MAQUINA;
+                case ENTRADA_DO_CACHE, CONSERTO_DO_CACHE, RECUO_PARA_O_CACHE, GLOSSARIO -> CACHE;
+            };
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: conta na tela o que a mescla fez com a legenda que já existia: o que entrou e de onde veio, o
+     * que ficou como a pessoa deixou, e as falas em que os dois lados mudaram.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: cada fala entra numa conta só, e as origens somam o total de atualizadas. O texto e o
+     * tempo que vieram da parcial não entram aqui: deles fala {@link #contarDaParcial}. Todo conflito vai ao log e, até o
+     * teto, ao painel. Mescla em que nada mudou nem foi mantido não escreve linha nenhuma.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     *
+     * @param daParcial a mescla com a parcial, ou {@code null} se ela não entrou
+     * @param origens as de {@link #publicar}
+     */
+    private void contarDaMescla(Path destino, MesclaDeTresVias.Resultado mescla, MesclaDeTresVias.Resultado daParcial,
+            Map<Integer, OrigemDaFala> origens) {
+        Predicate<Integer> textoDaParcial = fala -> daParcial != null && daParcial.mantidas().contains(fala);
+        Predicate<Integer> ajusteDaParcial = fala -> daParcial != null && daParcial.ajustadas().contains(fala);
+        List<Integer> atualizadas = Stream.concat(
+            mescla.comTextoNovo().stream().filter(textoDaParcial.negate()),
+            mescla.soComTempoNovo().stream().filter(ajusteDaParcial.negate())).toList();
+        String arquivo = destino.getFileName().toString();
+        if (!atualizadas.isEmpty()) {
+            Map<DeOndeVeio, Long> porOrigem = atualizadas.stream().collect(Collectors.groupingBy(
+                fala -> mescla.comTextoNovo().contains(fala) ? DeOndeVeio.de(origens.get(fala)) : DeOndeVeio.ENTRADA,
+                () -> new EnumMap<>(DeOndeVeio.class), Collectors.counting()));
+            long ajustadas = atualizadas.stream().filter(mescla.ajustadas()::contains).count();
+            contar(arquivo + ": " + atualizadas.size() + " fala(s) atualizada(s): " + porOrigem.entrySet().stream()
+                .map(parte -> parte.getValue() + " " + parte.getKey().naTela).collect(Collectors.joining(", "))
+                + (ajustadas == 0 ? "" : "; " + ajustadas + " dela(s) com tempo, estilo ou posição da legenda") + ".");
+        }
+        List<MesclaDeTresVias.Conflito> conflitos = conflitosComOCache(mescla, origens).stream()
+            .filter(conflito -> !textoDaParcial.test(conflito.gerada().indice())).toList();
+        Set<Integer> emConflito = conflitos.stream().map(conflito -> conflito.gerada().indice()).collect(Collectors.toSet());
+        long mantidas = mescla.mantidas().stream().filter(textoDaParcial.or(emConflito::contains).negate()).count();
+        long soAjustadas = mescla.ajustadas().stream().filter(ajusteDaParcial.negate())
+            .filter(fala -> !mescla.mantidas().contains(fala) && !atualizadas.contains(fala)).count();
+        List<String> ficou = new ArrayList<>();
+        if (mantidas > 0) {
+            ficou.add(mantidas + " fala(s) mudada(s) direto na legenda e mantida(s)");
+        }
+        if (soAjustadas > 0) {
+            ficou.add(soAjustadas + " fala(s) com o tempo, o estilo ou a posição da legenda");
+        }
+        if (mescla.cabecalhoMantido()) {
+            ficou.add("cabeçalho da legenda (estilos ou fonte) mantido");
+        }
+        if (!ficou.isEmpty()) {
+            contar(arquivo + ": " + String.join("; ", ficou) + ".");
+        }
+        if (!conflitos.isEmpty()) {
+            contar(arquivo + ": " + conflitos.size() + " fala(s) mudada(s) na legenda e também no cache. Ficou o texto da"
+                + " legenda, e este aviso volta até os dois ficarem iguais:");
+            List<Function<UnaryOperator<String>, String>> linhas = new ArrayList<>();
+            conflitos.forEach(conflito -> linhas.add(citar -> arquivo + ", " + comecoDe(conflito.daLegenda())
+                + ": legenda: \"" + citar.apply(conflito.daLegenda().texto()) + "\" | cache: \""
+                + citar.apply(conflito.gerada().texto()) + "\""));
+            RevisoesDoCache.escreverAteOTeto(arquivo, linhas, (noLog, naTela) -> {
+                log.info("[ MESCLA ] {}", noLog);
+                if (naTela != null) {
+                    uiLogger.log("[ MESCLA ] " + naTela);
+                }
+            });
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: os conflitos em que há um texto no cache para a pessoa comparar com o da legenda.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a fala sem tradução sai com o texto da legenda de entrada, que não está no cache: a
+     * correção dela é só mantida.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem conflito, devolve vazio; não lança.
+     */
+    private static List<MesclaDeTresVias.Conflito> conflitosComOCache(MesclaDeTresVias.Resultado mescla,
+            Map<Integer, OrigemDaFala> origens) {
+        return mescla.conflitos().stream().filter(conflito -> origens.containsKey(conflito.gerada().indice())).toList();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a hora em que a fala começa, para achá-la no editor.
+     * <p>INVARIANTES DO DOMÍNIO: escrita como está na legenda.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha sem tempo devolve o que houver antes do texto; não lança.
+     */
+    private static String comecoDe(EventoLegenda fala) {
+        String[] campos = fala.prefixo().split(",");
+        return fala.prefixo().contains("-->") || campos.length < 2 ? fala.prefixo().split("-->")[0].strip() : campos[1];
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz quantas falas mudadas na legenda ficaram só na cópia, e onde ela está: todas, quando a
+     * pessoa mandou refazer, ou as de um trecho em que a legenda em inglês mudou de lugar.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: sem fala mudada, não escreve nada. Refazer foi pedido, e por isso só é contado; a fala
+     * que o programa não levou vai também para {@code avisos}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private void contarOQueFicouNaCopia(Path destino, MesclaDeTresVias.Resultado mescla, boolean substituicaoPedida,
+            Path backup, List<String> avisos) {
+        int naoLevadas = mescla.naoLevadas().size();
+        int refeitas = mescla.comAlgoDaLegenda().size() + naoLevadas;
+        if (substituicaoPedida && refeitas > 0) {
+            contar(destino.getFileName() + ": refeita do zero, a pedido. " + refeitas + " fala(s) mudada(s) direto na"
+                + " legenda também foram refeitas, e agora só estão na cópia: " + backup);
+        } else if (!substituicaoPedida && naoLevadas > 0) {
+            pedirAtencao(destino.getFileName() + ": " + naoLevadas + " fala(s) mudada(s) direto na legenda"
+                + INGLESA_MUDOU + " Elas estão na cópia: " + backup, avisos);
+        }
     }
 
     /**
@@ -514,20 +662,69 @@ final class PublicadorLegendaMescla {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: guarda a legenda gerada como base da próxima mesclagem.
+     * PROPÓSITO DE NEGÓCIO: onde fica, para cada fala em conflito, o texto que ela tinha antes de mudar na legenda e no
+     * cache. Com ele a próxima publicação vê o conflito de novo. Sem ele o aviso saía uma vez só, e a correção do cache
+     * ficava fora da legenda sem a tela dizer.
      *
-     * <p>INVARIANTES DO DOMÍNIO: registra o que foi gerado, não o que foi publicado; sem caminho de base
-     * não faz nada.
+     * <p>INVARIANTES DO DOMÍNIO: um arquivo de texto ao lado da base, uma linha por fala: o índice dela, uma tabulação e o
+     * texto. Só existe enquanto houver conflito.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; avisa no painel e no log, com a causa numa linha só,
-     * que a próxima execução não vai preservar correções feitas no arquivo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
      */
-    private void registrarBase(Path base, DocumentoLegenda gerado, boolean ehSrt, Path destino) {
+    private static Path conflitosAoLadoDe(Path base) {
+        return base.resolveSibling(base.getFileName() + ".conflitos");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: lê o que {@link #conflitosAoLadoDe} guardou na publicação anterior.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: as chaves são os índices das falas na base.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem o arquivo, devolve vazio. Arquivo que não abre ou está estragado não para a
+     * publicação nem desfaz correção: vale o que deu para ler, e a tela diz que o aviso pode faltar.
+     */
+    private Map<Integer, String> textosDeAntes(Path base, Path destino) {
+        Map<Integer, String> textos = new HashMap<>();
+        Path conflitos = conflitosAoLadoDe(base);
+        if (Files.isRegularFile(conflitos)) {
+            try {
+                for (String linha : Files.readAllLines(conflitos)) {
+                    String[] partes = linha.split("\t", 2);
+                    textos.put(Integer.valueOf(partes[0]), partes[1]);
+                }
+            } catch (RuntimeException | IOException naoDeu) {
+                contar(destino.getFileName() + ": não consegui ler " + conflitos + " ("
+                    + TextoEmUmaLinha.semControles(naoDeu.getMessage()) + "): uma fala que mudou na legenda e também no"
+                    + " cache pode ficar sem aviso.");
+            }
+        }
+        return textos;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda a legenda gerada como base da próxima mesclagem, e o texto antigo das falas em
+     * conflito ao lado dela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: registra o que foi gerado, não o que foi publicado; sem conflito, o arquivo deles
+     * sai; sem caminho de base não faz nada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; avisa no painel e no log, com a causa numa linha só. A base
+     * anterior continua lá: a próxima execução mantém o que foi corrigido no arquivo, mas a fala que entrou agora
+     * difere dela e parece mudada por alguém.
+     */
+    private void registrarBase(Path base, DocumentoLegenda gerado, List<MesclaDeTresVias.Conflito> conflitos,
+            boolean ehSrt, Path destino) {
         if (base == null) {
             return;
         }
         try {
             Files.createDirectories(base.getParent());
+            if (conflitos.isEmpty()) {
+                Files.deleteIfExists(conflitosAoLadoDe(base));
+            } else {
+                Files.write(conflitosAoLadoDe(base), conflitos.stream()
+                    .map(conflito -> conflito.gerada().indice() + "\t" + conflito.textoDeAntes()).toList());
+            }
             escreverLegenda(base, gerado, ehSrt);
             Path origem = base.getParent().resolve("ORIGEM.txt");
             if (!base.getParent().getFileName().toString().equals(".publicado") && !Files.exists(origem)) {
@@ -539,7 +736,7 @@ final class PublicadorLegendaMescla {
             String causa = TextoEmUmaLinha.semControles(naoDeu.getMessage());
             log.warn("Registro da publicação {} não gravado: {}", base, causa);
             uiLogger.log("[ MESCLA ] registro da publicação NÃO gravado (" + causa
-                + ") — a próxima reexecução não conseguirá preservar correções feitas no arquivo.");
+                + "): na próxima execução, uma fala atualizada agora pode aparecer como mudada na legenda.");
         }
     }
 

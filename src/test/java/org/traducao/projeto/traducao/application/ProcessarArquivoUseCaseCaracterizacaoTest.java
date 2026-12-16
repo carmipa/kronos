@@ -1572,11 +1572,11 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
         assertTrue(Files.readString(finalPtBr(), StandardCharsets.UTF_8).contains("fala REVISADA A MAO"),
             "a correcao feita no arquivo tem de continuar no arquivo; console:\n" + String.join("\n", ditas));
-        assertTrue(ditas.stream().anyMatch(l -> l.startsWith("[ MESCLA ]") && l.contains("1 fala(s) corrigida(s)")),
+        assertTrue(ditas.stream().anyMatch(l -> l.startsWith("[ MESCLA ]") && l.contains(": 1 fala(s) mudada(s) direto na legenda e mantida(s).")),
             "a preservacao tem de ser DITA; console:\n" + String.join("\n", ditas));
         // Só o arquivo mudou: é preservação, não conflito. Chamar de conflito ensinaria o operador
         // a desconfiar de toda correção feita pela 3.2/3.3.
-        assertTrue(ditas.stream().noneMatch(l -> l.contains("CONFLITO")),
+        assertTrue(ditas.stream().noneMatch(l -> l.contains("mudaram na legenda e também no cache")),
             "edicao so no arquivo NAO e conflito; console:\n" + String.join("\n", ditas));
         assertTrue(ditas.stream().noneMatch(l -> l.contains("ATENCAO")),
             "a fala preservada nao e divergencia para a conferencia; console:\n" + String.join("\n", ditas));
@@ -1598,7 +1598,8 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
 
         assertTrue(Files.readString(finalPtBr(), StandardCharsets.UTF_8).contains("Olá, tudo certo por aí"),
             "a correcao do cache tem de chegar ao arquivo; console:\n" + String.join("\n", ditas));
-        assertTrue(ditas.stream().anyMatch(l -> l.startsWith("[ MESCLA ]") && l.contains("1 atualizada(s) pelo cache")),
+        assertTrue(ditas.stream().anyMatch(l -> l.startsWith("[ MESCLA ]")
+                && l.contains(": 1 fala(s) atualizada(s): 1 revisada(s) por você no cache.")),
             "a atualizacao tem de ser DITA; console:\n" + String.join("\n", ditas));
         assertTrue(ditas.stream().anyMatch(l -> l.contains("[ BACKUP ]")),
             "substituir o publicado exige backup; console:\n" + String.join("\n", ditas));
@@ -1619,7 +1620,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         String gravado = Files.readString(finalPtBr(), StandardCharsets.UTF_8);
         assertTrue(gravado.contains("fala REVISADA A MAO") && !gravado.contains("Olá, tudo certo por aí"),
             "no conflito vale a correcao do arquivo; arquivo:\n" + gravado);
-        assertTrue(ditas.stream().anyMatch(l -> l.startsWith("[ MESCLA ]") && l.contains("CONFLITO")
+        assertTrue(ditas.stream().anyMatch(l -> l.startsWith("[ MESCLA ]") && l.contains("legenda: \"fala REVISADA A MAO")
                 && l.contains("Olá, tudo certo por aí")),
             "o conflito tem de ser DITO com a versao do cache; console:\n" + String.join("\n", ditas));
     }

@@ -636,6 +636,30 @@ class ValoresPorVezTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a pessoa revisou uma das vezes e a deixou em inglês; na outra, quem devolveu o inglês foi o
+     * reforço da lore.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a revisada não passa pelo reforço, e a causa registrada é a revisão.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: revisão registrada com a causa da outra vez reprova.
+     */
+    @Test
+    @DisplayName("a revisada que ficou em inglês não leva a causa da outra vez")
+    void revisadaIgualAoOriginalTemACausaDela() throws Exception {
+        episodio.lore = comOTermoLegion();
+        episodio.legenda("Legion!", "Legion!");
+        gravar(humana(0, "Legion!", "Legion!"), comum(1, "Legion!", "fala traduzida!"));
+
+        traduzirSemModelo();
+
+        assertEquals(List.of("Legion!", "Legion!"), episodio.naLegenda(), this::console);
+        var iguais = episodio.pecas.telemetriaCaptor.naoTraduzidas;
+        assertEquals(ProcessarArquivoUseCase.rotuloDaFalaIgualAoOriginal(
+            ProcessarArquivoUseCase.OrigemDaFala.REVISAO_DE_PESSOA, false), iguais.get(0).detalhe());
+        assertTrue(iguais.get(1).detalhe().startsWith("o reforco da lore devolveu o original"), iguais::toString);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: uma lore em que o reforço tem o que fazer, para ver o que ele faz em cada vez.
      * <p>INVARIANTES DO DOMÍNIO: a de produção, com um termo só no glossário e sem traduções obrigatórias.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.

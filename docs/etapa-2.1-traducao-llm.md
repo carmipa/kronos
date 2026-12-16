@@ -165,7 +165,7 @@ O aviso não muda nada: se a fala está como você quer, deixe. Revisão sem lug
 **O que a revisão não faz:**
 
 - O itálico continua saindo da legenda, como em toda fala da 2.1. No cache ele fica.
-- Se a mesma linha foi corrigida direto no `.ass` publicado e também mudou no cache, vale a do arquivo, com aviso `[ MESCLA ]`.
+- Se a mesma linha foi corrigida direto no `.ass` publicado e também mudou no cache, vale a do arquivo, e a tela [mostra as duas](#o-resumo-da-publicação).
 - A revisão vale na 2.1 e na [2.2](etapa-2.2-traducao-sem-lore.md), cada uma no seu cache. A [correção de cache (2.3)](etapa-2.3-correcao-revisao.md#falas-que-você-revisou), a [Revisão de Legendas (3.1)](etapa-3.1-revisao-legendas.md#falas-que-você-revisou) e a [Revisão de Lore (3.2)](etapa-3.2-revisao-lore.md#falas-que-você-revisou) também a respeitam, e o [karaokê (4.1)](etapa-4.1-traducao-karaoke.md#letras-que-você-revisou-no-cache) respeita a letra revisada, com regras próprias para as camadas da música. A [Revisão de Concordância (3.3)](etapa-3.3-revisao-concordancia.md) ainda trata a fala revisada como as outras.
 - Todo KRONOS que abre esta pasta de cache precisa ser desta versão em diante. Um mais antigo não conhece os campos novos: conforme a versão, ele para naquele episódio ou põe o arquivo de lado e traduz tudo de novo.
 
@@ -241,7 +241,7 @@ Para ficar com a tradução desta execução e com o que mudou no cache:
 
 Na retradução, se a tradução que você quer é mesmo a antiga com a correção, só rode de novo com a caixa desmarcada.
 
-Com a caixa desmarcada, a legenda que já existe é mesclada, e não substituída: linha que alguém corrigiu direto no `.ass` (Revisão de Lore, Concordância, edição manual) continua como está lá, com aviso `[ MESCLA ]`. Se quiser a tradução nova também nela, troque essa linha no `.ass`.
+Com a caixa desmarcada, a legenda que já existe é mesclada, e não substituída: linha que alguém corrigiu direto no `.ass` (Revisão de Lore, Concordância, edição manual) continua como está lá, e a tela [mostra as duas](#o-resumo-da-publicação). Se quiser a tradução nova também nela, troque essa linha no `.ass`.
 
 **Caso 3 — o cache foi apagado ou movido.** Ele não é recriado, e o aviso traz as saídas. Se a execução tinha aproveitado o cache, devolva o arquivo ao lugar; se ele foi apagado sem querer e não há outro ali, renomeie o `.conflito_` para o nome do cache; para traduzir do zero, só rode de novo. Se a execução era uma retradução, ou o cache era de outra lore ou modelo, o aviso pede para **não** devolver o antigo e usar o `.conflito_`.
 
@@ -262,8 +262,8 @@ Para não passar por isso: feche o episódio no editor antes de mandar traduzir,
   linha que o arquivo não mudou recebe a do cache (é assim que a correção da
   [2.3](etapa-2.3-correcao-revisao.md) chega); linha **corrigida direto no `.ass`** (Revisão de
   Lore, Concordância, edição manual) e não mudada no cache é **mantida**; mudou dos dois lados é
-  conflito — mantém a do arquivo e avisa com exemplo (`[ MESCLA ]`). Conteúdo final idêntico ao
-  publicado não é regravado; qualquer substituição tem backup em `backups/traducao/`.
+  conflito: fica a do arquivo, e a tela [mostra as duas](#o-resumo-da-publicação). Conteúdo final idêntico
+  ao publicado não é regravado; qualquer substituição tem backup em `backups/traducao/`.
 - **O que você mexe na legenda e o que o cache traz são decididos em separado (16/12/2026).** Acertou o
   tempo, o estilo ou a posição de uma fala no editor, e o texto dela foi corrigido no cache: a legenda sai
   com os dois. O mesmo vale entre o estilo, as margens, a camada e o tempo: trocou só o estilo, e a legenda em
@@ -279,8 +279,9 @@ Para não passar por isso: feche o episódio no editor antes de mandar traduzir,
   | fala incluída ou apagada | a legenda é trocada pela do cache, com cópia e `[ ATENÇÃO ]` |
 
 - **Se a legenda em inglês mudou:** só sincronizada de novo, com as mesmas falas, nenhuma correção se perde e
-  vale o tempo novo, menos na fala em que você mesmo acertou o tempo, que fica com o seu. Trocada por outra versão, em que naquele trecho mudaram o tempo e as falas, a correção que
-  você tinha feito ali não é levada, porque cairia em outra fala. A tela diz quantas são e onde está a cópia:
+  vale o tempo novo, menos na fala em que você mesmo acertou o tempo, que fica com o seu. Trocada por outra
+  versão, em que naquele trecho mudaram o tempo e as falas, a correção que você tinha feito ali não é levada,
+  porque cairia em outra fala. A tela diz quantas são e onde está a cópia:
 
   ```text
   [ ATENÇÃO ] ep05_PT-BR.ass: 2 fala(s) mudada(s) direto na legenda não foram levadas, porque a legenda em inglês mudou nesse trecho. Elas estão na cópia: D:/kronos/backups/traducao/sobrescrita_123/ep05_PT-BR.ass
@@ -364,6 +365,38 @@ Para não passar por isso: feche o episódio no editor antes de mandar traduzir,
   última tentativa a fala é aceita como veio (`[ ALTERNATIVA ]`) — nunca vira inglês. No cache, a
   entrada assim volta ao modelo a cada execução. Medido: o aya mantém o "(a)" em boa parte das
   falas, e dizer a ele o motivo da recusa não ajudou.
+
+### O resumo da publicação
+
+Quando a legenda já existia, o console conta o que mudou nela. Cada fala entra numa linha só, e as partes somam o total:
+
+```text
+[ MESCLA ] ep05_PT-BR.ass: 12 fala(s) atualizada(s): 1 revisada(s) por você no cache, 2 refeita(s) agora pelo modelo, 9 do cache ou dos corretores.
+[ MESCLA ] ep05_PT-BR.ass: 3 fala(s) mudada(s) direto na legenda e mantida(s).
+[ MESCLA ] ep05_PT-BR.ass: 1 fala(s) mudada(s) na legenda e também no cache. Ficou o texto da legenda, e este aviso volta até os dois ficarem iguais:
+[ MESCLA ] ep05_PT-BR.ass, 0:03:12.40: legenda: "Cuidado!" | cache: "Atenção!"
+```
+
+| A linha diz | O que é |
+|---|---|
+| revisada(s) por você no cache | a correção que você fez no cache chegou à legenda |
+| refeita(s) agora pelo modelo, ou pelo tradutor de máquina | texto novo, traduzido nesta execução: vale conferir |
+| do cache ou dos corretores | texto que já estava no cache, ou que uma tela de correção pôs lá |
+| da legenda de entrada | mudou o tempo ou o estilo na legenda em inglês, ou a fala saiu sem tradução |
+| mudada(s) direto na legenda e mantida(s) | a correção está só na legenda, e o cache não a tem: noutra pasta de saída, ou com **refazer tudo**, ela não aparece |
+| mudada(s) na legenda e também no cache | há dois textos diferentes para a mesma fala, e vale o da legenda |
+
+**Para o último aviso parar**, deixe os dois iguais. Se o certo é o da legenda, copie-o para a fala no cache e
+[marque a revisão](#falas-que-você-revisou-no-cache). Se o certo é o do cache, ponha-o na legenda. Até lá ele volta a
+cada execução, porque a correção que está no cache continua fora da legenda. O painel mostra até 20 falas por arquivo, e o log da
+execução recebe todas. Para reconhecer essas falas, o KRONOS guarda o texto que elas tinham antes num arquivo `.conflitos`,
+ao lado do registro da publicação, e o apaga quando não sobra nenhuma.
+
+Com **refazer tudo**, a legenda é trocada inteira, e a tela conta as correções que ficaram só na cópia:
+
+```text
+[ MESCLA ] ep05_PT-BR.ass: refeita do zero, a pedido. 3 fala(s) mudada(s) direto na legenda também foram refeitas, e agora só estão na cópia: D:/kronos/backups/traducao/sobrescrita_123/ep05_PT-BR.ass
+```
 
 ---
 
