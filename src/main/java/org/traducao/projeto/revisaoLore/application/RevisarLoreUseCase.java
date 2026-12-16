@@ -19,6 +19,7 @@ import org.traducao.projeto.revisaoLore.infrastructure.RevisaoLoreLogPersistenci
 import org.traducao.projeto.telemetria.OperacaoTelemetria;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.telemetria.TelemetriaService;
+import org.traducao.projeto.qualidadeTraducao.application.DetectorTraducaoIdenticaService;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
 import org.traducao.projeto.revisaoLore.domain.StatusRevisaoLoreLlm;
@@ -266,6 +267,8 @@ public class RevisarLoreUseCase {
         // catalogo nao rendia porque a tela lia outra lista. Tambem uma vez por sessao.
         java.util.Set<String> nomesDaObra =
             gerenciadorPromptRevisaoLore.obterPrompt(contextoId).termosProtegidos();
+        DetectorTraducaoIdenticaService falaIgual =
+            new DetectorTraducaoIdenticaService(new LoreDaObraRevisada(nomesDaObra, loreCanonica));
 
         sessao.out(AnsiCores.CYAN + "\n=== Revisao de Lore (nomes, locais e terminologia) ===" + AnsiCores.RESET);
         sessao.out("Inicio UTC: " + UTC_FORMATTER.format(Instant.now()));
@@ -297,6 +300,7 @@ public class RevisarLoreUseCase {
         int[] falasSemResposta = {0};
         int[] falasDescartadas = {0};
         int[] falasEncaminhadasOpcao6 = {0};
+        int[] falasIguaisAoIngles = {0};
         int[] falasMantidas = {0};
         boolean[] cancelado = {false};
         boolean semArquivos = false;
@@ -328,11 +332,12 @@ public class RevisarLoreUseCase {
                 Path arqOriginal = originais.get(indiceArquivo);
                 processarArquivo(
                     sessao, arqOriginal, pastaOriginal, pastaTraduzida, contextoId, nomePromptRevisao,
-                    revisarTodasFalas, promptSistemaRevisaoLore, loreCanonica, equivalenciasDaObra, nomesDaObra, pastaBackup,
+                    revisarTodasFalas, promptSistemaRevisaoLore, loreCanonica, equivalenciasDaObra, nomesDaObra, falaIgual,
+                    pastaBackup,
                     indiceArquivo + 1, originais.size(), totalFalasGlobais,
                     arquivosAnalisados, arquivosAlterados, falasAuditadas, falasSinalizadas,
                     falasCorrigidas, falasCorrigidasEmParte, falasSemAlteracao, falasSemResposta, falasDescartadas,
-                    falasEncaminhadasOpcao6, revisadas.falas(), falasMantidas, cancelado, erros
+                    falasEncaminhadasOpcao6, falasIguaisAoIngles, revisadas.falas(), falasMantidas, cancelado, erros
                 );
             }
         } catch (IOException e) {
@@ -350,7 +355,7 @@ public class RevisarLoreUseCase {
         // pendencia que nunca foi dela.
         int falasPendentes = falasSemResposta[0] + falasDescartadas[0] + falasCorrigidasEmParte[0];
 
-        avisoDeFolhaNaoComparada(falasAuditadas[0], falasEncaminhadasOpcao6[0]).ifPresent(erros::add);
+        avisoDeFolhaNaoComparada(falasAuditadas[0], falasIguaisAoIngles[0]).ifPresent(erros::add);
         StatusRevisaoLore statusFinal = determinarStatus(semArquivos, cancelado[0], erros, falasPendentes);
 
         sessao.out("Arquivos analisados: " + arquivosAnalisados[0]);
@@ -458,12 +463,13 @@ public class RevisarLoreUseCase {
      *       comparei nada" não podem dar o mesmo sinal): ou o par está errado, ou a 2ª pasta não é
      *       a tradução. É o defeito que a 3.1 pagou para eliminar (CONCLUIDO_SEM_REFERENCIA);</li>
      *   <li><b>maioria (mais da metade)</b> — a pasta está predominantemente NÃO traduzida. O
-     *       limite é a MAIORIA matemática ({@code encaminhadas*2 > auditadas}), não uma porcentagem
+     *       limite é a MAIORIA matemática ({@code iguais*2 > auditadas}), não uma porcentagem
      *       inventada: mais falas em inglês do que a 3.2 conseguiu sequer auditar por
      *       lore significa "pasta errada / não pronta", e verde ali engana.</li>
      * </ul>
      *
-     * <p>INVARIANTES DO DOMÍNIO: sem falas auditadas, sem veredito (não infla o sinal). A maioria em
+     * <p>INVARIANTES DO DOMÍNIO: conta toda fala igual ao inglês, inclusive nome e termo da obra; sem
+     * falas auditadas, sem veredito (não infla o sinal). A maioria em
      * inglês vai para a 2.1; a fala solta, avisada na linha dela, é da 3.1, que recusa retraduzir a
      * pasta inteira. O aviso entra em {@code erros}, o que torna o status CONCLUIDO_COM_PENDENCIAS
      * (amarelo) — a cor honesta.
@@ -471,17 +477,17 @@ public class RevisarLoreUseCase {
      * <p>COMPORTAMENTO EM CASO DE FALHA: método puro; devolve {@link Optional#empty()} quando não
      * há motivo de alerta.
      */
-    static Optional<String> avisoDeFolhaNaoComparada(int falasAuditadas, int falasEncaminhadasOpcao6) {
+    static Optional<String> avisoDeFolhaNaoComparada(int falasAuditadas, int falasIguaisAoIngles) {
         if (falasAuditadas <= 0) {
             return Optional.empty();
         }
-        if (falasEncaminhadasOpcao6 == falasAuditadas) {
+        if (falasIguaisAoIngles == falasAuditadas) {
             return Optional.of("CEGO: as " + falasAuditadas + " falas auditadas estavam IDENTICAS ao "
                 + "original — nenhuma foi comparada de verdade. Confira se a 2a pasta e mesmo a "
                 + "traducao PT-BR e se ela corresponde a 1a. Nada foi gravado.");
         }
-        if (falasEncaminhadasOpcao6 * 2 > falasAuditadas) {
-            return Optional.of("A MAIORIA das falas (" + falasEncaminhadasOpcao6 + " de "
+        if (falasIguaisAoIngles * 2 > falasAuditadas) {
+            return Optional.of("A MAIORIA das falas (" + falasIguaisAoIngles + " de "
                 + falasAuditadas + ") esta IDENTICA ao original ingles — a pasta esta "
                 + "predominantemente NAO TRADUZIDA. Rode a 2.1 (traduzir) antes da 3.2. "
                 + "Verde na 3.2 significa 'lore conforme', nao 'tudo traduzido'.");
@@ -639,7 +645,8 @@ public class RevisarLoreUseCase {
      * <p>INVARIANTES DO DOMÍNIO: o par precisa ter estrutura alinhada; somente
      * candidato validado estrutural e semanticamente altera o documento; a fala
      * revisada por uma pessoa não é trocada nem vai ao modelo, e a tela diz o que
-     * estranhou nela.
+     * estranhou nela; a fala igual ao inglês por ser nome ou termo da obra está
+     * certa, e só a que parece não traduzida é encaminhada à 3.1.
      * <p>COMPORTAMENTO EM CASO DE FALHA: registra o erro do arquivo, mantém a
      * legenda anterior e permite que os demais pares continuem.
      */
@@ -655,6 +662,7 @@ public class RevisarLoreUseCase {
         String loreCanonica,
         Map<String, java.util.List<String>> equivalenciasDaObra,
         java.util.Set<String> nomesDaObra,
+        DetectorTraducaoIdenticaService falaIgual,
         Path pastaBackup,
         int indiceArquivo,
         int totalArquivos,
@@ -669,6 +677,7 @@ public class RevisarLoreUseCase {
         int[] falasSemResposta,
         int[] falasDescartadas,
         int[] falasEncaminhadasOpcao6,
+        int[] falasIguaisAoIngles,
         FalasRevisadas revisadas,
         int[] falasMantidas,
         boolean[] cancelado,
@@ -721,6 +730,7 @@ public class RevisarLoreUseCase {
             // igual para "lore conforme" e para "90 pendencias que ninguem resolveu".
             int pendentesNoArquivo = 0;
             int mantidasNoArquivo = 0;
+            int nomesIguaisNoArquivo = 0;
             int totalDialogos = contarDialogosAuditaveis(docOriginal, docTraduzido);
             int dialogoAtual = 0;
             List<EventoLegenda> novosEventos = new ArrayList<>(docTraduzido.eventos().size());
@@ -779,10 +789,18 @@ public class RevisarLoreUseCase {
                 // deixava a tela amarela por trabalho alheio. A fala que uma pessoa deixou igual ao
                 // ingles foi decidida: nao ha o que encaminhar.
                 if (!revisadaPorPessoa && ehFalaNaoTraduzida(mascaraEn.texto(), mascaraPt.texto())) {
+                    falasIguaisAoIngles[0]++;
+                    // Nome, sigla, número e termo da obra ficam iguais de propósito: no acervo eram 97% destas
+                    // falas, e mandá-las para a 3.1 fazia a pessoa procurar uma tradução que não existe.
+                    if (falaIgual.deveManterIdentico(textoEn)) {
+                        falasSemAlteracao[0]++;
+                        nomesIguaisNoArquivo++;
+                        novosEventos.add(evtTraduzido);
+                        continue;
+                    }
                     falasEncaminhadasOpcao6[0]++;
                     sessao.out(AnsiCores.YELLOW + marcadorFala
-                        + " [FORA DO ESCOPO DE LORE] PT-BR está idêntico ao original EN; "
-                        + "nenhuma chamada ao LLM foi feita. Rode a 3.1 antes da 3.2."
+                        + " [IGUAL AO INGLÊS] Esta fala parece não traduzida, e a 3.2 não traduz. Confira-a na 3.1."
                         + AnsiCores.RESET);
                     registrarAuditoria(
                         contextoId, nomePromptRevisao, revisarTodasFalas, arqTraduzido, i + 1,
@@ -1052,6 +1070,11 @@ public class RevisarLoreUseCase {
                 );
             }
 
+            if (nomesIguaisNoArquivo > 0) {
+                sessao.out(AnsiCores.DIM + "  " + arqTraduzido.getFileName() + ": " + nomesIguaisNoArquivo
+                    + " fala(s) iguais ao inglês por serem nome, sigla, número ou termo da obra. Nada a fazer."
+                    + AnsiCores.RESET);
+            }
             if (houveModificacao) {
                 DocumentoLegenda revisado = new DocumentoLegenda(
                     docTraduzido.cabecalho(),
@@ -1393,11 +1416,11 @@ public class RevisarLoreUseCase {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: separa tradução linguística pendente de revisão de
-     * lore para evitar chamadas caras ao modelo no módulo errado.
-     * <p>INVARIANTES DO DOMÍNIO: somente falas visivelmente idênticas entre EN
-     * e PT-BR são encaminhadas à Opção 6; tags ASS e diferenças de caixa não
-     * alteram essa decisão.
+     * PROPÓSITO DE NEGÓCIO: reconhece a fala que ficou igual ao inglês, que não
+     * tem terminologia a conferir e não pode ir ao modelo.
+     * <p>INVARIANTES DO DOMÍNIO: compara o texto visível; tags ASS e diferenças de
+     * caixa não mudam a resposta. Se a igualdade é nome da obra ou tradução que
+     * falta, quem decide é quem chama.
      * <p>COMPORTAMENTO EM CASO DE FALHA: texto vazio não é classificado como
      * fala não traduzida e permanece sob as validações existentes.
      */

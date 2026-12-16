@@ -235,11 +235,11 @@ class FalaRevisadaNaRevisaoDeLoreTest {
     @Test
     @DisplayName("fala revisada igual ao inglês não é mandada para tradução")
     void revisadaIgualAoInglesNaoEEncaminhada() throws IOException {
-        cache("Zeta/ep01", CONTEXTO, revisada("Sieg Zeon!", "Sieg Zeon!"), entrada("Ple?", "Ple?", null, null));
+        cache("Zeta/ep01", CONTEXTO, revisada("Sieg Zeon!", "Sieg Zeon!"), entrada("Damn it!", "Damn it!", null, null));
 
         assertEquals("Sieg Zeon!", revisar("Sieg Zeon!", "Sieg Zeon!"), tela);
         assertEquals(0, resultado.falasEncaminhadasOpcao6(), tela);
-        revisar("Ple?", "Ple?");
+        revisar("Damn it!", "Damn it!");
         assertEquals(1, resultado.falasEncaminhadasOpcao6(), tela);
     }
 

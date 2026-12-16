@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **574** |
-| classes em `src/test` | **599** |
+| classes em `src/main` | **575** |
+| classes em `src/test` | **600** |
 
 ---
 
@@ -37,7 +37,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (88)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
-    G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
+    G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (25)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
@@ -501,7 +501,7 @@ raspagemRevisao/
 └── RevisorRaspagemCLI.java
 ```
 
-#### `revisaoLore` — 24 classes
+#### `revisaoLore` — 25 classes
 
 ```text
 revisaoLore/
@@ -511,6 +511,7 @@ revisaoLore/
 │   ├── DetectorTermosLoreService.java
 │   ├── GerenciadorPromptRevisaoLore.java
 │   ├── LeitorRevisadasDaObra.java
+│   ├── LoreDaObraRevisada.java
 │   ├── RevisarLoreUseCase.java
 │   └── ValidadorCandidatoLoreService.java
 ├── domain/
@@ -994,7 +995,7 @@ core/
 
 ---
 
-## Testes — 599 classes
+## Testes — 600 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1600,7 +1601,7 @@ revisaoConcordancia/
     └── FimDaRevisaoConcordanciaTest.java
 ```
 
-#### `revisaoLore` — 35 classes
+#### `revisaoLore` — 36 classes
 
 ```text
 revisaoLore/
@@ -1616,6 +1617,7 @@ revisaoLore/
 │   ├── DetectorTermosLoreServiceTest.java
 │   ├── EquivalenciaDaObraCalaAcusacaoTest.java
 │   ├── EscopoDaRevisaoLoreTest.java
+│   ├── FalaIgualAoInglesNaRevisaoDeLoreTest.java
 │   ├── FalaRevisadaNaRevisaoDeLoreTest.java
 │   ├── LetreiroNaoEhFalaTest.java
 │   ├── LlmEmFalaSemIndicioDeLoreEInerteTest.java
