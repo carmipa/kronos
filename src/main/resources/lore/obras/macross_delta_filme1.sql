@@ -9,10 +9,13 @@ INSERT INTO termo_protegido VALUES ('macross_delta_filme1', 'Brisingr');
 INSERT INTO termo_protegido VALUES ('macross_delta_filme1', 'Cassim Eberhard');
 INSERT INTO termo_protegido VALUES ('macross_delta_filme1', 'Chaos');
 INSERT INTO termo_protegido VALUES ('macross_delta_filme1', 'Chuck Mustang');
+INSERT INTO termo_protegido VALUES ('macross_delta_filme1', 'Delta 5');  -- [16/12] a fala com este nome era tratada como não traduzida
 INSERT INTO termo_protegido VALUES ('macross_delta_filme1', 'Delta Flight');
+INSERT INTO termo_protegido VALUES ('macross_delta_filme1', 'Fire Bomber');  -- [16/12] a fala com este nome era tratada como não traduzida
 INSERT INTO termo_protegido VALUES ('macross_delta_filme1', 'Fold Waves');
 INSERT INTO termo_protegido VALUES ('macross_delta_filme1', 'Freyja Wion');
 INSERT INTO termo_protegido VALUES ('macross_delta_filme1', 'GERWALK');
+INSERT INTO termo_protegido VALUES ('macross_delta_filme1', 'Halation THE WAR');  -- [16/12] a fala com este nome era acusada de inglês sobrando
 INSERT INTO termo_protegido VALUES ('macross_delta_filme1', 'Hayate Immelmann');
 INSERT INTO termo_protegido VALUES ('macross_delta_filme1', 'Heinz Nerich Windermere');
 INSERT INTO termo_protegido VALUES ('macross_delta_filme1', 'Herman Kroos');

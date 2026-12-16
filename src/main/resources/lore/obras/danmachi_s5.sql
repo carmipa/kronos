@@ -55,6 +55,7 @@ INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Finn Deimne');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Firebolt');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Folkvangr');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Freya');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Futsu no Mitama');  -- [16/12] a fala com este nome era tratada como não traduzida
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Ganesha');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Gareth');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Gareth Landrock');
@@ -120,6 +121,7 @@ INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Tiona');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Tiona Hyrute');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Tione');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Tione Hyrute');
+INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Uchide no Kozuchi');  -- [16/12] a fala com este nome era tratada como não traduzida
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Valis');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Vana Freya');
 INSERT INTO termo_protegido VALUES ('danmachi_s5', 'Welf');

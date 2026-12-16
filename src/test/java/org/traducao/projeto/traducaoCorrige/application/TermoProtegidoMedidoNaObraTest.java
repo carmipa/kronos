@@ -35,6 +35,19 @@ class TermoProtegidoMedidoNaObraTest {
     @DisplayName("a fala com o nome não vai para a correção")
     @CsvSource(delimiter = '|', quoteCharacter = '\u0060', textBlock = """
         gundam_zeta | Lady Haman... | Lady Haman...
+        danmachi_s1 | Uchide no Kozuchi! | Uchide no Kozuchi!
+        danmachi_s2 | Uchide no Kozuchi! | Uchide no Kozuchi!
+        danmachi_s3 | Uchide no Kozuchi! | Uchide no Kozuchi!
+        danmachi_s4 | Uchide no Kozuchi! | Uchide no Kozuchi!
+        danmachi_s5 | Uchide no Kozuchi! | Uchide no Kozuchi!
+        danmachi_s4 | Futsu no Mitama! | Futsu no Mitama!
+        danmachi_s5 | Futsu no Mitama! | Futsu no Mitama!
+        danmachi_s4 | Yata no Kurogarasu! | Yata no Kurogarasu!
+        gundam_08ms | Next time, on Mobile Suit Gundam\\NThe 08th MS Team | No próximo episódio de Mobile Suit Gundam The 08th MS Team
+        macross_2 | Lady Elensh! | Lady Elensh!
+        macross_delta_filme1 | Fire Bomber | Fire Bomber
+        macross_delta_filme1 | Love! Halation THE WAR... | Amor! Halation THE WAR...
+        macross_delta_filme1 | Delta 5! | Delta 5!
         gundam_zeta | Lady Mineva. | Lady Mineva.
         """)
     void falaComONomeEstaCerta(String obra, String ingles, String portugues) {
@@ -47,6 +60,10 @@ class TermoProtegidoMedidoNaObraTest {
     @DisplayName("a frase que ficou em inglês continua indo para a correção")
     @CsvSource(delimiter = '|', quoteCharacter = '\u0060', textBlock = """
         gundam_zeta | Lady Mineva, hurry! | Lady Mineva, hurry!
+        danmachi_s4 | Use Futsu no Mitama now! | Use Futsu no Mitama now!
+        gundam_08ms | The team is ready. | The team está pronto.
+        macross_2 | Lady Elensh, forgive me! | Lady Elensh, forgive me!
+        macross_delta_filme1 | This is Delta 5. | This is Delta 5.
         """)
     void fraseEmInglesContinua(String obra, String ingles, String portugues) {
         assertTrue(classificar(obra, ingles, portugues).precisaCorrecao(), obra + " | " + ingles);

@@ -119,6 +119,7 @@ INSERT INTO termo_protegido VALUES ('gundam_08ms', 'Sieg Zeon');
 INSERT INTO termo_protegido VALUES ('gundam_08ms', 'Southeast Asia');
 INSERT INTO termo_protegido VALUES ('gundam_08ms', 'Spacenoid');
 INSERT INTO termo_protegido VALUES ('gundam_08ms', 'Terry Sanders Jr.');
+INSERT INTO termo_protegido VALUES ('gundam_08ms', 'The 08th MS Team');  -- [16/12] a fala com este nome era acusada de inglês sobrando
 INSERT INTO termo_protegido VALUES ('gundam_08ms', 'Topp');
 INSERT INTO termo_protegido VALUES ('gundam_08ms', 'Von Abst');
 INSERT INTO termo_protegido VALUES ('gundam_08ms', 'Walter Janowitz');

@@ -55,6 +55,7 @@ INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Finn Deimne');
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Firebolt');
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Folkvangr');
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Freya');
+INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Futsu no Mitama');  -- [16/12] a fala com este nome era tratada como não traduzida
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Ganesha');
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Gareth');
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Gareth Landrock');
@@ -120,12 +121,14 @@ INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Tiona');
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Tiona Hyrute');
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Tione');
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Tione Hyrute');
+INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Uchide no Kozuchi');  -- [16/12] a fala com este nome era tratada como não traduzida
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Valis');
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Vana Freya');
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Welf');
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Welf Crozzo');
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Wiene');
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Xenos');
+INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Yata no Kurogarasu');  -- [16/12] a fala com este nome era tratada como não traduzida
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Zanis Lustra');
 INSERT INTO termo_protegido VALUES ('danmachi_s4', 'Zeus');
 INSERT INTO correcao_terminologia VALUES ('danmachi_s4', 'Alienigenas', 'Xenos');

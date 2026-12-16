@@ -12,6 +12,7 @@ INSERT INTO termo_protegido VALUES ('macross_2', 'Hibiki');  -- [03/09] usado na
 INSERT INTO termo_protegido VALUES ('macross_2', 'Hibiki Kanzaki');
 INSERT INTO termo_protegido VALUES ('macross_2', 'Ingues');
 INSERT INTO termo_protegido VALUES ('macross_2', 'Ishtar');
+INSERT INTO termo_protegido VALUES ('macross_2', 'Lady Elensh');  -- [16/12] a fala com este nome era tratada como não traduzida
 INSERT INTO termo_protegido VALUES ('macross_2', 'Lord Feff');
 INSERT INTO termo_protegido VALUES ('macross_2', 'Lovers Again');
 INSERT INTO termo_protegido VALUES ('macross_2', 'Macross');

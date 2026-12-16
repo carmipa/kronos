@@ -120,6 +120,7 @@ INSERT INTO termo_protegido VALUES ('danmachi_s3', 'Tiona');
 INSERT INTO termo_protegido VALUES ('danmachi_s3', 'Tiona Hyrute');
 INSERT INTO termo_protegido VALUES ('danmachi_s3', 'Tione');
 INSERT INTO termo_protegido VALUES ('danmachi_s3', 'Tione Hyrute');
+INSERT INTO termo_protegido VALUES ('danmachi_s3', 'Uchide no Kozuchi');  -- [16/12] a fala com este nome era tratada como não traduzida
 INSERT INTO termo_protegido VALUES ('danmachi_s3', 'Valis');
 INSERT INTO termo_protegido VALUES ('danmachi_s3', 'Vana Freya');
 INSERT INTO termo_protegido VALUES ('danmachi_s3', 'Welf');
