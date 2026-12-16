@@ -167,6 +167,7 @@ INSERT INTO correcao_terminologia VALUES ('gundam_00', 'Móvel de Combate', 'Mob
 INSERT INTO correcao_terminologia VALUES ('gundam_00', 'Móvel de Guerra', 'Mobile Suit');
 INSERT INTO correcao_terminologia VALUES ('gundam_00', 'Presas', 'Fangs');
 INSERT INTO correcao_terminologia VALUES ('gundam_00', 'Propulsor GN', 'GN Drive');
+INSERT INTO correcao_terminologia VALUES ('gundam_00', 'Ptolemaios', 'Ptolemy');  -- [16/12] 65 fala(s) do acervo com "Ptolemy" no inglês saíram assim
 INSERT INTO correcao_terminologia VALUES ('gundam_00', 'Ptolomeu', 'Ptolemy');
 INSERT INTO correcao_terminologia VALUES ('gundam_00', 'Querubim', 'Cherudim');
 INSERT INTO correcao_terminologia VALUES ('gundam_00', 'Rifle de Feixe', 'Beam Rifle');
@@ -317,3 +318,8 @@ Regras:
 
 Responda APENAS com uma unica linha: a fala revisada em portugues do Brasil.
 ');
+INSERT INTO equivalencia_aceita VALUES ('gundam_00', 'officer halevy', 0, 'subtenente halevy');  -- [16/12] 6 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('gundam_00', 'second lieutenant peries', 0, 'segundo-tenente peries');  -- [16/12] 4 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('gundam_00', 'team trinity', 0, 'equipe trinity');  -- [16/12] 5 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('gundam_00', 'tokyo', 0, 'tóquio');  -- [16/12] 9 fala(s) certas acusadas sem isto
+INSERT INTO equivalencia_aceita VALUES ('gundam_00', 'twin drive system', 0, 'sistema twin drive');  -- [16/12] 6 fala(s) certas acusadas sem isto

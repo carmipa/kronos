@@ -24,6 +24,8 @@ class NomeTrocadoMedidoNaObraTest {
     @ParameterizedTest(name = "{0}: {1}")
     @DisplayName("a troca medida é consertada")
     @CsvSource(delimiter = '|', quoteCharacter = '\u0060', textBlock = """
+        gundam_00 | Protect Ptolemy! | Protejam a Ptolemaios! | Protejam a Ptolemy!
+        gundam_00 | Transmission from Ptolemy!\\NTransmission from Ptolemy! | Transmissão do Ptolemaios!\\NTransmissão do Ptolemaios! | Transmissão do Ptolemy!\\NTransmissão do Ptolemy!
         gundam_zeta | Rosammy! A mobile suit battle is no game! | Rosamia! Uma batalha de Mobile Suits não é brincadeira! | Rosammy! Uma batalha de Mobile Suits não é brincadeira!
         gundam_zeta | Lieutenant Rosamia's\\Nbrainwaves are weakening. | As ondas cerebrais de\\NRosammy estão ficando fracas. | As ondas cerebrais de\\NRosamia estão ficando fracas.
         gundam_zz | An Axis cruiser is docking? | Um cruzador do Neo Zeon está atracando? | Um cruzador do Axis está atracando?
@@ -60,6 +62,7 @@ class NomeTrocadoMedidoNaObraTest {
     @ParameterizedTest(name = "{0}: {1}")
     @DisplayName("o nome certo da obra não é trocado por outro")
     @CsvSource(delimiter = '|', quoteCharacter = '\u0060', textBlock = """
+        gundam_00 | This ship is the Ptolemaios. | Esta nave é a Ptolemaios.
         gundam_zeta | Rosamia! | Rosamia!
         gundam_zeta | I'm Rosamia! Not Rosammy! | Eu sou Rosamia! Não Rosammy!
         gundam_zz | Long live Neo Zeon! | Viva o Neo Zeon!

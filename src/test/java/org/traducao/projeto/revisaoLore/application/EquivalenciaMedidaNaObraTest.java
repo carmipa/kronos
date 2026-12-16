@@ -6,6 +6,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.traducao.projeto.lore.LoreDeTeste;
 import org.traducao.projeto.lore.domain.PromptRevisaoLore;
 import org.traducao.projeto.lore.domain.ProvedorPromptRevisaoLore;
+import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.revisaoLore.domain.ResultadoDeteccaoLore;
 
 import java.util.List;
@@ -35,6 +36,11 @@ class EquivalenciaMedidaNaObraTest {
         gundam_zeta | We have three Gundam Mk-IIs. | Temos três Gundams Mk-II.
         gundam_zeta | Okay, commencing Operation Apollo! | Tudo bem, iniciando Operação Apolo!
         gundam_zeta | ...of the Earth Federation Government. | Do governo da Federação Terrestre.
+        gundam_00 | Warrant Officer Halevy! | Subtenente Halevy!
+        gundam_00 | SPECIAL ECONOMIC ZONE\\N\\N\\NTOKYO | Zona Econômica Especial\\N\\N\\NTóquio
+        gundam_00 | The Twin Drive System. | Sistema Twin Drive.
+        gundam_00 | Team Trinity. | Equipe Trinity.
+        gundam_00 | The same as Second Lieutenant Peries. | Igual à Segundo-Tenente Peries.
         """)
     void traducaoCertaNaoEAcusada(String obra, String ingles, String portugues) {
         assertEquals(List.of(), auditar(obra, ingles, portugues).motivos(), obra + " | " + ingles);
@@ -43,6 +49,7 @@ class EquivalenciaMedidaNaObraTest {
     @ParameterizedTest(name = "{0}: {1}")
     @DisplayName("outro nome no lugar continua acusado")
     @CsvSource(delimiter = '|', quoteCharacter = '\u0060', textBlock = """
+        gundam_00 | Team Trinity. | Equipe Ptolemy.
         gundam_zeta | Yes, Commodore Blex! | Sim, Comodoro Bright!
         gundam_zeta | Okay, commencing Operation Apollo! | Tudo bem, iniciando a operação!
         gundam_zz | So, this is the Rommel Corps. | Então, este é o Corpo Azul.
@@ -54,12 +61,15 @@ class EquivalenciaMedidaNaObraTest {
 
     /**
      * PROPÓSITO DE NEGÓCIO: a conferência de uma fala com tudo o que a obra declara.
-     * <p>INVARIANTES DO DOMÍNIO: texto, equivalências e nomes de produção, como a Revisão de Lore os passa.
+     * <p>INVARIANTES DO DOMÍNIO: texto, equivalências e nomes de produção, com as marcas da legenda
+     * protegidas como a Revisão de Lore as protege: sem isso a quebra de linha gruda na palavra seguinte.
      * <p>COMPORTAMENTO EM CASO DE FALHA: obra inexistente reprova.
      */
     private static ResultadoDeteccaoLore auditar(String obra, String ingles, String portugues) {
         ProvedorPromptRevisaoLore lore = LoreDeTeste.revisao(obra);
-        return new DetectorTermosLoreService().auditar(ingles, portugues,
+        MascaradorTags marcas = new MascaradorTags();
+        return new DetectorTermosLoreService().auditar(marcas.mascarar(ingles).texto(),
+            marcas.mascarar(portugues).texto(),
             PromptRevisaoLore.extrairLoreCanonica(lore.obterPromptSistema()), lore.equivalenciasAceitas(),
             lore.termosProtegidos());
     }
