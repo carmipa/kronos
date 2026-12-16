@@ -346,6 +346,7 @@ class CatalogoIdentidadeObraTest {
         esperado.put("Code Geass - Dakkan no Roze", Set.of("code_geass_roze"));
         esperado.put("Code Geass", Set.of());
         esperado.put("The Super Dimension Fortress Macross (1982)", Set.of("macross_anime"));
+        esperado.put("[Bunny Hat] Super Dimension Fortress Macross [BD 1080p]", Set.of("macross_anime"));
         esperado.forEach((pasta, obras) ->
             assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
     }

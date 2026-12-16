@@ -1,15 +1,21 @@
 -- [gerado] obra gall_force_espacial
 INSERT INTO obra VALUES ('gall_force_espacial');
+INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Akon Kagu''ya');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Bohn');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Catty');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Catty Nebulart');
+INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Caucasus');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Dohn');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Dorn');
+INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Elision');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Eluza');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Elza');
+INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Exanon');
+INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'G-Canceller');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Gall Force');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Journey');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Lufy');
+INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Marsus');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Nebulart');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'OX-11');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Paranoid');
@@ -18,6 +24,7 @@ INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Patty');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Rabby');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Rummy');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Rumy');
+INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Sardin');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Shildy');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Sigma Narse');
 INSERT INTO termo_protegido VALUES ('gall_force_espacial', 'Solnoid');
@@ -69,8 +76,10 @@ Lore e terminologia obrigatória:
 - Pony, Catty e Journey são NOMES de mulher: "Pony, check the computer!" = "Pony, verifique o computador!"; "Commander Journey has arrived." = "A comandante Journey chegou."
 - Destruction e Stardust War: Shildy (f, a líder), Spea (f), Amy (f, a caçula), Catty Nebulart (f, chefe da inteligência Solnoid, modelo das androides Catty) e Journey (f, líder suprema Solnoid).
 - Paranoids: comandante Dorn (m; também Dohn) e o líder supremo Bohn (m; também Born): "Commander Born gave the order." = "O comandante Born deu a ordem." The Boy (m) é o menino que nasce da união das duas raças.
+- O exército Solnoid é só de mulheres, então "sir" = "senhora": "Yes, sir." = "Sim, senhora."; "Captain" = "Capitã"; "Chief" = "Chefe"; "soldiers" = "soldadas".
 - Grafias: mantenha o nome como a legenda inglesa escreve (Rumy ou Rummy, Eluza ou Elza, Dorn ou Dohn).
-- Ficam como na obra: Star Leaf e Traverser (naves), Chaos (o planeta: "We''re landing on Chaos." = "Vamos pousar em Chaos."), Sigma Narse (sistema), OX-11 (o computador de bordo), Toil-2. "Earth" = "Terra".
+- Ficam como na obra: Star Leaf e Traverser (naves), Chaos (o planeta: "We''re landing on Chaos." = "Vamos pousar em Chaos."), Sigma Narse (sistema), OX-11 (o computador de bordo), Toil-2, Akon Kagu''ya (a nave-capitânia, feminino: "The Akon Kagu''ya is engaging them!" = "A Akon Kagu''ya está em combate com eles!"), Caucasus, Sardin e Blossom (naves), Elision e Exanon (computadores), Marsus (o mundo natal das Solnoids), Sister (a lua de Marsus), Embryo (planeta), G-Canceller, Starbuild, TOI L e Al L (robôs). "Earth" = "Terra"; "Terra" na legenda é o nome do planeta verde, o "planeta Terra".
+- "Central Guard" = "Guarda Central"; "9th Star System" = "9º Sistema Estelar"; "light speed jump" = "salto à velocidade da luz".
 - "Species Unification Plan" = "Plano de Unificação das Espécies"; "System Destroyer" = "Destruidor de Sistemas"; "Planet Destroyer" = "Destruidor de Planetas".
 - Tom: ficção militar dos anos 1980, camaradagem entre companheiras de guerra; rádio e ponte em frases secas ("Roger" = "Entendido"). Ten Little Gall Force é comédia de bastidores, com fala solta e brincalhona.
 
@@ -115,6 +124,7 @@ Use a lore abaixo como fonte canonica de grafia e padrao:
 - Obra: Gall Force, arco espacial (Eternal Story, Destruction, Stardust War e Ten Little Gall Force).
 - Regra: nomes canonicos NAO sao localizados. Corrija so grafia de lore.
 - Nomes/termos: Gall Force, Solnoid(s), Paranoid(s), Star Leaf, Chaos, Sigma Narse, OX-11, Toil-2, Traverser,
+  Akon Kagu''ya, Caucasus, Sardin, Blossom, Elision, Exanon, Marsus, Embryo, Terra (planeta), G-Canceller, Starbuild,
   Plano de Unificacao das Especies, Destruidor de Sistemas, Destruidor de Planetas.
 - Personagens: Rabby, Eluza (ou Elza), Lufy, Patty, Rumy (ou Rummy), Pony, Catty, Catty Nebulart, Shildy, Spea, Amy,
   Journey, Dorn (ou Dohn), Bohn.
