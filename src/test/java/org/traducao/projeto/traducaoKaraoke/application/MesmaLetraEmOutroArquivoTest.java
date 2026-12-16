@@ -181,6 +181,28 @@ class MesmaLetraEmOutroArquivoTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a linha que entrou na legenda depois usa a letra que outra linha dela já tem no cache. A
+     * tela não mostra duas traduções da mesma letra ao mesmo tempo, e a que já estava gravada não muda.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: vale em qualquer ordem, com ou sem marcação, e nada é perguntado ao modelo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pergunta ao modelo, ou duas traduções, reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {"#|{\\an8}#", "{\\an8}#|#", "{\\an2}#|{\\an8}#",
+        "{\\an2}#|unmei sae nomikomare\\N{\\c&H00FF00&}#", "unmei sae nomikomare\\N{\\c&H00FF00&}#|#"})
+    void aLinhaNovaUsaALetraQueALegendaJaTemNoCache(String nova, String comCache) throws IOException {
+        episodio(1, nova.replace("#", MAR), comCache.replace("#", MAR));
+        karaoke.cache(doPrograma(1, comCache.replace("#", MAR), comCache.replace("#", "Afundamos no mar")));
+
+        ResultadoTraducaoKaraoke resultado = karaoke.aplicar(LORE).getFirst();
+
+        assertEquals(2, publicada(1).stream().filter(l -> l.endsWith("Afundamos no mar")).count(), publicada(1).toString());
+        assertEquals(List.of(), karaoke.modelo.pedidos);
+        assertEquals(List.of(0, 2), List.of(resultado.traduzidas(), resultado.reaproveitadasCache()));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: a legenda que já tem duas traduções da mesma letra no cache fica com as duas, cada uma na
      * linha dela, e a linha nova recebe a primeira.
      *

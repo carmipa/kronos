@@ -651,7 +651,8 @@ class LetraRevisadaNaTraducaoDeKaraokeTest {
     @Test
     void pararNoMeioNaoTrocaALetraSemRegistro() throws IOException {
         karaoke.legenda(camadas(CAMADA_1, CAMADA_2, DOIS_VERSOS, MUNDO));
-        karaoke.cache(entrada(1, CAMADA_2, "{\\fad(200,200)}Ó velhos terráqueos"),
+        karaoke.cache(doPrograma(0, CAMADA_1, "{\\fad(100,100)}Vocês, velhos terráqueos"),
+            entrada(1, CAMADA_2, "{\\fad(200,200)}Ó velhos terráqueos"),
             entrada(2, DOIS_VERSOS, "{\\an8}Faça uma pausa"));
         karaoke.modelo.pararEm = "The world keeps turning";
 

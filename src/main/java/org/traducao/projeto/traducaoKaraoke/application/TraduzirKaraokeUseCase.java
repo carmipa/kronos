@@ -653,8 +653,12 @@ public class TraduzirKaraokeUseCase {
                     }
 
                     if (traduzido == null) {
+                        // Nesta ordem, para nenhuma letra gravada mudar e a tela não mostrar duas traduções da mesma:
+                        // a desta linha no cache, a que a legenda já mostrou, a que outra linha dela tem no cache e a
+                        // de outra legenda.
                         String cacheado = soALetra(verso, cacheExistente.get(original));
                         Optional<LetrasPorTexto.Letra> daLegenda = mesmaLetra(doArquivo, letra, verso);
+                        Optional<LetrasPorTexto.Letra> doCacheDaLegenda = mesmaLetra(doCacheDoArquivo, letra, verso);
                         Optional<LetrasPorTexto.Letra> deOutraLegenda = mesmaLetra(daExecucao, letra, verso);
                         if (cacheado != null && !cacheado.isBlank()) {
                             traduzido = cacheado;
@@ -665,17 +669,15 @@ public class TraduzirKaraokeUseCase {
                             deOutraCamada = true;
                             logStream.publicarLog(CANAL_LOG, "   [CAMADA] mesma letra ja traduzida nesta execucao: "
                                 + RegistroDaExecucao.resumidoParaTela(traduzido));
+                        } else if (doCacheDaLegenda.isPresent()) {
+                            traduzido = doCacheDaLegenda.get().texto();
+                            veioDoCache = true;
                         } else if (deOutraLegenda.isPresent()) {
-                            // Se outra linha daqui já tem esta letra no cache, vale a dela: a que veio de fora
-                            // trocaria também a que já está gravada.
-                            Optional<LetrasPorTexto.Letra> guardada = mesmaLetra(doCacheDoArquivo, letra, verso);
-                            traduzido = guardada.orElse(deOutraLegenda.get()).texto();
-                            veioDoCache = guardada.orElse(deOutraLegenda.get()).doCache();
-                            if (guardada.isEmpty()) {
-                                deOutraCamada = true;
-                                logStream.publicarLog(CANAL_LOG, "   [MESMA LETRA] já traduzida em outra legenda desta "
-                                    + "execução: " + RegistroDaExecucao.resumidoParaTela(traduzido));
-                            }
+                            traduzido = deOutraLegenda.get().texto();
+                            veioDoCache = deOutraLegenda.get().doCache();
+                            deOutraCamada = true;
+                            logStream.publicarLog(CANAL_LOG, "   [MESMA LETRA] já traduzida em outra legenda desta "
+                                + "execução: " + RegistroDaExecucao.resumidoParaTela(traduzido));
                         } else if (gravar) {
                             if (Thread.currentThread().isInterrupted()) {
                                 throw interrompido(nome, arquivoCache, documento, traducoes, cacheCompleto,
@@ -721,13 +723,9 @@ public class TraduzirKaraokeUseCase {
                             }
                             if (curta || (traduzido == null && suspeita != null)) {
                                 soNestaLegenda.add(LetrasPorTexto.texto(letra));
-                                // Curta por curta, fica a que já estava na tela: a nova não provou ser melhor. O que
-                                // ficar aqui vai também para as outras camadas da letra, então a inteira que uma
-                                // delas tem no cache vem primeiro.
-                                Optional<String> deOutra = CacheDoArquivo.deOutraCamada(original, cacheExistente);
-                                if (deOutra.isEmpty() && suspeita == null) {
-                                    deOutra = CacheDoArquivo.deOutraCamada(original, suspeitasDoCache);
-                                }
+                                // Curta por curta, fica a que já estava na tela: a nova não provou ser melhor.
+                                Optional<String> deOutra = suspeita != null ? Optional.empty()
+                                    : CacheDoArquivo.deOutraCamada(original, suspeitasDoCache);
                                 if (deOutra.isPresent() || suspeita != null) {
                                     // Letra cortada de versões antigas pode terminar numa barra, que a tela desenharia.
                                     traduzido = deOutra.orElseGet(() -> VersosDaLetra.semBarraSolta(suspeita));

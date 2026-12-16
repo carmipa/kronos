@@ -146,8 +146,9 @@ Por isso, traduza a temporada inteira de uma vez.
    [MESMA LETRA] já traduzida em outra legenda desta execução: Estamos afundando em um mar
 ```
 
-Na mesma legenda, a letra sem marcação também passou a aproveitar a da linha com marcação, e o contrário. Antes eram
-duas perguntas, e a mesma letra podia aparecer com duas traduções ao mesmo tempo na tela.
+Na mesma legenda, a letra sem marcação também passou a aproveitar a da linha com marcação, e o contrário. E a linha que
+não tem nada no cache usa a letra que outra linha da legenda já tem lá. Antes eram duas perguntas, e a mesma letra podia
+aparecer com duas traduções ao mesmo tempo na tela.
 
 ---
 

@@ -293,7 +293,10 @@ class TraducaoDeKaraokeSemRevisaoTest {
             "01:40,01:45,OP - English,{\\fad(100,100)}I will find you in the dark",
             "01:40,01:45,OP - English,I will find you in the dark",
             "01:40,01:45,OP - English,{\\fad(200,200)}I will find you in the dark",
-            "01:50,01:55,OP - English,{\\fad(200,200)}I will find you in the dark");
+            "01:50,01:55,OP - English,{\\fad(200,200)}I will find you in the dark",
+            "02:00,02:05,OP - English,{\\an8}The world keeps turning",
+            "02:00,02:05,OP - English,The world keeps turning",
+            "02:10,02:15,OP - English,{\\an8}The world keeps turning");
         karaoke.cache(
             KaraokeDeTeste.entrada(0, "{\\fad(100,100)}You old Earthlings", "{\\fad(100,100)}Vocês, terráqueos velhos"),
             KaraokeDeTeste.entrada(4, "{\\an8}Nobody answers\\Nthis one", "{\\an8}Ninguém responde"),
@@ -309,14 +312,17 @@ class TraducaoDeKaraokeSemRevisaoTest {
             [CACHE] reaproveitada: Vocês, terráqueos velhos
             [CACHE] reaproveitada: Ninguém responde
             [CACHE] reaproveitada: Ninguém responde
-            [LLM] I will find you in the dark  =>  Vou te achar no escuro
             [CACHE] reaproveitada: Vou te encontrar no escuro
-            [CAMADA] mesma letra ja traduzida nesta execucao: Vou te achar no escuro
-            [LLM] I will find you in the dark  =>  Vou te achar no escuro
+            [CACHE] reaproveitada: Vou te encontrar no escuro
+            [CAMADA] mesma letra ja traduzida nesta execucao: Vou te encontrar no escuro
+            [CACHE] reaproveitada: Vou te encontrar no escuro
+            [LLM] The world keeps turning  =>  O mundo nao para de girar
+            [CAMADA] mesma letra ja traduzida nesta execucao: O mundo não para de girar
+            [LLM] The world keeps turning  =>  O mundo nao para de girar
             """.split("\n")),
             karaoke.telaDosArquivos().stream().map(String::strip)
                 .filter(l -> l.startsWith("[CACHE]") || l.startsWith("[CAMADA]") || l.startsWith("[LLM]")).toList());
-        assertEquals(List.of(10, 7, 3, 0), List.of(resultado.paraTraduzir(), resultado.reaproveitadasCache(),
+        assertEquals(List.of(13, 10, 3, 0), List.of(resultado.paraTraduzir(), resultado.reaproveitadasCache(),
             resultado.traduzidas(), resultado.mantidasSemTraducao()));
     }
 
@@ -413,9 +419,9 @@ class TraducaoDeKaraokeSemRevisaoTest {
      * as outras. Quando só uma camada estava no cache e o modelo juntava os versos, a letra curta nova tomava o
      * lugar da inteira que já estava na tela.
      *
-     * <p>INVARIANTES DO DOMÍNIO: com a resposta curta, vale primeiro a letra inteira que outra camada tem no cache,
-     * depois a curta da própria camada, depois a curta de outra; a recusa do modelo também não espalha a curta por
-     * cima da inteira. A resposta inteira continua valendo para todas, e a entrada sem texto do cache não serve.
+     * <p>INVARIANTES DO DOMÍNIO: a letra inteira que outra camada tem no cache vale para todas, sem perguntar ao
+     * modelo. Sem ela, com a resposta curta, vale a curta da própria camada, e depois a curta de outra. A entrada sem
+     * texto do cache não serve.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: mostra as traduções e os avisos que saíram.
      */
@@ -426,7 +432,6 @@ class TraducaoDeKaraokeSemRevisaoTest {
         EntradaCache curtaNaSegunda = camada(2, "{\\fad(200,200)}", "Faça uma pausa \\");
         String primeira = "{\\fad(100,100)}";
         String segunda = "{\\fad(200,200)}";
-        String inteiraResumida = DE_OUTRA_CAMADA + "Faça uma pausa Corremos pelas luzes da cidade";
         String nova = "Descanse um pouco\\NEstamos correndo pelas luzes";
 
         List<String> soAInteira = duasCamadas("Pausa", inteiraNaSegunda);
@@ -439,18 +444,17 @@ class TraducaoDeKaraokeSemRevisaoTest {
         List<String> soABarra = duasCamadas("Pausa", camada(2, segunda, "\\"));
 
         assertAll(
-            () -> assertEquals(List.of(primeira + INTEIRA, segunda + INTEIRA, "2 do cache", inteiraResumida),
+            () -> assertEquals(List.of(primeira + INTEIRA, segunda + INTEIRA, "2 do cache"),
                 soAInteira, "só a inteira no cache"),
-            () -> assertEquals(List.of(primeira + INTEIRA, segunda + INTEIRA, "2 do cache", inteiraResumida),
+            () -> assertEquals(List.of(primeira + INTEIRA, segunda + INTEIRA, "2 do cache"),
                 curtaEInteira, "a curta da camada e a inteira de outra"),
-            () -> assertEquals(List.of(primeira + INTEIRA, segunda + INTEIRA, "2 do cache",
-                "LLM não traduziu (o modelo recusou a letra); letra mantida: " + DOIS_VERSOS, inteiraResumida),
+            () -> assertEquals(List.of(primeira + INTEIRA, segunda + INTEIRA, "2 do cache"),
                 recusada, "recusa"),
             () -> assertEquals(List.of(primeira + "Faça uma pausa", segunda + "Faça uma pausa", "2 do cache",
                 DE_OUTRA_CAMADA + "Faça uma pausa"), soACurta, "só a curta"),
             () -> assertEquals(List.of(primeira + "Tire uma folga", segunda + "Tire uma folga", "2 do cache",
                 CURTA_DO_CACHE + "Tire uma folga"), duasCurtas, "duas curtas"),
-            () -> assertEquals(List.of(primeira + nova, segunda + nova, "0 do cache"), respostaInteira,
+            () -> assertEquals(List.of(primeira + INTEIRA, segunda + INTEIRA, "2 do cache"), respostaInteira,
                 "resposta inteira"),
             () -> assertEquals(List.of(primeira + "Pausa", segunda + "Pausa", "0 do cache"), entradaVazia,
                 "entrada vazia"),
