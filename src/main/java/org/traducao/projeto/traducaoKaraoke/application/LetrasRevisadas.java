@@ -187,8 +187,8 @@ final class LetrasRevisadas {
 
     /**
      * PROPÓSITO DE NEGÓCIO: no cache gravado antes de existir registro de autoria não dá para saber se a letra foi
-     * corrigida por alguém. Quando ela dá lugar à de outra camada da música, a pessoa vê as duas e sabe onde está
-     * a antiga e como fazê-la valer.
+     * corrigida por alguém. Quando ela dá lugar à de outra camada da música, ou quando a barra que ela tinha vira
+     * quebra de verso, a pessoa vê o que mudou e sabe onde está a antiga e como fazê-la valer.
      *
      * <p>INVARIANTES DO DOMÍNIO: só avisa, e só da letra sem registro cujo texto visível mudou; a que o programa
      * assinou e a que ficou igual não geram aviso, e camadas com a mesma troca geram um só. O caminho da
@@ -206,8 +206,12 @@ final class LetrasRevisadas {
             .filter(letra -> AutoriaDaFala.de(letra) == AutoriaDaFala.NAO_REGISTRADA
                 && gravadas.containsKey(letra.original())
                 && !semTags(letra.traduzido()).equals(semTags(gravadas.get(letra.original()))))
-            .map(letra -> "a letra " + citar(letra.traduzido()) + ", que estava no cache, deu lugar à de outra camada "
-                + "da mesma música: " + citar(gravadas.get(letra.original())) + ". Original: "
+            .map(letra -> "a letra " + citar(letra.traduzido()) + ", que estava no cache, "
+                + (gravadas.get(letra.original()).equals(
+                        VersosDaLetra.comQuebraNoLugarDaBarra(letra.original(), letra.traduzido()))
+                    ? "tinha uma barra no lugar da quebra de verso, e a barra virou quebra"
+                    : "deu lugar à de outra camada da mesma música: " + citar(gravadas.get(letra.original())))
+                + ". Original: "
                 + citar(letra.original()) + ". O cache não registra quem escreveu a antiga. Se era correção sua, "
                 + "ponha-a de volta no cache com \"origem\" : \"REVISAO_HUMANA\". Ela está na cópia: "
                 + CacheDoArquivo.paraTela(copia)).distinct().toList(), tela, manifesto);

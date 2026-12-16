@@ -240,7 +240,8 @@ public class TradutorDeLetraKaraoke {
      * <p>INVARIANTES DO DOMÍNIO: o texto que sai daqui rumo ao LLM não contém tag ASS nem
      * marcador, então não existe marcador a perder; a moldura devolvida é a do ORIGINAL, nunca a
      * que o modelo tenha imaginado. A validação de alucinação roda sobre o texto puro, ANTES de
-     * recompor — validar depois faria a própria tag disparar o detector de resíduo.
+     * recompor — validar depois faria a própria tag disparar o detector de resíduo. A barra no lugar da quebra de
+     * verso é trocada antes da conferência de verso perdido, para a letra com todos os versos não ser refeita.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: falha de comunicação, resposta inválida ou alucinação
      * devolvem {@code null} e a linha fica no idioma original, com aviso. Nunca linha meio montada.
@@ -263,6 +264,14 @@ public class TradutorDeLetraKaraoke {
             VersosDaLetra.contar(semTags.textoLimpo()), avisos, semTags.textoLimpo());
         if (traduzido == null) {
             return null;
+        }
+        String comQuebra = VersosDaLetra.comQuebraNoLugarDaBarra(semTags.textoLimpo(), traduzido);
+        if (!comQuebra.equals(traduzido)) {
+            avisos.add("A resposta separou os versos com uma barra, trocada pela quebra de verso: "
+                + semTags.textoLimpo() + " => " + comQuebra);
+            logStream.publicarLog(CANAL_LOG, "   [QUEBRA] a resposta separou os versos com uma barra, trocada pela "
+                + "quebra de verso: " + TextoEmUmaLinha.semControles(comQuebra));
+            traduzido = comQuebra;
         }
         if (VersosDaLetra.suspeitaDeVersoPerdido(semTags.textoLimpo(), traduzido)) {
             String porVerso = versoAVerso(semTags.textoLimpo(), sequencialLote, promptSistemaCongelado);

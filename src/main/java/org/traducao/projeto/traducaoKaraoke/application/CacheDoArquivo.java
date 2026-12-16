@@ -141,7 +141,8 @@ public class CacheDoArquivo {
      * formato antigo não é aproveitado, para a mensagem de um conflito não mandar só rodar de novo. As
      * letras revisadas por uma pessoa não vêm no mapa nem nas suspeitas, porque o que sai daqui passa pelo
      * modelo e pelos corretores: elas estão em {@code versaoLida}, também quando o resto foi recusado, e
-     * não contam como ignoradas.
+     * não contam como ignoradas. A barra no lugar da quebra de verso sai antes da conferência de verso perdido,
+     * que depois dela já encontra todos os versos.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: simulação devolve mapa vazio sem ler nada e deixa
      * {@code versaoLida} sem valor, porque também não grava; cache que não
@@ -180,7 +181,7 @@ public class CacheDoArquivo {
                     + revisadas + " Cópia dele: " + paraTela(copiaDaGeracao.get()));
             return Map.of();
         }
-        return semVersoPerdido(carga.mapaSemRevisoes(), suspeitas);
+        return semVersoPerdido(comQuebraNoLugarDaBarra(carga.mapaSemRevisoes()), suspeitas);
     }
 
     /**
@@ -193,6 +194,30 @@ public class CacheDoArquivo {
      */
     static String paraTela(Path copia) {
         return copia == null ? "" : copia.toString().replace('\\', '/');
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: usa com a quebra de verso a letra que ficou gravada com uma barra no lugar dela,
+     * sem gastar o modelo: com a mesma pergunta ele tende a devolver a mesma barra.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a regra é de {@link VersosDaLetra#comQuebraNoLugarDaBarra}; o mapa recebido não
+     * muda, e cada letra consertada é mostrada como estava, porque o cache é editável à mão. Aqui nada é
+     * gravado: a letra chega ao arquivo pela gravação de sempre, com a cópia da versão anterior.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem letra a consertar, devolve um mapa igual, sem avisar.
+     */
+    private Map<String, String> comQuebraNoLugarDaBarra(Map<String, String> mapa) {
+        Map<String, String> consertado = new LinkedHashMap<>(mapa);
+        consertado.replaceAll((original, traduzido) -> {
+            String comQuebra = VersosDaLetra.comQuebraNoLugarDaBarra(original, traduzido);
+            if (!comQuebra.equals(traduzido)) {
+                logStream.publicarLog(CANAL_LOG, "   [CACHE] barra trocada pela quebra de verso na letra \""
+                    + TextoEmUmaLinha.semControles(traduzido) + "\" (original: \""
+                    + TextoEmUmaLinha.semControles(original) + "\")");
+            }
+            return comQuebra;
+        });
+        return consertado;
     }
 
     /**
@@ -226,7 +251,7 @@ public class CacheDoArquivo {
             if (VersosDaLetra.suspeitaDeVersoPerdido(entrada.getKey(), entrada.getValue())) {
                 filtrado.remove(entrada.getKey());
                 suspeitas.put(entrada.getKey(), entrada.getValue());
-                logStream.publicarLog(CANAL_LOG, "   [CACHE] retraduzindo letra com verso perdido: \""
+                logStream.publicarLog(CANAL_LOG, "   [CACHE] retraduzindo letra que pode ter perdido um verso: \""
                     + TextoEmUmaLinha.semControles(entrada.getValue()) + "\" (original: \""
                     + TextoEmUmaLinha.semControles(entrada.getKey()) + "\")");
             }
@@ -354,8 +379,9 @@ public class CacheDoArquivo {
      *
      * <p>INVARIANTES DO DOMÍNIO: a tradução desta execução vence a do cache para o mesmo original, e a
      * letra revisada por uma pessoa vence as duas, também quando o resto do cache foi recusado; a letra sem
-     * registro de autoria, que pode ser correção de alguém, fica como estava, salvo a de verso perdido que foi
-     * refeita: quem a troca pela de outra camada, com aviso, é a execução que termina;
+     * registro de autoria, que pode ser correção de alguém, fica como estava, também a que tem barra no lugar da
+     * quebra de verso, salvo a de verso perdido que foi refeita: quem a conserta ou a troca pela de outra camada,
+     * com aviso, é a execução que termina;
      * nenhum original que estava no cache aproveitado é perdido, e o que a legenda não tem fica como
      * estava — quem o tira é a execução que termina, que conta e avisa; de um cache recusado (outra
      * lore, outro modelo, sem lore registrada) nada entra; a versão anterior vai para backup com o
@@ -375,7 +401,8 @@ public class CacheDoArquivo {
         unido.putAll(traducoes);
         versaoLida.entradasAproveitadas().stream()
             .filter(letra -> AutoriaDaFala.de(letra) == AutoriaDaFala.NAO_REGISTRADA
-                && !VersosDaLetra.suspeitaDeVersoPerdido(letra.original(), letra.traduzido()))
+                && !VersosDaLetra.suspeitaDeVersoPerdido(letra.original(),
+                    VersosDaLetra.comQuebraNoLugarDaBarra(letra.original(), letra.traduzido())))
             .forEach(letra -> unido.put(letra.original(), letra.traduzido()));
         LetrasRevisadas.vigentes(versaoLida.revisoes()).forEach((letra, revisao) -> unido.put(letra, revisao.traduzido()));
         gravar(arquivoCache, documento, unido, proveniencia, "karaoke-parcial", copiaJaFeita, versaoLida,

@@ -163,7 +163,7 @@ class TraducaoDeKaraokeSemRevisaoTest {
         assertEquals("""
             TELA
             >> Ep01.ass
-               [CACHE] retraduzindo letra com verso perdido: "{\\an8}Faça uma pausa" (original: "{\\an8}Have a little break\\NWe're running through the lights of the city")
+               [CACHE] retraduzindo letra que pode ter perdido um verso: "{\\an8}Faça uma pausa" (original: "{\\an8}Have a little break\\NWe're running through the lights of the city")
                [MÚSICA-JP] mantida: kimi no heart ni fly away
                [CACHE] reaproveitada: Vocês, terráqueos velhos
                [CAMADA] mesma letra ja traduzida nesta execucao: Vocês, terráqueos velhos
@@ -243,7 +243,7 @@ class TraducaoDeKaraokeSemRevisaoTest {
         assertEquals("""
             TELA
             >> Ep01.ass
-               [CACHE] retraduzindo letra com verso perdido: "{\\an8}Faça uma pausa" (original: "{\\an8}Have a little break\\NWe're running through the lights of the city")
+               [CACHE] retraduzindo letra que pode ter perdido um verso: "{\\an8}Faça uma pausa" (original: "{\\an8}Have a little break\\NWe're running through the lights of the city")
                [MÚSICA-JP] mantida: kimi no heart ni fly away
                [CACHE] reaproveitada: Vocês, terráqueos velhos
                [CAMADA] mesma letra ja traduzida nesta execucao: Vocês, terráqueos velhos
@@ -302,7 +302,7 @@ class TraducaoDeKaraokeSemRevisaoTest {
         ResultadoTraducaoKaraoke resultado = karaoke.aplicar(KaraokeDeTeste.LORE).getFirst();
 
         assertEquals(List.of("""
-            [CACHE] retraduzindo letra com verso perdido: "{\\an8}Ninguém responde" (original: "{\\an8}Nobody answers\\Nthis one")
+            [CACHE] retraduzindo letra que pode ter perdido um verso: "{\\an8}Ninguém responde" (original: "{\\an8}Nobody answers\\Nthis one")
             [CACHE] reaproveitada: Vocês, terráqueos velhos
             [CAMADA] mesma letra ja traduzida nesta execucao: Vocês, terráqueos velhos
             [CACHE] reaproveitada: Vocês, terráqueos velhos
@@ -318,6 +318,54 @@ class TraducaoDeKaraokeSemRevisaoTest {
                 .filter(l -> l.startsWith("[CACHE]") || l.startsWith("[CAMADA]") || l.startsWith("[LLM]")).toList());
         assertEquals(List.of(10, 7, 3, 0), List.of(resultado.paraTraduzir(), resultado.reaproveitadasCache(),
             resultado.traduzidas(), resultado.mantidasSemTraducao()));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o modelo às vezes separa os dois versos com uma barra, e a tela mostrava "Faça uma
+     * pausa / Corremos pelas luzes da cidade" numa linha só.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: uma chamada só, os dois versos no cache e na legenda, e um aviso; rodar de novo
+     * usa o cache e não avisa. A barra de uma letra de um verso é texto dela e fica.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o cache, a legenda ou os avisos que saíram.
+     */
+    @Test
+    void respostaComBarraNoLugarDaQuebraSaiEmDoisVersos() throws IOException {
+        karaoke.legenda("01:20,01:25,OP - English,{\\an8}Have a little break\\NWe're running through the lights of the city",
+            "01:26,01:30,OP - English,{\\an8}The world keeps turning",
+            "01:31,01:35,OP - English,{\\an8}God, what a judgement\\NIs my punishment");
+        karaoke.modelo.respostas.put("Have a little break\\NWe're running through the lights of the city",
+            "Faça uma pausa / Corremos pelas luzes da cidade");
+        karaoke.modelo.respostas.put("God, what a judgement\\NIs my punishment",
+            "Deus, que julgamento. / Esta é minha punição?");
+        karaoke.modelo.respostas.put("The world keeps turning", "O mundo / a Terra continua girando");
+
+        List<String> avisos = karaoke.aplicar(KaraokeDeTeste.LORE).getFirst().avisos();
+
+        assertEquals(List.of("Have a little break\\NWe're running through the lights of the city",
+            "The world keeps turning", "God, what a judgement\\NIs my punishment"), karaoke.modelo.pedidos);
+        assertEquals(List.of("A resposta separou os versos com uma barra, trocada pela quebra de verso: Have a little "
+            + "break\\NWe're running through the lights of the city => Faça uma pausa\\NCorremos pelas luzes da cidade",
+            "A resposta separou os versos com uma barra, trocada pela quebra de verso: God, what a judgement\\NIs my "
+            + "punishment => Deus, que julgamento.\\NEsta é minha punição?"), avisos);
+        assertEquals(1, karaoke.tela.stream().filter(l -> l.equals("   [QUEBRA] a resposta separou os versos com uma "
+            + "barra, trocada pela quebra de verso: Faça uma pausa\\NCorremos pelas luzes da cidade")).count(),
+            String.join("\n", karaoke.tela));
+        List<String> cache = karaoke.cacheNoDisco();
+        assertEquals(List.of(
+            "0 {\\an8}Have a little break\\NWe're running through the lights of the city => {\\an8}Faça uma pausa\\N"
+                + "Corremos pelas luzes da cidade #38feebb50f23",
+            "1 {\\an8}The world keeps turning => {\\an8}O mundo / a Terra continua girando #479365e337b3",
+            "2 {\\an8}God, what a judgement\\NIs my punishment => {\\an8}Deus, que julgamento.\\NEsta é minha punição? "
+                + "#db57760431bd"), cache);
+        assertEquals("{\\an8}Have a little break\\NWe're running through the lights of the city\\N{\\an8}Faça uma pausa\\N"
+            + "Corremos pelas luzes da cidade", karaoke.legendaPublicada().getFirst());
+        assertEquals("{\\an8}God, what a judgement\\NIs my punishment\\N{\\an8}Deus, que julgamento.\\NEsta é minha punição?",
+            karaoke.legendaPublicada().getLast());
+
+        assertEquals(List.of(), karaoke.aplicar(KaraokeDeTeste.LORE).getFirst().avisos());
+        assertEquals(List.of(), karaoke.modelo.pedidos);
+        assertEquals(cache, karaoke.cacheNoDisco());
     }
 
     /**

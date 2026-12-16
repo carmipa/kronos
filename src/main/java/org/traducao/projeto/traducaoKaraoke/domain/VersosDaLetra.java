@@ -3,6 +3,7 @@ package org.traducao.projeto.traducaoKaraoke.domain;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -29,6 +30,8 @@ import java.util.regex.Pattern;
  *       idioma original, que é o lado que não destrói nada.</li>
  *   <li>A barra invertida solta no fim de um verso é o resto do {@code \N} que o modelo tentou
  *       escrever. Nunca é texto legítimo de legenda e é removida.</li>
+ *   <li>A barra entre espaços que separa exatamente os versos do original está no lugar do {@code \N}, e
+ *       volta a ser ele. Qualquer outra barra é texto da letra e fica.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
@@ -39,6 +42,9 @@ public final class VersosDaLetra {
     private static final String QUEBRA = "\\N";
     private static final Pattern TAGS = Pattern.compile("\\{[^}]*\\}");
     private static final Pattern BARRA_SOLTA_NO_FIM = Pattern.compile("\\s*\\\\+\\s*$");
+    /** Um bloco de tags inteiro, para a barra de dentro dele não contar, ou a barra entre espaços com as tags coladas nela. */
+    private static final Pattern BLOCO_OU_BARRA =
+        Pattern.compile("\\{[^}]*\\}| +((?:\\{[^}]*\\})*)/((?:\\{[^}]*\\})*) +");
 
     /**
      * Fração mínima do tamanho do original que uma tradução SEM quebra precisa ter para não ser
@@ -151,5 +157,40 @@ public final class VersosDaLetra {
         }
         String visivelOriginal = TAGS.matcher(original).replaceAll("").replace(QUEBRA, " ").strip();
         return visivelTraduzido.length() < FRACAO_MINIMA_SEM_QUEBRA * visivelOriginal.length();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: devolve a quebra de verso à letra em que o modelo a trocou por uma barra. Em
+     * "Deus, que julgamento. / Esta é minha punição?" (Unicorn, episódios 13 a 21) a legenda desenhava a
+     * barra e punha os dois versos numa linha só.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só muda quando o original tem 2+ versos e nenhuma barra, a tradução não tem
+     * {@code \N} e as barras entre espaços separam exatamente o mesmo número de versos, todos com texto. Medido em
+     * 16/12/2026 em 152.150 traduções dos caches: 9 atendem, todas dessa letra; "Fortaleza Móvel Neo Zeon /
+     * Axis" (original de um verso) e "irmão/irmã" (sem espaços) ficam como estão. As palavras e as tags não
+     * mudam; saem só a barra, os espaços em volta dela e a barra invertida solta no fim.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem original ou sem tradução, ou fora da regra, devolve a tradução como
+     * veio. Nunca lança.
+     */
+    public static String comQuebraNoLugarDaBarra(String original, String traduzido) {
+        int versos = contar(original);
+        if (versos < 2 || traduzido == null || TAGS.matcher(original).replaceAll("").indexOf('/') >= 0
+            || TAGS.matcher(traduzido).replaceAll("").contains(QUEBRA)) {
+            return traduzido;
+        }
+        Matcher achado = BLOCO_OU_BARRA.matcher(traduzido);
+        StringBuilder texto = new StringBuilder();
+        int barras = 0;
+        while (achado.find()) {
+            boolean bloco = achado.group(1) == null;
+            achado.appendReplacement(texto, Matcher.quoteReplacement(
+                bloco ? achado.group() : achado.group(1) + QUEBRA + achado.group(2)));
+            barras += bloco ? 0 : 1;
+        }
+        String comQuebra = achado.appendTail(texto).toString();
+        boolean barraRepetida = TAGS.matcher(comQuebra).replaceAll("").contains(QUEBRA + "/");
+        return barras == versos - 1 && contar(comQuebra) == versos && !barraRepetida
+            ? semBarraSolta(comQuebra) : traduzido;
     }
 }

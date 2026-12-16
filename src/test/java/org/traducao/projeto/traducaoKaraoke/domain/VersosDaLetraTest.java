@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -118,5 +120,81 @@ class VersosDaLetraTest {
         String original = "a".repeat(49) + N + "b".repeat(50);
         assertTrue(VersosDaLetra.suspeitaDeVersoPerdido(original, "c".repeat(79)), "79 de 100");
         assertFalse(VersosDaLetra.suspeitaDeVersoPerdido(original, "c".repeat(80)), "80 de 100");
+    }
+
+    private static final String PUNICAO = "God, what a judgement" + N + "Is my punishment";
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: "Deus, que julgamento. / Esta é minha punição?" (Unicorn, episódios 13 a 21) mostrava
+     * a barra na tela, no lugar da quebra que separa os dois versos.
+     * <p>INVARIANTES DO DOMÍNIO: só a barra entre versos muda; cada tag continua no verso em que estava, e a
+     * barra sem espaços, dentro de um verso, fica.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a letra que saiu diferente.
+     */
+    @Test
+    @DisplayName("barra entre os versos vira \\N, com as tags no lugar")
+    void barraEntreOsVersosViraQuebra() {
+        assertAll(
+            () -> assertEquals("Deus, que julgamento." + N + "Esta é minha punição?", VersosDaLetra
+                .comQuebraNoLugarDaBarra(PUNICAO, "Deus, que julgamento. / Esta é minha punição?")),
+            () -> assertEquals("{\\an8}Que julgamento{\\i1}" + N + "{\\i0}Minha punição{\\r}", VersosDaLetra
+                .comQuebraNoLugarDaBarra("{\\an8}" + PUNICAO, "{\\an8}Que julgamento{\\i1} / {\\i0}Minha punição{\\r}")),
+            () -> assertEquals("{\\an8}Que julgamento{\\i1}" + N + "{\\i0}Minha punição", VersosDaLetra
+                .comQuebraNoLugarDaBarra("{\\an8}" + PUNICAO, "{\\an8}Que julgamento {\\i1}/{\\i0} Minha punição")),
+            () -> assertEquals("Que julgamento {nota / revisão}" + N + "Minha punição", VersosDaLetra
+                .comQuebraNoLugarDaBarra(PUNICAO, "Que julgamento {nota / revisão} / Minha punição"), "a de dentro da tag fica"),
+            () -> assertEquals("Um" + N + "Dois" + N + "Três", VersosDaLetra
+                .comQuebraNoLugarDaBarra("One" + N + "Two" + N + "Three", "Um / Dois / Três")),
+            () -> assertEquals("Meu irmão/irmã" + N + "Minha punição", VersosDaLetra
+                .comQuebraNoLugarDaBarra(PUNICAO, "Meu irmão/irmã / Minha punição")),
+            () -> assertEquals("Que julgamento" + N + "Minha punição", VersosDaLetra
+                .comQuebraNoLugarDaBarra(PUNICAO, "Que julgamento / Minha punição \\"), "a barra solta do fim sai junto"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: barra também é texto de legenda. Só a que está no lugar da quebra pode mudar.
+     * <p>INVARIANTES DO DOMÍNIO: cada par falha em uma condição só, e a tradução volta igual.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diz qual dos casos foi mexido.
+     */
+    @Test
+    @DisplayName("contra-casos: a barra que nao separa exatamente os versos do original fica")
+    void barraQueNaoSeparaOsVersosFica() {
+        String[][] casos = {
+            {"original de um verso", "Neo Zeon Mobile Fortress Axis", "Fortaleza Móvel Neo Zeon / Axis"},
+            {"original de um verso, com barra solta", "Do you feel alone", "Você se sente só? \\"},
+            {"original que já traz barra", "Heaven / Hell" + N + "Is my punishment", "Céu e inferno / Minha punição"},
+            {"original com barra sem espaços", "My brother/sister" + N + "Is my punishment", "Meu irmão / Minha punição"},
+            {"barras a mais", PUNICAO, "Deus / Que julgamento / Minha punição"},
+            {"barra a mais no começo", PUNICAO, " / Que julgamento / Minha punição"},
+            {"barra repetida", PUNICAO, "Que julgamento /  / Minha punição"},
+            {"barras a menos", "One" + N + "Two" + N + "Three", "Um e dois / Três"},
+            {"barra sem espaços", PUNICAO, "Meu irmão/irmã"},
+            {"barra com espaço de um lado só", PUNICAO, "Que julgamento /minha punição"},
+            {"primeiro verso vazio", PUNICAO, " / Minha punição"},
+            {"primeiro verso só com tag", PUNICAO, "{\\an8} / Minha punição"},
+            {"segundo verso vazio", PUNICAO, "Que julgamento / "},
+            {"tradução que já tem quebra", PUNICAO, "Que julgamento / Deus" + N + "Minha punição"},
+            {"quebra ao lado da barra", PUNICAO, "Que julgamento / " + N + "Minha punição"},
+            {"barra dentro de uma tag", PUNICAO, "Que julgamento, {nota / revisão}minha punição"},
+            {"sem tradução", PUNICAO, null},
+            {"sem original", null, "Que julgamento / Minha punição"}};
+        assertAll(Stream.of(casos).map(caso ->
+            () -> assertEquals(caso[2], VersosDaLetra.comQuebraNoLugarDaBarra(caso[1], caso[2]), caso[0])));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a letra consertada tem todos os versos, e não pode voltar ao modelo por ser curta.
+     * <p>INVARIANTES DO DOMÍNIO: a mesma letra curta, sem a barra, continua suspeita.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diz de que lado a conferência errou.
+     */
+    @Test
+    @DisplayName("letra curta consertada deixa de ser suspeita; contra-caso: a curta sem barra continua")
+    void letraConsertadaNaoESuspeita() {
+        String comBarra = "Deus. / Punição?";
+        assertTrue(VersosDaLetra.suspeitaDeVersoPerdido(PUNICAO, comBarra), "preparo: curta antes do conserto");
+        assertFalse(VersosDaLetra.suspeitaDeVersoPerdido(PUNICAO,
+            VersosDaLetra.comQuebraNoLugarDaBarra(PUNICAO, comBarra)));
+        assertTrue(VersosDaLetra.suspeitaDeVersoPerdido(PUNICAO,
+            VersosDaLetra.comQuebraNoLugarDaBarra(PUNICAO, "Deus, que julgamento.")), "falta mesmo um verso");
     }
 }

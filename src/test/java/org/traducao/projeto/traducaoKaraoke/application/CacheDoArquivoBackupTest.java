@@ -461,7 +461,7 @@ class CacheDoArquivoBackupTest {
         Map<String, String> filtrado = cache.semVersoPerdido(
             Map.of(original, valor, "Have a break\\NWe're running", inteira), suspeitas);
 
-        assertEquals(List.of("   [CACHE] retraduzindo letra com verso perdido: \"Faça uma\\" + "u000A[ERRO] Sem pasta\" "
+        assertEquals(List.of("   [CACHE] retraduzindo letra que pode ter perdido um verso: \"Faça uma\\" + "u000A[ERRO] Sem pasta\" "
             + "(original: \"Have a little\\" + "u2028break\\NWe're running through the lights of the city\")"), painel);
         assertEquals(Map.of(original, valor), suspeitas, "a suspeita guarda o texto real");
         assertEquals(Map.of("Have a break\\NWe're running", inteira), filtrado, "a letra inteira continua valendo");

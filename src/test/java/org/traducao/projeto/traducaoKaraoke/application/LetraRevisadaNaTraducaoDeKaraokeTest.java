@@ -666,4 +666,86 @@ class LetraRevisadaNaTraducaoDeKaraokeTest {
         List<String> avisos = karaoke.aplicar(LORE).getFirst().avisos();
         assertTrue(avisos.size() == 1 && avisos.getFirst().contains("\"Ó velhos terráqueos\""), avisos.toString());
     }
+
+    private static final String PUNICAO = "{\\an8}God, what a judgement\\NIs my punishment";
+    private static final String ABRACO = "{\\an8}Hold me tight tonight\\NDon't let me go";
+    private static final String ADEUS = "{\\an8}Say goodbye my friend\\NUntil we meet again";
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a barra que ficou gravada no lugar da quebra de verso sai do cache e da legenda sem
+     * chamar o modelo. A letra que uma pessoa revisou fica como ela escreveu, e a que não tem registro de autoria
+     * muda com aviso, porque pode ter sido escrita por alguém.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a letra consertada é assinada pelo programa; a cópia citada tem a versão com a
+     * barra; rodar de novo não muda nem avisa mais nada sobre ela.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: barra que fica, revisão mexida ou troca calada reprova.
+     */
+    @Test
+    void barraGravadaNoLugarDaQuebraSaiSemModeloEARevisadaFica() throws IOException {
+        karaoke.legenda(camadas(PUNICAO, ABRACO, ADEUS));
+        karaoke.cache(entrada(0, PUNICAO, "{\\an8}Deus, que julgamento. / Esta é minha punição?"),
+            doPrograma(1, ABRACO, "{\\an8}Me abrace forte / Não me solte"),
+            revisada(2, ADEUS, "{\\an8}Diga adeus, amigo / Até a próxima"));
+
+        List<String> avisos = karaoke.aplicar(LORE).getFirst().avisos();
+
+        assertEquals(List.of(), karaoke.modelo.pedidos);
+        List<String> consertado = List.of(assinada(0, PUNICAO, "{\\an8}Deus, que julgamento.\\NEsta é minha punição?"),
+            assinada(1, ABRACO, "{\\an8}Me abrace forte\\NNão me solte"),
+            daPessoa(2, ADEUS, "{\\an8}Diga adeus, amigo / Até a próxima"));
+        assertEquals(consertado, karaoke.cacheNoDisco());
+        assertEquals("{\\an8}Deus, que julgamento.\\NEsta é minha punição?", traduzidaNaLegenda(0));
+        assertEquals("{\\an8}Me abrace forte\\NNão me solte", traduzidaNaLegenda(1));
+        assertEquals("{\\an8}Diga adeus, amigo / Até a próxima", traduzidaNaLegenda(2));
+        assertNaTela("   [CACHE] barra trocada pela quebra de verso na letra \"" + "{\\an8}Deus, que julgamento. / Esta é minha "
+            + "punição?\" (original: \"" + PUNICAO + "\")");
+        assertNaTela("   [CACHE] barra trocada pela quebra de verso na letra \"{\\an8}Me abrace forte / Não me solte\"");
+        assertForaDaTela("na letra \"{\\an8}Diga adeus");
+        assertForaDaTela("retraduzindo");
+
+        List<String> daBarra = avisos.stream().filter(a -> a.contains("Deus, que julgamento")).toList();
+        assertEquals(1, daBarra.size(), avisos.toString());
+        assertTrue(daBarra.getFirst().startsWith("a letra \"Deus, que julgamento. / Esta é minha punição?\", que estava no "
+            + "cache, tinha uma barra no lugar da quebra de verso, e a barra virou quebra. Original: "), daBarra.getFirst());
+        assertNaTela(daBarra.getFirst());
+        assertFalse(avisos.stream().anyMatch(a -> a.contains("Me abrace") || a.contains("outra camada")), avisos.toString());
+        Path copia = Path.of(daBarra.getFirst().substring(daBarra.getFirst().lastIndexOf(": ") + 2));
+        assertTrue(Files.readString(copia).contains("Deus, que julgamento. / Esta é minha punição?"));
+
+        List<String> depois = karaoke.aplicar(LORE).getFirst().avisos();
+        assertEquals(consertado, karaoke.cacheNoDisco());
+        assertFalse(depois.stream().anyMatch(a -> a.contains("barra")), depois.toString());
+        assertForaDaTela("barra trocada");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: parar no meio não reescreve calado a letra sem registro que tinha a barra: ela fica
+     * como estava, também quando é curta, e quem a conserta, com o aviso, é a execução que termina.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a letra que o programa assinou pode ser consertada na parada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o cache que a parada deixou.
+     */
+    @Test
+    void pararNoMeioNaoConsertaABarraDaLetraSemRegistro() throws IOException {
+        karaoke.legenda(camadas(PUNICAO, ABRACO, ADEUS, MUNDO));
+        karaoke.cache(entrada(0, PUNICAO, "{\\an8}Deus, que julgamento. / Esta é minha punição?"),
+            doPrograma(1, ABRACO, "{\\an8}Me abrace forte / Não me solte"),
+            entrada(2, ADEUS, "{\\an8}Adeus / Até já"));
+        karaoke.modelo.pararEm = "The world keeps turning";
+
+        karaoke.aplicar(LORE);
+
+        assertEquals(List.of("0 " + PUNICAO + " => {\\an8}Deus, que julgamento. / Esta é minha punição?",
+            assinada(1, ABRACO, "{\\an8}Me abrace forte\\NNão me solte"),
+            "2 " + ADEUS + " => {\\an8}Adeus / Até já"), karaoke.cacheNoDisco());
+        assertEquals(List.of("The world keeps turning"), karaoke.modelo.pedidos, "a curta consertada não volta ao modelo");
+
+        Thread.interrupted();
+        karaoke.modelo.pararEm = null;
+        List<String> avisos = karaoke.aplicar(LORE).getFirst().avisos();
+        assertEquals(2, avisos.stream().filter(a -> a.contains("a barra virou quebra")).count(), avisos.toString());
+        assertEquals("{\\an8}Adeus\\NAté já", traduzidaNaLegenda(2));
+    }
 }
