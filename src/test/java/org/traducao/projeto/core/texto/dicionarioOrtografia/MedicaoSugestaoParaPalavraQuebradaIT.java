@@ -75,7 +75,7 @@ class MedicaoSugestaoParaPalavraQuebradaIT {
         // CONTROLE: uma palavra com conserto obvio e uma palavra correta. Se o dicionario nao
         // propuser nada para a primeira, ou propuser algo para a segunda, a lista abaixo nao vale.
         Set<String> controle = new LinkedHashSet<>(List.of("territorio", "batalha"));
-        Map<String, Set<String>> resposta = pt.sugestoes(controle);
+        Map<String, Set<String>> resposta = pt.consultar(controle).sugestoes();
         if (!pt.disponivel()) {
             System.out.println("NAO VERIFICADO: dicionario indisponivel — " + pt.descricao());
             return;
@@ -90,7 +90,7 @@ class MedicaoSugestaoParaPalavraQuebradaIT {
         }
         System.out.printf("  controle: 'territorio' -> %s · 'batalha' -> (nada)%n%n", paraDoente);
 
-        Map<String, Set<String>> sugestoes = pt.sugestoes(palavras);
+        Map<String, Set<String>> sugestoes = pt.consultar(palavras).sugestoes();
         System.out.printf("%-16s %3s  %-11s %s%n", "PALAVRA", "N", "DISTANCIA", "SUGESTOES");
         List<String> semSugestao = new ArrayList<>();
         int comUma = 0;
@@ -170,7 +170,7 @@ class MedicaoSugestaoParaPalavraQuebradaIT {
         }
 
         DicionarioOrtograficoPort pt = new HunspellDicionarioAdapter("hunspell", "pt_BR");
-        Set<String> desconhecidas = pt.desconhecidas(perguntas);
+        Set<String> desconhecidas = pt.consultar(perguntas).desconhecidas();
         if (!pt.disponivel()) {
             System.out.println("NAO VERIFICADO: dicionario indisponivel — " + pt.descricao());
             return;

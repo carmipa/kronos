@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
@@ -14,6 +15,7 @@ import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoDeTeste;
+import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.lore.domain.SnapshotContexto;
@@ -30,8 +32,10 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -87,6 +91,12 @@ class RevisaoNaTraducaoTest {
     Path cache;
     SnapshotContexto lore = LORE;
     int falasPorLote = 20;
+    private final Set<String> semRespostaDoDicionario = new HashSet<>();
+    private boolean dicionarioRespondeuNoFim = true;
+    /** Um só para as execuções do teste, como no programa aberto: o que ele já contou não pode voltar à tela. */
+    private final CorretorOrtograficoLegenda ortografia = CorretorOrtograficoDeTeste.com(
+        Map.of("territorio", "território", "Demeter", "Deméter"), semRespostaDoDicionario,
+        () -> dicionarioRespondeuNoFim);
     private Path entrada;
 
     /**
@@ -195,6 +205,44 @@ class RevisaoNaTraducaoTest {
         assertEquals(0, linhasCom("revisada(s)"));
         assertEquals(2, linhasCom("os corretores mudaram a fala"), "controle: a fala do programa mudada é avisada");
         assertEquals(1, linhasCom("2 fala(s) do cache mudada(s) pelos corretores, de 3 conferida(s)"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o dicionário parou no meio do arquivo. A tela diz quantas falas ficaram sem conferir,
+     * e não "ativo", que o operador lê como "conferido".
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o que foi respondido é corrigido; a fala sem resposta fica como está. A palavra
+     * que faltou é perguntada de novo, e com tudo respondido a linha é a de sempre. Sem resposta nenhuma, é a do
+     * dicionário indisponível.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: aviso ausente, ou aviso onde tudo foi conferido, reprova.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "true, false, respondeu só em parte: 1 fala(s) ficaram sem conferir e 1 fala(s) com ortografia corrigida",
+        "false, true, respondeu só em parte: 1 fala(s) ficaram sem conferir e 0 fala(s) com ortografia corrigida",
+        "false, false, INDISPONÍVEL — a ortografia NÃO foi verificada"
+    })
+    @DisplayName("dicionário que respondeu só em parte: a tela conta as falas sem conferir")
+    void aTelaDizQuandoODicionarioRespondeuSoEmParte(boolean umaCorrigida, boolean respondeuNoFim, String aviso)
+            throws Exception {
+        dicionarioRespondeuNoFim = respondeuNoFim;
+        semRespostaDoDicionario.add("descansar");
+        legenda(DICIONARIO_MUDARIA, DO_PROGRAMA);
+        gravarCache(proveniencia(LORE.promptSistema(), "modelo-teste"),
+            comum(0, DICIONARIO_MUDARIA, umaCorrigida ? DICIONARIO_REVISADA : "Conheço bem este lugar."),
+            comum(1, DO_PROGRAMA, "Vamos descansar aqui."));
+
+        traduzir(new FakeLlmPort(), false);
+
+        assertEquals(1, linhasCom("[ ORTOGRAFIA ]", aviso), () -> String.join("\n", console));
+        assertEquals(1, linhasCom("[ ORTOGRAFIA ]"));
+
+        semRespostaDoDicionario.clear();
+        dicionarioRespondeuNoFim = true;
+        traduzir(new FakeLlmPort(), false);
+        assertEquals(1, linhasCom("[ ORTOGRAFIA ]", "Dicionário ativo, 0 fala corrigida"), () -> String.join("\n", console));
+        assertEquals(0, linhasCom("sem conferir"));
     }
 
     /**
@@ -609,7 +657,7 @@ class RevisaoNaTraducaoTest {
         pecas = new ProcessarArquivoUseCaseCaracterizacaoTest();
         pecas.raiz = raiz;
         pecas.tamanhoLoteTeste = falasPorLote;
-        pecas.ortografiaTeste = CorretorOrtograficoDeTeste.com(Map.of("territorio", "território", "Demeter", "Deméter"));
+        pecas.ortografiaTeste = ortografia;
         return pecas.montar(modelo, new ConsoleUILogger() {
             @Override
             public synchronized void log(String mensagem) {

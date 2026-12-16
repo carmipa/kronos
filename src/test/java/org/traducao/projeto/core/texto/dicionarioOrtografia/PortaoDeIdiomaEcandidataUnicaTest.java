@@ -87,7 +87,7 @@ class PortaoDeIdiomaEcandidataUnicaTest {
         Assumptions.assumeTrue(dePe, "dicionario fora do ar — NAO VERIFICADO");
         DicionarioOrtograficoPort pt = new HunspellDicionarioAdapter("hunspell", "pt_BR");
         Map<String, Set<String>> sugestoes =
-            pt.sugestoes(new LinkedHashSet<>(List.of("lingua", "territorio")));
+            pt.consultar(new LinkedHashSet<>(List.of("lingua", "territorio"))).sugestoes();
 
         Map<String, String> seguras = CorretorAcentoPorDicionario.apenasAcentuacoes(sugestoes);
         // Sem acento, pelo NFD — a mesma definicao que a producao usa, escrita aqui porque o
@@ -117,9 +117,8 @@ class PortaoDeIdiomaEcandidataUnicaTest {
      * A invariante que a mutacao denunciou como NAO COBERTA: dicionário fora do ar não memoriza.
      *
      * <h2>Por que ela é a mais perigosa das três</h2>
-     * Com o processo morto, {@code desconhecidas()} devolve vazio — e vazio significa tanto
-     * "todas as palavras estão certas" quanto "não perguntei a ninguém". Se a memória guardasse
-     * esse vazio como resposta, a consulta seguinte encontraria "conhecida" e <b>nunca mais
+     * Com o processo morto, nenhuma palavra é desconhecida — o que também acontece quando "todas as
+     * palavras estão certas". Se a memória guardasse isso como resposta, a consulta seguinte encontraria "conhecida" e <b>nunca mais
      * perguntaria</b>, mesmo depois de o dicionário voltar. O sintoma seria uma legenda saindo
      * sem correção nenhuma, com cara de legenda limpa.
      */
@@ -130,11 +129,12 @@ class PortaoDeIdiomaEcandidataUnicaTest {
             new HunspellDicionarioAdapter("hunspell-que-nao-existe-nesta-maquina", "pt_BR");
         Set<String> lote = new LinkedHashSet<>(List.of("territorio", "reforcos", "maos"));
 
-        Set<String> resposta = quebrado.desconhecidas(lote);
+        DicionarioOrtograficoPort.Resposta resposta = quebrado.consultar(lote);
 
         assertFalse(quebrado.disponivel(),
             "o adapter apontado para um executavel inexistente se declarou disponivel");
-        assertTrue(resposta.isEmpty(), "processo morto nao pode devolver veredicto");
+        assertTrue(resposta.desconhecidas().isEmpty(), "processo morto nao pode devolver veredicto");
+        assertEquals(lote, resposta.semResposta(), "e tem de dizer que nao respondeu");
         assertEquals(0, ((HunspellDicionarioAdapter) quebrado).palavrasMemorizadas(),
             "memorizou com o dicionario fora do ar: a proxima consulta encontraria 'conhecida' e "
                 + "nunca mais perguntaria, e a legenda sairia sem correcao com cara de limpa");
@@ -153,11 +153,11 @@ class PortaoDeIdiomaEcandidataUnicaTest {
             "territorio", "batalha", "reforcos", "maos", "necessario", "cachorro", "menino"));
 
         long t1 = System.nanoTime();
-        Set<String> primeira = pt.desconhecidas(lote);
+        Set<String> primeira = pt.consultar(lote).desconhecidas();
         long custoPrimeira = System.nanoTime() - t1;
 
         long t2 = System.nanoTime();
-        Set<String> segunda = pt.desconhecidas(lote);
+        Set<String> segunda = pt.consultar(lote).desconhecidas();
         long custoSegunda = System.nanoTime() - t2;
 
         assertEquals(primeira, segunda,

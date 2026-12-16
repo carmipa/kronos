@@ -4,7 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -55,20 +55,16 @@ class ReparoDeTerminacaoAoTest {
         private static final Set<String> CONHECIDAS = Set.of(
             "esquadrão", "pessoa", "lagoa", "comandante", "melhor", "amigos", "spearhead");
 
+        /** Nenhuma sugestão: isola a regra de terminação da de acentuação. */
         @Override
-        public Set<String> desconhecidas(Collection<String> palavras) {
-            Set<String> fora = new LinkedHashSet<>();
+        public Resposta consultar(Collection<String> palavras) {
+            Map<String, Set<String>> fora = new LinkedHashMap<>();
             for (String p : palavras) {
                 if (!CONHECIDAS.contains(p.toLowerCase(java.util.Locale.ROOT))) {
-                    fora.add(p);
+                    fora.put(p, Set.of());
                 }
             }
-            return fora;
-        }
-
-        @Override
-        public Map<String, Set<String>> sugestoes(Collection<String> palavras) {
-            return Map.of(); // nenhuma sugestão: isola a regra de terminação da de acentuação
+            return new Resposta(fora, Set.of());
         }
 
         @Override

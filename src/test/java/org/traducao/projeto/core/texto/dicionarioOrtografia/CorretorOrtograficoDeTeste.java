@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 /**
@@ -37,7 +38,20 @@ public final class CorretorOrtograficoDeTeste {
      * <p>COMPORTAMENTO EM CASO DE FALHA: palavra fora do mapa fica sem sugestão.
      */
     public static CorretorOrtograficoLegenda com(Map<String, String> correcoes) {
-        return new CorretorOrtograficoLegenda(new Dicionario(correcoes::get));
+        return com(correcoes, Set.of(), () -> true);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o mesmo corretor, com um dicionário que deixa algumas palavras sem resposta.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: as outras palavras são respondidas na mesma consulta. {@code respondeu} faz o
+     * papel da última consulta: no hunspell é ela que diz se o dicionário está disponível.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: palavra das duas listas fica sem resposta.
+     */
+    public static CorretorOrtograficoLegenda com(Map<String, String> correcoes, Set<String> semResposta,
+                                                 BooleanSupplier respondeu) {
+        return new CorretorOrtograficoLegenda(new Dicionario(correcoes::get, semResposta, respondeu));
     }
 
     /**
@@ -49,7 +63,8 @@ public final class CorretorOrtograficoDeTeste {
      * <p>COMPORTAMENTO EM CASO DE FALHA: palavra sem vogal fica sem sugestão.
      */
     public static CorretorOrtograficoLegenda queAcentuaTudo() {
-        return new CorretorOrtograficoLegenda(new Dicionario(CorretorOrtograficoDeTeste::comAcentoNaPrimeiraVogal));
+        return new CorretorOrtograficoLegenda(new Dicionario(CorretorOrtograficoDeTeste::comAcentoNaPrimeiraVogal,
+            Set.of(), () -> true));
     }
 
     /**
@@ -74,51 +89,42 @@ public final class CorretorOrtograficoDeTeste {
      *
      * <p>INVARIANTES DO DOMÍNIO: palavra com sugestão é desconhecida; sem sugestão, é conhecida.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: sempre disponível; não lança.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
      */
-    private record Dicionario(Function<String, String> correcao) implements DicionarioOrtograficoPort {
-
-        /**
-         * PROPÓSITO DE NEGÓCIO: as palavras que o dicionário do teste acusa.
-         *
-         * <p>INVARIANTES DO DOMÍNIO: são exatamente as que têm sugestão.
-         *
-         * <p>COMPORTAMENTO EM CASO DE FALHA: nenhuma acusada devolve conjunto vazio.
-         */
-        @Override
-        public Set<String> desconhecidas(Collection<String> palavras) {
-            return new LinkedHashSet<>(sugestoes(palavras).keySet());
-        }
+    private record Dicionario(Function<String, String> correcao, Set<String> mudas,
+                              BooleanSupplier respondeu) implements DicionarioOrtograficoPort {
 
         /**
          * PROPÓSITO DE NEGÓCIO: a correção anotada de cada palavra acusada.
          *
-         * <p>INVARIANTES DO DOMÍNIO: uma sugestão por palavra.
+         * <p>INVARIANTES DO DOMÍNIO: uma sugestão por palavra; só as mudas ficam sem resposta.
          *
-         * <p>COMPORTAMENTO EM CASO DE FALHA: palavra sem correção não entra no mapa.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: palavra sem correção volta como conhecida.
          */
         @Override
-        public Map<String, Set<String>> sugestoes(Collection<String> palavras) {
+        public Resposta consultar(Collection<String> palavras) {
             Map<String, Set<String>> respostas = new LinkedHashMap<>();
+            Set<String> semResposta = new LinkedHashSet<>(mudas);
+            semResposta.retainAll(palavras);
             for (String palavra : palavras) {
                 String certa = correcao.apply(palavra);
-                if (certa != null) {
+                if (certa != null && !mudas.contains(palavra)) {
                     respostas.put(palavra, Set.of(certa));
                 }
             }
-            return respostas;
+            return new Resposta(respostas, semResposta);
         }
 
         /**
-         * PROPÓSITO DE NEGÓCIO: diz ao corretor que pode consultar.
+         * PROPÓSITO DE NEGÓCIO: se a última consulta teve resposta.
          *
-         * <p>INVARIANTES DO DOMÍNIO: sempre disponível, porque não há processo externo.
+         * <p>INVARIANTES DO DOMÍNIO: quem decide é o teste, porque não há processo externo.
          *
          * <p>COMPORTAMENTO EM CASO DE FALHA: não falha.
          */
         @Override
         public boolean disponivel() {
-            return true;
+            return respondeu.getAsBoolean();
         }
 
         /**

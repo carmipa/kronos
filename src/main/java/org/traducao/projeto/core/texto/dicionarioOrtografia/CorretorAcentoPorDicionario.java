@@ -203,10 +203,51 @@ public final class CorretorAcentoPorDicionario {
         if (cands.isEmpty()) {
             return texto;
         }
-        Map<String, Set<String>> sugestoes = dicionario.sugestoes(cands);
-        Map<String, String> correcoes = new LinkedHashMap<>(apenasAcentuacoes(sugestoes));
-        correcoes.putAll(reparosDeTerminacaoAo(dicionario, cands, correcoes.keySet()));
-        return aplicar(texto, correcoes);
+        return aplicar(texto, trocasSeguras(dicionario, cands).porPalavra());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o que fazer com cada palavra depois de perguntar ao dicionário.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: palavra fora dos dois lados foi verificada e não tem o que corrigir.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: portador de dados; não valida e não lança.
+     *
+     * @param porPalavra  palavra errada -> forma que o dicionário tem
+     * @param semResposta as que ficaram sem verificação: ninguém sabe se havia o que corrigir
+     */
+    record Trocas(Map<String, String> porPalavra, Set<String> semResposta) {
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: pergunta ao dicionário sobre as palavras e monta as trocas seguras: a
+     * acentuação e, para o que ela não resolve, o reparo do {@code ão}.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só entra troca por palavra que o dicionário tem.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: palavra sem resposta, ou cujo reparo ninguém conferiu, não é
+     * trocada e volta em {@link Trocas#semResposta()}. Nunca lança.
+     */
+    static Trocas trocasSeguras(DicionarioOrtograficoPort dicionario, Set<String> candidatas) {
+        DicionarioOrtograficoPort.Resposta resposta = dicionario.consultar(candidatas);
+        Map<String, String> trocas = new LinkedHashMap<>(apenasAcentuacoes(resposta.sugestoes()));
+        Set<String> semResposta = new LinkedHashSet<>(resposta.semResposta());
+        Set<String> restantes = new LinkedHashSet<>(resposta.desconhecidas());
+        restantes.removeAll(trocas.keySet());
+        Map<String, String> propostas = reparosDeTerminacaoAo(restantes);
+        if (!propostas.isEmpty()) {
+            // A segunda trava: o resultado precisa EXISTIR. "Npessoa" -> "Npessão" é recusado aqui,
+            // e foi o único falso positivo que a medição do 86 encontrou.
+            DicionarioOrtograficoPort.Resposta existem = dicionario.consultar(new LinkedHashSet<>(propostas.values()));
+            propostas.forEach((errada, proposta) -> {
+                if (existem.conhece(proposta)) {
+                    trocas.put(errada, proposta);
+                } else if (existem.semResposta().contains(proposta)) {
+                    semResposta.add(errada);
+                }
+            });
+        }
+        return new Trocas(trocas, semResposta);
     }
 
     /**
@@ -230,7 +271,8 @@ public final class CorretorAcentoPorDicionario {
      * <h2>Invariantes do domínio</h2>
      * <ul>
      *   <li><b>O dicionário é o VALIDADOR nas duas pontas.</b> Só entra palavra que ele
-     *       REJEITA, e só sai troca que ele ACEITA. A regra não tem como inventar palavra.</li>
+     *       REJEITA, e só sai troca que ele ACEITA: quem confere as duas é
+     *       {@link #trocasSeguras}. Daqui sai só a proposta.</li>
      *   <li>Não toca no que a passada de acento já resolveu — aquela é mais específica.</li>
      *   <li>Piso de {@value #MINIMO_RESULTADO} letras no resultado: sem ele, uma sílaba de
      *       romaji como {@code paoa} viraria {@code pão}. O piso mantém a regra no território
@@ -238,27 +280,12 @@ public final class CorretorAcentoPorDicionario {
      * </ul>
      *
      * <h2>Comportamento em caso de falha</h2>
-     * Dicionário indisponível devolve mapa vazio — a passada inteira é no-op e o texto sai
-     * intacto, nunca corrompido por palpite.
+     * Palavra sem a terminação, ou curta demais, fica de fora do mapa.
      *
-     * @param candidatas palavras extraídas do texto
-     * @param jaCorrigidas palavras que a passada de acentuação já resolveu
-     * @return de-para apenas das trocas que o dicionário aceitou
+     * @param desconhecidas palavras que o dicionário rejeitou e a acentuação não resolveu
+     * @return de-para das propostas, que ainda precisam existir no dicionário
      */
-    public static Map<String, String> reparosDeTerminacaoAo(
-            DicionarioOrtograficoPort dicionario, Set<String> candidatas, Set<String> jaCorrigidas) {
-        Set<String> suspeitas = new LinkedHashSet<>();
-        for (String palavra : candidatas) {
-            if (!jaCorrigidas.contains(palavra) && TERMINACAO_QUEBRADA.matcher(palavra).find()) {
-                suspeitas.add(palavra);
-            }
-        }
-        if (suspeitas.isEmpty()) {
-            return Map.of();
-        }
-        // Só as que o dicionário NÃO conhece: palavra válida terminada em -oa/-oe/-oo
-        // ("pessoa", "canoa", "heroe" não; mas "lagoa" sim) jamais é tocada.
-        Set<String> desconhecidas = dicionario.desconhecidas(suspeitas);
+    private static Map<String, String> reparosDeTerminacaoAo(Set<String> desconhecidas) {
         Map<String, String> propostas = new LinkedHashMap<>();
         for (String errada : desconhecidas) {
             Matcher m = TERMINACAO_QUEBRADA.matcher(errada);
@@ -270,19 +297,7 @@ public final class CorretorAcentoPorDicionario {
                 propostas.put(errada, proposta);
             }
         }
-        if (propostas.isEmpty()) {
-            return Map.of();
-        }
-        // A segunda trava: o resultado precisa EXISTIR. "Npessoa" -> "Npessão" é recusado aqui,
-        // e foi o único falso positivo que a medição do 86 encontrou.
-        Set<String> invalidas = dicionario.desconhecidas(new LinkedHashSet<>(propostas.values()));
-        Map<String, String> aceitas = new LinkedHashMap<>();
-        propostas.forEach((errada, proposta) -> {
-            if (!invalidas.contains(proposta)) {
-                aceitas.put(errada, proposta);
-            }
-        });
-        return aceitas;
+        return propostas;
     }
 
     /** Forma sem diacrítico, para comparar "é a mesma palavra?" sem depender do acento. */

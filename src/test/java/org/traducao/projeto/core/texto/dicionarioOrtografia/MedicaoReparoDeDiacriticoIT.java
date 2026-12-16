@@ -114,7 +114,7 @@ class MedicaoReparoDeDiacriticoIT {
         Map<String, List<String>> ctrl = candidatasDe(Set.of("braos", "batalha"));
         Set<String> todasCtrl = new LinkedHashSet<>();
         ctrl.values().forEach(todasCtrl::addAll);
-        Set<String> ruinsCtrl = pt.desconhecidas(todasCtrl);
+        Set<String> ruinsCtrl = pt.consultar(todasCtrl).desconhecidas();
         if (!pt.disponivel()) {
             System.out.println("NAO VERIFICADO: dicionario indisponivel — " + pt.descricao());
             return;
@@ -130,7 +130,7 @@ class MedicaoReparoDeDiacriticoIT {
         Map<String, List<String>> candidatas = candidatasDe(palavras);
         Set<String> universo = new LinkedHashSet<>();
         candidatas.values().forEach(universo::addAll);
-        Set<String> ruins = pt.desconhecidas(universo);
+        Set<String> ruins = pt.consultar(universo).desconhecidas();
 
         List<String> umaSo = new ArrayList<>();
         List<String> ambiguas = new ArrayList<>();

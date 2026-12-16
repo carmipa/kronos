@@ -67,18 +67,7 @@ class DicionarioNaoAcentuaTermoDeLoreTest {
         }
 
         @Override
-        public Set<String> desconhecidas(Collection<String> palavras) {
-            Set<String> saida = new LinkedHashSet<>();
-            for (String palavra : palavras) {
-                if (RESPOSTAS.containsKey(palavra)) {
-                    saida.add(palavra);
-                }
-            }
-            return saida;
-        }
-
-        @Override
-        public Map<String, Set<String>> sugestoes(Collection<String> palavras) {
+        public Resposta consultar(Collection<String> palavras) {
             Map<String, Set<String>> saida = new LinkedHashMap<>();
             for (String palavra : palavras) {
                 Set<String> resposta = RESPOSTAS.get(palavra);
@@ -86,7 +75,7 @@ class DicionarioNaoAcentuaTermoDeLoreTest {
                     saida.put(palavra, new LinkedHashSet<>(resposta));
                 }
             }
-            return saida;
+            return new Resposta(saida, Set.of());
         }
     }
 

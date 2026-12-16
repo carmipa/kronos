@@ -1412,6 +1412,7 @@ public class ProcessarArquivoUseCase {
         //      tradução alucinada ("Shiro: Roger!") e erro semântico ("Rogério."), que passam
         //      limpos por todas as outras guardas justamente por não serem iguais ao original.
         int corrigidasPeloDicionario = 0;
+        int semConferirAntes = corretorOrtografico.totalNaoVerificadas();
         // Telemetria em cada canto: um contador do que AGIU e um do que se ABSTEVE. Sem o
         // segundo, "0 corrigidas" não distingue "não havia defeito nesta legenda" de "o corretor
         // ficou cego" — e foi exatamente essa ambiguidade que deixou 566 falas de acento
@@ -1492,14 +1493,22 @@ public class ProcessarArquivoUseCase {
         registrarAjustesNasFalasDoCache(arquivoEntrada, eventosDoPrograma, origens, aprovadasPeloPortao,
             traducoesValidadas, porVez, vezesDaComum);
 
-        // O DICIONÁRIO DIZ O QUE FEZ, em TRÊS estados — e o terceiro é o que faltava.
+        // O DICIONÁRIO DIZ O QUE FEZ, inclusive quando não fez.
         //
         // Sem esta linha, "o hunspell corrigiu 0 palavras" e "o hunspell não está instalado"
         // produziam o mesmo silêncio no console da Tradução Local. Quem rodasse numa máquina
         // sem o dicionário veria a run inteira passar sem nenhum aviso e concluiria que a
         // ortografia foi conferida. A fatia de karaokê já dizia isso desde 14/08; a tradução,
         // que é quem escreve a legenda final, não.
-        if (!corretorOrtografico.disponivel()) {
+        int falasSemConferir = corretorOrtografico.totalNaoVerificadas() - semConferirAntes;
+        boolean respondeuAlgo = corretorOrtografico.disponivel() || corrigidasPeloDicionario > 0;
+        if (falasSemConferir > 0 && respondeuAlgo) {
+            // Dizer "ativo" aqui era aprovar o que ninguém conferiu: o dicionário cai no meio do
+            // arquivo e volta, e só a última resposta contava.
+            uiLogger.log("[ ORTOGRAFIA ] Dicionário respondeu só em parte: " + falasSemConferir
+                + " fala(s) ficaram sem conferir e " + corrigidasPeloDicionario
+                + " fala(s) com ortografia corrigida. Rodar de novo confere as que faltaram.");
+        } else if (!corretorOrtografico.disponivel()) {
             uiLogger.log("[ ORTOGRAFIA ] Dicionário do sistema INDISPONÍVEL — a ortografia NÃO foi "
                 + "verificada nesta execução. Ausência de correção aqui não significa texto correto.");
         } else if (corrigidasPeloDicionario == 0) {

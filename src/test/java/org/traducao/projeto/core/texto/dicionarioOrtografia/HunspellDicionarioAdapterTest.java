@@ -82,10 +82,13 @@ class HunspellDicionarioAdapterTest {
     void semVerificadorNaoAcusaEnaoAprova() {
         var adapter = new HunspellDicionarioAdapter(INEXISTENTE, "pt_BR");
 
-        Set<String> r = adapter.desconhecidas(List.of("organizacao", "xyzabc", "vamos"));
+        var resposta = adapter.consultar(List.of("organizacao", "xyzabc", "vamos"));
+        Set<String> r = resposta.desconhecidas();
 
         assertTrue(r.isEmpty(),
             "sem verificador não se pode acusar ninguém — seria inventar defeito");
+        assertEquals(Set.of("organizacao", "xyzabc", "vamos"), resposta.semResposta(),
+            "silencio sobre uma palavra significa que ela existe: quem nao respondeu tem de dizer");
         assertFalse(adapter.disponivel(),
             "ESTADO 2 PERDIDO: o adaptador se diz disponível sem ter verificado nada. É assim que "
                 + "'não olhei' vira 'está limpo' no relatório.");
@@ -104,15 +107,17 @@ class HunspellDicionarioAdapterTest {
     @DisplayName("dicionario ausente com o binario presente: INDISPONIVEL, nunca 'tudo conhecido'")
     void dicionarioAusenteNaoAprovaNada() {
         var controle = new HunspellDicionarioAdapter("hunspell", "pt_BR");
-        Set<String> doControle = controle.desconhecidas(List.of("xyzabcdef"));
+        Set<String> doControle = controle.consultar(List.of("xyzabcdef")).desconhecidas();
         Assumptions.assumeTrue(controle.disponivel() && doControle.contains("xyzabcdef"),
             "hunspell/pt_BR ausente — NÃO VERIFICADO");
 
         var semDicionario = new HunspellDicionarioAdapter("hunspell", "xx_INEXISTENTE");
-        Set<String> r = semDicionario.desconhecidas(List.of("xyzabcdef", "casa"));
+        var resposta = semDicionario.consultar(List.of("xyzabcdef", "casa"));
+        Set<String> r = resposta.desconhecidas();
         assertFalse(semDicionario.disponivel(),
             "dicionario que nao carregou se declarou disponivel — todo o idioma passaria por conhecido");
-        assertTrue(r.isEmpty(), "sem dicionario nao se acusa nada (e nada se aprova: disponivel=false)");
+        assertTrue(r.isEmpty(), "sem dicionario nao se acusa nada");
+        assertEquals(Set.of("xyzabcdef", "casa"), resposta.semResposta(), "e nada se aprova: as duas ficam sem resposta");
     }
 
     @Test
@@ -126,17 +131,17 @@ class HunspellDicionarioAdapterTest {
     @DisplayName("entrada vazia não dispara processo nem acusa nada")
     void entradaVaziaNaoFazNada() {
         var adapter = new HunspellDicionarioAdapter(INEXISTENTE, "pt_BR");
-        assertTrue(adapter.desconhecidas(List.of()).isEmpty());
-        assertTrue(adapter.desconhecidas(null).isEmpty());
+        assertTrue(adapter.consultar(List.of()).desconhecidas().isEmpty());
+        assertTrue(adapter.consultar(null).desconhecidas().isEmpty());
     }
 
     @Test
     @DisplayName("com hunspell instalado: acusa o que não existe e poupa o que existe")
     void comHunspellInstaladoSeparaOqueExisteDoQueNao() {
         var adapter = new HunspellDicionarioAdapter("hunspell", "pt_BR");
-        Set<String> r = adapter.desconhecidas(List.of(
+        Set<String> r = adapter.consultar(List.of(
             "organizacao", "observacao", "inutil", "xyzabcdef", "Resonância",
-            "organização", "observação", "inútil", "vamos", "estamos", "criança"));
+            "organização", "observação", "inútil", "vamos", "estamos", "criança")).desconhecidas();
 
         Assumptions.assumeTrue(adapter.disponivel(),
             "hunspell/pt_BR ausente — NÃO VERIFICADO. Instale: choco install hunspell.portable");
@@ -162,7 +167,7 @@ class HunspellDicionarioAdapterTest {
     @DisplayName("com hunspell instalado: a grafia devolvida é EXATAMENTE a recebida")
     void preservaAgrafiaRecebida() {
         var adapter = new HunspellDicionarioAdapter("hunspell", "pt_BR");
-        Set<String> r = adapter.desconhecidas(List.of("Organizacao", "ORGANIZACAO"));
+        Set<String> r = adapter.consultar(List.of("Organizacao", "ORGANIZACAO")).desconhecidas();
         Assumptions.assumeTrue(adapter.disponivel(), "hunspell ausente — NÃO VERIFICADO");
 
         assertEquals(2, r.size(), "as duas caixas são formas distintas e as duas são inválidas");
@@ -240,11 +245,11 @@ class HunspellDicionarioAdapterTest {
         // `disponivel()` virava false, e o meu proprio Assumptions transformava a FALHA em PULO.
         // O placar dizia "abortado" e o build passava — pular nao e aprovar, e o teste caiu
         // exatamente na armadilha que ele existe para vigiar.
-        adapter.desconhecidas(List.of("casa"));
+        adapter.consultar(List.of("casa"));
         Assumptions.assumeTrue(adapter.disponivel(), "hunspell ausente — NÃO VERIFICADO");
         int antesDaCargaGrande = adapter.consultasAoProcesso();
 
-        adapter.desconhecidas(reais);
+        adapter.consultar(reais);
         int chamadas = adapter.consultasAoProcesso() - antesDaCargaGrande;
 
         assertTrue(adapter.disponivel(),
@@ -318,7 +323,7 @@ class HunspellDicionarioAdapterTest {
     @DisplayName("de_DE em ISO8859-1: invencao com acento e desconhecida, alemao com trema e conhecido")
     void dicionarioLatinoNaoAprovaPalavraPartida() {
         var adapter = new HunspellDicionarioAdapter("hunspell", "de_DE");
-        Set<String> r = adapter.desconhecidas(List.of("Açãoaria", "Resonância", "opçāo", "Straße", "Walküre", "Haus"));
+        Set<String> r = adapter.consultar(List.of("Açãoaria", "Resonância", "opçāo", "Straße", "Walküre", "Haus")).desconhecidas();
         Assumptions.assumeTrue(adapter.disponivel(), "hunspell/de_DE ausente — NÃO VERIFICADO");
         Assumptions.assumeTrue(!r.contains("Haus"), "de_DE nao reconhece nem 'Haus' — dicionario errado, NÃO VERIFICADO");
 
@@ -344,7 +349,7 @@ class HunspellDicionarioAdapterTest {
     @DisplayName("sem o .aff, resposta ilegivel deixa a palavra com acento desconhecida, nunca conhecida")
     void semAffRespostaIlegivelNaoAprova(@org.junit.jupiter.api.io.TempDir Path vazia) {
         var adapter = new HunspellDicionarioAdapter("hunspell", "de_DE", List.of(vazia));
-        Set<String> r = adapter.desconhecidas(List.of("Açãoaria", "Straße", "Haus"));
+        Set<String> r = adapter.consultar(List.of("Açãoaria", "Straße", "Haus")).desconhecidas();
         Assumptions.assumeTrue(adapter.disponivel(), "hunspell/de_DE ausente — NÃO VERIFICADO");
         Assumptions.assumeTrue(!r.contains("Haus"), "de_DE nao reconhece 'Haus' — NÃO VERIFICADO");
 

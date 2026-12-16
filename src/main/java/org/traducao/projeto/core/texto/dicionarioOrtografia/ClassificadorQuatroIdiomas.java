@@ -31,8 +31,11 @@ import java.util.regex.Pattern;
  *
  * <h2>Invariantes do domínio</h2>
  * <ul>
- *   <li>Idioma cujo dicionário não respondeu não rotula nada: fica {@link VeredictoPalavra#DESCONHECIDA}
- *       em vez de virar aprovação silenciosa.</li>
+ *   <li>Idioma sem dicionário nesta máquina não rotula nada: a palavra fica
+ *       {@link VeredictoPalavra#DESCONHECIDA} em vez de virar aprovação silenciosa.</li>
+ *   <li>Idioma que tem dicionário e falhou nesta palavra não é idioma ausente: sem saber se era dele,
+ *       a palavra fica {@link VeredictoPalavra#NAO_VERIFICADO}. Até 16/12/2026 a consulta que falhava
+ *       no meio virava {@link VeredictoPalavra#RESIDUO_INGLES}.</li>
  *   <li>Nenhum dicionário disponível devolve tudo como {@link VeredictoPalavra#NAO_VERIFICADO}.</li>
  *   <li>Não corrige nada: classifica. Quem corrige é {@link CorretorAcentoPorDicionario}, e só o
  *       veredicto de acento autoriza.</li>
@@ -55,6 +58,9 @@ public final class ClassificadorQuatroIdiomas {
     private final DicionarioOrtograficoPort frances;
     private final DicionarioOrtograficoPort romaji;
     private final DicionarioOrtograficoPort espanhol;
+
+    /** Os dicionários que já responderam: o que falha depois disso falhou, não está ausente. */
+    private final Set<DicionarioOrtograficoPort> jaResponderam = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /**
      * PROPÓSITO DE NEGÓCIO: recebe um verificador por idioma ocidental; o japonês não precisa de
@@ -140,8 +146,8 @@ public final class ClassificadorQuatroIdiomas {
      * <p>INVARIANTES DO DOMÍNIO: uma consulta por idioma para o lote inteiro; a ordem das perguntas
      * é português, depois acento, depois inglês, depois alemão.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: sem português disponível, tudo vira
-     * {@link VeredictoPalavra#NAO_VERIFICADO}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: palavra que o português não respondeu vira
+     * {@link VeredictoPalavra#NAO_VERIFICADO}; sem o português, são todas.
      */
     public Map<String, VeredictoPalavra> classificar(Collection<String> palavras) {
         Map<String, VeredictoPalavra> fora = new LinkedHashMap<>();
@@ -154,30 +160,58 @@ public final class ClassificadorQuatroIdiomas {
         Set<String> paraConsultar = new LinkedHashSet<>(todas);
         paraConsultar.removeAll(comJapones);
 
-        Map<String, Set<String>> naoPt = portugues.sugestoes(paraConsultar);
-        if (!portugues.disponivel()) {
-            paraConsultar.forEach(p -> fora.put(p, VeredictoPalavra.NAO_VERIFICADO));
-            return fora;
-        }
-
-        Set<String> comAcento = CorretorAcentoPorDicionario.apenasAcentuacoes(naoPt).keySet();
-        Set<String> restantes = new LinkedHashSet<>(naoPt.keySet());
+        DicionarioOrtograficoPort.Resposta doPortugues = portugues.consultar(paraConsultar);
+        Set<String> comAcento = CorretorAcentoPorDicionario.apenasAcentuacoes(doPortugues.sugestoes()).keySet();
+        Set<String> restantes = new LinkedHashSet<>(doPortugues.desconhecidas());
         restantes.removeAll(comAcento);
 
-        Set<String> naoEn = restantes.isEmpty() ? Set.of() : ingles.desconhecidas(restantes);
-        Set<String> naoDe = restantes.isEmpty() ? Set.of() : alemao.desconhecidas(restantes);
-        Set<String> naoFr = (restantes.isEmpty() || frances == null)
-            ? Set.of() : frances.desconhecidas(restantes);
-        Set<String> naoRomaji = (restantes.isEmpty() || romaji == null)
-            ? Set.of() : romaji.desconhecidas(restantes);
-        Set<String> naoEspanhol = (restantes.isEmpty() || espanhol == null)
-            ? Set.of() : espanhol.desconhecidas(restantes);
+        // A ORDEM É A REGRA. O francês vem depois do inglês e do alemão porque há palavra que existe
+        // em mais de um idioma (o clássico "important", que é inglês e francês), e o rótulo dela não
+        // pode mudar. O romaji vem depois deles, e o rótulo NÃO isenta de nada: quem lê este veredicto
+        // para decidir sobre nome próprio precisa tratá-lo como candidato, porque o IPADIC reconhece
+        // sobrenome japonês (Aoshima, e o .dic abre em aarajima/aatsukawa). O espanhol fecha a fila:
+        // ele aceita `territorio`, `capitulo` e `servicio`, que em português são a mesma palavra sem
+        // acento — e o acento já foi decidido acima, antes de qualquer um destes.
+        Map<VeredictoPalavra, DicionarioOrtograficoPort.Resposta> rotulos = new LinkedHashMap<>();
+        consultarParaRotular(rotulos, VeredictoPalavra.RESIDUO_INGLES, ingles, restantes);
+        consultarParaRotular(rotulos, VeredictoPalavra.TERMO_ALEMAO, alemao, restantes);
+        consultarParaRotular(rotulos, VeredictoPalavra.TERMO_FRANCES, frances, restantes);
+        consultarParaRotular(rotulos, VeredictoPalavra.ROMAJI, romaji, restantes);
+        consultarParaRotular(rotulos, VeredictoPalavra.TERMO_ESPANHOL, espanhol, restantes);
 
         for (String p : paraConsultar) {
-            fora.put(p, vereditoDe(p, naoPt.keySet(), comAcento, naoEn, naoDe, naoFr, naoRomaji,
-                naoEspanhol, restantes));
+            if (doPortugues.semResposta().contains(p)) {
+                fora.put(p, VeredictoPalavra.NAO_VERIFICADO);
+            } else if (comAcento.contains(p)) {
+                fora.put(p, VeredictoPalavra.ACENTO_FALTANDO);
+            } else {
+                fora.put(p, restantes.contains(p) ? rotuloDe(p, rotulos) : VeredictoPalavra.PORTUGUES_OK);
+            }
         }
         return fora;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: pergunta a um idioma secundário sobre o que o português recusou, para
+     * {@link #rotuloDe} rotular.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só entra nos rótulos o idioma que respondeu alguma coisa, agora ou
+     * antes. Não rotula sozinho.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: dicionário nulo, ou que nunca respondeu, fica de fora.
+     */
+    private void consultarParaRotular(Map<VeredictoPalavra, DicionarioOrtograficoPort.Resposta> rotulos,
+            VeredictoPalavra rotulo, DicionarioOrtograficoPort dicionario, Set<String> restantes) {
+        if (dicionario == null || restantes.isEmpty()) {
+            return;
+        }
+        DicionarioOrtograficoPort.Resposta resposta = dicionario.consultar(restantes);
+        if (resposta.semResposta().size() < restantes.size()) {
+            jaResponderam.add(dicionario);
+        }
+        if (jaResponderam.contains(dicionario)) {
+            rotulos.put(rotulo, resposta);
+        }
     }
 
     /**
@@ -201,50 +235,23 @@ public final class ClassificadorQuatroIdiomas {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: aplica a ordem das perguntas a UMA palavra.
+     * PROPÓSITO DE NEGÓCIO: de que idioma é UMA palavra que o português recusou.
      *
-     * <p>INVARIANTES DO DOMÍNIO: inglês e alemão só são consultados depois de o português ter
-     * reprovado — e mesmo então apenas rotulam.
+     * <p>INVARIANTES DO DOMÍNIO: vale o primeiro idioma da ordem que a conhece.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: idioma secundário indisponível não rotula, e a palavra
-     * cai em {@link VeredictoPalavra#DESCONHECIDA}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: idioma que não respondeu sobre ela encerra a procura em
+     * {@link VeredictoPalavra#NAO_VERIFICADO}, porque podia ser dele. Nenhum a conhece:
+     * {@link VeredictoPalavra#DESCONHECIDA}.
      */
-    private VeredictoPalavra vereditoDe(String palavra, Set<String> naoPt, Set<String> comAcento,
-            Set<String> naoEn, Set<String> naoDe, Set<String> naoFr, Set<String> naoRomaji,
-            Set<String> naoEspanhol, Set<String> restantes) {
-        if (!naoPt.contains(palavra)) {
-            return VeredictoPalavra.PORTUGUES_OK;
-        }
-        if (comAcento.contains(palavra)) {
-            return VeredictoPalavra.ACENTO_FALTANDO;
-        }
-        if (!restantes.contains(palavra)) {
-            return VeredictoPalavra.DESCONHECIDA;
-        }
-        if (ingles.disponivel() && !naoEn.contains(palavra)) {
-            return VeredictoPalavra.RESIDUO_INGLES;
-        }
-        if (alemao.disponivel() && !naoDe.contains(palavra)) {
-            return VeredictoPalavra.TERMO_ALEMAO;
-        }
-        // O francês vem por ÚLTIMO de propósito: é o dicionário mais recente e o menos usado como
-        // origem. Ordem diferente mudaria o rótulo de palavras que existem em mais de um idioma
-        // (o clássico "important", que é inglês e francês) sem mudar o que importa — em todos os
-        // casos a palavra deixa de ser DESCONHECIDA, e é isso que o detector de nome próprio lê.
-        if (frances != null && frances.disponivel() && !naoFr.contains(palavra)) {
-            return VeredictoPalavra.TERMO_FRANCES;
-        }
-        // O romaji fecha a fila, e o rótulo NÃO isenta de nada: quem lê este veredicto para
-        // decidir sobre nome próprio precisa tratá-lo como candidato, porque o IPADIC reconhece
-        // sobrenome japonês (Aoshima, e o .dic abre em aarajima/aatsukawa).
-        if (romaji != null && romaji.disponivel() && !naoRomaji.contains(palavra)) {
-            return VeredictoPalavra.ROMAJI;
-        }
-        // O ESPANHOL fecha a fila, DEPOIS do acento e de todos os outros. Ele aceita
-        // `territorio`, `capitulo` e `servicio`, que em portugues sao a mesma palavra sem acento —
-        // perguntar antes faria o corretor parar de escrever `territorio` com acento.
-        if (espanhol != null && espanhol.disponivel() && !naoEspanhol.contains(palavra)) {
-            return VeredictoPalavra.TERMO_ESPANHOL;
+    private static VeredictoPalavra rotuloDe(String palavra,
+            Map<VeredictoPalavra, DicionarioOrtograficoPort.Resposta> rotulos) {
+        for (var rotulo : rotulos.entrySet()) {
+            if (rotulo.getValue().semResposta().contains(palavra)) {
+                return VeredictoPalavra.NAO_VERIFICADO;
+            }
+            if (rotulo.getValue().conhece(palavra)) {
+                return rotulo.getKey();
+            }
         }
         return VeredictoPalavra.DESCONHECIDA;
     }

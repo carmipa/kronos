@@ -1,6 +1,7 @@
 package org.traducao.projeto.core.texto.dicionarioOrtografia;
 
 import java.util.Collection;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -21,57 +22,75 @@ import java.util.Set;
  * <ul>
  *   <li>Pergunta em LOTE, nunca palavra a palavra: a implementação paga um custo fixo de processo
  *       por chamada, e uma chamada por fala tornaria o episódio inviável.</li>
- *   <li>Responde só o que NÃO conhece. Silêncio sobre uma palavra significa "esta existe", nunca
- *       "não consegui verificar" — para isso existe {@link #disponivel()}.</li>
- *   <li>NÃO corrige e NÃO sugere: diz apenas o que é desconhecido. Quem decide o que fazer com
- *       isso é a camada que conhece a lore, e essa ordem não é negociável — {@code Gundam},
+ *   <li>A resposta é POR PALAVRA e tem três lados: conhecida, desconhecida e sem resposta. Até
+ *       16/12/2026 a porta só devolvia as desconhecidas, e a falha de uma consulta chegava igual a
+ *       "todas existem".</li>
+ *   <li>NÃO corrige: diz o que é desconhecido e o que o verificador propõe. Quem decide o que fazer
+ *       com isso é a camada que conhece a lore, e essa ordem não é negociável — {@code Gundam},
  *       {@code Argama} e {@code Reccoa} somam 797 ocorrências só no Zeta e são desconhecidas de
  *       qualquer dicionário de português.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
- * Verificador ausente ou quebrado NÃO reprova nada e devolve {@code false} em
- * {@link #disponivel()} — os dois sinais juntos, porque "nenhuma palavra desconhecida" e "não
- * consegui olhar" não podem ser o mesmo fato. Nunca lança.
+ * Verificador ausente ou quebrado NÃO reprova nada: devolve as palavras em
+ * {@link Resposta#semResposta()} e {@code false} em {@link #disponivel()}, porque "nenhuma palavra
+ * desconhecida" e "não consegui olhar" não podem ser o mesmo fato. Nunca lança.
  */
 public interface DicionarioOrtograficoPort {
 
     /**
-     * PROPÓSITO DE NEGÓCIO: das palavras recebidas, quais o dicionário do idioma não reconhece.
+     * PROPÓSITO DE NEGÓCIO: o que o verificador disse de cada palavra perguntada.
      *
-     * <p>INVARIANTES DO DOMÍNIO: o conjunto devolvido é subconjunto do recebido, com a grafia
-     * exatamente como veio; entrada vazia devolve vazio sem consultar nada.
+     * <p>INVARIANTES DO DOMÍNIO: toda palavra perguntada está em um lado só: em {@code sugestoes},
+     * se o idioma não a tem; em {@code semResposta}, se a consulta dela falhou; em nenhum dos dois,
+     * se o idioma a conhece. A ordem das sugestões é a do verificador, da mais provável para a
+     * menos. O critério seguro de uso está em {@link CorretorAcentoPorDicionario}.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve conjunto VAZIO — falha fechada, nada é acusado.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a palavra cuja consulta falhou só aparece em
+     * {@code semResposta}; não vira conhecida nem desconhecida.
      *
-     * @param palavras formas a verificar, já sem tags e sem pontuação
-     * @return as que o dicionário não conhece
+     * @param sugestoes   desconhecida -> o que o verificador propõe, vazio quando ele não propõe nada
+     * @param semResposta as que ficaram sem verificação nesta consulta
      */
-    Set<String> desconhecidas(Collection<String> palavras);
+    record Resposta(Map<String, Set<String>> sugestoes, Set<String> semResposta) {
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: as palavras que o idioma não tem.
+         * <p>INVARIANTES DO DOMÍNIO: não inclui as que ficaram sem resposta.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: nenhuma desconhecida devolve conjunto vazio.
+         */
+        Set<String> desconhecidas() {
+            return sugestoes.keySet();
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: o idioma tem esta palavra?
+         * <p>INVARIANTES DO DOMÍNIO: só vale para palavra que foi perguntada.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: palavra sem resposta devolve {@code false}.
+         */
+        boolean conhece(String palavra) {
+            return !sugestoes.containsKey(palavra) && !semResposta.contains(palavra);
+        }
+    }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: além de dizer o que não conhece, oferece as formas que o dicionário
-     * julga próximas — é o que permite CORRIGIR e não apenas acusar.
+     * PROPÓSITO DE NEGÓCIO: pergunta ao dicionário do idioma sobre as palavras, de uma vez.
      *
-     * <p>INVARIANTES DO DOMÍNIO: só aparecem no mapa as palavras desconhecidas; a ordem das
-     * sugestões é a do verificador, da mais provável para a menos. Quem consome decide o que
-     * aceitar, e o critério seguro está em {@code CorretorAcentoPorDicionario}: só vale a
-     * sugestão que, sem acentos, é a MESMA palavra — o que impede {@code colonia} de virar
-     * {@code colonial}.
+     * <p>INVARIANTES DO DOMÍNIO: a grafia volta exatamente como veio; entrada vazia devolve resposta
+     * vazia sem consultar nada.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: mapa VAZIO — falha fechada, nenhuma correção proposta.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: as palavras que o verificador não respondeu voltam em
+     * {@link Resposta#semResposta()}. Nunca lança.
      *
-     * @param palavras formas a verificar
-     * @return desconhecida -> sugestões, na ordem do verificador
+     * @param palavras formas a verificar, já sem tags e sem pontuação
      */
-    java.util.Map<String, Set<String>> sugestoes(Collection<String> palavras);
+    Resposta consultar(Collection<String> palavras);
 
     /**
      * PROPÓSITO DE NEGÓCIO: se há um verificador utilizável agora.
      *
-     * <p>INVARIANTES DO DOMÍNIO: é o que separa "o texto está limpo" de "não foi verificado" —
-     * o estado 2 da guarda de três estados. Quem relata ao operador DEVE consultar isto antes de
-     * afirmar que a ortografia foi conferida.
+     * <p>INVARIANTES DO DOMÍNIO: diz como foi a ÚLTIMA consulta ao verificador, e não se cada
+     * palavra foi verificada: isso é da {@link Resposta}. Antes da primeira consulta, {@code false}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@code false}; nunca lança.
      */

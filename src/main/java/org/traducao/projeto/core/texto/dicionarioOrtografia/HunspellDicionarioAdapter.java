@@ -11,8 +11,11 @@ import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * PROPÓSITO DE NEGÓCIO: implementa o dicionário do idioma chamando o {@code hunspell} instalado no
@@ -42,31 +45,46 @@ import java.util.concurrent.TimeUnit;
  *       linha como texto e sem o prefixo uma palavra com espaço acidental viraria duas.</li>
  *   <li>Só responde o que o hunspell marcou com {@code &} (desconhecida com sugestão) ou {@code #}
  *       (desconhecida sem sugestão). Linha em branco e {@code *}/{@code +}/{@code -} são aceites.</li>
- *   <li>Timeout curto: um verificador travado não pode segurar a tradução de um episódio.</li>
+ *   <li>Prazo por lote: um verificador travado não pode segurar a tradução de um episódio para
+ *       sempre, nem quando trava sem ler a entrada.</li>
+ *   <li>Só se memoriza palavra respondida. Lote que falhou, pelo prazo, pela parada do usuário ou
+ *       por resposta cortada, volta inteiro como sem resposta e é perguntado de novo depois.</li>
+ *   <li>Nenhum processo do verificador sobra vivo depois da consulta.</li>
  *   <li>Conversa com o processo na codificação que o {@code .aff} do dicionário declara, e palavra
  *       que o dicionário não pôde ver INTEIRA nunca sai como conhecida — ver
  *       {@link #resolverDicionario()}.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
- * Binário ausente, dicionário ausente, timeout ou saída inesperada devolvem conjunto VAZIO e
- * {@link #disponivel()} falso. Nunca lança, nunca acusa por engano.
+ * Binário ausente, dicionário ausente, prazo vencido ou saída inesperada devolvem as palavras do lote em
+ * {@link Resposta#semResposta()}, com {@link #disponivel()} falso e um aviso no log a cada vez que o
+ * verificador para de responder. Nunca lança, nunca acusa por engano.
  */
 @ApplicationScoped
 public class HunspellDicionarioAdapter implements DicionarioOrtograficoPort {
 
     private static final Logger log = LoggerFactory.getLogger(HunspellDicionarioAdapter.class);
 
-    /** Um episódio grande tem centenas de formas distintas; 20 s é folga larga sobre os 12,6 s medidos. */
-    private static final long TIMEOUT_SEGUNDOS = 20;
+    /**
+     * Prazo de um lote: {@value} ms mais {@link #PRAZO_POR_PALAVRA_MS} por palavra, 88 s no lote cheio.
+     *
+     * <p>É o que o adaptador já esperava: duas esperas de 20 s depois de entregar a lista, e a lista
+     * só termina de ser entregue com metade dela lida. O lote cheio de palavras que o dicionário não
+     * tem leva 27,6 s com a máquina livre, e é o caso normal do inglês, que recebe a fala em português.
+     * Prazo menor jogaria fora consulta que hoje termina.
+     */
+    private static final long PRAZO_BASE_MS = 40_000;
+
+    /** Ver {@link #PRAZO_BASE_MS}. Uma palavra desconhecida custa 34 ms com a máquina livre. */
+    private static final long PRAZO_POR_PALAVRA_MS = 60;
 
     /**
      * Quantas formas distintas vão ao processo de uma vez.
      *
      * <p>800 fica abaixo da mediana medida no acervo (940 formas por arquivo), então o episódio
      * comum continua sendo uma ou duas chamadas. O que muda é o extremo: {@code CCA} tem 2.743
-     * formas e {@code F91} 2.719 — numa chamada só eles estouram o {@link #TIMEOUT_SEGUNDOS} e,
-     * pior, levavam junto TODAS as palavras do arquivo, porque o timeout devolve mapa vazio.
+     * formas e {@code F91} 2.719 — numa chamada só eles estouravam o prazo e levavam junto TODAS as
+     * palavras do arquivo.
      */
     private static final int TAMANHO_DO_LOTE = 800;
 
@@ -86,17 +104,15 @@ public class HunspellDicionarioAdapter implements DicionarioOrtograficoPort {
      */
     private final Set<String> jaConhecidas = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    private final java.util.Map<String, Set<String>> jaDesconhecidas =
+    private final Map<String, Set<String>> jaDesconhecidas =
         new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * Quantas palavras a memória guarda — visível ao PACOTE para o teste poder olhar.
      *
      * <h2>Por que esta costura existe</h2>
-     * A invariante "dicionário fora do ar NÃO memoriza" não tinha como ser observada de fora: com
-     * o hunspell ausente, {@code desconhecidas()} devolve vazio nos dois casos, e {@code vazio}
-     * significa tanto "todas as palavras estão certas" quanto "não perguntei a ninguém". A
-     * mutação que liga a memorização mesmo com o processo morto não derrubava teste nenhum.
+     * A invariante "dicionário fora do ar NÃO memoriza" não tem como ser observada por uma consulta
+     * só: a mutação que liga a memorização mesmo com o processo morto não derrubava teste nenhum.
      *
      * <p>Sem este método a guarda ficaria só argumentada. Guarda que nunca foi vista reprovando o
      * caso doente pode estar aprovando por cegueira — e memória envenenada é o pior tipo: a
@@ -137,8 +153,7 @@ public class HunspellDicionarioAdapter implements DicionarioOrtograficoPort {
     private volatile DicionarioResolvido resolvido;
 
     /** O aviso de dicionário sem {@code .aff} localizado sai uma vez só por adaptador. */
-    private final java.util.concurrent.atomic.AtomicBoolean avisouSemAff =
-        new java.util.concurrent.atomic.AtomicBoolean();
+    private final AtomicBoolean avisouSemAff = new AtomicBoolean();
 
     /**
      * O que o adaptador passa ao processo: o alvo do {@code -d} e a codificação do diálogo.
@@ -169,48 +184,52 @@ public class HunspellDicionarioAdapter implements DicionarioOrtograficoPort {
      * <p>INVARIANTES DO DOMÍNIO: {@code null} usa {@link #pastasDeBusca()}, a ordem do hunspell.
      */
     HunspellDicionarioAdapter(String executavel, String idioma, java.util.List<java.nio.file.Path> pastas) {
+        this(executavel, idioma, pastas, ProcessBuilder::start, PRAZO_BASE_MS);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: costura para o teste trocar o processo por um de mentira e ver o que sai
+     * quando ele demora, morre ou é interrompido no meio, sem esperar 40 s.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a produção usa {@link ProcessBuilder#start()} e {@link #PRAZO_BASE_MS}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não valida nada; a falha do arranque é tratada na consulta.
+     */
+    HunspellDicionarioAdapter(String executavel, String idioma, java.util.List<java.nio.file.Path> pastas,
+                              Arranque arranque, long prazoBaseMs) {
         this.executavel = executavel;
         this.idioma = idioma;
         this.pastasInjetadas = pastas;
+        this.arranque = arranque;
+        this.prazoBaseMs = prazoBaseMs;
+    }
+
+    /** Como o processo do verificador começa. Ver o construtor de teste. */
+    interface Arranque {
+        Process iniciar(ProcessBuilder comando) throws java.io.IOException;
     }
 
     private final java.util.List<java.nio.file.Path> pastasInjetadas;
+    private final Arranque arranque;
+    private final long prazoBaseMs;
 
     /**
-     * PROPÓSITO DE NEGÓCIO: pergunta ao hunspell, de uma vez, quais das formas ele não conhece.
+     * PROPÓSITO DE NEGÓCIO: pergunta ao hunspell sobre as formas e devolve, de uma vez, o que ele não
+     * conhece, o que propõe no lugar e o que ficou sem resposta.
      *
-     * <p>INVARIANTES DO DOMÍNIO: preserva a grafia recebida; entrada vazia não dispara processo.
+     * <p>INVARIANTES DO DOMÍNIO: preserva a grafia recebida; entrada vazia não dispara processo; só vai
+     * ao processo a palavra que ainda não tem resposta guardada, e só se guarda a que teve.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: conjunto vazio e o adaptador passa a se declarar
-     * indisponível, para o relatório poder dizer "não verificado".
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o lote que falhou volta em {@link Resposta#semResposta()} e os
+     * outros continuam valendo.
      */
     @Override
-    public Set<String> desconhecidas(Collection<String> palavras) {
-        return sugestoes(palavras).keySet();
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: uma consulta devolve, de uma vez, o que é desconhecido E o que o
-     * hunspell propõe no lugar.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: as duas informações vêm da MESMA linha da saída do modo
-     * {@code -a} — separá-las em duas chamadas pagaria o arranque do processo duas vezes e
-     * abriria a chance de as respostas divergirem.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: mapa vazio e {@link #disponivel()} passa a false.
-     */
-    @Override
-    public java.util.Map<String, Set<String>> sugestoes(Collection<String> palavras) {
-        if (palavras == null || palavras.isEmpty()) {
-            return java.util.Map.of();
-        }
-        java.util.Map<String, Set<String>> fora = new java.util.LinkedHashMap<>();
+    public Resposta consultar(Collection<String> palavras) {
+        Map<String, Set<String>> fora = new java.util.LinkedHashMap<>();
+        Set<String> semResposta = new LinkedHashSet<>();
         Set<String> ineditas = new LinkedHashSet<>();
-        for (String palavra : palavras) {
-            if (palavra == null) {
-                continue;
-            }
-            if (jaConhecidas.contains(palavra)) {
+        for (String palavra : palavras == null ? Set.<String>of() : palavras) {
+            if (palavra == null || jaConhecidas.contains(palavra)) {
                 continue;
             }
             Set<String> lembrada = jaDesconhecidas.get(palavra);
@@ -220,53 +239,52 @@ public class HunspellDicionarioAdapter implements DicionarioOrtograficoPort {
                 ineditas.add(palavra);
             }
         }
-        if (ineditas.isEmpty()) {
-            return fora;
-        }
-        // EM LOTES. O comentario do TIMEOUT supunha "centenas de formas distintas"; medido no
+        // EM LOTES. O comentario do prazo supunha "centenas de formas distintas"; medido no
         // acervo em 26/08/2026 a mediana e 940 por arquivo, e os dois filmes passam de 2.700
-        // (`CCA` 2.743, `F91` 2.719). Numa chamada unica eles estouram os 20 s — e o estouro nao
+        // (`CCA` 2.743, `F91` 2.719). Numa chamada unica eles estouravam o prazo — e o estouro nao
         // custava aquelas palavras, custava TODAS as do arquivo: a passada da tela 3.3 sobre o
         // acervo ficou 15 minutos parada no CCA sem verificar uma palavra sequer.
         //
         // Loteado, um lote lento derruba so o proprio lote, e o resto do arquivo continua sendo
-        // verificado: "nao achei nada" e "nao tive como
-        // olhar" nao podem sair iguais para o arquivo inteiro.
-        java.util.Map<String, Set<String>> novas = new java.util.LinkedHashMap<>();
+        // verificado.
         java.util.List<String> pendentes = new java.util.ArrayList<>(ineditas);
         for (int inicio = 0; inicio < pendentes.size(); inicio += TAMANHO_DO_LOTE) {
             java.util.List<String> lote =
                 pendentes.subList(inicio, Math.min(inicio + TAMANHO_DO_LOTE, pendentes.size()));
-            java.util.Map<String, Set<String>> doLote = consultarProcesso(lote);
-            novas.putAll(doLote);
-            // SO memoriza o lote que respondeu. Guardar "conhecida" com o dicionario fora do ar
-            // envenenaria a memoria: a proxima consulta acharia resposta na memoria e devolveria
-            // "esta tudo certo" sem nunca ter perguntado — o zero por cegueira que este projeto
-            // persegue em todo lugar.
-            if (Boolean.TRUE.equals(disponivel)) {
-                for (String palavra : lote) {
-                    Set<String> achado = doLote.get(palavra);
-                    if (achado == null) {
-                        jaConhecidas.add(palavra);
-                    } else {
-                        jaDesconhecidas.put(palavra, achado);
-                    }
+            Optional<Map<String, Set<String>>> doLote = consultarProcesso(lote);
+            if (doLote.isEmpty()) {
+                semResposta.addAll(lote);
+                continue;
+            }
+            for (String palavra : lote) {
+                Set<String> achado = doLote.get().get(palavra);
+                if (achado == null) {
+                    jaConhecidas.add(palavra);
+                } else {
+                    jaDesconhecidas.put(palavra, achado);
+                    fora.put(palavra, achado);
                 }
             }
         }
-        fora.putAll(novas);
-        return fora;
+        return new Resposta(fora, semResposta);
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: a consulta que realmente arranca o processo externo.
+     * PROPÓSITO DE NEGÓCIO: a consulta que realmente arranca o processo externo, para um lote.
      *
-     * <p>INVARIANTES DO DOMÍNIO: idêntica ao que {@link #sugestoes(Collection)} fazia antes da
-     * memória entrar — a memória não mudou uma resposta, só evitou repetir a pergunta.
+     * <p>INVARIANTES DO DOMÍNIO: só devolve resposta quando a lista inteira foi escrita, a saída foi
+     * lida até o fim e o processo terminou bem, tudo dentro do prazo. Fora disso a palavra que falta
+     * na saída não é conhecida, é palavra que ninguém respondeu. O processo não sobrevive à consulta.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: mapa vazio e {@link #disponivel()} passa a false.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: vazio. Na parada do usuário o pedido de parada continua
+     * valendo na thread e {@link #disponivel()} não muda: parar não diz nada sobre o dicionário.
+     *
+     * @return as desconhecidas do lote com as sugestões, ou vazio quando o lote não teve resposta
      */
-    private java.util.Map<String, Set<String>> consultarProcesso(Collection<String> palavras) {
+    private Optional<Map<String, Set<String>>> consultarProcesso(Collection<String> palavras) {
+        if (Thread.currentThread().isInterrupted()) {
+            return Optional.empty();
+        }
         consultasAoProcesso.incrementAndGet();
         DicionarioResolvido dic = resolverDicionario();
         // Palavra que a codificacao do dicionario nao representa nao existe nele: o macron de
@@ -274,7 +292,7 @@ public class HunspellDicionarioAdapter implements DicionarioOrtograficoPort {
         // o hunspell ve "opç" e "o", nenhuma linha devolvida se chama "opçāo" — e ela passava
         // por CONHECIDA. Fica desconhecida sem perguntar.
         java.nio.charset.CharsetEncoder codificador = dic.charset().newEncoder();
-        java.util.Map<String, Set<String>> irrepresentaveis = new java.util.LinkedHashMap<>();
+        Map<String, Set<String>> irrepresentaveis = new java.util.LinkedHashMap<>();
         Set<String> candidatas = new LinkedHashSet<>();
         for (String palavra : palavras) {
             if (codificador.canEncode(palavra)) {
@@ -283,27 +301,32 @@ public class HunspellDicionarioAdapter implements DicionarioOrtograficoPort {
                 irrepresentaveis.put(palavra, Set.of());
             }
         }
+        long prazoMs = prazoBaseMs + PRAZO_POR_PALAVRA_MS * candidatas.size();
+        Process p = null;
         try {
             ProcessBuilder pb = new ProcessBuilder(
                 executavel, "-a", "-d", dic.alvo(), "-i", dic.nomeNoAff());
             pb.redirectErrorStream(true);
-            Process p = pb.start();
+            p = arranque.iniciar(pb);
+            Process processo = p;
 
-            // A LEITURA VAI PARA OUTRA THREAD, e isto não é elegância: escrever tudo e só depois
-            // ler é DEADLOCK. O buffer do pipe no Windows tem alguns KB; quando a resposta do
-            // hunspell o enche, ele bloqueia esperando alguém ler, e eu bloqueio esperando
-            // escrever. Nenhum dos dois sai, e o waitFor com timeout nem chega a ser chamado —
-            // ele está DEPOIS. Com 4.688 formas de um episódio a saída passa de 200 KB, muito
-            // além do buffer.
-            java.util.Map<String, Set<String>> achados = new java.util.concurrent.ConcurrentHashMap<>();
-            java.util.concurrent.atomic.AtomicBoolean ilegivel = new java.util.concurrent.atomic.AtomicBoolean();
+            // A LEITURA E A ESCRITA VÃO PARA OUTRAS THREADS, e isto não é elegância: escrever tudo e
+            // só depois ler é DEADLOCK. O buffer do pipe no Windows tem alguns KB; quando a resposta
+            // do hunspell o enche, ele bloqueia esperando alguém ler, e eu bloqueio esperando
+            // escrever. Com 4.688 formas de um episódio a saída passa de 200 KB, muito além do
+            // buffer. E a escrita nesta thread deixava a consulta sem prazo nenhum contra um
+            // processo que não lê, e surda à parada do usuário enquanto a lista não acabava.
+            Map<String, Set<String>> achados = new java.util.concurrent.ConcurrentHashMap<>();
+            AtomicBoolean ilegivel = new AtomicBoolean();
             // O cabecalho "@(#) International Ispell..." so sai quando o dicionario CARREGOU. Sem
             // ele, a saida e a mensagem de erro do hunspell — e nenhuma linha "&"/"#" nela.
-            java.util.concurrent.atomic.AtomicBoolean carregou = new java.util.concurrent.atomic.AtomicBoolean();
+            AtomicBoolean carregou = new AtomicBoolean();
             java.util.concurrent.atomic.AtomicReference<String> primeiraLinha = new java.util.concurrent.atomic.AtomicReference<>();
-            Thread leitor = new Thread(() -> {
+            AtomicBoolean leuAteOFim = new AtomicBoolean();
+            AtomicBoolean escreveuTudo = new AtomicBoolean();
+            Thread leitor = emOutraThread("leitor", () -> {
                 try (BufferedReader leitura = new BufferedReader(
-                        new InputStreamReader(p.getInputStream(), dic.charset()))) {
+                        new InputStreamReader(processo.getInputStream(), dic.charset()))) {
                     String linha;
                     while ((linha = leitura.readLine()) != null) {
                         primeiraLinha.compareAndSet(null, linha);
@@ -318,43 +341,36 @@ public class HunspellDicionarioAdapter implements DicionarioOrtograficoPort {
                             achados.put(palavra, sugestoesDaLinha(linha));
                         }
                     }
-                } catch (Exception ignorado) {
-                    // Fim de stream por processo encerrado é desfecho normal aqui.
+                    leuAteOFim.set(true);
                 }
-            }, "hunspell-" + idioma);
-            leitor.setDaemon(true);
-            leitor.start();
-
-            try (BufferedWriter escrita = new BufferedWriter(
-                    new OutputStreamWriter(p.getOutputStream(), dic.charset()))) {
-                for (String palavra : candidatas) {
-                    // '^' força o modo -a a tratar a linha inteira como uma entrada só.
-                    escrita.write("^" + palavra);
-                    escrita.newLine();
+            });
+            Thread escritor = emOutraThread("escritor", () -> {
+                try (BufferedWriter escrita = new BufferedWriter(
+                        new OutputStreamWriter(processo.getOutputStream(), dic.charset()))) {
+                    for (String palavra : candidatas) {
+                        // '^' força o modo -a a tratar a linha inteira como uma entrada só.
+                        escrita.write("^" + palavra);
+                        escrita.newLine();
+                    }
                 }
-            }
+                escreveuTudo.set(true);
+            });
 
-            // O leitor precisa terminar de drenar ANTES de o resultado ser lido, senão a última
-            // parte da resposta se perde e palavras erradas passariam como válidas.
-            leitor.join(TimeUnit.SECONDS.toMillis(TIMEOUT_SEGUNDOS));
-
-            if (!p.waitFor(TIMEOUT_SEGUNDOS, TimeUnit.SECONDS)) {
-                p.destroyForcibly();
-                log.warn("hunspell não respondeu em {}s; nada foi verificado.", TIMEOUT_SEGUNDOS);
-                disponivel = false;
-                return java.util.Map.of();
+            long limite = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(prazoMs);
+            leitor.join(prazoMs);
+            escritor.join(restaMs(limite));
+            if (!p.waitFor(restaMs(limite), TimeUnit.MILLISECONDS)) {
+                return semResposta(String.format(java.util.Locale.ROOT, "não terminou em %.0f s", prazoMs / 1000.0));
             }
             if (p.exitValue() != 0 || !carregou.get()) {
                 // DICIONARIO AUSENTE (medido em 09/10/2026 com "-d xx_YY"): o binario existe, sai
                 // com 1 e escreve so "Can't open affix or dictionary files". Antes deste ponto o
                 // adaptador se declarava DISPONIVEL e nao acusava palavra nenhuma — todo o idioma
                 // passava por conhecido, e numa maquina sem o de_DE toda palavra virava alema.
-                if (disponivel == null) {
-                    log.warn("Dicionário {} não carregou (saída {}: {}). Nada foi verificado neste idioma.",
-                        idioma, p.exitValue(), primeiraLinha.get());
-                }
-                disponivel = false;
-                return java.util.Map.of();
+                return semResposta("não carregou o dicionário (saída " + p.exitValue() + ": " + primeiraLinha.get() + ")");
+            }
+            if (!leuAteOFim.get() || !escreveuTudo.get()) {
+                return semResposta("a conversa com ele foi cortada no meio");
             }
             disponivel = true;
             if (ilegivel.get()) {
@@ -372,20 +388,67 @@ public class HunspellDicionarioAdapter implements DicionarioOrtograficoPort {
                 }
             }
             achados.putAll(irrepresentaveis);
-            return achados;
+            return Optional.of(achados);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return java.util.Map.of();
-        } catch (Exception e) {
-            // Só o PRIMEIRO fracasso vira aviso: repetir por episódio encheria o console de ruído
-            // sobre um pré-requisito que o operador já sabe que falta.
-            if (disponivel == null) {
-                log.warn("Dicionário do sistema indisponível ({}). A ortografia NÃO será verificada. "
-                        + "Instale com: choco install hunspell.portable", e.getMessage());
+            return Optional.empty();
+        } catch (java.io.IOException | RuntimeException e) {
+            return semResposta("não pôde ser iniciado: " + e.getMessage()
+                + ". Instale com: choco install hunspell.portable");
+        } finally {
+            if (p != null && p.isAlive()) {
+                p.destroyForcibly();
             }
-            disponivel = false;
-            return java.util.Map.of();
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o registro único de "o verificador não respondeu", com o motivo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: avisa na passagem de "respondia", ou de "nunca perguntei", para "não
+     * responde". A segunda falha seguida não repete o aviso: uma por fala encheria o console.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança.
+     *
+     * @return sempre vazio, para quem chama devolver direto
+     */
+    private Optional<Map<String, Set<String>>> semResposta(String motivo) {
+        if (!Boolean.FALSE.equals(disponivel)) {
+            log.warn("hunspell ({}) {}. As palavras desta consulta ficam NÃO VERIFICADAS.", idioma, motivo);
+        }
+        disponivel = false;
+        return Optional.empty();
+    }
+
+    /** Uma conversa com o processo, que pode ser cortada por ele. */
+    private interface Conversa {
+        void executar() throws java.io.IOException;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: roda um lado da conversa com o processo sem prender quem espera o prazo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: thread que não impede o programa de fechar.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a conversa cortada só encerra a thread. Quem chamou descobre
+     * porque a marca de "terminei" daquele lado não foi ligada.
+     */
+    private Thread emOutraThread(String lado, Conversa conversa) {
+        Thread t = new Thread(() -> {
+            try {
+                conversa.executar();
+            } catch (java.io.IOException | RuntimeException cortada) {
+                log.debug("hunspell ({}): {} cortado: {}", idioma, lado, cortada.getMessage());
+            }
+        }, "hunspell-" + idioma + "-" + lado);
+        t.setDaemon(true);
+        t.start();
+        return t;
+    }
+
+    /** Quanto falta para o limite, nunca menos de 1 ms: {@code join(0)} esperaria para sempre. */
+    private static long restaMs(long limite) {
+        return Math.max(1, TimeUnit.NANOSECONDS.toMillis(limite - System.nanoTime()));
     }
 
     /**
@@ -610,11 +673,12 @@ public class HunspellDicionarioAdapter implements DicionarioOrtograficoPort {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: se o verificador respondeu ao menos uma vez nesta execução.
+     * PROPÓSITO DE NEGÓCIO: se o verificador respondeu na última vez em que foi chamado.
      *
      * <p>INVARIANTES DO DOMÍNIO: {@code null} (nunca chamado) conta como INDISPONÍVEL — quem
      * pergunta antes de usar recebe a resposta conservadora, e "não verificado" jamais é
-     * apresentado como "verificado e limpo".
+     * apresentado como "verificado e limpo". Se cada palavra foi verificada, quem diz é a
+     * {@link Resposta}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@code false}.
      */

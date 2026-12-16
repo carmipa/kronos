@@ -30,8 +30,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * <h2>Invariantes do domínio</h2>
  * <ul>
- *   <li>Dicionário indisponível devolve o texto BYTE A BYTE igual, e o contador de "não
- *       verificado" sobe — nunca se apresenta como legenda conferida.</li>
+ *   <li>Palavra que o dicionário não respondeu fica como está, e o contador de "não verificado"
+ *       sobe — a fala nunca se apresenta como conferida. A pergunta é feita de novo da próxima vez.</li>
  *   <li>Uma consulta por FALA, não por palavra. Consultas repetidas da mesma palavra num
  *       episódio são absorvidas pelo hunspell, que já responde em lote.</li>
  *   <li>Não conhece legenda, cache nem LLM: recebe texto e devolve texto.</li>
@@ -67,7 +67,9 @@ public class CorretorOrtograficoLegenda {
 
     /**
      * Palavra -> correção conhecida. Entrada com valor vazio significa "já perguntei e não há
-     * correção", que é informação tão útil quanto a correção em si.
+     * correção", que é informação tão útil quanto a correção em si. Palavra que o dicionário não
+     * respondeu NÃO entra: até 16/12/2026 entrava como "não há correção" quando o usuário parava a
+     * operação no meio da consulta, e nenhuma legenda a corrigia mais até reabrir o programa.
      *
      * <h2>O prejuízo que obrigou a existir, medido</h2>
      * A primeira versão consultava o dicionário A CADA FALA, e o custo do hunspell é o ARRANQUE do
@@ -123,14 +125,23 @@ public class CorretorOrtograficoLegenda {
      * @param dicionario dicionário de português a consultar
      */
     CorretorOrtograficoLegenda(DicionarioOrtograficoPort dicionario) {
-        this.portugues = dicionario;
-        // O MESMO dublê em todas as posições, inglês incluído. Serve para exercitar a correção,
-        // não para separar idioma — teste sobre idioma usa o construtor real, e o Javadoc acima
-        // diz isso desde que a costura nasceu.
-        this.ingles = dicionario;
-        this.romaji = dicionario;
+        this(dicionario, dicionario);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mesma costura com o inglês à parte, para o teste da pergunta "esta fala
+     * é inglesa?", que compara os dois.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o classificador continua com o português em todas as posições.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: idêntico ao construtor de produção.
+     */
+    CorretorOrtograficoLegenda(DicionarioOrtograficoPort portugues, DicionarioOrtograficoPort ingles) {
+        this.portugues = portugues;
+        this.ingles = ingles;
+        this.romaji = portugues;
         this.classificador = new ClassificadorQuatroIdiomas(
-            dicionario, dicionario, dicionario, dicionario, dicionario);
+            portugues, portugues, portugues, portugues, portugues);
     }
 
     /**
@@ -305,6 +316,8 @@ public class CorretorOrtograficoLegenda {
      * vazia reproduz exatamente o comportamento anterior.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lista nula é tratada como vazia; texto nulo volta nulo.
+     * Palavra sem resposta do dicionário fica como está, as outras da fala são corrigidas, e a fala
+     * entra em {@link #totalNaoVerificadas()}.
      */
     public String corrigir(String texto, Set<String> intocaveis) {
         if (texto == null || texto.isBlank()) {
@@ -327,7 +340,7 @@ public class CorretorOrtograficoLegenda {
             }
 
             if (!aquecer(candidatas)) {
-                return texto;
+                naoVerificadas.incrementAndGet();
             }
 
             Map<String, String> acentos = new java.util.LinkedHashMap<>();
@@ -379,11 +392,11 @@ public class CorretorOrtograficoLegenda {
      *       palavras, e é o que impede a pergunta de voltar.</li>
      * </ul>
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: dicionário fora do ar devolve {@code false} e conta uma
-     * não-verificação; nada é memorizado, e quem chamou decide o que fazer.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: palavra sem resposta não é memorizada e faz devolver
+     * {@code false}; as que tiveram resposta valem. Quem chamou decide o que fazer.
      *
      * @param palavras as formas a perguntar; as já conhecidas são ignoradas
-     * @return {@code true} se a memória está boa para estas palavras
+     * @return {@code true} se a memória está boa para estas palavras, todas elas
      */
     public boolean aquecer(Set<String> palavras) {
         // Só o que NUNCA foi perguntado chega ao processo externo. É o que separa 5.643 consultas
@@ -398,31 +411,15 @@ public class CorretorOrtograficoLegenda {
         if (inéditas.isEmpty()) {
             return true;
         }
-        Map<String, Set<String>> sugestoes = portugues.sugestoes(inéditas);
-        if (!portugues.disponivel()) {
-            naoVerificadas.incrementAndGet();
-            return false;
-        }
-        Map<String, String> novas =
-            new java.util.LinkedHashMap<>(CorretorAcentoPorDicionario.apenasAcentuacoes(sugestoes));
-
-        // O REPARO DE TERMINAÇÃO ENTRA AQUI, e não só no corrigir() de instância do
-        // CorretorAcentoPorDicionario — porque é ESTE caminho que a Tradução Local percorre.
-        //
-        // A primeira versão do reparo ficou naquele outro corrigir(), que a produção não usa: o
-        // pipeline consome apenas os helpers estáticos daqui. O teste passava exercitando o método
-        // direto enquanto a legenda continuava saindo com "Esquadroo". Foi Paulo quem perguntou "e
-        // por que o reparo não está ligado?" — código verde num caminho que ninguém percorre é a
-        // definição de guarda cega.
-        novas.putAll(CorretorAcentoPorDicionario.reparosDeTerminacaoAo(
-            portugues, inéditas, novas.keySet()));
-
+        CorretorAcentoPorDicionario.Trocas novas = CorretorAcentoPorDicionario.trocasSeguras(portugues, inéditas);
         // Guarda TAMBÉM o que não tem correção: "já perguntei e não há" evita repetir a pergunta,
         // e é a maior parte das palavras.
         for (String c : inéditas) {
-            memoria.put(c, novas.getOrDefault(c, ""));
+            if (!novas.semResposta().contains(c)) {
+                memoria.put(c, novas.porPalavra().getOrDefault(c, ""));
+            }
         }
-        return true;
+        return novas.semResposta().isEmpty();
     }
 
     /**
@@ -434,7 +431,7 @@ public class CorretorOrtograficoLegenda {
      * palavra que o aquecimento não enxergasse voltaria a custar um processo por fala.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: coleção nula ou vazia devolve {@code true} (nada a
-     * fazer); dicionário fora do ar devolve {@code false}.
+     * fazer); palavra que ficou sem resposta em português devolve {@code false}.
      */
     public boolean aquecerComTextos(java.util.Collection<String> textos) {
         if (textos == null || textos.isEmpty()) {
@@ -450,7 +447,7 @@ public class CorretorOrtograficoLegenda {
         // aquecer, cada fala pagaria um processo externo — que e exatamente o defeito de 80
         // ms/fala corrigido horas antes, reintroduzido por outra porta.
         if (!todas.isEmpty()) {
-            ingles.desconhecidas(todas);
+            ingles.consultar(todas);
         }
         return aquecer(todas);
     }
@@ -492,9 +489,9 @@ public class CorretorOrtograficoLegenda {
      *       barrando aqui é só o caso claro.</li>
      * </ul>
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: dicionário indisponível devolve {@code false} (não é
-     * inglês), porque bloquear a correção inteira por falta de dicionário seria trocar um defeito
-     * de 8 falas por um de mil.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: palavra sem resposta do português devolve {@code false} (não é
+     * inglês), e a que o inglês não respondeu não conta como inglesa: bloquear a correção inteira por
+     * falta de dicionário seria trocar um defeito de 8 falas por um de mil.
      *
      * @param texto a fala como está no arquivo
      * @return {@code true} se a maioria das palavras julgáveis é inglesa e não portuguesa
@@ -509,16 +506,16 @@ public class CorretorOrtograficoLegenda {
             // de ser, e chutar aqui barraria correcao boa em legenda cheia de fala curta.
             return false;
         }
-        Set<String> foraDoIngles = ingles.desconhecidas(palavras);
-        Set<String> foraDoPortugues = portugues.desconhecidas(palavras);
-        if (!ingles.disponivel() || !portugues.disponivel()) {
+        DicionarioOrtograficoPort.Resposta doIngles = ingles.consultar(palavras);
+        DicionarioOrtograficoPort.Resposta doPortugues = portugues.consultar(palavras);
+        if (!doPortugues.semResposta().isEmpty()) {
             return false;
         }
         int inglesas = 0;
         int portuguesas = 0;
         for (String p : palavras) {
-            boolean ehIngles = !foraDoIngles.contains(p);
-            boolean ehPortugues = !foraDoPortugues.contains(p);
+            boolean ehIngles = doIngles.conhece(p);
+            boolean ehPortugues = doPortugues.conhece(p);
             if (ehIngles && !ehPortugues) {
                 inglesas++;
             } else if (ehPortugues && !ehIngles) {
@@ -547,12 +544,12 @@ public class CorretorOrtograficoLegenda {
         return corrigidas.get();
     }
 
-    /** Quantas falas passaram SEM verificação — o estado 2, que não é aprovação. */
+    /** Quantas falas passaram com palavra SEM verificação — o estado 2, que não é aprovação. */
     public int totalNaoVerificadas() {
         return naoVerificadas.get();
     }
 
-    /** Se o verificador respondeu ao menos uma vez. */
+    /** Se o verificador respondeu na última consulta; ver {@link #totalNaoVerificadas()}. */
     public boolean disponivel() {
         return portugues.disponivel();
     }
