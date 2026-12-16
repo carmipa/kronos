@@ -59,6 +59,7 @@ class PoliticaVitrineTest {
         // escrita: recusada
         "POST,/api/sistema/sair,BLOQUEAR",
         "POST,/api/traduzir,BLOQUEAR",
+        "POST,/api/traduzir/publicar-do-cache,BLOQUEAR",
         "POST,/api/pipeline/parar,BLOQUEAR",
         "POST,/api/renomear-arquivos/aplicar,BLOQUEAR",
         "GET,/api/corrigir-cache/pendentes,BLOQUEAR",

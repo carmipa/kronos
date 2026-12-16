@@ -199,6 +199,37 @@ class FalasSemTraducaoTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a fala que a pessoa guardou e que ainda não chegou à legenda não pode ficar esquecida, mesmo com uma
+     * final publicada.
+     * <p>INVARIANTES DO DOMÍNIO: a já publicada não volta, nem quando a pessoa a mudou na legenda depois; a diferença só de
+     * itálico não conta, e a fala do programa é trabalho de outra tela.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: episódio esquecido, ou listado à toa, reprova.
+     */
+    @Test
+    void aFalaGuardadaQueNaoFoiPublicada() throws IOException {
+        for (String nome : List.of("falta gerar", "publicada", "so italico", "nunca publicada")) {
+            daPessoa(cache("Obra/" + nome, "obra", "Bye", "Tchau", "Hi", "{\\i1}Oi{\\i0}"), 1);
+        }
+        cache("Obra/do programa", "obra", "Hi", "Oi");
+        publicar(raiz.resolve("Obra/falta gerar.cache.json"), "falta gerar_PT-BR.ass", List.of("Tchau", "Hi"), List.of("Tchau", "Oi"));
+        publicar(raiz.resolve("Obra/publicada.cache.json"), "publicada_PT-BR.ass", List.of("Tchau", "Oi"), List.of("Tchau", "Olá"));
+        publicar(raiz.resolve("Obra/so italico.cache.json"), "so italico_PT-BR.ass", List.of("Adeus", "Oi"), null);
+        publicar(raiz.resolve("Obra/do programa.cache.json"), "do programa_PT-BR.ass", List.of("Hi"), null);
+
+        FalasSemTraducao lista = listar.listar(raiz, "");
+
+        assertEquals(List.of("falta gerar"), lista.completos().stream().map(FalasSemTraducao.Episodio::episodio).toList());
+        assertEquals(List.of(), lista.episodios());
+        assertEquals(List.of(), lista.completos().getFirst().falas());
+    }
+
+    private void daPessoa(Path cache, int posicao) throws IOException {
+        var documento = json.readTree(cache.toFile());
+        ((ObjectNode) documento.path("entradas").get(posicao)).put("origem", "REVISAO_HUMANA");
+        json.writeValue(cache.toFile(), documento);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: a fala que já está em português na legenda, escrita por alguém ou pelo segundo modelo, vem
      * preenchida: escrever de novo seria trabalho jogado fora.
      * <p>INVARIANTES DO DOMÍNIO: vale o texto da legenda que está na pasta; a que continua em inglês não vem preenchida, nem

@@ -61,7 +61,7 @@ final class PublicacaoDeTeste implements AutoCloseable {
     Path cache;
     private final Path raiz;
     private final String baseAnterior;
-    private final ConsoleUILogger console;
+    final ConsoleUILogger console;
     private final PublicadorLegendaMescla publicador;
 
     /**

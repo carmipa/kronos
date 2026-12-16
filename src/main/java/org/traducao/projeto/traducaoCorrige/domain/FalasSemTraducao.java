@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * PROPÓSITO DE NEGÓCIO: o que falta para os episódios de uma obra terem legenda final: as falas que o modelo não traduziu e os
- * episódios em que já não falta nada, mas a última legenda publicada ainda é a parcial.
+ * episódios em que já não falta nada, mas a legenda final ainda não saiu com elas.
  *
  * <p>INVARIANTES DO DOMÍNIO: um episódio está em uma das duas listas, nunca nas duas; {@code falhas} são linhas prontas para a
  * tela, uma por cache que não abriu.

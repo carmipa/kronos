@@ -2,6 +2,7 @@ package org.traducao.projeto.traducaoCorrige.application;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService.DocumentoEditavel;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
@@ -35,6 +36,8 @@ import java.util.TreeSet;
  *   <li>Quando a última legenda já tem outro texto no lugar do inglês, escrito por alguém ou pelo segundo modelo, ele vem
  *       preenchido: a pessoa só confirma.</li>
  *   <li>O itálico que a tradução tira da legenda não conta como outro texto.</li>
+ *   <li>O episódio sem fala vazia só precisa da legenda final quando a última foi a parcial, ou quando uma fala que a pessoa
+ *       escreveu ainda não foi publicada.</li>
  * </ul>
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não abre lança {@link IOException}; cache que não abre vira uma linha em
@@ -78,7 +81,7 @@ public class ListarFalasSemTraducaoUseCase {
                 Map<String, List<Integer>> lugares = semTraducao(documento);
                 if (!lugares.isEmpty()) {
                     episodios.add(episodio(raiz, documento, falas(documento, lugares)));
-                } else if (situacao.parouNaParcial(arquivo)) {
+                } else if (situacao.parouNaParcial(arquivo) || temFalaDaPessoaForaDaLegenda(documento)) {
                     completos.add(episodio(raiz, documento, List.of()));
                 }
             } catch (IOException naoAbriu) {
@@ -86,6 +89,25 @@ public class ListarFalasSemTraducaoUseCase {
             }
         }
         return new FalasSemTraducao(caches.size(), episodios, completos, falhas);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se alguma fala escrita por uma pessoa ainda não chegou à legenda. Acontece quando a final já
+     * tinha saído com uma fala em inglês, ou quando o programa parou entre guardar e gerar.
+     * <p>INVARIANTES DO DOMÍNIO: compara com o que o programa publicou, e não com o que está na pasta: a fala que a pessoa mudou
+     * direto na legenda não volta para a lista. A do programa não conta: levar correção à legenda é trabalho de outra tela.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: episódio nunca publicado é falso.
+     */
+    private boolean temFalaDaPessoaForaDaLegenda(DocumentoEditavel documento) {
+        List<JsonNode> daPessoa = documento.entradas().valueStream().filter(entrada -> AutoriaDaFala.de(
+            entrada.path("original").asText(), entrada.path("traduzido").asText(), entrada.path("origem").textValue(),
+            entrada.path("impressao").textValue()).revisao()).toList();
+        Map<Integer, FalaPublicada> publicadas = daPessoa.isEmpty() ? Map.of()
+            : situacao.falasComoForamPublicadas(documento.arquivo());
+        return daPessoa.stream().anyMatch(entrada -> {
+            FalaPublicada publicada = publicadas.get(entrada.path("indice").asInt(-1));
+            return publicada != null && !comparavel(publicada.texto()).equals(comparavel(entrada.path("traduzido").asText()));
+        });
     }
 
     /**

@@ -46,6 +46,13 @@ public interface SituacaoDoEpisodioPort {
     Map<Integer, FalaPublicada> falasDaUltimaLegenda(Path arquivoCache);
 
     /**
+     * PROPÓSITO DE NEGÓCIO: as falas da última legenda como o programa as gravou.
+     * <p>INVARIANTES DO DOMÍNIO: vem da cópia registrada; o que alguém mudou depois na legenda não aparece.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem a cópia, devolve vazio.
+     */
+    Map<Integer, FalaPublicada> falasComoForamPublicadas(Path arquivoCache);
+
+    /**
      * PROPÓSITO DE NEGÓCIO: o registro que a tradução deixou das falas pedidas.
      * <p>INVARIANTES DO DOMÍNIO: só traz falas pedidas.
      * <p>COMPORTAMENTO EM CASO DE FALHA: fala sem registro fica de fora.

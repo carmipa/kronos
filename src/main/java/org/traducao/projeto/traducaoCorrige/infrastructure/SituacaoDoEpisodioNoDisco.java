@@ -72,10 +72,26 @@ public class SituacaoDoEpisodioNoDisco implements SituacaoDoEpisodioPort {
         }
         DocumentoLegenda naPasta = ultima.legenda() == null || !Files.isRegularFile(ultima.legenda())
             ? null : ler(ultima.legenda());
-        DocumentoLegenda vale = naPasta != null && naPasta.eventos().size() == registrada.eventos().size()
-            ? naPasta : registrada;
+        return falas(naPasta != null && naPasta.eventos().size() == registrada.eventos().size() ? naPasta : registrada);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Map<Integer, FalaPublicada> falasComoForamPublicadas(Path arquivoCache) {
+        return RegistrosDaPublicacao.ultima(arquivoCache).map(ultima -> falas(ler(ultima.registro()))).orElse(Map.of());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as falas de uma legenda, cada uma no lugar dela.
+     * <p>INVARIANTES DO DOMÍNIO: só diálogo com texto.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: legenda que não abriu devolve vazio.
+     */
+    private static Map<Integer, FalaPublicada> falas(DocumentoLegenda legenda) {
         Map<Integer, FalaPublicada> falas = new HashMap<>();
-        vale.eventos().stream().filter(evento -> evento.isDialogo() && evento.temTexto())
+        if (legenda == null) {
+            return falas;
+        }
+        legenda.eventos().stream().filter(evento -> evento.isDialogo() && evento.temTexto())
             .forEach(evento -> falas.put(evento.indice(), new FalaPublicada(evento.estilo(), evento.texto())));
         return falas;
     }

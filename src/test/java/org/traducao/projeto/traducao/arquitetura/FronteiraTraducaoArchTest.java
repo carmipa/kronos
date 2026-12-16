@@ -331,8 +331,7 @@ class FronteiraTraducaoArchTest {
      * destes tipos do peer de cache; qualquer tipo extra reprova até autorização explícita
      * (sem liberação genérica do pacote {@code cachetraducao}). Contém apenas os tipos que
      * a fatia {@code traducao} consome de fato (via {@code ProcessarArquivoUseCase});
-     * {@code CacheDocumento} e {@code CacheManutencaoService} não entram por não serem
-     * consumidos diretamente pela fatia {@code traducao}.
+     * {@code CacheDocumento} não entra por não ser consumido diretamente pela fatia {@code traducao}.
      *
      * <p><b>Homologação de {@code AutoriaDaFala}:</b> a entrada do cache passou a dizer quem escreveu a
      * tradução, e a Tradução Local mantém a fala que uma pessoa revisou. A regra que lê os dois campos e
@@ -346,13 +345,20 @@ class FronteiraTraducaoArchTest {
      * <p><b>Homologação de {@code RegistrosDaPublicacao}:</b> o registro do que o programa publicou fica ao lado do cache, e
      * diz o endereço dele e qual deles gerou a legenda que está na pasta. Mora no peer porque quem trabalha na legenda pronta
      * precisa da mesma resposta, e uma segunda conta do endereço faria uma etapa tomar por correção o que a outra escreveu.
-     * Na fatia, só {@code PublicadorLegendaMescla} o usa.
+     * Na fatia, {@code PublicadorLegendaMescla} procura por ele o registro, e {@code GerarLegendaDoCacheUseCase}, a última
+     * legenda de um episódio.
      *
      * <p><b>Homologação de {@code TextosDoRegistro}:</b> lê e grava o texto antigo das falas em conflito, ao lado do registro.
      * A Revisão de Legendas tira dali a fala que deixou de estar em conflito, e o formato não pode ter duas leituras. Na
-     * fatia, também só {@code PublicadorLegendaMescla} o usa.
+     * fatia, só {@code PublicadorLegendaMescla} o usa.
+     *
+     * <p><b>Homologação de {@code CacheManutencaoService}:</b> {@code GerarLegendaDoCacheUseCase} monta a legenda final só com o
+     * cache, sem a legenda de origem nem o modelo, e recebe da página o nome do arquivo. Quem diz se um nome é de um cache
+     * daquela pasta, e o abre sem os parâmetros de uma tradução, é este tipo. A alternativa seria uma segunda conferência de
+     * caminho aqui, e as duas podiam divergir. Só lê: nenhuma escrita deste tipo é usada na fatia.
      */
     private static final Set<String> CACHE_TRADUCAO_TIPOS_CONGELADOS = Set.of(
+        RAIZ + ".cachetraducao.infrastructure.CacheManutencaoService",
         RAIZ + ".cachetraducao.infrastructure.CacheTraducaoService",
         RAIZ + ".cachetraducao.infrastructure.RegistrosDaPublicacao",
         RAIZ + ".cachetraducao.infrastructure.TextosDoRegistro",
@@ -661,9 +667,19 @@ class FronteiraTraducaoArchTest {
      * {@code PublicadorLegendaMescla -> TextosDoRegistro}.
      *
      * <p>Também em 16/12/2026, {@code SaidaNaLegenda -> EscritorLegendaSrt}: a regra de como o texto volta do {@code .srt}
-     * já era consultada por {@code ProcessarArquivoUseCase}, e saiu dele para a classe que guarda as regras de saída.
+     * já era consultada por {@code ProcessarArquivoUseCase}, e saiu dele para a classe que guarda as regras de saída. E as de
+     * {@code GerarLegendaDoCacheUseCase}, que publica a legenda final só com o cache: lê o cache, acha o registro da última
+     * legenda, abre os dois arquivos e monta {@code PublicadorLegendaMescla} com os mesmos escritores que
+     * {@code ProcessarArquivoUseCase} lhe dá. São os tipos que a fatia já usa para isso, e não uma peça nova: uma porta aqui
+     * teria uma implementação só, que chamaria estes mesmos tipos.
      */
     private static final Set<String> APLICACAO_PARA_INFRAESTRUTURA_CONGELADAS = Set.of(
+        "org.traducao.projeto.traducao.application.GerarLegendaDoCacheUseCase -> org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService",
+        "org.traducao.projeto.traducao.application.GerarLegendaDoCacheUseCase -> org.traducao.projeto.cachetraducao.infrastructure.RegistrosDaPublicacao",
+        "org.traducao.projeto.traducao.application.GerarLegendaDoCacheUseCase -> org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss",
+        "org.traducao.projeto.traducao.application.GerarLegendaDoCacheUseCase -> org.traducao.projeto.legenda.infrastructure.EscritorLegendaSrt",
+        "org.traducao.projeto.traducao.application.GerarLegendaDoCacheUseCase -> org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss",
+        "org.traducao.projeto.traducao.application.GerarLegendaDoCacheUseCase -> org.traducao.projeto.legenda.infrastructure.LeitorLegendaSrt",
         "org.traducao.projeto.traducao.application.GuardaContextoObraTraducao -> org.traducao.projeto.lore.infrastructure.GerenciadorContexto",
         "org.traducao.projeto.traducao.application.MontadorTelemetriaTraducao -> org.traducao.projeto.traducao.infrastructure.config.LlmProperties",
         "org.traducao.projeto.traducao.application.PoliticaBackupTraducao -> org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService",
