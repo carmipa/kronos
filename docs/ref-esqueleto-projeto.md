@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **539** |
-| classes em `src/test` | **548** |
+| classes em `src/main` | **540** |
+| classes em `src/test` | **549** |
 
 ---
 
@@ -36,7 +36,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (13)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (14)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (60)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (34)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
@@ -377,13 +377,14 @@ raspagemCorrecao/
 └── CorretorRaspagemCLI.java
 ```
 
-#### `correcaoLegendas` — 13 classes
+#### `correcaoLegendas` — 14 classes
 
 ```text
 correcaoLegendas/
 ├── application/
 │   ├── CorretorTraducaoLlmService.java
 │   ├── CorrigirLegendasUseCase.java
+│   ├── LetraTraduzida.java
 │   ├── MarcacaoDaFala.java
 │   └── SanitizadorTagsService.java
 ├── domain/
@@ -959,7 +960,7 @@ core/
 
 ---
 
-## Testes — 548 classes
+## Testes — 549 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1169,7 +1170,7 @@ core/
     └── ModoVitrineCamada2Test.java
 ```
 
-#### `correcaoLegendas` — 4 classes
+#### `correcaoLegendas` — 5 classes
 
 ```text
 correcaoLegendas/
@@ -1177,6 +1178,7 @@ correcaoLegendas/
     ├── CenaDaCorrecao.java
     ├── CopiaAntesDeGravarTest.java
     ├── CorrigirLegendasUseCaseTest.java
+    ├── LetraTraduzidaNaCorrecaoTest.java
     └── MarcacaoNaCorrecaoTest.java
 ```
 

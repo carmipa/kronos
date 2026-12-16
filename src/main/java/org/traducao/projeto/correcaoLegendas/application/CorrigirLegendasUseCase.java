@@ -53,6 +53,7 @@ public class CorrigirLegendasUseCase {
     private final PoliticaEstiloMusical politicaEstiloMusical;
     private final MascaradorTags mascarador;
     private final ProtecaoLegendaAssService protecaoAss;
+    private final LetraTraduzida letraTraduzida;
 
     public CorrigirLegendasUseCase(
         LeitorLegendaAss leitor,
@@ -78,6 +79,7 @@ public class CorrigirLegendasUseCase {
         this.politicaEstiloMusical = politicaEstiloMusical;
         this.mascarador = mascarador;
         this.protecaoAss = protecaoAss;
+        this.letraTraduzida = new LetraTraduzida(detectorKaraoke);
     }
 
     public ResultadoCorrecaoLegendas corrigirPasta(Path pastaBase, String contextoId) {
@@ -194,11 +196,12 @@ public class CorrigirLegendasUseCase {
 
     /**
      * PROPÓSITO DE NEGÓCIO: corrige uma legenda traduzida pela original dela: devolve a marcação
-     * perdida, restaura a letra japonesa e, com obra escolhida, refaz a fala que não passa na validação.
+     * perdida, restaura a letra japonesa que a tradução estragou e, com obra escolhida, refaz a fala que
+     * não passa na validação.
      *
      * <p>INVARIANTES DO DOMÍNIO: a original nunca é gravada; contagem de eventos diferente não é
-     * corrigida por posição; fala vazia fica como está; a traduzida só é regravada quando muda, e só
-     * depois de guardada a cópia de como ela estava.
+     * corrigida por posição; fala vazia e letra traduzida pela Tradução de Karaokê ficam como estão; a
+     * traduzida só é regravada quando muda, e só depois de guardada a cópia de como ela estava.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança; o problema sai na tela, entra em {@code erros} e
      * a legenda fica como estava.
@@ -257,6 +260,7 @@ public class CorrigirLegendasUseCase {
             boolean houveModificacao = false;
             int linhasCuradas = 0;
             int linhasCorrigidasLlm = 0;
+            int letrasMantidas = 0;
             List<EventoLegenda> novosEventos = new ArrayList<>(docTraduzido.eventos().size());
             Map<String, String> cacheCorrecaoMasc = new HashMap<>();
 
@@ -289,8 +293,12 @@ public class CorrigirLegendasUseCase {
                     // Karaokê protegido (japonês/romaji): a referência original é
                     // imutável. Se a tradução alterou a linha (ex.: 86 T1, romaji
                     // com tags leves "traduzido" pelo LLM), restaura a original.
-                    if (!textoOriginal.equals(textoPtBrAntigo)
-                        && detectorKaraoke.devePreservarKaraokeOriginal(evtOriginal.estilo(), textoOriginal)) {
+                    // A letra que a Tradução de Karaokê traduziu não é dano, e fica.
+                    boolean letraAlterada = !textoOriginal.equals(textoPtBrAntigo)
+                        && detectorKaraoke.devePreservarKaraokeOriginal(evtOriginal.estilo(), textoOriginal);
+                    if (letraAlterada && letraTraduzida.ficaComoEsta(evtOriginal.estilo(), textoOriginal, textoPtBrAntigo)) {
+                        letrasMantidas++;
+                    } else if (letraAlterada) {
                         textoCurado = textoOriginal;
                         out(eventos, "INFO", arqTraduzido.getFileName().toString(),
                             "Fala " + (i + 1) + ": karaokê japonês/romaji restaurado da legenda original.",
@@ -373,6 +381,11 @@ public class CorrigirLegendasUseCase {
                     }
                     novosEventos.add(evtTraduzido);
                 }
+            }
+
+            if (letrasMantidas > 0) {
+                out(eventos, "INFO", arqTraduzido.getFileName().toString(), "  " + arqTraduzido.getFileName() + ": "
+                    + letrasMantidas + " letra(s) traduzida(s) pela Tradução de Karaokê (4.1) ficaram como estavam.", AnsiCores.DIM);
             }
 
             if (houveModificacao) {

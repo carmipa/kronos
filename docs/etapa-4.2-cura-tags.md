@@ -30,6 +30,7 @@ Quando um contexto e informado, o modulo tambem pode acionar o LLM local para co
 | `CorrigirLegendasUseCase` (`correcaoLegendas`) | Orquestra localizacao de pares, validacao de eventos, sanitizacao estrutural, correcao LLM opcional, logs e telemetria |
 | `CopiaDaLegenda` (`legenda`) | Guarda a legenda como estava antes de a tela gravar por cima |
 | `SanitizadorTagsService` | Restaura tags ASS da original na traducao e remove/escapa marcacoes invalidas |
+| `LetraTraduzida` | Separa a letra traduzida pela 4.1 da letra japonesa estragada |
 | `MarcacaoDaFala` | Decide que marcação se perdeu e tem de voltar, e qual fica |
 | `CorretorTraducaoLlmService` | Camada opcional: corrige via LLM falas que ainda parecem quebradas |
 | `ResultadoCorrecaoLegendas` | Record de retorno da operacao |
@@ -107,6 +108,21 @@ O que **não** é perda, e por isso fica como está:
 A marca a mais só fica quando a linha é música: o estilo está na lista de estilos de música ou a fala tem marca de tempo por sílaba (`\k`). `{\i0}` no começo da original não é itálico tirado: ele mantém o texto reto num estilo itálico, e volta quando se perde.
 
 Se a letra também perdeu uma marca da original, a perdida volta e a que o programa pôs continua: original `{\fad(1,1)\pos(5,5)}Beyond`, tradução `{\fad(1,1)\bord2}Além`, resultado `{\fad(1,1)\pos(5,5)}{\bord2}Além`. A marca trocada não fica dos dois jeitos: `{\pos(2,2)}` no lugar de `{\pos(1,1)}` volta a ser só `{\pos(1,1)}`.
+
+---
+
+## Letra de música
+
+A letra japonesa é de quem canta. Quando a tradução troca uma linha em japonês ou em romaji (pelo estilo, pela escrita ou pelo som das palavras), a tela devolve a linha original inteira, e o aviso `karaokê japonês/romaji restaurado` sai na tela.
+
+A letra que a Tradução de Karaokê (4.1) traduziu **não** é dano, e fica como está:
+
+- a original em cima e o português embaixo, na mesma linha da legenda (`You trembled before me\NVocê tremeu diante de mim`);
+- só o português, quando o estilo se declara a camada em inglês (`Song ENG`, `ED - English`).
+
+A tela diz quantas letras ficaram em cada arquivo.
+
+Limite conhecido: a letra em inglês que foi trocada pelo português no lugar, num estilo que não se declara inglês, e cujas palavras soam como romaji, ainda volta ao inglês. A cópia anterior guarda a tradução.
 
 ---
 
