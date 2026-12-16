@@ -10,3 +10,144 @@
 /* As caixas de operação (.op-caixa, .op-linha, .op-selo, .op-alvo, .op-trava)
    nasceram neste painel e foram promovidas a css/base.css quando a Revisão de
    Legendas passou a usar o mesmo desenho. Uma implementação, dois painéis. */
+
+/* ---------------------------------------------------------------------------
+   FALAS SEM TRADUÇÃO (correcao/falasSemTraducao.js)
+   Um episódio por <details>; dentro dele, uma fala por linha: à esquerda o que
+   ajuda a traduzir, à direita o que se escreve. Sem largura para os dois, o
+   segundo desce.
+   --------------------------------------------------------------------------- */
+.op-linha[hidden],
+.falas-problema[hidden] {
+    display: none;
+}
+
+#quadro-falas .btn[aria-disabled="true"] {
+    opacity: 0.42;
+    cursor: wait;
+}
+
+.falas-situacao,
+.falas-aviso,
+.falas-nota {
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.falas-situacao:not(:empty),
+.falas-aviso {
+    margin: 0.75rem 0 0;
+}
+
+.falas-situacao {
+    color: var(--text-primary);
+}
+
+.falas-aviso-sucesso,
+.falas-guardada {
+    color: var(--accent-green);
+}
+
+.falas-aviso-aviso {
+    color: var(--accent-yellow);
+}
+
+.falas-aviso-erro,
+.falas-problema {
+    color: var(--accent-red);
+}
+
+.falas-episodio {
+    margin-top: 0.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: 0.625rem;
+}
+
+.falas-episodio > summary {
+    padding: 0.75rem 1rem;
+    font-size: 0.82rem;
+    color: var(--text-primary);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.falas-conta {
+    margin-left: 0.5rem;
+    color: var(--text-secondary);
+}
+
+.falas-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0 1rem;
+}
+
+.falas-fala {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 1rem;
+    padding: 1rem 0;
+    border-top: 1px solid var(--border-color);
+}
+
+.falas-contexto {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    min-width: 0;
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.falas-contexto dt {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+
+.falas-contexto dd {
+    margin: 0;
+    color: var(--text-secondary);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.falas-contexto .falas-ingles {
+    font-size: 0.9rem;
+    color: var(--text-primary);
+}
+
+.falas-escrita {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.falas-escrita textarea {
+    resize: vertical;
+}
+
+.falas-escrita textarea:disabled,
+.falas-fala-guardada textarea {
+    opacity: 0.6;
+}
+
+.falas-escrita label {
+    overflow-wrap: anywhere;
+}
+
+.falas-nota {
+    margin: 0;
+}
+
+.falas-completos {
+    margin: 0;
+    padding-left: 1.125rem;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}

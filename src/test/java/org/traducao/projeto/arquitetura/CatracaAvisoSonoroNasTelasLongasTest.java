@@ -156,7 +156,10 @@ class CatracaAvisoSonoroNasTelasLongasTest {
         try (Stream<Path> caminhos = Files.walk(RAIZ_ESTATICOS)) {
             for (Path tela : caminhos.filter(p -> p.toString().endsWith(".js")).toList()) {
                 String js = Files.readString(tela, StandardCharsets.UTF_8);
-                boolean postaParaFila = rotas.stream().anyMatch(js::contains);
+                // A rota inteira, e nao so o comeco dela: /api/corrigir-cache enfileira, e
+                // /api/corrigir-cache/pendentes so responde quando ja acabou, entao a tela sabe do fim.
+                boolean postaParaFila = rotas.stream()
+                    .anyMatch(rota -> Pattern.compile(Pattern.quote(rota) + "(?![\\w/-])").matcher(js).find());
                 if (!postaParaFila) {
                     continue;
                 }

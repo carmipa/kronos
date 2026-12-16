@@ -453,6 +453,7 @@ span.console-action-icon.material-symbols-outlined {
 }
 
 .form-group input[type="text"],
+.form-group textarea,
 .form-group select {
     background-color: #080b13;
     border: 1px solid rgba(255, 255, 255, 0.10);
@@ -467,6 +468,7 @@ span.console-action-icon.material-symbols-outlined {
 }
 
 .form-group input[type="text"]:focus,
+.form-group textarea:focus,
 .form-group select:focus {
     border-color: var(--border-active);
 }

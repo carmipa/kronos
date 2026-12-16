@@ -29,12 +29,12 @@
     <!-- Dica (tooltip) canônica, sem edição; antes do CSS do projeto para as regras dele vencerem empates -->
     <link rel="stylesheet" href="dica/dica.css?v=1.0">
     <link rel="stylesheet" href="fontes/fontes.css?v=1.0">
-    <link rel="stylesheet" href="css/base.css?v=5.8">
+    <link rel="stylesheet" href="css/base.css?v=5.9">
     <link rel="stylesheet" href="inicio/inicio.css?v=4.2">
     <link rel="stylesheet" href="analise/analise.css?v=5.0">
     <link rel="stylesheet" href="extracao/extracao.css?v=4.0">
     <link rel="stylesheet" href="traducao/traducao.css?v=4.0">
-    <link rel="stylesheet" href="correcao/correcao.css?v=4.1">
+    <link rel="stylesheet" href="correcao/correcao.css?v=4.2">
     <link rel="stylesheet" href="auditorConteudoLegendas/auditorConteudoLegendas.css?v=4.2">
     <link rel="stylesheet" href="revisao/revisao.css?v=4.2">
     <link rel="stylesheet" href="cura/cura.css?v=4.0">
@@ -1154,6 +1154,82 @@
                                 </button>
                             </div>
                         </form>
+                    </div>
+
+                    <!-- Falas sem tradução: a pessoa escreve o que o modelo não traduziu, e a legenda final sai sem
+                         rodar a 2.1. A lista é montada por correcao/falasSemTraducao.js. -->
+                    <div class="glass-card op-caixa" id="quadro-falas">
+                        <div class="op-caixa-cabecalho">
+                            <span class="material-symbols-outlined op-caixa-icone">edit_note</span>
+                            <h3 data-tooltip="Lista as falas que o modelo não conseguiu traduzir. Escreva a tradução aqui e gere a legenda final sem usar o modelo.">Falas sem tradução</h3>
+                            <span class="op-caixa-etiqueta">episódio parcial</span>
+                        </div>
+                        <p class="op-caixa-desc">Quando falta uma fala, o episódio sai como legenda parcial e as etapas
+                            3.1, 3.2 e 3.3 não o aceitam. Escreva aqui o que falta: o KRONOS guarda no cache, com cópia
+                            antes, e gera a legenda final.</p>
+
+                        <ol class="op-lista">
+                            <li class="op-linha">
+                                <span class="op-num">1</span>
+                                <div class="op-texto">
+                                    <span class="op-titulo">Mostrar o que falta</span>
+                                    <span class="op-desc">Procura na pasta e na obra escolhidas acima e mostra cada fala
+                                        com o horário, as vizinhas e o motivo registrado.</span>
+                                    <span class="op-selos">
+                                        <span class="op-selo op-selo-seguro">não altera nada</span>
+                                    </span>
+                                </div>
+                                <button type="button" class="btn btn-primary btn-cyan" id="btn-falas-mostrar"
+                                    data-tooltip="Procura as falas sem tradução da obra escolhida acima. Sem obra, procura em todas. Não altera nada.">
+                                    <span class="material-symbols-outlined btn-icon">search</span>
+                                    <span>Mostrar</span>
+                                </button>
+                            </li>
+                        </ol>
+
+                        <p class="falas-situacao" id="falas-situacao" role="status"></p>
+                        <div id="falas-lista"></div>
+
+                        <ol class="op-lista" start="2">
+                            <li class="op-linha" id="falas-linha-guardar" hidden>
+                                <span class="op-num">2</span>
+                                <div class="op-texto">
+                                    <span class="op-titulo">Guardar as falas escritas</span>
+                                    <span class="op-desc">Cada episódio em que não falta mais nada já sai com a legenda
+                                        final. O que você mudou na parcial continua valendo.</span>
+                                    <span class="op-selos">
+                                        <span class="op-selo op-selo-escreve">altera o cache</span>
+                                        <span class="op-selo op-selo-escreve">grava a legenda</span>
+                                        <span class="op-selo op-selo-seguro">não usa o modelo</span>
+                                    </span>
+                                </div>
+                                <button type="button" class="btn btn-primary btn-yellow" id="btn-falas-guardar"
+                                    data-tooltip="Guarda as falas escritas e gera a final dos episódios em que não falta mais nada. O que você mudou na parcial continua valendo.">
+                                    <span class="material-symbols-outlined btn-icon">save</span>
+                                    <span>Guardar e gerar</span>
+                                </button>
+                            </li>
+
+                            <li class="op-linha" id="falas-linha-gerar" hidden>
+                                <span class="op-num">3</span>
+                                <div class="op-texto">
+                                    <span class="op-titulo">Gerar a legenda final dos episódios completos</span>
+                                    <span class="op-desc">Nestes episódios já não falta tradução, mas a legenda final
+                                        ainda não saiu:</span>
+                                    <ul class="falas-completos" id="falas-completos" translate="no"></ul>
+                                    <span class="op-selos">
+                                        <span class="op-selo op-selo-escreve">grava a legenda</span>
+                                        <span class="op-selo op-selo-seguro">não usa o modelo</span>
+                                    </span>
+                                </div>
+                                <button type="button" class="btn btn-secondary btn-yellow" id="btn-falas-gerar"
+                                    data-tooltip="Gera a final dos episódios já completos, com o cache de agora. Não usa o modelo e não apaga a parcial.">
+                                    <span class="material-symbols-outlined btn-icon">subtitles</span>
+                                    <span>Gerar a legenda final</span>
+                                </button>
+                            </li>
+                        </ol>
+                        <div id="falas-resultado" role="status" aria-atomic="false"></div>
                     </div>
 
                     <!-- CAIXA 2 — higienizar o cache: três passos que só fazem sentido nesta ordem.
