@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **21** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **544** |
-| classes em `src/test` | **561** |
+| classes em `src/main` | **545** |
+| classes em `src/test` | **563** |
 
 ---
 
@@ -36,7 +36,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (25)<br/>trocaTipoLegenda (25)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (81)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (82)<br/>traducaoCorrige (21)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (60)<br/>revisaoLore (24)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (34)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (6)"]:::fatia
@@ -217,7 +217,7 @@ auditorConteudoLegendas/
 
 ### Tradução
 
-#### `traducao` — 81 classes
+#### `traducao` — 82 classes
 
 ```text
 traducao/
@@ -234,6 +234,7 @@ traducao/
 │   ├── FalaDeLocutores.java
 │   ├── GuardaContextoObraTraducao.java
 │   ├── GuardaCorrenteTraduzida.java
+│   ├── MesclaDeTresVias.java
 │   ├── MontadorTelemetriaTraducao.java
 │   ├── NormalizadorAspasService.java
 │   ├── NormalizadorCartaoDataService.java
@@ -964,7 +965,7 @@ core/
 
 ---
 
-## Testes — 561 classes
+## Testes — 563 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1627,7 +1628,7 @@ telemetria/
 └── TelemetriaServiceRevisaoLoreTest.java
 ```
 
-#### `traducao` — 75 classes
+#### `traducao` — 77 classes
 
 ```text
 traducao/
@@ -1638,6 +1639,7 @@ traducao/
 │   ├── CatracaCorretorIndependeDeLoreTest.java
 │   ├── CatracaPortaoDistinguePastaGenericaTest.java
 │   ├── ClassificadorPendenciaTelemetriaTest.java
+│   ├── CorrecaoNoParcialTest.java
 │   ├── DescarteItalicoUltimoRecursoTest.java
 │   ├── DetectorCorrenteFrasePartidaTest.java
 │   ├── DetectorIdiomaFonteServiceTest.java
@@ -1662,6 +1664,7 @@ traducao/
 │   ├── ProcessarEpisodioUseCaseAlucinacaoCaracterizacaoTest.java
 │   ├── ProcessarEpisodioUseCaseRecusaDoLlmTest.java
 │   ├── ProvenienciaNuncaGravaCurrentTest.java
+│   ├── PublicacaoDeTeste.java
 │   ├── PublicadorLegendaMesclaTest.java
 │   ├── RecuperarPendenciaFallbackServiceTest.java
 │   ├── ResolvedorCacheTraducaoProvenienciaTest.java

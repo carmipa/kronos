@@ -257,13 +257,27 @@ Para não passar por isso: feche o episódio no editor antes de mandar traduzir,
   registro do que o cache gerou na publicação anterior **naquela pasta de saída**
   (`cache/<obra>/.publicado/<12 primeiros caracteres do SHA-256 da pasta>/`, com um `ORIGEM.txt`
   dizendo qual pasta é — desde 28/10/2026; antes a base era só pelo nome do arquivo, e publicar o
-  mesmo episódio em duas pastas fazia uma usar a base da outra; a base antiga por nome é lida uma
-  vez, como migração):
+  mesmo episódio em duas pastas fazia uma usar a base da outra; a base antiga por nome continua
+  valendo para a pasta que ainda não tem a sua):
   linha que o arquivo não mudou recebe a do cache (é assim que a correção da
   [2.3](etapa-2.3-correcao-revisao.md) chega); linha **corrigida direto no `.ass`** (Revisão de
   Lore, Concordância, edição manual) e não mudada no cache é **mantida**; mudou dos dois lados é
   conflito — mantém a do arquivo e avisa com exemplo (`[ MESCLA ]`). Conteúdo final idêntico ao
   publicado não é regravado; qualquer substituição tem backup em `backups/traducao/`.
+- **Legenda parcial corrigida à mão (16/12/2026):** enquanto falta fala, a legenda sai como
+  `<nome>_PT-BR.parcial.ass`, e a final sai em outro arquivo quando a última pendência se resolve. O que
+  alguém mudou direto na parcial vai para a final pela mesma mescla: a fala mudada é mantida, e a que
+  ninguém tocou, inclusive a que estava em inglês, recebe a tradução nova. Isso vale quando a parcial foi a
+  última versão publicada naquela pasta; com a final publicada depois dela, a parcial não é mais
+  consultada. Ela nunca é alterada nem apagada. Na tela:
+
+  ```text
+  [ MESCLA ] ep05_PT-BR.ass: primeira versão final. 3 fala(s) mudada(s) direto em ep05_PT-BR.parcial.ass vieram para ela.
+  ```
+
+  Se não der para saber o que mudou nela (sem o registro, arquivo que não abre, linhas a mais ou a
+  menos), nada é trazido e um `[ ATENÇÃO ]` diz o motivo e o caminho, para você conferir. Com **refazer
+  tudo**, nada é trazido, e a tela conta quantas falas mudadas ficaram só na parcial.
 - **Sem o registro** (legendas publicadas antes de 25/09/2026, ou linhas incluídas/removidas no
   arquivo), não dá para separar os dois casos: a reexecução publica a versão do cache, com backup
   obrigatório e `[ ATENÇÃO ]` explicando os dois cenários.

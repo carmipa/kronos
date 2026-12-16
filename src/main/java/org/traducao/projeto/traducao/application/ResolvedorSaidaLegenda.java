@@ -90,7 +90,7 @@ public class ResolvedorSaidaLegenda {
      * <p>COMPORTAMENTO EM CASO DE FALHA: caminho sem extensão reconhecida ainda
      * recebe o sufixo calculado a partir da convenção ASS/SRT do módulo.
      */
-    private Path resolverParcial(Path arquivoFinal) {
+    Path resolverParcial(Path arquivoFinal) {
         String nome = arquivoFinal.getFileName().toString();
         String extensao = extensaoLegenda(nome);
         String base = nome.substring(0, nome.length() - extensao.length());
