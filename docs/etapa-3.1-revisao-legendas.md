@@ -80,7 +80,9 @@ nomes iguais ou quase.
 
 Só o modo **Ambos (EN + cache)** leva a correção: a fala da legenda que está diferente do cache mais novo
 é trocada. O modo **Cache (sem EN)** só restaura a fala que voltou ao inglês; a que está diferente do
-cache fica como está, marcada `SEM_REFERÊNCIA_SEGURA`.
+cache fica como está, marcada `SEM_REFERÊNCIA_SEGURA`. A marca de
+[fala revisada](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache) ainda não muda nada aqui: a 3.1
+trata todas as falas do cache do mesmo jeito.
 
 **Onde ela procura, nesta ordem:**
 

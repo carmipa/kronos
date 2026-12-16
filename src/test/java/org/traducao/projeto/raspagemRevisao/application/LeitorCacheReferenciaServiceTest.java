@@ -73,7 +73,8 @@ class LeitorCacheReferenciaServiceTest {
      * PROPÓSITO DE NEGÓCIO: o erro técnico do leitor JSON não diz ao operador o que procurar no arquivo.
      *
      * <p>INVARIANTES DO DOMÍNIO: o campo que esta versão não conhece é dito com o índice da entrada; o
-     * valor do tipo errado, idem; o arquivo não muda. A entrada sem os campos opcionais continua aceita.
+     * valor do tipo errado, idem; o arquivo não muda. A entrada sem os campos opcionais continua aceita, e a
+     * que diz quem a escreveu também.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: entrada boa recusada, defeito aceito ou mensagem sem o índice
      * reprova.
@@ -83,10 +84,13 @@ class LeitorCacheReferenciaServiceTest {
         Path arquivo = temp.resolve("ep.cache.json");
         Files.writeString(arquivo, "[{\"indice\":7,\"original\":\"Help!\",\"traduzido\":\"Ajude!\"}]");
         assertEquals(1, criarLeitor().carregar(arquivo).size(), "campo opcional ausente não é defeito");
+        Files.writeString(arquivo, "[{\"indice\":7,\"original\":\"Help!\",\"traduzido\":\"Ajude!\","
+            + "\"origem\":\"REVISAO_HUMANA\",\"impressao\":\"6a3fd4883be1\"}]");
+        assertEquals("Ajude!", criarLeitor().carregar(arquivo).getFirst().traduzido(), "a autoria não é defeito");
 
         for (var caso : java.util.Map.of(
-                "[{\"indice\":7,\"original\":\"Help!\",\"origem\":\"revisao\"}]",
-                "a entrada de índice 7 tem o campo \"origem\", que esta versão do KRONOS não conhece",
+                "[{\"indice\":7,\"original\":\"Help!\",\"nota\":\"revisao\"}]",
+                "a entrada de índice 7 tem o campo \"nota\", que esta versão do KRONOS não conhece",
                 "[{\"indice\":7,\"original\":{\"en\":\"Help!\"}}]",
                 "a entrada de índice 7 tem um valor do tipo errado").entrySet()) {
             Files.writeString(arquivo, caso.getKey());

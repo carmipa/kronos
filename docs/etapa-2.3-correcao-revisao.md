@@ -90,6 +90,10 @@ graph TD
 
 ---
 
+## Falas que você revisou
+
+Desde 16/12/2026 a [2.1](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache) mantém como está a fala do cache que uma pessoa revisou. **Estas telas ainda não fazem essa diferença:** a limpeza, o Google, a revisão gramatical e o reforço tratam a fala revisada como qualquer outra e podem trocá-la. A versão anterior fica no backup e na auditoria, como sempre. Numa obra revisada à mão, confira a lista do que mudou antes de seguir.
+
 ## Cache que não abre
 
 Nos quatro fluxos acima, um `.cache.json` que não pode ser entendido conta como falha **daquele arquivo**: a tela mostra `[CACHE ILEGÍVEL]` com a linha, a coluna e o motivo, o arquivo não é alterado e os outros seguem. A partir de 15/12/2026 isso inclui o arquivo com texto depois do fim do documento (uma chave fechada cedo demais) ou com campo repetido: antes ele era aceito pela metade e a correção regravava só o pedaço lido. Campo que esta versão não conhece continua aceito aqui, porque a correção regrava o arquivo inteiro e o preserva. O significado de cada motivo está na [2.1 Tradução Local](etapa-2.1-traducao-llm.md#quando-o-console-mostra-cache-ilegível).

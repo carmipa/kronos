@@ -208,8 +208,9 @@ class CacheQueNaoAbreTest {
      * PROPÓSITO DE NEGÓCIO: a tradução reescreve o arquivo inteiro, então um campo que ela não conhece
      * sumiria na gravação seguinte, sem aviso.
      *
-     * <p>INVARIANTES DO DOMÍNIO: o campo opcional que o programa conhece ({@code modeloHerdado}) passa; o
-     * desconhecido para, com o nome e a linha, mesmo com o mapper do projeto configurado para tolerar.
+     * <p>INVARIANTES DO DOMÍNIO: os campos opcionais que o programa conhece ({@code modeloHerdado} no
+     * cabeçalho, {@code origem} e {@code impressao} na fala) passam; o desconhecido para, com o nome e a
+     * linha, mesmo com o mapper do projeto configurado para tolerar.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: campo conhecido recusado, ou desconhecido ignorado, reprova.
      */
@@ -219,14 +220,17 @@ class CacheQueNaoAbreTest {
         exigirAsDuasFalas(cache(INTEIRO.replace("\"idiomaDestino\" : \"pt-BR\" }",
             "\"idiomaDestino\" : \"pt-BR\", \"modeloHerdado\" : \"mistral\" }")));
 
-        String comOrigem = INTEIRO.replace("\"Tchau\",", "\"Tchau\", \"origem\" : \"revisao\",");
-        String mensagem = exigirParada(comOrigem);
+        exigirAsDuasFalas(cache(INTEIRO.replace("\"Tchau\",",
+            "\"Tchau\", \"origem\" : \"REVISAO_HUMANA\", \"impressao\" : \"c49946baf1c3\",")));
+
+        String comNota = INTEIRO.replace("\"Tchau\",", "\"Tchau\", \"nota\" : \"conferir\",");
+        String mensagem = exigirParada(comNota);
         assertTrue(mensagem.contains("na linha 5, coluna "), mensagem);
-        assertTrue(mensagem.contains(": o campo \"origem\" não é conhecido por esta versão do KRONOS."), mensagem);
+        assertTrue(mensagem.contains(": o campo \"nota\" não é conhecido por esta versão do KRONOS."), mensagem);
 
         CacheTraducaoService tolerante = new CacheTraducaoService(
             new ObjectMapper().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES));
-        assertTrue(exigirParada(tolerante, dir.resolve("ep.cache.json")).contains("o campo \"origem\""));
+        assertTrue(exigirParada(tolerante, dir.resolve("ep.cache.json")).contains("o campo \"nota\""));
     }
 
     /**
@@ -577,23 +581,35 @@ class CacheQueNaoAbreTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: a retradução liberada ignora o cache de propósito, então não para por ele
-     * estar ilegível; o que ela não pode é perdê-lo.
+     * PROPÓSITO DE NEGÓCIO: a retradução liberada mantém as falas revisadas por uma pessoa, e por isso
+     * precisa abrir o cache. Se ele não abre, para como as outras cargas; tirado do caminho, como a mensagem
+     * ensina, ela refaz tudo.
      *
-     * <p>INVARIANTES DO DOMÍNIO: a cópia de antes da retradução aceita o conteúdo quebrado e o guarda byte
-     * a byte, sem mexer no arquivo.
+     * <p>INVARIANTES DO DOMÍNIO: com o cache quebrado, nada muda nem é copiado, e o texto é o mesmo da carga
+     * comum com a frase que explica a parada; sem o arquivo no lugar, a execução segue sem nada a aproveitar.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: cópia recusada ou diferente reprova.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache quebrado ignorado, ou execução presa depois de ele sair do
+     * lugar, reprova.
      */
     @Test
-    @DisplayName("a cópia de antes da retradução aceita o cache ilegível, byte a byte")
-    void retraducaoGuardaOCacheIlegivelInteiro() throws IOException {
+    @DisplayName("retradução liberada para com o cache ilegível; com ele fora da pasta, refaz tudo")
+    void retraducaoParaComOCacheIlegivel() throws IOException {
         Path arquivo = cache("{ \"entradas\" : [ quebrado");
         byte[] antes = Files.readAllBytes(arquivo);
+        String daCarga = exigirParada(servico, arquivo);
 
-        Path copia = servico.preservarAntesDaRetraducao(arquivo, false).copiaDaGeracao();
+        String mensagem = assertThrows(CacheTraducaoService.CacheIlegivelException.class,
+            () -> servico.preservarAntesDaRetraducao(arquivo, false)).getMessage();
 
-        assertArrayEquals(antes, Files.readAllBytes(copia));
+        assertEquals(daCarga, mensagem.replace("\nVocê pediu para refazer este arquivo, mas as falas que você revisou "
+            + "são mantidas, e sem abrir o cache não dá para saber quais são.", ""));
+        assertFalse(mensagem.equals(daCarga), "a mensagem explica por que parou mesmo com o pedido de refazer");
         assertArrayEquals(antes, Files.readAllBytes(arquivo));
+        assertEquals(List.of(), nomes(versoes()));
+
+        Files.move(arquivo, Files.createDirectory(dir.resolve("fora")).resolve("ep.cache.json"));
+        CacheTraducaoService.ResultadoCarga carga = servico.preservarAntesDaRetraducao(arquivo, false);
+        assertTrue(carga.mapa().isEmpty() && carga.revisoes().isEmpty());
+        assertNull(carga.copiaDaGeracao());
     }
 }

@@ -44,6 +44,16 @@
 
 ---
 
+## A 2.1 trocou uma fala que eu tinha corrigido no cache
+
+**Sintoma:** você corrigiu uma fala no `.cache.json`, rodou a Tradução Local e a fala voltou ao texto anterior, ou a outro.
+
+**Causa raiz:** a fala não estava marcada como revisada. Sem a marca, ela é tratada como tradução do programa: passa pela conferência, pela lore e pelos corretores.
+
+**Como resolver:** na entrada daquela fala, deixe o texto certo em `traduzido` e acrescente `"origem" : "REVISAO_HUMANA"`. A partir daí a 2.1 publica o texto como você o escreveu. Para devolver a fala ao modelo, apague o texto de `traduzido`. Os detalhes estão em [Tradução Local](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache).
+
+---
+
 ## Corrigi o cache e a legenda não mudou na Revisão de Legendas
 
 **Sintoma:** a correção está no `.cache.json`, a 3.1 termina sem erro e a fala continua como antes.

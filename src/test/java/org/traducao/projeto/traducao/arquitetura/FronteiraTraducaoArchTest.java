@@ -326,9 +326,17 @@ class FronteiraTraducaoArchTest {
      * a fatia {@code traducao} consome de fato (via {@code ProcessarArquivoUseCase});
      * {@code CacheDocumento} e {@code CacheManutencaoService} não entram por não serem
      * consumidos diretamente pela fatia {@code traducao}.
+     *
+     * <p><b>Homologação de {@code AutoriaDaFala}:</b> a entrada do cache passou a dizer quem escreveu a
+     * tradução, e a Tradução Local mantém a fala que uma pessoa revisou. A regra que lê os dois campos e
+     * responde "é revisão?" tem um lugar só, o domínio do peer. A alternativa a homologar este tipo seria
+     * repeti-la aqui, comparando campos da {@code EntradaCache}: duas cópias que divergissem fariam uma
+     * etapa proteger a fala que a outra refaz. É enum puro, sem I/O nem framework; quem o usa na fatia é
+     * só {@code RevisoesDoCache}.
      */
     private static final Set<String> CACHE_TRADUCAO_TIPOS_CONGELADOS = Set.of(
         RAIZ + ".cachetraducao.infrastructure.CacheTraducaoService",
+        RAIZ + ".cachetraducao.domain.AutoriaDaFala",
         RAIZ + ".cachetraducao.domain.EntradaCache",
         RAIZ + ".cachetraducao.domain.ProvenienciaCache"
     );

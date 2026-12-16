@@ -78,12 +78,14 @@ public class PoliticaBackupTraducao {
      * memória, para o episódio sobreviver a uma interrupção no meio da retradução. Caches de
      * outras obras nunca são tocados.
      *
-     * <p>Devolve a carga desta execução: nenhuma entrada a reaproveitar, a cópia, para a gravação
+     * <p>Devolve a carga desta execução: nenhuma entrada do programa a reaproveitar, as falas revisadas por uma
+     * pessoa, que atravessam a retradução, a cópia, para a gravação
      * do fim aproveitá-la como backup sem copiar a mesma geração de novo, e a versão copiada, para
      * uma correção feita durante a retradução não ser substituída.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: falha ao copiar vira {@link ArquivoLegendaException}
-     * e aborta o processamento, sem fingir que a geração anterior foi preservada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: falha ao copiar, e cache que não abre, viram
+     * {@link ArquivoLegendaException} e abortam o processamento: sem abrir o cache não dá para saber que
+     * falas uma pessoa revisou.
      *
      * <p>HISTÓRICO: até 2026-07-22 o arquivamento apagava o cache logo após copiá-lo, deixando o
      * caminho ativo vazio durante toda a tradução seguinte. Uma interrupção nessa janela perdia
@@ -98,9 +100,10 @@ public class PoliticaBackupTraducao {
             cacheService.preservarAntesDaRetraducao(arquivoCache, reusoEntreModelos);
         Path backupCache = carga.copiaDaGeracao();
         if (backupCache != null) {
-            log.warn("Retradução liberada: cache anterior preservado em {} e ignorado nesta execução "
-                + "(o arquivo ativo permanece até a nova geração ser gravada).", backupCache);
-            uiLogger.log("[ CACHE REINICIADO ] Geração anterior preservada em: " + backupCache);
+            log.warn("Retradução liberada: cache anterior preservado em {} e ignorado nesta execução, menos as falas "
+                + "revisadas por uma pessoa (o arquivo ativo permanece até a nova geração ser gravada).", backupCache);
+            uiLogger.log("[ CACHE REINICIADO ] O programa vai refazer as falas dele; as que você revisou são mantidas. "
+                + "Geração anterior preservada em: " + backupCache);
         }
         return carga;
     }

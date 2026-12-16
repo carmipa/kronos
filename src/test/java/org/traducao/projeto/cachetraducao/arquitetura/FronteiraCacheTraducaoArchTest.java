@@ -37,6 +37,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li>{@code cachetraducao.domain} é puro: não depende de {@code cachetraducao.infrastructure}
  *       nem de framework (Quarkus/CDI/MicroProfile/Spring/Jackson).</li>
  *   <li>Os três modelos permanecem em {@code domain}; os dois serviços em {@code infrastructure}.</li>
+ *   <li>Desde dezembro de 2026, {@code domain} tem também {@code AutoriaDaFala}: a regra que diz se a
+ *       tradução de uma entrada foi escrita pelo programa ou revisada por uma pessoa. Ela mora aqui porque
+ *       lê só os campos de {@code EntradaCache} e responde à carga, à gravação, à manutenção e à Tradução
+ *       Local; em qualquer uma delas, as outras teriam de repetir a conta, e duas contas diferentes fariam
+ *       o programa reescrever uma revisão. É pura, como os três modelos.</li>
  *   <li>Desde dezembro de 2026, {@code infrastructure} tem também {@code GravacaoSeguraCache}: a
  *       porta única de gravação (backup antes da troca, releitura e manifesto) que os dois serviços
  *       usam. Ela é colaboradora INTERNA — package-private, nunca API do peer: outra fatia que
@@ -126,7 +131,7 @@ class FronteiraCacheTraducaoArchTest {
     }
 
     @Test
-    @DisplayName("cachetraducao mantém 3 records em domain, 2 serviços e a porta interna de gravação em infrastructure")
+    @DisplayName("cachetraducao mantém 3 records e a regra de autoria em domain, 2 serviços e a porta interna de gravação em infrastructure")
     void cacheMantemEstruturaHomologada() {
         TreeSet<String> domain = new TreeSet<>();
         TreeSet<String> infra = new TreeSet<>();
@@ -147,8 +152,11 @@ class FronteiraCacheTraducaoArchTest {
                 }
             }
         }
-        assertTrue(domain.equals(new TreeSet<>(List.of("CacheDocumento", "EntradaCache", "ProvenienciaCache"))),
-            () -> "cachetraducao.domain deve conter exatamente os 3 modelos. Encontrado: " + domain);
+        assertTrue(domain.equals(new TreeSet<>(List.of(
+                "AutoriaDaFala", "CacheDocumento", "EntradaCache", "ProvenienciaCache"))),
+            () -> "cachetraducao.domain deve conter exatamente os 3 modelos e a regra de autoria da fala, que "
+                + "lê só os campos da entrada e é usada pela carga, pela gravação, pela manutenção e pela "
+                + "tradução. Encontrado: " + domain);
         assertTrue(infra.equals(new TreeSet<>(List.of(
                 "CacheManutencaoService", "CacheTraducaoService", "GravacaoSeguraCache"))),
             () -> "cachetraducao.infrastructure deve conter exatamente os 2 serviços e a porta interna de "

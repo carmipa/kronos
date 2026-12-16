@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
+import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.CacheDocumento;
 import org.traducao.projeto.cachetraducao.domain.EntradaCache;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
@@ -25,11 +26,15 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * PROPÓSITO DE NEGÓCIO: persiste, por arquivo de legenda, o par (texto original →
@@ -50,7 +55,9 @@ import java.util.Objects;
  * lore/modelo passam pela mesma porta. A leitura aceita tanto o documento versionado quanto a
  * lista JSON histórica, e um cache que existe e não pode ser entendido nunca é tratado como
  * ausente. Quem carrega recebe a {@link VersaoLida} e a devolve ao gravar: um cache que mudou nesse
- * intervalo, por uma correção à mão ou por outra execução, nunca é substituído.
+ * intervalo, por uma correção à mão ou por outra execução, nunca é substituído. As falas revisadas por uma
+ * pessoa, reconhecidas por {@link AutoriaDaFala}, saem à parte em toda carga, inclusive nas que descartam o
+ * resto do arquivo, e a fala que volta igual é gravada com o registro de autoria que tinha.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: cache que existe e não abre — defeito no conteúdo ou arquivo
  * preso por outro programa — para o episódio antes do modelo, com {@link ArquivoLegendaException}
@@ -89,18 +96,40 @@ public class CacheTraducaoService {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: faz a entrada de cache só levar os campos de autoria quando eles dizem alguma
+     * coisa: o arquivo de antes deles continua igual, byte a byte, e a marca de revisão salta aos olhos de
+     * quem o abre.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: vale só para os dois campos opcionais; a tradução nula continua sendo
+     * escrita. É um MIXIN pelo mesmo motivo de {@link ProvenienciaSemCamposNulos}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem ele, todo cache regravado ganharia dois campos nulos por fala.
+     */
+    interface EntradaSemAutoriaNula {
+
+        /** A marca de revisão, escrita só quando existe. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String origem();
+
+        /** O resumo do que o programa gravou, escrito só quando existe. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String impressao();
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: monta o serviço com o mapper de escrita do cache, o leitor estrito e a
      * porta de gravação segura que todas as gravações usam.
      *
      * <p>INVARIANTES DO DOMÍNIO: construtor ÚNICO — a injeção depende disso; o mapper recebido é
-     * copiado, nunca alterado (ele também serve os clientes do modelo), e a cópia ganha o mixin que
-     * omite campos nulos da proveniência; o leitor estrito tem a própria cópia.
+     * copiado, nunca alterado (ele também serve os clientes do modelo), e a cópia ganha os mixins que
+     * omitem os campos opcionais nulos; o leitor estrito tem a própria cópia.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: mapper nulo lança {@link NullPointerException}.
      */
     public CacheTraducaoService(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper.copy()
-            .addMixIn(ProvenienciaCache.class, ProvenienciaSemCamposNulos.class);
+            .addMixIn(ProvenienciaCache.class, ProvenienciaSemCamposNulos.class)
+            .addMixIn(EntradaCache.class, EntradaSemAutoriaNula.class);
         this.leitor = new LeitorEstrito(this.objectMapper);
         this.gravacao = GravacaoSeguraCache.padrao(this.objectMapper);
     }
@@ -176,15 +205,16 @@ public class CacheTraducaoService {
      * PROPÓSITO DE NEGÓCIO: a versão do cache que uma execução leu, para a gravação do fim saber se
      * alguém mexeu no arquivo enquanto o modelo trabalhava. Tradução de episódio leva dezenas de
      * minutos, e é nesse intervalo que se corrige uma fala à mão. Leva também como esta execução usa um
-     * cache, para a mensagem de um conflito dizer o que acontece se ela rodar de novo.
+     * cache, para a mensagem de um conflito dizer o que acontece se ela rodar de novo, e as falas que estavam
+     * no arquivo, para nenhuma gravação tirar de uma fala o registro de quem a escreveu.
      *
      * <p>INVARIANTES DO DOMÍNIO: quem grava tem de dizer de onde partiu: o arquivo não existia
      * ({@link #ausente}), tinha estes bytes ({@link #de}) ou a conferência não é possível
      * ({@link #semConferencia}); as duas últimas só se criam dentro desta fatia, e a terceira é só
      * da API antiga. A impressão (SHA-256) sai da MESMA leitura que alimentou a execução, nunca de
-     * uma segunda. Cada execução tem o próprio objeto, e ele avança para o que ela gravou: duas
-     * gravações da mesma execução não são conflito. Vive só em memória; nada dela vai para o JSON.
-     * Usada por uma thread por vez.
+     * uma segunda, e as falas também. Cada execução tem o próprio objeto, e ele avança para o que ela
+     * gravou: duas gravações da mesma execução não são conflito. Vive só em memória; nada dela vai para o
+     * JSON. Usada por uma thread por vez.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: só responde perguntas; quem decide o que fazer com um
      * arquivo que mudou é {@link GravacaoSeguraCache}.
@@ -195,15 +225,19 @@ public class CacheTraducaoService {
         private final boolean aceitaOutroModelo;
         private final boolean aceitaListaAntiga;
         private String sha256;
+        /** As falas do arquivo lido, ou {@code null} quando quem leu não as conhece. */
+        private List<EntradaCache> falas;
+        private List<EntradaCache> exigidas = List.of();
 
-        private VersaoLida(boolean conferida, String sha256) {
-            this(conferida, sha256, UsoDoCache.APROVEITOU, false, true);
+        private VersaoLida(boolean conferida, String sha256, List<EntradaCache> falas) {
+            this(conferida, sha256, falas, UsoDoCache.APROVEITOU, false, true);
         }
 
-        private VersaoLida(boolean conferida, String sha256, UsoDoCache uso, boolean aceitaOutroModelo,
-                boolean aceitaListaAntiga) {
+        private VersaoLida(boolean conferida, String sha256, List<EntradaCache> falas, UsoDoCache uso,
+                boolean aceitaOutroModelo, boolean aceitaListaAntiga) {
             this.conferida = conferida;
             this.sha256 = sha256;
+            this.falas = falas;
             this.uso = uso;
             this.aceitaOutroModelo = aceitaOutroModelo;
             this.aceitaListaAntiga = aceitaListaAntiga;
@@ -212,12 +246,12 @@ public class CacheTraducaoService {
         /**
          * PROPÓSITO DE NEGÓCIO: a mesma versão, dizendo o que a carga fez com ela.
          *
-         * <p>INVARIANTES DO DOMÍNIO: objeto novo; a impressão e a conferência não mudam.
+         * <p>INVARIANTES DO DOMÍNIO: objeto novo; a impressão, as falas e a conferência não mudam.
          *
          * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
          */
         private VersaoLida usadaPor(UsoDoCache uso, boolean aceitaOutroModelo) {
-            return new VersaoLida(conferida, sha256, uso, aceitaOutroModelo, aceitaListaAntiga);
+            return new VersaoLida(conferida, sha256, falas, uso, aceitaOutroModelo, aceitaListaAntiga);
         }
 
         /**
@@ -225,15 +259,113 @@ public class CacheTraducaoService {
          * lore registrada (o karaokê): se o cache mudar no meio, a mensagem não pode mandar só rodar de
          * novo, porque ele seria recusado outra vez.
          *
-         * <p>INVARIANTES DO DOMÍNIO: objeto novo; a impressão e a conferência não mudam.
+         * <p>INVARIANTES DO DOMÍNIO: objeto novo; a impressão, as falas e a conferência não mudam.
          *
          * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
          *
          * @param eraListaAntiga se o arquivo lido estava no formato antigo, e por isso foi recusado
          */
         public VersaoLida semAceitarListaAntiga(boolean eraListaAntiga) {
-            return new VersaoLida(conferida, sha256, eraListaAntiga ? UsoDoCache.RECUSOU : uso, aceitaOutroModelo,
-                false);
+            return new VersaoLida(conferida, sha256, falas, eraListaAntiga ? UsoDoCache.RECUSOU : uso,
+                aceitaOutroModelo, false);
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: as falas que uma pessoa revisou, como estão no arquivo. Saem daqui, e não do
+         * mapa da carga, porque valem também quando a carga descartou o resto do cache.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: na ordem do arquivo; quem diz o que é revisão é {@link AutoriaDaFala}.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo ausente ou falas desconhecidas devolvem lista vazia.
+         */
+        private List<EntradaCache> revisoes() {
+            return falas == null ? List.of()
+                : falas.stream().filter(fala -> AutoriaDaFala.de(fala).revisao()).toList();
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: quem traduz declara as revisões que vai manter, e a gravação passa a conferir
+         * que elas estão lá. É a última barreira contra um passo novo da tradução mexer no texto de uma
+         * pessoa sem ninguém notar.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: substitui a declaração anterior; compara posição, original e tradução.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; quem recusa a gravação é o serviço.
+         */
+        public void exigirNaGravacao(Collection<EntradaCache> revisoes) {
+            exigidas = List.copyOf(revisoes);
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: as revisões declaradas que o conteúdo a gravar não tem, ou tem com outro texto.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: uma revisão só conta como presente na mesma posição, com o mesmo original
+         * e a mesma tradução, caractere por caractere.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: sem declaração, devolve lista vazia.
+         */
+        private List<EntradaCache> exigidasQueFaltamEm(List<EntradaCache> entradas) {
+            return exigidas.stream()
+                .filter(revisao -> entradas.stream()
+                    .noneMatch(e -> e.indice() == revisao.indice() && mesmoTexto(e, revisao)))
+                .toList();
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: as entradas a gravar, cada uma com o registro de autoria que a mesma fala já
+         * tinha no arquivo. Quem regrava o cache sem saber de autoria, como o karaokê, não tira a marca de
+         * uma revisão que só devolveu como estava.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: só completa a entrada que chega sem registro; a fala é a mesma quando o
+         * original e a tradução são iguais, e vale a da mesma posição antes de uma revisão em outra posição e
+         * de qualquer outra; tradução nova não herda nada; nenhum texto muda.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: falas desconhecidas devolvem as entradas como vieram.
+         */
+        private List<EntradaCache> comAutoriaConhecida(List<EntradaCache> entradas) {
+            if (falas == null) {
+                return entradas;
+            }
+            Map<Integer, EntradaCache> porPosicao = new HashMap<>();
+            Map<List<String>, EntradaCache> porTexto = new HashMap<>();
+            for (EntradaCache fala : falas) {
+                porPosicao.putIfAbsent(fala.indice(), fala);
+                porTexto.merge(Arrays.asList(fala.original(), fala.traduzido()), fala,
+                    (primeira, outra) -> AutoriaDaFala.de(primeira).revisao() ? primeira : outra);
+            }
+            return entradas.stream().map(entrada -> {
+                if (entrada.origem() != null || entrada.impressao() != null) {
+                    return entrada;
+                }
+                EntradaCache antes = porPosicao.get(entrada.indice());
+                if (antes == null || !mesmoTexto(antes, entrada)) {
+                    antes = porTexto.get(Arrays.asList(entrada.original(), entrada.traduzido()));
+                }
+                return antes == null ? entrada : comAutoria(entrada, antes.origem(), antes.impressao());
+            }).toList();
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: se duas entradas são a mesma fala com a mesma tradução.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: compara o texto inteiro, sem aparar nem normalizar.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: textos nulos só são iguais entre si; não lança.
+         */
+        private static boolean mesmoTexto(EntradaCache a, EntradaCache b) {
+            return Objects.equals(a.original(), b.original()) && Objects.equals(a.traduzido(), b.traduzido());
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: a mesma entrada com outro registro de autoria.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: posição, estilo, textos e idiomas não mudam.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+         */
+        private static EntradaCache comAutoria(EntradaCache e, String origem, String impressao) {
+            return new EntradaCache(e.indice(), e.estilo(), e.original(), e.traduzido(), e.idiomaOriginal(),
+                e.idiomaTraduzido(), origem, impressao);
         }
 
         /**
@@ -245,19 +377,31 @@ public class CacheTraducaoService {
          * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
          */
         public static VersaoLida ausente() {
-            return new VersaoLida(true, null);
+            return new VersaoLida(true, null, List.of());
         }
 
         /**
          * PROPÓSITO DE NEGÓCIO: a execução partiu exatamente destes bytes.
          *
-         * <p>INVARIANTES DO DOMÍNIO: recebe os bytes que foram analisados, não os de uma releitura.
+         * <p>INVARIANTES DO DOMÍNIO: recebe os bytes que foram analisados, não os de uma releitura; as falas
+         * ficam desconhecidas, porque quem chama trabalha na árvore JSON e cuida ele mesmo dos campos.
          *
          * <p>COMPORTAMENTO EM CASO DE FALHA: nulo lança {@link NullPointerException} — arquivo
          * ausente se diz com {@link #ausente}.
          */
         static VersaoLida de(byte[] bytes) {
-            return new VersaoLida(true, GravacaoSeguraCache.sha256(Objects.requireNonNull(bytes, "bytes")));
+            return de(bytes, null);
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: a execução partiu exatamente destes bytes, e estas são as falas deles.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: as falas saem da análise destes mesmos bytes.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: bytes nulos lançam {@link NullPointerException}.
+         */
+        private static VersaoLida de(byte[] bytes, List<EntradaCache> falas) {
+            return new VersaoLida(true, GravacaoSeguraCache.sha256(Objects.requireNonNull(bytes, "bytes")), falas);
         }
 
         /**
@@ -269,7 +413,7 @@ public class CacheTraducaoService {
          * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
          */
         static VersaoLida semConferencia() {
-            return new VersaoLida(false, null);
+            return new VersaoLida(false, null, null);
         }
 
         /**
@@ -323,7 +467,9 @@ public class CacheTraducaoService {
      * cópia já feita, para a mesma geração não ir duas vezes para a pasta de backups.
      * {@code versaoLida} é obrigatória, sai da mesma leitura que deu o mapa, e quem gravar a devolve.
      * {@code entradas} guarda uma por evento, com a tradução vazia e a fala repetida que tem outra
-     * tradução, que o mapa não guarda; vem vazia sempre que o mapa não aproveitou o arquivo.
+     * tradução, que o mapa não guarda; vem vazia sempre que o mapa não aproveitou o arquivo. O mapa leva
+     * também as falas revisadas por uma pessoa; quem corrige o que sai dele usa {@link #mapaSemRevisoes} e
+     * {@link #revisoes}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@code versaoLida} nula lança {@link NullPointerException};
      * cache que não abre não chega aqui — a carga lança.
@@ -355,6 +501,46 @@ public class CacheTraducaoService {
         public ResultadoCarga {
             Objects.requireNonNull(versaoLida, "versaoLida");
             entradas = entradas == null ? List.of() : entradas;
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: as falas que uma pessoa revisou. A revisão vence a lore, o modelo e o pedido
+         * de refazer, e por isso vem em toda carga de um cache que existe.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: como estão no arquivo e na ordem dele, também quando o mapa veio vazio
+         * porque o resto foi descartado.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: sem revisões, lista vazia; não lança.
+         */
+        public List<EntradaCache> revisoes() {
+            return versaoLida.revisoes();
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: todas as falas do arquivo, do programa e das pessoas, para quem vai achar na
+         * legenda o lugar de cada revisão e precisa saber que falas já têm tradução própria.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: ao contrário de {@link #entradas}, vem também quando a carga descartou o
+         * conteúdo: serve para localizar, não para reaproveitar.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: cache ausente devolve lista vazia; não lança.
+         */
+        public List<EntradaCache> falasDoArquivo() {
+            return versaoLida.falas == null ? List.of() : versaoLida.falas;
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: o que o programa traduziu antes e pode reaproveitar, sem as falas revisadas:
+         * o que sai daqui passa pela conferência e pelos corretores, que não podem mexer no texto de uma
+         * pessoa.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: a mesma escolha de {@link #mapa} entre traduções diferentes da mesma
+         * fala; cache sem revisão devolve um mapa igual a ele.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: mapa que não aproveitou o arquivo continua vazio; não lança.
+         */
+        public Map<String, String> mapaSemRevisoes() {
+            return mapaDe(entradas.stream().filter(e -> !AutoriaDaFala.de(e).revisao()).toList(), new ArrayList<>());
         }
 
         /**
@@ -448,7 +634,7 @@ public class CacheTraducaoService {
      */
     public ResultadoCarga carregar(Path arquivoCache, ProvenienciaCache provenienciaAtual,
             boolean permitirReusoEntreModelos) {
-        CacheLido lido = ler(arquivoCache);
+        CacheLido lido = ler(arquivoCache, false);
         if (lido == null) {
             return ResultadoCarga.vazio(permitirReusoEntreModelos);
         }
@@ -525,13 +711,14 @@ public class CacheTraducaoService {
          * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
          */
         VersaoLida versao(UsoDoCache uso, boolean aceitaOutroModelo) {
-            return VersaoLida.de(bytes).usadaPor(uso, aceitaOutroModelo);
+            return VersaoLida.de(bytes, documento.entradas()).usadaPor(uso, aceitaOutroModelo);
         }
     }
 
     /**
      * PROPÓSITO DE NEGÓCIO: a única leitura de cache deste serviço, usada pela carga com
-     * proveniência e pela antiga, para nenhuma das duas tratar como ausente um arquivo que existe.
+     * proveniência, pela retradução liberada e pela carga antiga, para nenhuma delas tratar como ausente um
+     * arquivo que existe nem descartar revisões que não conseguiu ler.
      *
      * <p>INVARIANTES DO DOMÍNIO: lê os bytes uma vez só, com a política de tentativas da gravação
      * (a trava passageira de um antivírus não para o episódio); devolve {@code null} só quando o
@@ -541,8 +728,11 @@ public class CacheTraducaoService {
      * {@link ArquivoLegendaException} com {@code [CACHE NÃO LIDO]} — não é defeito do conteúdo, e a
      * mensagem não diz que é; conteúdo que não pode ser entendido lança
      * {@link CacheIlegivelException} com {@code [CACHE ILEGÍVEL]}.
+     *
+     * @param paraRefazer se a execução pediu para refazer a tradução: a mensagem explica por que parou mesmo
+     *     assim
      */
-    private CacheLido ler(Path arquivoCache) {
+    private CacheLido ler(Path arquivoCache, boolean paraRefazer) {
         byte[] bytes;
         try {
             bytes = gravacao.lerComTentativas(arquivoCache);
@@ -561,7 +751,7 @@ public class CacheTraducaoService {
             return new CacheLido(bytes, leitor.documento(raiz, bytes), raiz.isArray());
         } catch (ConteudoIlegivel e) {
             log.error("Cache {} ilegível: {}", arquivoCache, e.getMessage());
-            throw new CacheIlegivelException(mensagemDeParada(arquivoCache, e), e);
+            throw new CacheIlegivelException(mensagemDeParada(arquivoCache, e, paraRefazer), e);
         }
     }
 
@@ -577,11 +767,17 @@ public class CacheTraducaoService {
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; pasta de backups que não pode ser consultada
      * vira uma frase dizendo isso.
+     *
+     * @param paraRefazer se a execução pediu para refazer a tradução
      */
-    private String mensagemDeParada(Path arquivoCache, ConteudoIlegivel defeito) {
+    private String mensagemDeParada(Path arquivoCache, ConteudoIlegivel defeito, boolean paraRefazer) {
         StringBuilder texto = new StringBuilder(defeito.descricao(arquivoCache))
             .append("\nO episódio parou antes de usar o modelo e o arquivo ficou como estava, no mesmo lugar: ")
             .append(GravacaoSeguraCache.paraTela(arquivoCache));
+        if (paraRefazer) {
+            texto.append("\nVocê pediu para refazer este arquivo, mas as falas que você revisou são mantidas, e sem "
+                + "abrir o cache não dá para saber quais são.");
+        }
         if (defeito.deVersaoMaisNova()) {
             return texto.append("\nPara seguir, ").append(defeito.conserto())
                 .append(". Não altere o arquivo: ele está inteiro, só foi gravado por uma versão mais nova.")
@@ -622,11 +818,11 @@ public class CacheTraducaoService {
         SERVE(null),
         TRADUCAO_ANTERIOR("Você pediu para refazer este arquivo, e a tradução nova não está no cache. Rodar de novo "
             + "com \"Liberar proteção, refazer o cache\" desmarcada publica o que está no cache agora: a tradução "
-            + "ANTIGA com a correção, ou a de outra execução, se foi ela que gravou. Marcada, refaz tudo no modelo e "
-            + "ignora o que mudou."),
+            + "ANTIGA com a correção, ou a de outra execução, se foi ela que gravou. Marcada, refaz no modelo tudo "
+            + "o que o cache não registra como revisão sua."),
         NAO_SERVE("O cache de agora não registra a mesma lore, o mesmo modelo e os mesmos idiomas desta execução, e "
-            + "por isso não é aproveitado: rodar de novo assim refaz tudo no modelo, e o que mudou nele fica só na "
-            + "pasta de backups."),
+            + "por isso não é aproveitado: rodar de novo assim refaz a tradução no modelo, e o que mudou nele fica só "
+            + "na pasta de backups (a Tradução Local ainda mantém a fala que ele registra como revisão sua)."),
         NAO_ABRE("O cache de agora não abre, e por isso não dá para dizer se rodar de novo o aproveita.");
 
         private final String consequencia;
@@ -714,8 +910,8 @@ public class CacheTraducaoService {
         boolean guardado = conflito.guardado() != null;
         passos.add("se foi você que mexeu no cache, termine, salve e feche o editor");
         if (agora == CacheDeAgora.SERVE) {
-            passos.add(RODAR_SEM_REFAZER + ": marcada, ela ignora o cache e o que mudou nele). Só vai ao modelo o "
-                + "que não puder ser reaproveitado do cache de agora");
+            passos.add(RODAR_SEM_REFAZER + ": marcada, ela refaz tudo o que o cache não registra como revisão sua). "
+                + "Só vai ao modelo o que não puder ser reaproveitado do cache de agora");
             if (guardado) {
                 passos.add("se quiser uma fala do arquivo de conflito, copie só a fala para o cache. Não ponha o "
                     + "arquivo de conflito no lugar do cache: isso apaga o que mudou nele");
@@ -857,17 +1053,24 @@ public class CacheTraducaoService {
      * PROPÓSITO DE NEGÓCIO: monta o documento versionado e traduz o desfecho da porta para quem salva, igual
      * para o fim da execução e para a parada no meio.
      *
-     * <p>INVARIANTES DO DOMÍNIO: o log só diz "salvo" quando a porta gravou.
+     * <p>INVARIANTES DO DOMÍNIO: a fala que volta igual leva o registro de autoria que tinha no arquivo; a
+     * revisão que a execução declarou manter tem de estar no conteúdo; o log só diz "salvo" quando a porta
+     * gravou.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: conflito vira {@link CacheEmConflitoException}; o resto,
-     * {@link ArquivoLegendaException}, com a mensagem da porta.
+     * {@link ArquivoLegendaException}, com a mensagem da porta; revisão que falta também, com o cache intacto
+     * e o conteúdo novo ao lado dele.
      */
-    private void gravarDocumento(Path arquivoCache, ProvenienciaCache proveniencia, List<EntradaCache> entradas,
+    private void gravarDocumento(Path arquivoCache, ProvenienciaCache proveniencia, List<EntradaCache> recebidas,
             VersaoLida versaoLida, PortaDeGravacao porta) {
+        List<EntradaCache> entradas = versaoLida.comAutoriaConhecida(recebidas);
         try {
             byte[] bytes = objectMapper.writerWithDefaultPrettyPrinter()
                 .writeValueAsBytes(new CacheDocumento(proveniencia, entradas));
-            if (porta.gravar(bytes).gravou()) {
+            exigirRevisoes(arquivoCache, versaoLida.exigidasQueFaltamEm(entradas), bytes);
+            boolean gravou = porta.gravar(bytes).gravou();
+            versaoLida.falas = versaoLida.falas == null ? null : entradas;
+            if (gravou) {
                 log.info("Cache de traducao salvo em {} ({} entradas, contexto {}, modelo {})",
                     arquivoCache, entradas.size(),
                     proveniencia != null ? proveniencia.contextoId() : "?",
@@ -882,36 +1085,92 @@ public class CacheTraducaoService {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: não deixa gravar um cache sem uma revisão que a execução disse que manteria.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: chamado antes de a porta tocar no arquivo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: revisão que falta lança {@link ArquivoLegendaException} dizendo qual,
+     * com o conteúdo novo guardado ao lado do cache; nenhuma faltando, não faz nada.
+     */
+    private static void exigirRevisoes(Path arquivoCache, List<EntradaCache> faltando, byte[] conteudo) {
+        if (faltando.isEmpty()) {
+            return;
+        }
+        ArquivoLegendaException recusa = new ArquivoLegendaException("[REVISÃO AUSENTE] "
+            + arquivoCache.getFileName() + " não foi gravado: " + faltando.size() + " fala(s) revisada(s) por você não "
+            + "chegaram iguais ao fim da tradução. Ex.: \""
+            + TextoEmUmaLinha.semControles(faltando.getFirst().traduzido()) + "\" (fala "
+            + faltando.getFirst().indice() + "). O cache ficou como estava, com as revisões, e o que esta execução ia "
+            + "gravar está ao lado dele, num arquivo .nao-gravado. É um defeito do KRONOS: guarde os dois arquivos.");
+        GravacaoSeguraCache.guardarNaoGravado(arquivoCache.toAbsolutePath().normalize(), conteudo, null,
+            Instant.now(), recusa);
+        throw recusa;
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: guarda uma cópia do cache antes de uma retradução liberada, que ignora
      * a geração anterior em memória — se a nova sair pior, a anterior continua restaurável. É a
-     * carga dessa execução: nada a reaproveitar, e a gravação do fim parte da versão copiada.
+     * carga dessa execução: do programa, nada a reaproveitar; as falas revisadas por uma pessoa vêm em
+     * {@link ResultadoCarga#revisoes}; e a gravação do fim parte da versão copiada.
      *
      * <p>INVARIANTES DO DOMÍNIO: o cache ativo NUNCA sai do lugar nem muda (é a rede de segurança
      * até a nova geração ser gravada); a cópia vai para
      * {@code backups/traducao-cache/<obra>/<arquivo>.versoes/<UTC>_antes-de-retraducao.bak}, é
      * conferida e entra no manifesto como {@code copia}. Uma leitura só: os bytes copiados são os da
-     * {@code versaoLida}, e uma correção feita durante a retradução não é substituída. O conteúdo não
-     * é analisado: um cache que não abre também é guardado e ignorado.
+     * {@code versaoLida}, e uma correção feita durante a retradução não é substituída.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link ArquivoLegendaException} sem tocar no cache
-     * ativo; cache inexistente devolve a carga de arquivo ausente.
+     * ativo; cache que existe e não abre também para ({@link CacheIlegivelException}), porque ignorá-lo
+     * descartaria revisões que ninguém viu, e a mensagem diz como tirá-lo do caminho; cache inexistente
+     * devolve a carga de arquivo ausente.
      *
      * @param permitirReusoEntreModelos se, sem refazer, esta execução aproveitaria o cache de outro
      *     modelo: num conflito, a mensagem diz o que acontece se o arquivo rodar de novo sem refazer
      * @return carga sem entradas, com a cópia criada em {@code copiaDaGeracao}
      */
     public ResultadoCarga preservarAntesDaRetraducao(Path arquivoCache, boolean permitirReusoEntreModelos) {
+        CacheLido lido = ler(arquivoCache, true);
+        if (lido == null) {
+            return ResultadoCarga.vazio(permitirReusoEntreModelos);
+        }
         try {
-            byte[] bytes = gravacao.lerComTentativas(arquivoCache);
-            if (bytes == null) {
-                return ResultadoCarga.vazio(permitirReusoEntreModelos);
-            }
-            Path copia = gravacao.preservarCopia(arquivoCache, bytes, "retraducao");
+            Path copia = gravacao.preservarCopia(arquivoCache, lido.bytes(), "retraducao");
             return new ResultadoCarga(new HashMap<>(), 0, false, null, copia,
-                VersaoLida.de(bytes).usadaPor(UsoDoCache.REFAZ, permitirReusoEntreModelos));
+                lido.versao(UsoDoCache.REFAZ, permitirReusoEntreModelos));
         } catch (IOException e) {
             throw new ArquivoLegendaException("Falha ao copiar o cache antes da retradução: " + arquivoCache
                 + " — " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda, antes de o modelo trabalhar, a versão do cache de que a execução partiu,
+     * quando ela tem uma revisão que não vai para a legenda nova: a fala saiu do arquivo, ou o inglês dela
+     * mudou. O aviso pode então dizer onde a revisão está, em vez de prometer uma cópia que ainda não existe.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: copia os mesmos bytes que a execução leu, para a pasta de versões do arquivo,
+     * com linha no manifesto; o cache não muda; quem gravar depois entrega a cópia devolvida, para a mesma
+     * versão não ir duas vezes para lá.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: cache que mudou desde a leitura, que não pôde ser lido ou cuja cópia
+     * não pôde ser feita lança {@link ArquivoLegendaException}, antes do modelo.
+     *
+     * @return a cópia criada
+     */
+    public Path guardarVersaoLida(Path arquivoCache, VersaoLida versaoLida) {
+        try {
+            byte[] bytes = gravacao.lerComTentativas(arquivoCache);
+            if (bytes == null || !versaoLida.continuaNoDisco(bytes)) {
+                throw new ArquivoLegendaException("O cache " + GravacaoSeguraCache.paraTela(arquivoCache)
+                    + " mudou logo depois de ser lido. O episódio parou antes de usar o modelo e nada foi alterado; "
+                    + "se foi você que mexeu nele, termine, salve e rode de novo.");
+            }
+            return gravacao.preservarCopia(arquivoCache, bytes, "revisao-sem-lugar");
+        } catch (IOException e) {
+            throw new ArquivoLegendaException("O cache " + GravacaoSeguraCache.paraTela(arquivoCache)
+                + " tem revisão que não vai para a legenda nova, e a cópia dele não pôde ser feita: " + e.getMessage()
+                + ". O episódio parou antes de usar o modelo; libere a pasta de backups (permissão, espaço em "
+                + "disco) e rode de novo.", e);
         }
     }
 
@@ -954,7 +1213,7 @@ public class CacheTraducaoService {
      * @return a cópia criada, ou {@code null} quando não há cache
      */
     public Path arquivarGeracaoSemProveniencia(Path arquivoCache) {
-        CacheLido lido = arquivoCache == null ? null : ler(arquivoCache);
+        CacheLido lido = arquivoCache == null ? null : ler(arquivoCache, false);
         return lido == null ? null : arquivarGeracao(arquivoCache, lido.bytes(), null);
     }
 
@@ -974,7 +1233,7 @@ public class CacheTraducaoService {
      * {@link ArquivoLegendaException}.
      */
     public Map<String, String> carregar(Path arquivoCache) {
-        CacheLido lido = ler(arquivoCache);
+        CacheLido lido = ler(arquivoCache, false);
         if (lido == null) {
             return new HashMap<>();
         }
@@ -1023,16 +1282,43 @@ public class CacheTraducaoService {
      * duas traduções de frequências diferentes, vence a MENOS frequente — a editada; em
      * empate ou com três ou mais, vence a última, como antes. Toda divergência é avisada, e o
      * exemplo citado no aviso sai numa linha só no painel e no log; o mapa leva o valor como está
-     * no arquivo.
+     * no arquivo. Fala registrada como revisão de uma pessoa não entra nessa disputa nem no aviso:
+     * vale por cima, seja qual for a frequência.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lista nula devolve mapa vazio; entrada com tradução
      * vazia é ignorada.
      */
-    private Map<String, String> montarMapa(List<EntradaCache> entradas, Path arquivoCache) {
-        Map<String, String> mapa = new HashMap<>();
+    private static Map<String, String> montarMapa(List<EntradaCache> entradas, Path arquivoCache) {
         if (entradas == null) {
-            return mapa;
+            return new HashMap<>();
         }
+        Map<Boolean, List<EntradaCache>> porAutoria = entradas.stream()
+            .collect(Collectors.partitioningBy(e -> AutoriaDaFala.de(e).revisao()));
+        List<String> divergentes = new ArrayList<>();
+        Map<String, String> mapa = mapaDe(porAutoria.get(false), divergentes);
+        porAutoria.get(true).forEach(revisao -> mapa.put(revisao.original(), revisao.traduzido()));
+        if (!divergentes.isEmpty()) {
+            log.warn("Cache {} tem {} fala(s) com traducoes DIVERGENTES entre as repeticoes. Ex.: {}",
+                arquivoCache, divergentes.size(), divergentes.getFirst());
+            System.out.println("[CACHE] ATENÇÃO: " + divergentes.size() + " fala(s) com traduções diferentes "
+                + "nas repetições de " + arquivoCache.getFileName() + " — vale a editada (a menos "
+                + "frequente); no empate, a última. Ex.: " + divergentes.getFirst());
+        }
+        return mapa;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a escolha entre traduções da mesma fala, sem aviso nenhum, para quem carrega
+     * avisar uma vez só.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a regra descrita em {@link #montarMapa}; o mapa devolvido é novo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada com tradução vazia é ignorada; não lança.
+     *
+     * @param divergentes recebe uma linha por fala com traduções diferentes, pronta para a tela
+     */
+    private static Map<String, String> mapaDe(List<EntradaCache> entradas, List<String> divergentes) {
+        Map<String, String> mapa = new HashMap<>();
         Map<String, Map<String, Integer>> contagem = new java.util.LinkedHashMap<>();
         for (EntradaCache entrada : entradas) {
             if (entrada.traduzido() != null && !entrada.traduzido().isBlank()) {
@@ -1041,14 +1327,11 @@ public class CacheTraducaoService {
                     .merge(entrada.traduzido(), 1, Integer::sum);
             }
         }
-        int divergentes = 0;
-        String exemplo = null;
         for (Map.Entry<String, Map<String, Integer>> e : contagem.entrySet()) {
             Map<String, Integer> traducoes = e.getValue();
             if (traducoes.size() < 2) {
                 continue;
             }
-            divergentes++;
             if (traducoes.size() == 2) {
                 List<Map.Entry<String, Integer>> par = List.copyOf(traducoes.entrySet());
                 int a = par.get(0).getValue();
@@ -1057,17 +1340,8 @@ public class CacheTraducaoService {
                     mapa.put(e.getKey(), a < b ? par.get(0).getKey() : par.get(1).getKey());
                 }
             }
-            if (exemplo == null) {
-                exemplo = TextoEmUmaLinha.semControles("\"" + e.getKey() + "\" -> " + traducoes.keySet()
-                    + " (usada: \"" + mapa.get(e.getKey()) + "\")");
-            }
-        }
-        if (divergentes > 0) {
-            log.warn("Cache {} tem {} fala(s) com traducoes DIVERGENTES entre as repeticoes. Ex.: {}",
-                arquivoCache, divergentes, exemplo);
-            System.out.println("[CACHE] ATENÇÃO: " + divergentes + " fala(s) com traduções diferentes "
-                + "nas repetições de " + arquivoCache.getFileName() + " — vale a editada (a menos "
-                + "frequente); no empate, a última. Ex.: " + exemplo);
+            divergentes.add(TextoEmUmaLinha.semControles("\"" + e.getKey() + "\" -> " + traducoes.keySet()
+                + " (usada: \"" + mapa.get(e.getKey()) + "\")"));
         }
         return mapa;
     }

@@ -99,7 +99,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     @TempDir
     Path raiz;
 
-    private final TelemetriaCaptor telemetriaCaptor = new TelemetriaCaptor();
+    final TelemetriaCaptor telemetriaCaptor = new TelemetriaCaptor();
 
     // Fallback online controlável pelos testes: por padrão DESLIGADO (pipeline 100%
     // local), preservando o comportamento das caracterizações existentes.
@@ -161,7 +161,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
      * demais sinais são no-op.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; sem registro, {@code ultima} permanece nula.
      */
-    private static final class TelemetriaCaptor implements TelemetriaTraducaoPort {
+    static final class TelemetriaCaptor implements TelemetriaTraducaoPort {
         TelemetriaTraducao ultima;
         List<org.traducao.projeto.traducao.domain.FalaNaoTraduzida> naoTraduzidas;
         int fallbacksMantidos;
@@ -2871,19 +2871,21 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: a retradução liberada refaz o episódio de propósito e não usa o cache, então
-     * um cache que não abre não pode impedi-la. Ele ainda pode ter revisões recuperáveis à mão, e por isso
-     * vai inteiro para a pasta de versões antes de ser substituído.
+     * PROPÓSITO DE NEGÓCIO: a retradução liberada refaz o que o programa traduziu e mantém o que uma pessoa
+     * revisou. Com um cache que não abre não dá para saber quais falas são essas, e seguir as trocaria por
+     * tradução do modelo sem ninguém ver. O episódio para, e a mensagem diz como seguir.
      *
-     * <p>INVARIANTES DO DOMÍNIO: o modelo trabalha; a pasta de versões ganha uma cópia só, com os bytes
-     * quebrados exatos; o cache no fim é o novo, e abre. A execução sem a liberação, sobre o mesmo defeito,
-     * para: {@link #cacheQueNaoAbreParaOEpisodioAntesDoModeloSemTocarNoArquivo}.
+     * <p>INVARIANTES DO DOMÍNIO: o modelo não trabalha, o arquivo fica byte a byte no lugar e nada é copiado. A
+     * mensagem tem a linha e a coluna e a saída para quem quer mesmo o episódio do zero; tirando o arquivo da
+     * pasta, como ela diz, o mesmo pedido traduz tudo. Com o cache inteiro, a retradução segue:
+     * {@link #retraducaoLiberadaIgnoraOCacheSemApagarOArquivoAtivo}.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: parada, cópia ausente, duplicada ou diferente reprova.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: modelo chamado, arquivo alterado, mensagem sem a saída, ou saída que não
+     * funciona reprova.
      */
     @Test
-    @DisplayName("retraducao liberada nao para em cache que nao abre: guarda os bytes e substitui")
-    void retraducaoLiberadaGuardaOCacheQueNaoAbreESubstitui() throws Exception {
+    @DisplayName("retraducao liberada para em cache que nao abre e diz como seguir; seguindo, traduz tudo")
+    void retraducaoLiberadaParaEmCacheQueNaoAbreEDizComoSeguir() throws Exception {
         String nome = "ep-quebrado-" + java.util.UUID.randomUUID();
         Path entrada = escreverAss(nome + ".ass", "Hello there", "How are you");
         Path arquivoCache = raiz.resolve("cache").resolve("AnimeTeste").resolve(nome + ".cache.json");
@@ -2891,19 +2893,25 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         Files.writeString(arquivoCache, "{ \"entradas\" : [ { \"original\" : \"Hello there\" ",
             StandardCharsets.UTF_8);
         byte[] quebrado = Files.readAllBytes(arquivoCache);
-
         FakeLlmPort llm = new FakeLlmPort();
-        montar(llm).processar(entrada, true, gerenciadorMontado.snapshotAtivo());
+        ProcessarArquivoUseCase uc = montar(llm);
 
-        assertEquals(1, llm.chamadas.get(), "a retraducao liberada nao usa o cache, entao nao para por ele");
-        List<Path> copias = copiasDoEpisodio(nome);
-        assertEquals(1, copias.size(), () -> "uma copia so: " + copias);
-        assertTrue(copias.getFirst().getFileName().toString().endsWith("_antes-de-retraducao.bak"),
-            copias.getFirst().toString());
-        assertTrue(java.util.Arrays.equals(quebrado, Files.readAllBytes(copias.getFirst())),
-            "a copia guarda o arquivo quebrado byte a byte");
-        assertEquals(2, new ObjectMapper().readTree(arquivoCache.toFile()).path("entradas").size(),
-            "o cache no fim e o novo, inteiro");
+        String mensagem = assertThrows(CacheTraducaoService.CacheIlegivelException.class,
+            () -> uc.processar(entrada, true, gerenciadorMontado.snapshotAtivo())).getMessage();
+
+        assertEquals(0, llm.chamadas.get(), "o modelo nao trabalha sem saber que falas foram revisadas");
+        assertTrue(java.util.Arrays.equals(quebrado, Files.readAllBytes(arquivoCache)), "o arquivo fica como estava");
+        assertFalse(Files.exists(DiretorioBaseKronos.resolver("backups", "traducao-cache", "AnimeTeste", nome + ".versoes")),
+            "nada foi copiado");
+        assertTrue(mensagem.contains("linha 1, coluna ") && mensagem.contains("as falas que você revisou são mantidas"),
+            mensagem);
+        assertTrue(mensagem.contains("mova o arquivo para fora da pasta do cache"), mensagem);
+
+        Files.move(arquivoCache, raiz.resolve("guardado.json"));
+        uc.processar(entrada, true, gerenciadorMontado.snapshotAtivo());
+
+        assertEquals(1, llm.chamadas.get(), "sem o arquivo na pasta, o pedido refaz tudo");
+        assertEquals(2, new ObjectMapper().readTree(arquivoCache.toFile()).path("entradas").size());
     }
 
     /**

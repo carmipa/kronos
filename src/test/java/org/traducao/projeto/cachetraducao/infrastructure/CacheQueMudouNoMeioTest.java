@@ -62,11 +62,12 @@ class CacheQueMudouNoMeioTest {
     private static final String CARIMBO = "\\d{8}T\\d{9}Z";
     private static final String TRADUCAO_ANTERIOR = "Você pediu para refazer este arquivo, e a tradução nova não está "
         + "no cache. Rodar de novo com \"Liberar proteção, refazer o cache\" desmarcada publica o que está no cache "
-        + "agora: a tradução ANTIGA com a correção, ou a de outra execução, se foi ela que gravou. Marcada, refaz tudo "
-        + "no modelo e ignora o que mudou.";
+        + "agora: a tradução ANTIGA com a correção, ou a de outra execução, se foi ela que gravou. Marcada, refaz no "
+        + "modelo tudo o que o cache não registra como revisão sua.";
     private static final String NAO_SERVE = "O cache de agora não registra a mesma lore, o mesmo modelo e os mesmos "
-        + "idiomas desta execução, e por isso não é aproveitado: rodar de novo assim refaz tudo no modelo, e o que "
-        + "mudou nele fica só na pasta de backups.";
+        + "idiomas desta execução, e por isso não é aproveitado: rodar de novo assim refaz a tradução no modelo, e "
+        + "o que mudou nele fica só na pasta de backups (a Tradução Local ainda mantém a fala que ele registra como "
+        + "revisão sua).";
     private static final String NAO_ABRE = "O cache de agora não abre, e por isso não dá para dizer se rodar de novo o "
         + "aproveita.";
 

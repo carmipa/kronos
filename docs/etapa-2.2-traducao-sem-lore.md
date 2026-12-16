@@ -53,7 +53,9 @@ O resultado vai para **`traducao_ptbr_sem_lore`**, e não para `traducao_ptbr`. 
 2. **O cache desta execução fica separado.** A 2.2 grava em `cache/<obra>/sem_lore/`; a 2.1 nunca
    lê essa subpasta, e a manutenção de cache ([2.3](etapa-2.3-correcao-revisao.md)) e a
    [Revisão de Legendas (3.1)](etapa-3.1-revisao-legendas.md) a deixam de fora. Quando a obra
-   ganhar lore, a 2.1 não reaproveita nenhuma tradução que nunca teve terminologia.
+   ganhar lore, a 2.1 não reaproveita nenhuma tradução que nunca teve terminologia. Isso inclui as
+   [falas que você revisou](etapa-2.1-traducao-llm.md#falas-que-você-revisou-no-cache) neste cache:
+   elas valem na 2.2, e para levá-las à 2.1 é preciso copiá-las, com a marca, para o cache dela.
 
 > ⚠️ A pasta `traducao_ptbr_sem_lore` é **saída**, nunca entrada. Apontar uma tradução para uma
 > pasta de saída já sobrescreveu 17 arquivos limpos em 06/08/2026 — hoje a
