@@ -267,7 +267,8 @@ traducao-karaoke:
   # Formato contextoId:estilo. Fora da lore de proposito (decisao de Paulo, 28/10/2026): nao muda o
   # hash de proveniencia nem invalida cache. NAO acrescentar obra cuja musica e cantada em ingles
   # (Unicorn E13-22 precisa empilhar). Medidos em 14/10/2026: ZZ OP2, 0080 OP, Zeta E13 Song ENG.
-  camada-unica-traducao-do-fansub: gundam_zz:OP2,gundam_0080:OP,gundam_zeta:Song ENG
+  # Em 16/12/2026: Macross de 1982, songM (abertura e encerramento dos 36 episodios).
+  camada-unica-traducao-do-fansub: gundam_zz:OP2,gundam_0080:OP,gundam_zeta:Song ENG,macross_anime:songM
 
 remuxer:
   mkvmerge-path: mkvmerge
