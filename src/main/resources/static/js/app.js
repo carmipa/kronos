@@ -6,7 +6,7 @@
 
 import { initAnalise } from '../analise/analise.js?v=4.1';
 import { initExtracao } from '../extracao/extracao.js?v=3.1';
-import { initAuditorConteudo } from '../auditorConteudoLegendas/auditorConteudoLegendas.js?v=4.2';
+import { initAuditorConteudo } from '../auditorConteudoLegendas/auditorConteudoLegendas.js?v=4.3';
 import { initTraducao } from '../traducao/traducao.js?v=3.3';
 import { initTraducaoSemLore } from '../traducaoSemLore/traducaoSemLore.js?v=1.1';
 import { initCorrecao } from '../correcao/correcao.js?v=3.4';

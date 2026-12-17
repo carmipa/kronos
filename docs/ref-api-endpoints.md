@@ -8,7 +8,7 @@
 
 - **Base URL:** `http://127.0.0.1:8099`
 - **Content-Type:** `application/json` nas requisições e respostas — exceto `GET /api/docs/{pagina}` (`text/plain`), os dois fluxos SSE (`text/event-stream`) e os erros da auditoria de conteúdo (texto puro)
-- A maioria das operações do pipeline (`/analisar`, `/extrair`, `/traduzir`, `/corrigir-*`, `/revisar-*`, `/remuxar`) é **assíncrona**: o endpoint responde `200 OK` imediatamente com uma mensagem de confirmação, e o progresso/relatório real chega via **[SSE](#sse--logsstream)** no canal correspondente. `/correcao-legendas` responde `202 Accepted`; ela e `/remuxar` respondem `409 Conflict` quando a fila do pipeline já está ocupada.
+- A maioria das operações do pipeline (`/analisar`, `/extrair`, `/traduzir`, `/corrigir-*`, `/revisar-*`, `/remuxar`) é **assíncrona**: o endpoint responde `200 OK` imediatamente com uma mensagem de confirmação, e o progresso/relatório real chega via **[SSE](#sse--apilogsstream)** no canal correspondente. `/correcao-legendas` responde `202 Accepted`; ela e `/remuxar` respondem `409 Conflict` quando a fila do pipeline já está ocupada.
 - Erros de validação de entrada retornam `400 Bad Request` com `{"mensagem": "..."}` ou `{"erro": "..."}`, conforme a rota; as rotas JAX-RS de karaokê e de renomeação usam `{"error": "..."}`, e a auditoria de conteúdo responde o erro em texto puro.
 
 ---

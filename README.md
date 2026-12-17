@@ -67,7 +67,7 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 |---|--------|-----------|
 | — 📐 | [**Arquitetura**](docs/arquitetura.md) | Visão geral, diagramas de componentes e fluxos de dados |
 | — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 1.201 classes**. Gerada do disco e conferida por catraca |
-| — 🚦 | [**Catracas & Fronteiras**](docs/catracas-e-fronteiras.md) | As **36** guardas executáveis que reprovam o build — como a regra sobrevive à troca de IA |
+| — 🚦 | [**Catracas & Fronteiras**](docs/catracas-e-fronteiras.md) | As **50** guardas executáveis que reprovam o build — como a regra sobrevive à troca de IA |
 | — 🚀 | [**Instalação & Configuração**](docs/instalacao.md) | Pré-requisitos, setup local e primeiros passos |
 | **1.1** 🔍 | [**Análise de Mídia**](docs/etapa-1.1-analise-midia.md) | Auditoria ffprobe e classificação de traduzibilidade das legendas (texto/bitmap) |
 | **1.2** ✂️ | [**Extração de Legendas**](docs/etapa-1.2-extracao-legendas.md) | Extração em lote ASS/SRT/PGS via MKVToolNix/ffmpeg |
@@ -75,13 +75,12 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | **1.4** 🔎 | [**Análise de Legenda**](docs/etapa-1.4-analise-conteudo.md) | Auditoria de anomalias: efeitos vazados, karaokê danificado, alucinações de LLM |
 | **2.1** 🌐 | [**Tradução Local (LLM)**](docs/etapa-2.1-traducao-llm.md) | Núcleo: LM Studio, cache, proteção de tags, contextos |
 | **2.2** ⚡ | [**Tradução sem Lore**](docs/etapa-2.2-traducao-sem-lore.md) | Para o anime recém-baixado: sai em `traducao_ptbr_sem_lore` e diz o que se perde sem lore |
-| **2.3** 🗃️ | [**Correção de Cache**](docs/etapa-2.3-correcao-revisao.md) | Os 3 fluxos sobre o **cache**: limpeza de fallback, Google Translate e LLM |
-| **3.1** 🩹 | [**Revisão de Legendas**](docs/etapa-3.1-revisao-legendas.md) | Sobre o `.ass` entregue: traduz o que ficou em inglês (LLM com Google em cascata) e corrige concordância com a lore |
+| **2.3** 🗃️ | [**Correção de Cache**](docs/etapa-2.3-correcao-revisao.md) | Os 3 fluxos sobre o **cache** (limpeza de fallback, Google Translate e LLM) e o quadro **Falas sem tradução**, para terminar à mão um episódio parcial |
+| **3.1** 🩹 | [**Revisão de Legendas**](docs/etapa-3.1-revisao-legendas.md) | Sobre o `.ass` entregue: traduz o que ficou em inglês com o LLM local. O Google só entra se você escolher a passada dele |
 | **3.2** 📖 | [**Revisão de Lore**](docs/etapa-3.2-revisao-lore.md) | Corrige nomes, locais e termos de lore comparando com o original em inglês. **Desde 18/08/2026 ela escreve na legenda** |
 | **3.3** 🔤 | [**Revisão de Concordância**](docs/etapa-3.3-revisao-concordancia.md) | Gênero inequívoco em PT-BR, **sem inglês, sem cache e sem LLM**. Nasce em dry-run |
-| **4.1** 🎤 | [**Tradução de Karaokê**](docs/etapa-4.1-traducao-karaoke.md) | Romaji preservado + letra em inglês traduzida para PT-BR, lado a lado |
+| **4.1** 🎤 | [**Tradução de Karaokê**](docs/etapa-4.1-traducao-karaoke.md) | Passo 1: romaji preservado e letra em inglês traduzida para PT-BR. Passo 2: achata a animação KFX em linhas simples. **O Passo 2 é destrutivo** |
 | **4.2** 🧵 | [**Correção de Karaokê**](docs/etapa-4.2-cura-tags.md) | Restauração estrutural de tags ASS/Kara Templater |
-| **4.3** 🎵 | [**Karaokê Simples**](docs/etapa-4.3-karaoke-simples.md) | Converte karaokê KFX em linhas simples, no tempo original. **Destrutivo — último do bloco** |
 | **5.1** 📦 | [**Remuxer**](docs/etapa-5.1-remuxer.md) | Combina vídeo + legenda em MKV final |
 | **5.2** 🧹 | [**Renomear Arquivos**](docs/etapa-5.2-renomear-arquivos.md) | Renomeação em lote para o padrão `Nome - S01E01`, com dry-run e undo |
 | 🎭 | [**Contextos & Lore**](docs/modulo-contextos-lore.md) | Sistema de lore por anime — **83 obras**, um arquivo SQL por obra (82 aparecem na lista da UI) |
@@ -141,7 +140,7 @@ Detalhes em [Catracas e Fronteiras](docs/catracas-e-fronteiras.md).
 
 ```mermaid
 graph TD
-    SPA["🖥️ SPA — HTML/CSS/JS puro + SSE<br/>20 telas, sem framework"] --> CTRL["🎮 21 controllers REST<br/>endpoints sob /api"]
+    SPA["🖥️ SPA — HTML/CSS/JS puro + SSE<br/>19 telas, sem framework"] --> CTRL["🎮 29 controllers REST<br/>endpoints sob /api"]
     CTRL --> SLICES["🧩 21 fatias verticais<br/>uma etapa do pipeline cada"]
     SLICES --> PEERS["🧱 5 peers importáveis<br/>legenda · cachetraducao · lore<br/>qualidadeTraducao · llm"]
     SLICES --> CORE["⚙️ core<br/>fila · I/O atômico · SSE · fronteira ASS"]
@@ -200,7 +199,7 @@ graph LR
 
     subgraph K["4 · KARAOKÊ"]
         direction LR
-        K1["4.1 Tradução de Karaokê"] --> K2["4.2 Correção de Karaokê"] --> K3["4.3 Karaokê Simples ⚠️"]
+        K1["4.1 Karaokê<br/>traduz e depois achata ⚠️"] --> K2["4.2 Correção de Karaokê"]
     end
 
     subgraph F["5 · FINALIZAÇÃO"]
@@ -212,7 +211,7 @@ graph LR
     P4 --> T1
     T3 --> Q1
     Q3 --> K1
-    K3 --> F1
+    K2 --> F1
     F2 --> Z["🎬 MKV final"]:::midia
 
     classDef prep fill:#134e4a,stroke:#2DD4BF,color:#F9FAFB
@@ -224,7 +223,7 @@ graph LR
     class P1,P2,P3,P4 prep
     class T1,T2,T3 trad
     class Q1,Q2,Q3 qual
-    class K1,K2,K3 kara
+    class K1,K2 kara
     class F1,F2 fin
 ```
 
@@ -237,10 +236,9 @@ Cada etapa é **independente e re-executável** — rode só a que precisar, sem
 inteiro. O `2.2 Tradução sem Lore` é rota alternativa ao `2.1`, para obra ainda sem lore
 declarada; escreve em pasta separada e não disputa a saída.
 
-> ⚠️ **O `4.3 Karaokê Simples` é o último do bloco de propósito.** Ele apaga a animação KFX e o
-> arquivo gerado não se desfaz — por isso traduzir (`4.1`) e corrigir (`4.2`) a letra vêm antes.
-> Até 05/08/2026 ele era o "10.", primeiro do grupo, e o número dizia o oposto da regra seguida
-> na prática. Hoje a ordem é cobrada por teste (`WebInterfaceTest`).
+> ⚠️ **Na `4.1 Karaokê`, o Passo 2 vem depois do Passo 1 de propósito.** Ele achata a animação KFX
+> e o arquivo gerado não se desfaz, por isso a letra é traduzida antes. Até 21/09/2026 o Passo 2 era
+> uma tela separada, a `4.3 Karaokê Simples`.
 
 Detalhes em [Arquitetura — Pipeline Completo](docs/arquitetura.md#diagrama-de-fluxo--pipeline-completo-visão-de-negócio).
 
@@ -276,7 +274,7 @@ kronos/
 │   ├── correcaoLegendas/        ← Correção estrutural (original como referência)
 │   ├── traducaoCorrige/         ← Limpeza de cache (entradas de fallback)
 │   ├── trocaTipoLegenda/        ← Troca de fontes legadas por Unicode
-│   ├── novoKaraoke/             ← Karaokê Simples (KFX → linha limpa)
+│   ├── novoKaraoke/             ← Passo 2 da 4.1 (KFX → linha limpa)
 │   ├── traducaoKaraoke/         ← Tradução de Karaokê (romaji + PT-BR juntos)
 │   ├── remuxer/                 ← Combina vídeo + legenda
 │   ├── renomearArquivos/        ← Renomeação em lote (S01E01) com undo
@@ -316,7 +314,7 @@ A barra lateral organiza os painéis em **6 grupos acordeão** (recolhíveis, co
 | 🎬 **Preparação** | teal | `1.1 Análise de Mídia` · `1.2 Extração` · `1.3 Troca de Tipo de Legenda` · `1.4 Análise de Legenda` |
 | 🌐 **Tradução** | verde | `2.1 Tradução Local` · `2.2 Tradução sem Lore` · `2.3 Correção de Cache` |
 | ✅ **Qualidade** | roxo | `3.1 Revisão de Legendas` · `3.2 Revisão de Lore` · `3.3 Revisão de Concordância` |
-| 🎤 **Karaokê** | rosa | `4.1 Tradução de Karaokê` · `4.2 Correção de Karaokê` · `4.3 Karaokê Simples` |
+| 🎤 **Karaokê** | rosa | `4.1 Karaokê` · `4.2 Correção de Karaokê` |
 | 📦 **Finalização** | âmbar | `5.1 Remuxer` · `5.2 Renomear Arquivos` |
 | ⚙️ **Sistema** | índigo | `Telemetria` · `Mapa do Projeto` · **`Documentação`** · `Sobre` |
 

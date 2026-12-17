@@ -75,6 +75,7 @@ graph TD
     Cache[("🗃️ cache/**/*.cache.json<br/>alimenta as próximas traduções")]
     Cache --> A["🧹 POST /corrigir-cache<br/>invalida entradas com falha → força retradução"]
     Cache --> B["🌐 POST /corrigir-scraping<br/>Google Translate"]
+    Cache <--> P["✍️ GET e POST /corrigir-cache/pendentes<br/>Falas sem tradução: você escreve a que faltou"]
     Cache --> C["🧠 POST /revisar-cache<br/>LLM: concordância PT-BR"]
 
     classDef fonte fill:#78350f,stroke:#FBBF24,color:#F9FAFB,stroke-width:2px

@@ -16,7 +16,7 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 > | peers | **5** | `legenda` · `cachetraducao` · `lore` · `qualidadeTraducao` · `llm` |
 > | classes / linhas em `src/main` | **585** / **100.853** | `find … -name '*.java'` |
 > | classes / linhas em `src/test` | **616** / **137.375** | idem — o teste já pesa mais que o código |
-> | rotas `/api` | **49** | 39 em **21** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
+> | rotas `/api` | **52** | 42 em **23** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
 > | lore | **85** arquivos SQL, um por obra: **84** do lado da tradução, **83** do lado da revisão; **82** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
 > | guardas executáveis | **50** | 39 `Catraca*Test` + 11 `Fronteira*`, somando 210 testes — mais as 7 classes de guarda da vitrine |
 > | suíte completa | **5.289** testes | `gradlew test --rerun-tasks`: 0 falhas, 75 pulados (medições condicionadas) |
@@ -30,7 +30,7 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 A arquitetura passou por uma refatoração longa (FASES A–I) que substituiu o antigo monólito de controllers por **fatias isoladas** cujas fronteiras são **congeladas por testes de fitness ArchUnit**. Duas categorias:
 
 - **Fatias funcionais** — uma etapa do pipeline cada (ex.: `traducao`, `legendasExtracao`, `analisadorMidia`, `remuxer`, `revisaoLore`). Uma fatia funcional **não pode** depender de outra: o `FronteiraEntreFatiasArchTest` prova isso para **todas** as fatias, a cada build, com as exceções listadas uma a uma, e o `FronteiraTraducaoArchTest` prova que a Tradução Local tem **ZERO** arestas de saída para outra fatia, sem exceção.
-- **Peers** — bibliotecas internas *importáveis* por qualquer fatia, com a superfície pública **congelada por tipo exato**: `legenda` (modelo + I/O de `.ass`/`.srt`, 18 classes), `cachetraducao` (**dono único** do cache e dos registros da publicação, 10 classes), `lore` (lore em 79 arquivos SQL — 78 obras na tradução e 77 na revisão — + terminologia canônica, 24 classes), `qualidadeTraducao` (máscara de tags, validação anti-alucinação, 20 classes) e `llm` (contrato `LlmPort` neutro, 4 classes). Cada peer tem seu próprio `Fronteira<Peer>ArchTest`.
+- **Peers** — bibliotecas internas *importáveis* por qualquer fatia, com a superfície pública **congelada por tipo exato**: `legenda` (modelo + I/O de `.ass`/`.srt`, 18 classes), `cachetraducao` (**dono único** do cache e dos registros da publicação, 10 classes), `lore` (lore em 85 arquivos SQL — 84 obras na tradução e 83 na revisão — + terminologia canônica, 24 classes), `qualidadeTraducao` (máscara de tags, validação anti-alucinação, 20 classes) e `llm` (contrato `LlmPort` neutro, 4 classes). Cada peer tem seu próprio `Fronteira<Peer>ArchTest`.
 
 > **O peer `contexto` virou `lore`.** O guarda dele ainda se chama `FronteiraContextoArchTest` — o
 > nome é legado, o alvo é `org.traducao.projeto.lore`. E o peso saiu do Java: as 93 classes de
@@ -269,7 +269,7 @@ graph TB
         P_SB["ℹ️ Sobre"]
     end
 
-    subgraph API["🎮 49 rotas /api — 21 controllers Spring-style + 6 recursos JAX-RS"]
+    subgraph API["🎮 52 rotas /api — 23 controllers Spring-style + 6 recursos JAX-RS"]
         EP1["/analisar /extrair"]
         EP2["/traduzir /corrigir-* /revisar-*"]
         EP3["/correcao-legendas /remuxar /mapa"]
@@ -367,10 +367,11 @@ graph LR
     QA --> D["🌐 2.1 Tradução Local<br/>LLM via LM Studio + cache"]
     D --> E{"Resíduo em<br/>inglês?"}
     E -->|Sim| F["🩹 2.3 Correção Cache<br/>(cache LLM / Google scraping)"]
-    E -->|Não| G["📝 3.1 Revisão de Legendas<br/>concordância PT-BR"]
+    E -->|Não| G["📝 3.1 Revisão de Legendas<br/>traduz o que ficou em inglês"]
     F --> G
     G --> H2["📖 3.2 Revisão de Lore<br/>nomes, locais e termos de mundo"]
-    H2 --> K2["🎤 4.1 Karaokê<br/>traduz a letra (romaji preservado)<br/>e depois achata (KFX → linha limpa)"]
+    H2 --> RC["⚖️ 3.3 Revisão de Concordância<br/>gênero e acento, sem LLM"]
+    RC --> K2["🎤 4.1 Karaokê<br/>traduz a letra (romaji preservado)<br/>e depois achata (KFX → linha limpa)"]
     K2 --> H["🧵 4.2 Correção de Karaoke<br/>original como referência imutável"]
     H --> I["📦 5.1 Remuxer<br/>mkvmerge: vídeo + legenda PT-BR"]
     I --> J["🎬 MKV Final<br/>pronto para distribuição"]
@@ -384,7 +385,7 @@ graph LR
     classDef midia fill:#1e293b,stroke:#3B82F6,color:#F9FAFB
     class B,C,H3,QA prep
     class D,E,F trad
-    class G,H2 qual
+    class G,H2,RC qual
     class K2,H kara
     class I,K fin
     class A,J midia
