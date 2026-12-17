@@ -171,6 +171,27 @@ O que **de fato** podia acontecer (e foi corrigido): se o campo `formato` da req
 
 ---
 
+## A fala está em bom português, mas diz outra coisa
+
+**Sintoma:** a legenda lê bem e nenhum corretor acusa nada, mas a fala não combina com a cena.
+
+**Causa:** é erro de sentido. Os corretores do KRONOS olham língua, concordância, nomes da obra e marcação. Nenhum deles entende o que o personagem quis dizer. Esse erro só aparece com o original ao lado.
+
+**Como conferir:**
+
+1. **Com a legenda inglesa:** procure primeiro dentro do próprio MKV, porque o [Remuxer](etapa-5.1-remuxer.md#guarde-a-legenda-original-dentro-do-mkv) mantém as faixas de origem. Se ela se perdeu, o texto original de cada fala também fica no cache da obra.
+2. **Sem a legenda inglesa:** dá para transcrever o áudio japonês com um programa de reconhecimento de fala e ler o resultado ao lado da legenda. O KRONOS **não faz isso**; é um trabalho por fora.
+
+Medido em 17/12/2026 num filme de 1h40 sem legenda inglesa, com o Whisper `large-v3` rodando na placa de vídeo: a transcrição levou 4 minutos, 949 das 1.282 linhas ganharam o japonês para comparar, e a leitura achou 23 falas com sentido errado. Três cuidados saíram daí:
+
+- as outras 333 linhas, quase todas de batalha, letreiro ou música, ficaram **sem conferência**;
+- não passe uma lista de nomes como dica: nos silêncios, o programa repete a lista como se fosse fala;
+- a transcrição também erra. Ouça de novo o trecho duvidoso antes de mudar a legenda.
+
+**Depois de corrigir:** faça a mesma mudança no cache da obra e [marque a revisão](#marcar-de-uma-vez-as-revisões-antigas-do-cache). Se a correção ficar só no arquivo, a próxima geração da legenda desfaz.
+
+---
+
 ## Ainda com problemas?
 
 1. Confira o [relatório de Análise de Mídia](etapa-1.1-analise-midia.md) do arquivo envolvido — ele geralmente aponta a causa raiz antes de qualquer outra etapa.

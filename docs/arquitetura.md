@@ -15,7 +15,7 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 > | fatias funcionais | **21** | 28 pacotes de topo sob `org.traducao.projeto`, menos 5 peers, `core` e `config` |
 > | peers | **5** | `legenda` · `cachetraducao` · `lore` · `qualidadeTraducao` · `llm` |
 > | classes / linhas em `src/main` | **585** / **100.853** | `find … -name '*.java'` |
-> | classes / linhas em `src/test` | **616** / **137.374** | idem — o teste já pesa mais que o código |
+> | classes / linhas em `src/test` | **616** / **137.375** | idem — o teste já pesa mais que o código |
 > | rotas `/api` | **49** | 39 em **21** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
 > | lore | **85** arquivos SQL, um por obra: **84** do lado da tradução, **83** do lado da revisão; **82** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
 > | guardas executáveis | **50** | 39 `Catraca*Test` + 11 `Fronteira*`, somando 210 testes — mais as 7 classes de guarda da vitrine |

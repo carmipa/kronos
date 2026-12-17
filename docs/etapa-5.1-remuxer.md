@@ -141,6 +141,19 @@ O destino final nunca é escrito diretamente. Falha, timeout ou cancelamento rem
 
 ---
 
+## Guarde a legenda original dentro do MKV
+
+O Remuxer **acrescenta** a faixa em português e mantém as que vieram no vídeo. Deixe a legenda inglesa (e a japonesa, quando houver) dentro do MKV publicado: ela não atrapalha, porque a faixa em português é a padrão, e é o único jeito de conferir depois se uma fala foi bem traduzida. Na revisão do acervo de 17/12/2026, as obras que tinham ficado só com o português foram as mais difíceis de corrigir: um erro de sentido escrito em bom português não aparece sem o original ao lado.
+
+## Disco em FAT32: o limite é por arquivo
+
+Um disco em FAT32 não aceita arquivo com **4 GiB ou mais** (o maior possível tem 4.294.967.295 bytes). O limite é de cada arquivo, não do disco.
+
+- O MKV que fica abaixo disso é copiado como está. Não há motivo para recomprimir.
+- Só o que passa do limite precisa encolher. Outra saída é formatar o disco em exFAT, o que **apaga tudo** o que está nele, e só serve se a TV ou o player ler exFAT.
+
+---
+
 ## Endpoint REST
 
 ### `POST /api/remuxar`

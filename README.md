@@ -166,7 +166,7 @@ graph TD
 
 > **100.853 linhas de Java em 585 classes** em `src/main`, cobertas por **5.289 testes** em 616
 > classes de teste (`--rerun-tasks`, 16/12/2026: 0 falhas, 75 pulados) — e o teste já pesa mais
-> que o código: 137.374 linhas em `src/test`. Os números acima são contados, não
+> que o código: 137.375 linhas em `src/test`. Os números acima são contados, não
 > estimados; se algum divergir do código, é bug de documentação.
 
 > Diagrama completo com fluxo de dados e decisões de arquitetura em [docs/arquitetura.md](docs/arquitetura.md).
