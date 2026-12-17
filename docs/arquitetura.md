@@ -271,7 +271,7 @@ graph TB
 
     subgraph API["🎮 52 rotas /api — 23 controllers Spring-style + 6 recursos JAX-RS"]
         EP1["/analisar /extrair"]
-        EP2["/traduzir /corrigir-* /revisar-*"]
+        EP2["/traduzir /traduzir/publicar-do-cache<br/>/corrigir-* /revisar-*"]
         EP3["/correcao-legendas /remuxar /mapa"]
         EP4["/telemetria /contextos /metadata"]
         SSE["/logs/stream (SSE)"]
@@ -281,23 +281,36 @@ graph TB
         UC_AN["AnalisarMidiaUseCase"]
         UC_EX["ExtrairLegendaUseCase"]
         UC_AC["AuditorConteudoUseCase"]
-        UC_TR["ProcessarArquivoUseCase"]
-        UC_CO["RevisarCacheUseCase / CorrigirComGoogleUseCase"]
+        UC_TF["TrocaTipoLegendaUseCase / AchatarEstilosUseCase"]
+        UC_TR["ProcessarEpisodioUseCase<br/>ProcessarArquivoUseCase"]
+        UC_PC["GerarLegendaDoCacheUseCase"]
+        UC_CC["LimparCacheUseCase<br/>ReforcarTerminologiaCacheUseCase"]
+        UC_FP["ListarFalasSemTraducaoUseCase<br/>GuardarFalasDaPessoaUseCase"]
+        UC_CG["CorrigirComGoogleUseCase"]
+        UC_CO["RevisarCacheUseCase"]
         UC_RE["RevisarLegendasUseCase"]
         UC_RL["RevisarLoreUseCase"]
+        UC_RC["RevisarConcordanciaUseCase"]
         UC_KS["ConversorKaraokeUseCase"]
         UC_TK["TraduzirKaraokeUseCase"]
         UC_CU["CorrigirLegendasUseCase"]
         UC_RX["RemuxarLoteUseCase"]
         UC_RN["RenomeadorUseCase"]
+        UC_MD["ObterMetadataAnimeUseCase"]
     end
 
     subgraph ADAPT["🔌 Adapters (infrastructure/)"]
         AD_FF["FfprobeAdapter"]
+        AD_FG["FfmpegAdapter"]
         AD_MK["MkvToolNixAdapter<br/>(mkvmerge/mkvextract)"]
         AD_LLM["LlmClientAdapter<br/>(OpenAI-compatible)"]
-        AD_GT["GoogleTranslateScraper"]
+        AD_LR["RevisorLoreLlmAdapter<br/>(conexão própria da 3.2)"]
+        AD_GT["GoogleTranslateScraper (2.3)"]
+        AD_GR["GoogleRecuperacaoExternaAdapter (3.1)"]
+        AD_GF["GoogleFallbackAdapter (2.1, opcional)"]
+        AD_RD["RedisFluxoTelemetriaAdapter (opcional)"]
         AD_MX["MkvmergeAdapter (remux)"]
+        AD_FE["FontesEmbutidasMkvAdapter (4.1)"]
         AD_JK["JikanApiClientAdapter"]
         AD_TM["TmdbApiClientAdapter"]
         AD_AL["AniListApiClientAdapter"]
@@ -311,11 +324,12 @@ graph TB
         JIKAN[("api.jikan.moe (MAL)")]
         TMDB[("api.themoviedb.org")]
         ANILIST[("graphql.anilist.co")]
+        REDIS[("Redis Streams")]
     end
 
     subgraph FS["💾 Persistência em Disco"]
         CACHE[("cache/**/*.cache.json")]
-        LOGS[("logs/telemetria_traducao.json")]
+        LOGS[("logs/telemetria_traducao.json<br/>logs/telemetria_compartilhada.json")]
         REL[("relatorios/*.txt *.json")]
     end
 
@@ -323,23 +337,31 @@ graph TB
     API --> UC
     UC_AN --> AD_FF --> FFM
     UC_EX --> AD_MK --> MKVT
-    UC_EX --> AD_FF
+    UC_EX --> AD_FG --> FFM
     UC_TR --> AD_LLM --> LM
     UC_TR --> CACHE
-    UC_CO --> AD_GT --> GT
+    UC_TR -.-> AD_GF --> GT
+    CACHE --> UC_PC
+    UC_CC --> CACHE
+    UC_FP --> CACHE
+    UC_CG --> AD_GT --> GT
+    UC_CG --> CACHE
     UC_CO --> AD_LLM
-    UC_RE --> AD_GT
+    UC_CO --> CACHE
     UC_RE --> AD_LLM
-    UC_RL --> AD_LLM
+    UC_RE --> AD_GR --> GT
+    UC_RL --> AD_LR --> LM
     UC_TK --> AD_LLM
     UC_TK --> CACHE
+    UC_TK --> AD_FE --> MKVT
     UC_CU --> AD_LLM
     UC_RX --> AD_MX --> MKVT
-    API --> AD_TM --> TMDB
-    API --> AD_AL --> ANILIST
-    API --> AD_JK --> JIKAN
+    UC_MD --> AD_TM --> TMDB
+    UC_MD --> AD_AL --> ANILIST
+    UC_MD --> AD_JK --> JIKAN
     UC --> LOGS
-    UC_AN --> REL
+    UC -.-> AD_RD --> REDIS
+    UC -->|"1.3, 1.4, 2.3, 3.1, 3.2, 4.1 e 4.2"| REL
     API --> SSE --> UI
 
     classDef ui fill:#1e293b,stroke:#3B82F6,color:#F9FAFB
@@ -348,9 +370,9 @@ graph TB
     classDef ext fill:#0f172a,stroke:#10B981,color:#F9FAFB
     classDef fs fill:#0f172a,stroke:#6B7280,color:#F9FAFB
     class HOME,P_AN,P_EX,P_AC,P_TR,P_SL,P_CO,P_RE,P_RL,P_RC,P_TF,P_TK,P_CU,P_RX,P_LN,P_MA,P_TE,P_DOC,P_SB ui
-    class UC_AN,UC_EX,UC_AC,UC_TR,UC_CO,UC_RE,UC_RL,UC_KS,UC_TK,UC_CU,UC_RX,UC_RN uc
-    class AD_FF,AD_MK,AD_LLM,AD_GT,AD_MX,AD_JK,AD_TM,AD_AL adapt
-    class LM,MKVT,FFM,GT,JIKAN,TMDB,ANILIST ext
+    class UC_AN,UC_EX,UC_AC,UC_TF,UC_TR,UC_PC,UC_CC,UC_FP,UC_CG,UC_CO,UC_RE,UC_RL,UC_RC,UC_KS,UC_TK,UC_CU,UC_RX,UC_RN,UC_MD uc
+    class AD_FF,AD_FG,AD_MK,AD_LLM,AD_LR,AD_GT,AD_GR,AD_GF,AD_RD,AD_MX,AD_FE,AD_JK,AD_TM,AD_AL adapt
+    class LM,MKVT,FFM,GT,JIKAN,TMDB,ANILIST,REDIS ext
     class CACHE,LOGS,REL fs
 ```
 
