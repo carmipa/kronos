@@ -85,6 +85,8 @@ public final class FatiaTelemetria {
         // Extração e mídia — o que entra antes de qualquer tradução.
         m.put("extracao de legendas (ass)", "extracao");
         m.put("extração de legendas (ass)", "extracao");
+        m.put("extracao de legendas (pgs)", "extracao");
+        m.put("extracao de legendas (srt)", "extracao");
         m.put("remux (mkvmerge)", "extracao");
         m.put("analise de midia", "extracao");
         m.put("análise de mídia", "extracao");
@@ -104,6 +106,7 @@ public final class FatiaTelemetria {
 
         // Organização de arquivos.
         m.put("renomear arquivos", "arquivos");
+        m.put("reverter renomeação", "arquivos");
 
         // Preparo do .ass: fonte, estilo e correção estrutural.
         m.put("troca de fontes ass", "legenda");

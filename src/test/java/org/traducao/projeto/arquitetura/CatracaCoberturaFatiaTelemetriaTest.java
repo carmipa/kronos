@@ -88,6 +88,27 @@ class CatracaCoberturaFatiaTelemetriaTest {
             "tipos do acervo sem fatia mapeada (sumiriam da aba e do dataset): " + semFatia);
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: os tipos que entraram em produção depois do inventário de 06/08/2026 e
+     * ficaram sem aba.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a extração grava um tipo por formato, montado com o nome do
+     * {@code FormatoLegenda}; só o ASS estava no mapa. Medido em 20/12/2026 em
+     * {@code logs/telemetria_compartilhada.json}: 4 extrações de SRT e 3 reversões de renomeação
+     * presas em {@code outros}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: reprova dizendo o tipo que perdeu a aba.
+     */
+    @Test
+    @DisplayName("extracao de PGS e SRT e reversao de renomeacao tem aba propria")
+    void tiposQueCaiamEmOutros() {
+        assertEquals("extracao", FatiaTelemetria.de("Extracao de Legendas (PGS)"));
+        assertEquals("extracao", FatiaTelemetria.de("Extracao de Legendas (SRT)"));
+        assertEquals("arquivos", FatiaTelemetria.de("Reverter Renomeação"));
+        assertEquals(FatiaTelemetria.OUTROS, FatiaTelemetria.de("Extracao de Legendas (XYZ)"),
+            "o casamento é nominal: formato que não existe continua visível em outros");
+    }
+
     /** A fatia tem de ser a que foi decidida, não apenas alguma. */
     @Test
     @DisplayName("cada tipo cai na fatia decidida, nao em qualquer uma")
