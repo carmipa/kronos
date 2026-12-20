@@ -22,12 +22,12 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 | | quantidade |
 |---|---:|
-| pacotes de topo | **28** |
-| fatias funcionais | **21** |
+| pacotes de topo | **29** |
+| fatias funcionais | **22** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **585** |
-| classes em `src/test` | **616** |
+| classes em `src/main` | **592** |
+| classes em `src/test` | **618** |
 
 ---
 
@@ -35,7 +35,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 ```mermaid
 graph TB
-    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (28)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
+    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (28)<br/>legendasOcr (7)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (88)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
@@ -142,6 +142,23 @@ legendasExtracao/
     │   ├── ExtracaoLegendaController.java
     │   └── ExtracaoRequest.java
     └── ExtratorCLI.java
+```
+
+#### `legendasOcr` — 7 classes
+
+```text
+legendasOcr/
+├── domain/
+│   ├── ports/
+│   │   └── LeitorImagemLegendaPort.java
+│   ├── BitmapCinza.java
+│   ├── ImagemLegenda.java
+│   ├── LeituraImagemException.java
+│   └── ProblemaImagem.java
+└── infrastructure/
+    └── pgs/
+        ├── DecodificadorPgs.java
+        └── LeitorPgs.java
 ```
 
 #### `trocaTipoLegenda` — 26 classes
@@ -1005,7 +1022,7 @@ core/
 
 ---
 
-## Testes — 616 classes
+## Testes — 618 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1297,6 +1314,15 @@ legendasExtracao/
     └── ExtratorCLITest.java
 ```
 
+#### `legendasOcr` — 1 classes
+
+```text
+legendasOcr/
+└── infrastructure/
+    └── pgs/
+        └── LeitorPgsTest.java
+```
+
 #### `llm` — 1 classes
 
 ```text
@@ -1382,7 +1408,7 @@ mcp/
 └── KronosMcpToolsTest.java
 ```
 
-#### `medicao` — 41 classes
+#### `medicao` — 42 classes
 
 ```text
 medicao/
@@ -1409,6 +1435,7 @@ medicao/
 ├── MedicaoEscopoDaRevisaoLoreIT.java
 ├── MedicaoFalasVaziasIT.java
 ├── MedicaoGramaticaNoAcervoIT.java
+├── MedicaoLeitorPgsIT.java
 ├── MedicaoLinhaCurtaKaraokeIT.java
 ├── MedicaoLoreQuebraIT.java
 ├── MedicaoMusicaDivergenteDoEspelhoIT.java

@@ -228,6 +228,9 @@ test {
      // COMPLETO da lore (obra x lado x campo) a partir do catalogo vivo. Mesmo motivo da linha de
      // cima: sem a chave aqui, "regravei" e "so comparei" teriam a mesma cara.
      'kronos.lore.manifesto.regravar',
+     // 'kronos.ocr.referencia' aponta a pasta com a faixa real e os desenhos conferidos do leitor de
+     // legenda em imagem. Fica fora do repositorio, que e publico. So leitura.
+     'kronos.ocr.referencia',
      'correcao-cache.reforco-terminologia-aplicar-habilitado'].each { chave ->
         if (System.getProperty(chave) != null) {
             systemProperty chave, System.getProperty(chave)

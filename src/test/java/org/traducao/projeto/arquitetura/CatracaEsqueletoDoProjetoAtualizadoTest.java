@@ -70,7 +70,7 @@ class CatracaEsqueletoDoProjetoAtualizadoTest {
     /** Os grupos do menu, na ordem do pipeline. Pacote fora deles cai em "sem grupo declarado". */
     private static final List<Map.Entry<String, List<String>>> GRUPOS = List.of(
         Map.entry("Preparação",
-            List.of("analisadorMidia", "legendasExtracao", "trocaTipoLegenda", "auditorConteudoLegendas")),
+            List.of("analisadorMidia", "legendasExtracao", "legendasOcr", "trocaTipoLegenda", "auditorConteudoLegendas")),
         Map.entry("Tradução",
             List.of("traducao", "traducaoCorrige", "raspagemCorrecao", "correcaoLegendas")),
         Map.entry("Qualidade",
