@@ -31,11 +31,13 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -604,6 +606,33 @@ class RevisarLegendaUseCaseTest {
 
         assertNadaMuda("Todas as falas foram marcadas como \"não é fala\", e a legenda ficaria vazia",
             aberta, naoEhFala(aberta.linhas().getFirst()));
+    }
+
+    @Test
+    @DisplayName("\"não é fala\" por engano: a fala volta com a cópia das correções daquele salvar, como diz a documentação")
+    void naoEhFalaPorEngano() throws IOException {
+        bancada.arquivo("ep1.sup", bancada.fala(0, "Hello Gorgomax"), bancada.fala(2_000, "Who_"),
+            bancada.fala(4_000, "Run now_"));
+        bancada.converter("ep1.sup");
+        Revisao aberta = abrir(null);
+        salvar(aberta, texto(aberta.linhas().getFirst(), "Hello there"));
+        byte[] antesDoEngano = bancada.bytes("ep1.parcial.ass");
+        Revisao outra = abrir(null);
+        salvar(outra, naoEhFala(outra.linhas().getFirst()));
+        bancada.converter("ep1.sup");
+        assertFalse(Arrays.equals(antesDoEngano, bancada.bytes("ep1.parcial.ass")), "converter de novo não traz a fala");
+
+        Path programa = pasta.resolve("programa");
+        try (Stream<Path> copias = Files.walk(programa.resolve("backups/legendas-ocr"))) {
+            List<Path> achadas = copias.filter(copia -> copia.endsWith("correcoes.json")).toList();
+            assertEquals(1, achadas.size(), "o primeiro salvar não tinha o que copiar");
+            assertTrue(achadas.getFirst().getParent().getFileName().toString().startsWith("correcoes_"));
+            Files.copy(achadas.getFirst(), programa.resolve("cache/legendas-ocr/correcoes.json"),
+                StandardCopyOption.REPLACE_EXISTING);
+        }
+        bancada.converter("ep1.sup");
+
+        assertArrayEquals(antesDoEngano, bancada.bytes("ep1.parcial.ass"));
     }
 
     @Test

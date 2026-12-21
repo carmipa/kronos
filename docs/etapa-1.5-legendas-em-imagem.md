@@ -40,7 +40,7 @@ Converter de novo troca a legenda e guarda uma cópia da anterior.
 Cada cartão mostra a **imagem**, o **texto lido**, **por que há dúvida** e o que falta. A legenda não vai para o tradutor da página.
 
 - **Está certo** confirma o texto como está. Mudar o texto já conta como decisão.
-- **Não é fala** tira da legenda um desenho, um logotipo ou um risco lido como texto.
+- **Não é fala** tira da legenda um desenho, um logotipo ou um risco lido como texto. Antes de salvar, **Desfazer** traz a fala de volta. Depois de salvar ela sai de vez, mesmo se você converter de novo; mais abaixo está como recuperar.
 - **Fim da fala** aparece quando o arquivo não diz direito a hora de a fala sair da tela. Escreva hora, minuto, segundo e centésimo: `0:01:03,50`. Quem mudou só o texto ainda precisa confirmar o tempo.
 - **Voltar ao texto lido** desfaz tudo o que foi feito naquela fala. **Desfazer** volta um passo de cada vez, inclusive uma troca em 40 falas.
 
@@ -77,6 +77,16 @@ Tudo se alcança com <kbd>Tab</kbd>. No texto de uma fala, <kbd>Ctrl</kbd>+<kbd>
 | Converteu de novo uma legenda já revisada | As correções salvas ficam presas à imagem de cada fala e voltam sozinhas |
 
 O rascunho só é apagado depois que o KRONOS confirma que salvou, ou quando você clica em **Descartar decisões**.
+
+### Salvou "Não é fala" por engano
+
+A tela não traz de volta uma fala que já saiu da legenda. Para recuperá-la:
+
+1. Em `backups/legendas-ocr`, abra a pasta `correcoes_` com a data e a hora em que você salvou o engano.
+2. Copie o `correcoes.json` dela para `cache/legendas-ocr`, por cima do que está lá. Se foi a primeira vez que você salvou, não há essa pasta: tire o `correcoes.json` de `cache/legendas-ocr`.
+3. Converta o arquivo de novo.
+
+A fala volta. O que você decidiu daquele salvar em diante, em qualquer legenda, precisa ser decidido outra vez quando ela for convertida de novo.
 
 ---
 

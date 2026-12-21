@@ -36,7 +36,7 @@ const emPartes = (descricao) => descricao.map(parte => (typeof parte === 'string
  * @returns {[string, string, string]} o tipo, o ícone e a frase
  */
 function descrever({ linha, marca, mexida, textoMudou, fimMudou, erroTexto, erroTempo, faltaTexto, decidida }) {
-    if (marca.naoEhFala) return ['decidida', 'block', 'Decidida: não é fala, sai da legenda ao salvar'];
+    if (marca.naoEhFala) return ['decidida', 'block', 'Decidida: não é fala. Ao salvar, sai de vez, mesmo se converter de novo'];
     if (erroTexto || erroTempo) return ['erro', 'error', 'Falta acertar: veja o aviso neste cartão'];
     if (decidida) {
         const como = marca.porPalavra ? 'as palavras desta fala já foram resolvidas'
@@ -237,7 +237,7 @@ export function ligarRevisao({ aoSalvar, registrar, emConversao }) {
                         linha.duvida ? botao('Está certo', 'check', () => confirmar(numero)) : null,
                         botao('Não é fala', 'block', () => {
                             aberta.revisao.marcarNaoEhFala(numero);
-                            depoisDaAcao(`Fala ${numero} sai da legenda quando você salvar.`);
+                            depoisDaAcao(`Fala ${numero} sai da legenda quando você salvar. Até lá, dá para desfazer.`);
                         }), voltar))));
         cartoes.set(numero, { raiz, estado, texto, fim, erroTexto, erroFim, voltar, recusa: null });
         return raiz;
