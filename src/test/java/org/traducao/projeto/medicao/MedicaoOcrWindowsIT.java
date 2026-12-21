@@ -121,7 +121,7 @@ class MedicaoOcrWindowsIT {
         assertTrue(erroPorLetra <= ERRO_MAXIMO, "erro por letra " + erroPorLetra);
     }
 
-    private static List<TextoLido> ler(List<ImagemLegenda> imagens) throws InterruptedException, ExecutionException {
+    static List<TextoLido> ler(List<ImagemLegenda> imagens) throws InterruptedException, ExecutionException {
         LeitorDeTexto leitor = new LeitorDeTexto(new OcrWindows());
         List<TextoLido> lidos = new ArrayList<>();
         try (ExecutorService lotes = Executors.newFixedThreadPool(LOTES_AO_MESMO_TEMPO)) {
@@ -137,7 +137,7 @@ class MedicaoOcrWindowsIT {
         return lidos;
     }
 
-    private static List<String> textosDoSrt(Path srt) throws IOException {
+    static List<String> textosDoSrt(Path srt) throws IOException {
         List<String> textos = new ArrayList<>();
         for (String bloco : Files.readString(srt).replace("\r", "").strip().split("\n\n")) {
             textos.add(emUmaLinha(bloco.split("\n", 3)[2]));
@@ -146,7 +146,7 @@ class MedicaoOcrWindowsIT {
     }
 
     /** Troca as falas que a conferência a olho achou erradas; cada linha é o número da fala e o texto. */
-    private static int corrigir(List<String> esperados, Path correcoes) throws IOException {
+    static int corrigir(List<String> esperados, Path correcoes) throws IOException {
         Set<Integer> vistas = new HashSet<>();
         for (String linha : Files.readAllLines(correcoes)) {
             String[] partes = linha.split("\t", 2);
@@ -160,7 +160,7 @@ class MedicaoOcrWindowsIT {
     }
 
     /** A posição e o jeito de quebrar a linha não são erro de leitura. */
-    private static String emUmaLinha(String texto) {
+    static String emUmaLinha(String texto) {
         return texto.replaceAll("\\{[^}]*}", "").replaceAll("(?U)\\s+", " ").strip();
     }
 
@@ -180,7 +180,7 @@ class MedicaoOcrWindowsIT {
     }
 
     /** Quantas letras é preciso trocar, pôr ou tirar para uma frase virar a outra. */
-    private static int distancia(String lido, String esperado) {
+    static int distancia(String lido, String esperado) {
         int[] anterior = new int[esperado.length() + 1];
         Arrays.setAll(anterior, j -> j);
         for (int i = 1; i <= lido.length(); i++) {

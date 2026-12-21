@@ -172,6 +172,18 @@ public class HunspellDicionarioAdapter implements DicionarioOrtograficoPort {
         this("hunspell", "pt_BR");
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: o dicionário de outro idioma, para quem está fora deste pacote.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: {@code idioma} é o nome do dicionário do hunspell, como {@code en_US}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: idioma não instalado só aparece na consulta, com todas as
+     * palavras em {@link Resposta#semResposta()}.
+     */
+    public static HunspellDicionarioAdapter paraIdioma(String idioma) {
+        return new HunspellDicionarioAdapter("hunspell", idioma);
+    }
+
     HunspellDicionarioAdapter(String executavel, String idioma) {
         this(executavel, idioma, null);
     }

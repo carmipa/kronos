@@ -17,6 +17,9 @@ import java.util.HexFormat;
  */
 public final class BitmapCinza {
 
+    /** Mais escuro que isto é letra; o resto é a borda suavizada. */
+    private static final int TOM_DE_LETRA = 128;
+
     private final int largura;
     private final int altura;
     private final byte[] pontos;
@@ -57,6 +60,45 @@ public final class BitmapCinza {
             soma += 255 - (ponto & 0xFF);
         }
         return soma;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: conta os pedaços separados de tinta. "i" tem dois, "a" tem um; a conta que
+     * não bate com o texto lido mostra ponto que sumiu ou letra comida.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: ponto encostado na diagonal é o mesmo pedaço. Pedaço com menos de
+     * {@code menorPeca} pontos é sujeira e não conta.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: desenho em branco devolve zero.
+     */
+    public int pecas(int menorPeca) {
+        boolean[] visto = new boolean[pontos.length];
+        int[] fila = new int[pontos.length];
+        int pecas = 0;
+        for (int inicio = 0; inicio < pontos.length; inicio++) {
+            int tamanho = 0;
+            tamanho = juntar(inicio, visto, fila, tamanho);
+            for (int lido = 0; lido < tamanho; lido++) {
+                int x = fila[lido] % largura;
+                int y = fila[lido] / largura;
+                for (int vy = Math.max(0, y - 1); vy <= Math.min(altura - 1, y + 1); vy++) {
+                    for (int vx = Math.max(0, x - 1); vx <= Math.min(largura - 1, x + 1); vx++) {
+                        tamanho = juntar(vy * largura + vx, visto, fila, tamanho);
+                    }
+                }
+            }
+            pecas += tamanho > 0 && tamanho >= menorPeca ? 1 : 0;
+        }
+        return pecas;
+    }
+
+    private int juntar(int ponto, boolean[] visto, int[] fila, int tamanho) {
+        if (visto[ponto] || (pontos[ponto] & 0xFF) >= TOM_DE_LETRA) {
+            return tamanho;
+        }
+        visto[ponto] = true;
+        fila[tamanho] = ponto;
+        return tamanho + 1;
     }
 
     /**
