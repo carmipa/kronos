@@ -73,7 +73,8 @@ final class ParVobSub {
             Files.deleteIfExists(subNovo);
         } catch (IOException e) {
             throw new ExtratorException("Não foi possível preparar a pasta de trabalho " + pasta + ": "
-                + MotivoDaFalha.doSistema(e), e);
+                + MotivoDaFalha.doSistema(e) + ". Se não houver outra extração em andamento, tire-a da pasta de saída "
+                + "e extraia de novo.", e);
         }
         try {
             programa.accept(idxNovo);
@@ -131,7 +132,8 @@ final class ParVobSub {
             }
         } catch (IOException e) {
             throw new ExtratorException("Não foi possível comparar " + naPasta.getFileName()
-                + ", que já está na pasta de saída: " + MotivoDaFalha.doSistema(e) + ". Nada foi mudado.", e);
+                + ", que já está na pasta de saída: " + MotivoDaFalha.doSistema(e) + ". Nada foi mudado: tire "
+                + naPasta.getFileName() + " da pasta e extraia de novo.", e);
         }
         throw new ExtratorException(naPasta.getFileName() + " está sozinho na pasta de saída, sem o "
             + parceiro.getFileName() + ", e não é o deste vídeo. Nada foi mudado: tire " + naPasta.getFileName()

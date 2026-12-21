@@ -316,20 +316,35 @@ class ExtrairVobSubTest {
         assertEquals(esperado, pasta());
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: arquivo onde devia haver pasta, e pasta onde devia haver arquivo, ficam como estão.
+     * <p>INVARIANTES DO DOMÍNIO: a mensagem diz o que tirar da pasta; vale até para a pasta vazia, que o Windows
+     * deixaria apagar como se fosse arquivo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a pasta ou a tela.
+     */
     @Test
-    void arquivoComONomeDaPastaDeTrabalhoNaoEApagado() throws IOException {
+    void nomeOcupadoPorOutraCoisaNaoEApagado() throws IOException {
         escrever(trabalho(), "da pessoa");
         String tela = extrair(idx -> gravarPar(idx, IDX, SUB));
-        assertTrue(tela.startsWith("[FALHA] Ep.01.mkv (Track 4) — Não foi possível preparar a pasta de trabalho"), tela);
+        assertTrue(tela.startsWith("[FALHA] Ep.01.mkv (Track 4) — Não foi possível preparar a pasta de trabalho "
+            + trabalho() + ": "), tela);
+        assertTrue(tela.endsWith("tire-a da pasta de saída e extraia de novo."), tela);
         assertEquals(List.of(), pedidos);
         assertEquals(Map.of("_kronos_extraindo", "da pessoa"), pasta());
+
+        Files.delete(trabalho());
+        Files.createDirectory(saida().resolve(NOME_SUB));
+        tela = extrair(idx -> gravarPar(idx, IDX, SUB));
+        assertTrue(tela.startsWith("[FALHA] Ep.01.mkv (Track 4) — Não foi possível comparar " + NOME_SUB), tela);
+        assertTrue(tela.endsWith("Nada foi mudado: tire " + NOME_SUB + " da pasta e extraia de novo."), tela);
+        assertEquals(Map.of(NOME_SUB + "/", ""), pasta());
     }
 
     /**
      * PROPÓSITO DE NEGÓCIO: um dos dois arquivos não pôde ir para a pasta de saída: o outro também não fica.
      * <p>INVARIANTES DO DOMÍNIO: a trava real é um {@link FileInputStream} aberto, que no Windows impede mover o
-     * arquivo. Com o {@code .idx} preso, o {@code .sub} já tinha ido e volta atrás. Solta a trava, extrair de
-     * novo entrega o par.
+     * arquivo. Com o {@code .idx} preso, o {@code .sub} já tinha ido e volta atrás; se ele já estava na pasta
+     * antes, fica. Solta a trava, extrair de novo entrega o par.
      * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a pasta.
      */
     @Test
@@ -351,6 +366,45 @@ class ExtrairVobSubTest {
             Files.delete(saida().resolve(NOME_IDX));
             Files.delete(saida().resolve(NOME_SUB));
         }
+
+        escrever(saida().resolve(NOME_SUB), SUB);
+        extrair(idx -> {
+            gravarPar(idx, IDX, SUB);
+            travas.add(new FileInputStream(idx.toFile()));
+        });
+        assertEquals(StatusExtracao.FALHA, item().status());
+        assertFalse(Files.exists(saida().resolve(NOME_IDX)));
+        assertEquals(SUB, Files.readString(saida().resolve(NOME_SUB), StandardCharsets.ISO_8859_1),
+            "o que já estava na pasta não se apaga");
+    }
+
+    /** Antivírus olhando o arquivo recém-gravado o prende por um instante: isso se espera, não é falha. */
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void arquivoPresoPorUmInstanteESoEsperado() throws Exception {
+        extrair(idx -> {
+            gravarPar(idx, IDX, SUB);
+            FileInputStream trava = new FileInputStream(idx.toFile());
+            travas.add(trava);
+            depois(300, trava::close);
+        });
+        assertEquals(StatusExtracao.SUCESSO, item().status());
+        assertEquals(PAR, pasta());
+    }
+
+    private interface Passo {
+        void fazer() throws IOException;
+    }
+
+    private static Thread depois(long ms, Passo passo) {
+        return Thread.ofPlatform().start(() -> {
+            try {
+                Thread.sleep(ms);
+                passo.fazer();
+            } catch (IOException | InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        });
     }
 
     /**
@@ -368,14 +422,9 @@ class ExtrairVobSubTest {
             gravarPar(idx, IDX, SUB);
             FileInputStream trava = new FileInputStream(idx.resolveSibling(NOME_SUB).toFile());
             travas.add(trava);
-            outroPrograma.add(Thread.ofPlatform().start(() -> {
-                try {
-                    Thread.sleep(300);
-                    escrever(saida().resolve(NOME_IDX), "de outro programa");
-                    trava.close();
-                } catch (IOException | InterruptedException e) {
-                    throw new IllegalStateException(e);
-                }
+            outroPrograma.add(depois(300, () -> {
+                escrever(saida().resolve(NOME_IDX), "de outro programa");
+                trava.close();
             }));
         });
         outroPrograma.getFirst().join();

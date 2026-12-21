@@ -64,6 +64,7 @@ class ExtratorSrtPgsLetreiroTest {
                 imagem(e, 3, "", "eng", false)));
             assertEquals(3, escolhida(e, imagem(e, 1, "", "en", false), imagem(e, 2, "", "jpn", true),
                 imagem(e, 3, "", "en", true)));
+            assertEquals(2, escolhida(e, imagem(e, 1, "", "en", false), imagem(e, 2, "", "eng", false)));
             assertEquals(2, escolhida(e, imagem(e, 1, "", "jpn", false), imagem(e, 2, "", "por", false)));
             assertEquals(2, escolhida(e, imagem(e, 1, "", "jpn", false), imagem(e, 2, "", "spa", true)));
             assertEquals(1, escolhida(e, imagem(e, 1, "", "jpn", false), imagem(e, 2, "", "spa", false)));

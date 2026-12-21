@@ -45,8 +45,8 @@ import java.util.stream.Stream;
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: falhas por vídeo são isoladas — o item vira
  * {@code FALHA}/{@code TIMEOUT}/{@code FAIXA_NAO_ENCONTRADA} e o loop segue; o
- * parcial é removido. Só a ausência da pasta de entrada ou a
- * falta de strategy para o formato abortam a execução com {@link ExtratorException}.
+ * parcial é removido. Só a ausência da pasta de entrada ou a falta de strategy
+ * para o formato abortam a execução com {@link ExtratorException}.
  */
 @Service
 public class ExtrairLegendaUseCase {
