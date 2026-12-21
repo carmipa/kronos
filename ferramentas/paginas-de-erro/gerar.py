@@ -224,13 +224,13 @@ CATALOG = [
     E("413", "413", "413", "413 Content Too Large", "#fde047", "box", "val", ["back", "home"], False,
       T("Arquivo muito grande",
         "O conteúdo enviado excede o limite configurado no servidor. Arquivos MKV completos não devem ser enviados por upload — eles são lidos diretamente pela Extração (1.2) a partir da pasta local.",
-        "Envie apenas a legenda (ASS/SRT/PGS) ou aponte o pipeline para a pasta de origem. Para aumentar o limite, ajuste quarkus.http.limits.max-body-size.",
+        "Envie apenas a legenda (ASS/SRT/PGS/VobSub) ou aponte o pipeline para a pasta de origem. Para aumentar o limite, ajuste quarkus.http.limits.max-body-size.",
         "Código HTTP 413 — o corpo da requisição ultrapassa o tamanho máximo aceito", "O que ultrapassou o limite")),
 
     E("415", "415", "415", "415 Unsupported Media Type", "#86efac", "file-q", "val", ["back", "home"], False,
       T("Formato não suportado",
-        "O tipo de arquivo ou de conteúdo enviado não é aceito por este endpoint. O pipeline trabalha com legendas ASS, SRT e PGS extraídas de contêineres MKV.",
-        "Converta o arquivo para um formato suportado antes de enviar de novo; a Extração (1.2) já entrega ASS, SRT ou PGS a partir do MKV.",
+        "O tipo de arquivo ou de conteúdo enviado não é aceito por este endpoint. O pipeline trabalha com legendas ASS e SRT, e com as que vêm em imagem: PGS (Blu-ray) e VobSub (DVD).",
+        "Converta o arquivo para um formato suportado antes de enviar de novo; a Extração (1.2) já entrega ASS, SRT, PGS ou VobSub a partir do MKV.",
         "Código HTTP 415 — o Content-Type da requisição não é suportado", "Qual formato foi recusado")),
 
     E("422", "422", "422", "422 Unprocessable Content", "#e879f9", "clip-x", "val", ["back", "home"], False,

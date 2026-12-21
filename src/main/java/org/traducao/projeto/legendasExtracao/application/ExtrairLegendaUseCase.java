@@ -345,10 +345,12 @@ public class ExtrairLegendaUseCase {
 
         Optional<ParVobSub> par = formato == FormatoLegenda.VOBSUB
             ? Optional.of(new ParVobSub(caminhoFinal)) : Optional.empty();
+        String nomesNaTela = par.isEmpty() ? arquivoSaida
+            : arquivoSaida + " e " + ParVobSub.desenhosDe(caminhoFinal).getFileName();
         if (par.map(ParVobSub::completo).orElseGet(() -> Files.exists(caminhoFinal))) {
             relatorio.registrarJaExiste();
             relatorio.adicionarItem(ItemExtracao.jaExiste(nomeVideo, formato.name(), faixa.id(), arquivoSaida));
-            System.out.printf("   [JÁ EXISTE] %s -> %s%n", nomeVideo, arquivoSaida);
+            System.out.printf("   [JÁ EXISTE] %s -> %s%n", nomeVideo, nomesNaTela);
             log.warn("Arquivo de saída já existe; extração ignorada para não sobrescrever: {}", caminhoFinal);
             return true;
         }
@@ -374,7 +376,7 @@ public class ExtrairLegendaUseCase {
             relatorio.registrarExtraido();
             geradoPor.put(caminhoFinal, videoRelativo);
             relatorio.adicionarItem(ItemExtracao.sucesso(nomeVideo, formato.name(), faixa.id(), arquivoSaida));
-            System.out.printf("   [OK] %s -> %s (%s)%n", nomeVideo, arquivoSaida, texto.descrever(faixa));
+            System.out.printf("   [OK] %s -> %s (%s)%n", nomeVideo, nomesNaTela, texto.descrever(faixa));
             return true;
         } catch (ExtracaoTimeoutException e) {
             relatorio.registrarTimeout();

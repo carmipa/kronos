@@ -145,7 +145,7 @@ Dezoito páginas (400, 401, 403, 404, 405, 408, 409, 410, 413, 415, 422, 429, 50
 | 500: "registrado na telemetria" | "registrado no log do servidor" | é no log que o Request ID está |
 | 502/504: o LLM caiu | o proxy não alcançou o KRONOS | quem devolve 502/504 é o proxy da frente; LLM fora do ar o painel mostra no cartão |
 | 503: "filas pausadas e retomadas" | "reiniciando ou sobrecarregado" | o KRONOS não pausa fila |
-| 415: "use a 1.3" | "a Extração (1.2) já entrega ASS, SRT ou PGS" | a 1.3 troca fonte, não formato |
+| 415: "use a 1.3" | "a Extração (1.2) já entrega ASS, SRT, PGS ou VobSub" | a 1.3 troca fonte, não formato |
 | falha de interface: "abra a Telemetria" | "abra o console do navegador (F12)" | o erro de JavaScript está no console do navegador |
 
 **Guardas:** `CatracaPaginasDeErroTest` (uma página por código, tooltip ligado, mesma versão do módulo de idioma, nada de `/q/health` ou `/login`, retorno só da mesma origem) e `PaginasDeErroNavegadorHttpTest` (servidor HTTP real: página para navegação, resposta de antes para a API). No navegador, `ferramentas/navegador/verificar-paginas-de-erro.mjs`: as 20 páginas no desktop e no celular sem erro e sem estouro, varredura da regra de tooltip e axe WCAG 2.2 AA limpos, 404 com Request ID para endereço com e sem extensão, na vitrine a página `vitrine` ao navegar até uma função, retorno que não vaza, telemetria que abre, `?detail=` que não executa, idioma, teclado e todo tooltip dentro da tela.

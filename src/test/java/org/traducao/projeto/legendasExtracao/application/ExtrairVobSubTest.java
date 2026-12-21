@@ -159,18 +159,21 @@ class ExtrairVobSubTest {
     /**
      * PROPÓSITO DE NEGÓCIO: o caminho normal: os dois arquivos com o mesmo nome, e nada mais na pasta.
      * <p>INVARIANTES DO DOMÍNIO: o programa grava na pasta de trabalho já com o nome final, porque o mkvextract
-     * troca a última extensão do que recebe. Rodar de novo não extrai nem mexe nos arquivos.
+     * troca a última extensão do que recebe. A tela mostra os dois nomes, para ninguém levar só metade. Rodar de
+     * novo não extrai nem mexe nos arquivos.
      * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a pasta ou a tela.
      */
     @Test
     void entregaOParERodarDeNovoNaoMexe() throws IOException {
-        assertEquals("[OK] Ep.01.mkv -> Ep.01_Track4.idx (inglês, faixa 4)", extrair(idx -> gravarPar(idx, IDX, SUB)));
+        assertEquals("[OK] Ep.01.mkv -> Ep.01_Track4.idx e Ep.01_Track4.sub (inglês, faixa 4)",
+            extrair(idx -> gravarPar(idx, IDX, SUB)));
         assertEquals(PAR, pasta());
         assertEquals(List.of(trabalho().resolve(NOME_IDX)), pedidos);
         assertEquals("Extracao de Legendas (VOBSUB)", telemetria.tipo());
         assertEquals(1, telemetria.itensCorrigidos());
 
-        assertEquals("[JÁ EXISTE] Ep.01.mkv -> Ep.01_Track4.idx", extrair(idx -> gravarPar(idx, "outro", "outro")));
+        assertEquals("[JÁ EXISTE] Ep.01.mkv -> Ep.01_Track4.idx e Ep.01_Track4.sub",
+            extrair(idx -> gravarPar(idx, "outro", "outro")));
         assertEquals(StatusExtracao.JA_EXISTE, item().status());
         assertEquals(1, pedidos.size(), "com o par na pasta, o programa não é chamado");
         assertEquals(PAR, pasta());
@@ -440,12 +443,12 @@ class ExtrairVobSubTest {
      */
     @Test
     void menosImagensQueOVideoDeclaraGanhaAviso() throws IOException {
-        assertEquals("[OK] Ep.01.mkv -> Ep.01_Track4.idx (inglês, faixa 4)\n[CONFIRA] Ep.01_Track4.idx tem 2 imagens e "
-            + "o vídeo declara 1.786. O vídeo pode estar danificado: confira o fim do episódio e, se faltar imagem, "
-            + "baixe-o de novo.", extrair(faixa(1786), idx -> gravarPar(idx, IDX, SUB)));
-        assertEquals("[JÁ EXISTE] Ep.01.mkv -> Ep.01_Track4.idx\n[CONFIRA] Ep.01_Track4.idx tem 2 imagens e o vídeo "
-            + "declara 3. Apague o .idx e o .sub e extraia de novo.", extrair(faixa(3), idx -> { }));
-        assertEquals("[JÁ EXISTE] Ep.01.mkv -> Ep.01_Track4.idx", extrair(faixa(2), idx -> { }));
+        assertEquals("[OK] Ep.01.mkv -> Ep.01_Track4.idx e Ep.01_Track4.sub (inglês, faixa 4)\n"
+            + "[CONFIRA] Ep.01_Track4.idx tem 2 imagens e o vídeo declara 1.786. O vídeo pode estar danificado: "
+            + "confira o fim do episódio e, se faltar imagem, baixe-o de novo.", extrair(faixa(1786), idx -> gravarPar(idx, IDX, SUB)));
+        assertEquals("[JÁ EXISTE] Ep.01.mkv -> Ep.01_Track4.idx e Ep.01_Track4.sub\n"
+            + "[CONFIRA] Ep.01_Track4.idx tem 2 imagens e o vídeo declara 3. Apague o .idx e o .sub e extraia de novo.", extrair(faixa(3), idx -> { }));
+        assertEquals("[JÁ EXISTE] Ep.01.mkv -> Ep.01_Track4.idx e Ep.01_Track4.sub", extrair(faixa(2), idx -> { }));
         assertEquals(PAR, pasta(), "o aviso nunca toca nos arquivos");
     }
 }

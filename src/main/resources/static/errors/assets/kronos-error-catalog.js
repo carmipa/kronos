@@ -316,7 +316,7 @@ window.KC_CATALOG = {
    "texto": {
     "title": "Arquivo muito grande",
     "desc": "O conteúdo enviado excede o limite configurado no servidor. Arquivos MKV completos não devem ser enviados por upload — eles são lidos diretamente pela Extração (1.2) a partir da pasta local.",
-    "hint": "Envie apenas a legenda (ASS/SRT/PGS) ou aponte o pipeline para a pasta de origem. Para aumentar o limite, ajuste quarkus.http.limits.max-body-size.",
+    "hint": "Envie apenas a legenda (ASS/SRT/PGS/VobSub) ou aponte o pipeline para a pasta de origem. Para aumentar o limite, ajuste quarkus.http.limits.max-body-size.",
     "codeTip": "Código HTTP 413 — o corpo da requisição ultrapassa o tamanho máximo aceito",
     "titleTip": "O que ultrapassou o limite",
     "eyebrow": "HTTP 413 · Validação"
@@ -336,8 +336,8 @@ window.KC_CATALOG = {
    "retry": false,
    "texto": {
     "title": "Formato não suportado",
-    "desc": "O tipo de arquivo ou de conteúdo enviado não é aceito por este endpoint. O pipeline trabalha com legendas ASS, SRT e PGS extraídas de contêineres MKV.",
-    "hint": "Converta o arquivo para um formato suportado antes de enviar de novo; a Extração (1.2) já entrega ASS, SRT ou PGS a partir do MKV.",
+    "desc": "O tipo de arquivo ou de conteúdo enviado não é aceito por este endpoint. O pipeline trabalha com legendas ASS e SRT, e com as que vêm em imagem: PGS (Blu-ray) e VobSub (DVD).",
+    "hint": "Converta o arquivo para um formato suportado antes de enviar de novo; a Extração (1.2) já entrega ASS, SRT, PGS ou VobSub a partir do MKV.",
     "codeTip": "Código HTTP 415 — o Content-Type da requisição não é suportado",
     "titleTip": "Qual formato foi recusado",
     "eyebrow": "HTTP 415 · Validação"
