@@ -81,6 +81,7 @@ public final class FatiaTelemetria {
         m.put("revisão de lore (.ass llm)", "revisao");
         m.put("revisão de lore pt-only", "revisao");
         m.put("revisao de lore pt-only", "revisao");
+        m.put("revisão de legendas em imagem (ocr)", "revisao");
 
         // Extração e mídia — o que entra antes de qualquer tradução.
         m.put("extracao de legendas (ass)", "extracao");

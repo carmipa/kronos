@@ -1,10 +1,14 @@
 package org.traducao.projeto.legendasOcr.application;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.legenda.application.ProtecaoCamadasMusicaisService;
@@ -18,7 +22,9 @@ import org.traducao.projeto.legendasOcr.domain.CausaFalha;
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr;
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Desfecho;
 import org.traducao.projeto.legendasOcr.domain.ResumoDaRodada;
+import org.traducao.projeto.legendasOcr.domain.RevisaoDaLegenda;
 import org.traducao.projeto.legendasOcr.domain.ports.TelemetriaOcrPort;
+import org.traducao.projeto.legendasOcr.infrastructure.CorrecoesEmJson;
 import org.traducao.projeto.legendasOcr.infrastructure.DicionarioInglesHunspell;
 import org.traducao.projeto.legendasOcr.infrastructure.GravadorAss;
 import org.traducao.projeto.legendasOcr.infrastructure.NomesDaObraLore;
@@ -77,10 +83,25 @@ class MedicaoConversaoOcrIT {
     private static final List<String> LETRAS_SEM_INGLES =
         List.of("64 JA_PORTUGUES", "1548 JA_PORTUGUES", "1610 JA_PORTUGUES");
 
+    private static final String PROGRAMA = System.getProperty(DiretorioBaseKronos.PROPRIEDADE_BASE);
+
     @TempDir
     Path saida;
+    @TempDir
+    Path programa;
 
     private final List<ExecucaoOcr> medidas = new ArrayList<>();
+
+    /** Correção de verdade mudaria a medição, e a medição não pode gravar no que é de verdade. */
+    @BeforeEach
+    void programaVazio() {
+        System.setProperty(DiretorioBaseKronos.PROPRIEDADE_BASE, programa.toString());
+    }
+
+    @AfterEach
+    void programaDeVolta() {
+        System.setProperty(DiretorioBaseKronos.PROPRIEDADE_BASE, PROGRAMA);
+    }
 
     @Test
     @DisplayName("Blu-ray: tempo, lugar, estilo e texto do .ass gravado; a faixa em japones e recusada")
@@ -150,15 +171,22 @@ class MedicaoConversaoOcrIT {
             public void registrarRodada(ResumoDaRodada resumo, Path pastaEntrada) {
                 // A medição não pode entrar na telemetria de verdade.
             }
+
+            @Override
+            public void registrarRevisao(RevisaoDaLegenda revisao, Path arquivo) {
+                throw new UnsupportedOperationException();
+            }
         };
         GerenciadorContexto lore = new GerenciadorContexto(List.of(LoreDeTeste.obra(obra)));
         OcrWindows motor = new OcrWindows();
         ConversorDeLegendaEmImagem conversor = new ConversorDeLegendaEmImagem(
-            List.of(new LeitorPgs(), new LeitorVobSub()), motor, new LeitorEmLotes(new LeitorDeTexto(motor)),
-            new ConferenteDeTexto(new DicionarioInglesHunspell(), new NomesDaObraLore(lore)), telemetria);
+            new LeituraDeImagens(List.of(new LeitorPgs(), new LeitorVobSub())), motor, new LeitorEmLotes(new LeitorDeTexto(motor)),
+            new ConferenteDeTexto(new DicionarioInglesHunspell(), new NomesDaObraLore(lore)),
+            new CorrecoesEmJson(new ObjectMapper()), new UmaGravacaoPorVez(), telemetria);
         ResumoDaRodada resumo = new ConverterPastaUseCase(conversor,
             new GravadorAss(new EscritorLegendaAss(), new LeitorLegendaAss()), telemetria)
-            .converter(entrada, new Escolhas(saida, obra, topoEhMusica), linha -> { });
+            .converter(entrada, List.of(entrada.getFileName().toString()),
+                new Escolhas(saida, obra, topoEhMusica), linha -> { });
         assertEquals(1, resumo.arquivos());
         return resumo;
     }

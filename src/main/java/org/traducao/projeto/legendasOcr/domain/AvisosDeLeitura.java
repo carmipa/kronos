@@ -6,9 +6,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * PROPÓSITO DE NEGÓCIO: aponta as falas em que o OCR pode ter errado, dizendo o motivo, para que Paulo
@@ -81,13 +83,8 @@ public final class AvisosDeLeitura {
             }
             return duvidas;
         }
-        Set<String> cortados = new TreeSet<>();
-        GERUNDIO_CORTADO.matcher(texto).results().map(achado -> achado.group(1))
-            .filter(palavra -> vocabulario.conhece(palavra + "g")).forEach(cortados::add);
-        for (String palavra : Palavras.de(texto)) {
-            if (!vocabulario.conhece(palavra) && !cortados.contains(palavra) && !nomeRepetido(palavra)) {
-                duvidas.add(Duvida.PALAVRA);
-            }
+        if (!desconhecidas(texto).isEmpty()) {
+            duvidas.add(Duvida.PALAVRA);
         }
         if (SINAL.matcher(texto).find()
             || NUMERO_COLADO.matcher(ORDINAL.matcher(texto).replaceAll("")).find()) {
@@ -104,6 +101,40 @@ public final class AvisosDeLeitura {
             duvidas.add(Duvida.TEMPO);
         }
         return duvidas;
+    }
+
+    /** As palavras que põem a fala em dúvida: ninguém as conhece e o arquivo não as repete. */
+    public List<String> desconhecidas(String texto) {
+        return foraDoDicionario(texto).stream().filter(palavra -> !nomeRepetido(palavra)).toList();
+    }
+
+    /** As palavras que ninguém conhece e que só passam porque o arquivo as repete. */
+    public List<String> aceitas(String texto) {
+        return foraDoDicionario(texto).stream().filter(this::nomeRepetido).toList();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: em quantas falas aparece cada nome aceito por se repetir, para a pessoa conferir
+     * a grafia de uma vez.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: "Hayate" e "Hayate's" são o mesmo nome. Duas vezes na mesma fala contam uma.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem nome aceito devolve um mapa vazio.
+     */
+    public Map<String, Integer> falasPorNomeAceito(List<String> textos) {
+        Map<String, Integer> falas = new TreeMap<>();
+        for (String texto : textos) {
+            aceitas(texto).stream().map(Palavras::raiz).distinct()
+                .forEach(nome -> falas.merge(nome, 1, Integer::sum));
+        }
+        return falas;
+    }
+
+    private List<String> foraDoDicionario(String texto) {
+        Set<String> cortados = GERUNDIO_CORTADO.matcher(texto).results().map(achado -> achado.group(1))
+            .filter(palavra -> vocabulario.conhece(palavra + "g")).collect(Collectors.toSet());
+        return Palavras.de(texto).stream().distinct()
+            .filter(palavra -> !vocabulario.conhece(palavra) && !cortados.contains(palavra)).toList();
     }
 
     /** Nomes que passaram sem aviso só porque o arquivo os repete. */

@@ -1,17 +1,14 @@
 package org.traducao.projeto.legendasOcr.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.traducao.projeto.legenda.domain.DocumentoLegenda;
-import org.traducao.projeto.legenda.domain.LegendaDeOcrPendente;
 import org.traducao.projeto.legendasOcr.application.ConferenteDeTexto.Conferencia;
 import org.traducao.projeto.legendasOcr.domain.CausaFalha;
 import org.traducao.projeto.legendasOcr.domain.ConferenciaDeTinta;
 import org.traducao.projeto.legendasOcr.domain.Conserto;
 import org.traducao.projeto.legendasOcr.domain.ConversaoOcrException;
+import org.traducao.projeto.legendasOcr.domain.Correcao;
 import org.traducao.projeto.legendasOcr.domain.DicionarioIndisponivelException;
 import org.traducao.projeto.legendasOcr.domain.Duvida;
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr;
@@ -25,18 +22,16 @@ import org.traducao.projeto.legendasOcr.domain.ProblemaImagem;
 import org.traducao.projeto.legendasOcr.domain.TextoConferido;
 import org.traducao.projeto.legendasOcr.domain.TextoLido;
 import org.traducao.projeto.legendasOcr.domain.TipoImagem;
+import org.traducao.projeto.legendasOcr.domain.ports.CorrecoesPort;
 import org.traducao.projeto.legendasOcr.domain.ports.GravadorLegendaPort.Rodada;
-import org.traducao.projeto.legendasOcr.domain.ports.LeitorImagemLegendaPort;
 import org.traducao.projeto.legendasOcr.domain.ports.MotorOcrPort;
 import org.traducao.projeto.legendasOcr.domain.ports.TelemetriaOcrPort;
 import org.traducao.projeto.lore.domain.ContextoNaoEncontradoException;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -52,7 +47,8 @@ import java.util.function.Function;
  * <p>INVARIANTES DO DOMÍNIO: nenhuma imagem some: ou vira fala, ou é desenho sem tinta, e os dois são
  * contados. Com qualquer fala em dúvida o arquivo sai como {@code .parcial.ass}, que a tradução recusa; o
  * nome definitivo só aparece quando não sobrou dúvida. Se alguém já editou a legenda deste arquivo, nada é
- * lido nem trocado. Toda execução deixa uma linha de medição, dê certo ou não.
+ * lido nem trocado. O que a pessoa já corrigiu na tela de revisão volta sozinho, e por isso converter de novo
+ * não desfaz a revisão. Toda execução deixa uma linha de medição, dê certo ou não.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: nada é gravado; o resultado volta com a {@link CausaFalha} e a tela
  * recebe o motivo. Parada pedida por quem opera ({@code PARADA_PEDIDA}) e legenda editada
@@ -71,26 +67,23 @@ public class ConversorDeLegendaEmImagem {
 
     private static final Logger log = LoggerFactory.getLogger(ConversorDeLegendaEmImagem.class);
 
-    private final Collection<LeitorImagemLegendaPort> leitores;
+    private final LeituraDeImagens leitura;
     private final MotorOcrPort motor;
     private final LeitorEmLotes ocr;
     private final ConferenteDeTexto conferente;
+    private final CorrecoesPort correcoes;
+    private final UmaGravacaoPorVez gravacao;
     private final TelemetriaOcrPort telemetria;
 
-    @Inject
-    public ConversorDeLegendaEmImagem(Instance<LeitorImagemLegendaPort> leitores, MotorOcrPort motor,
-                                      LeitorEmLotes ocr, ConferenteDeTexto conferente,
-                                      TelemetriaOcrPort telemetria) {
-        this(leitores.stream().toList(), motor, ocr, conferente, telemetria);
-    }
-
-    ConversorDeLegendaEmImagem(Collection<LeitorImagemLegendaPort> leitores, MotorOcrPort motor,
-                               LeitorEmLotes ocr, ConferenteDeTexto conferente,
-                               TelemetriaOcrPort telemetria) {
-        this.leitores = leitores;
+    public ConversorDeLegendaEmImagem(LeituraDeImagens leitura, MotorOcrPort motor, LeitorEmLotes ocr,
+                                      ConferenteDeTexto conferente, CorrecoesPort correcoes,
+                                      UmaGravacaoPorVez gravacao, TelemetriaOcrPort telemetria) {
+        this.leitura = leitura;
         this.motor = motor;
         this.ocr = ocr;
         this.conferente = conferente;
+        this.correcoes = correcoes;
+        this.gravacao = gravacao;
         this.telemetria = telemetria;
     }
 
@@ -157,19 +150,17 @@ public class ConversorDeLegendaEmImagem {
 
     private ExecucaoOcr executar(Path entrada, Escolhas escolhas, Rodada rodada, Consumer<String> aviso,
                                  Medicao medicao) throws InterruptedException {
-        LeitorImagemLegendaPort leitor = leitorPara(medicao.tipo);
         Optional<String> motivo = motor.motivoIndisponivel();
         if (motivo.isPresent()) {
             throw new MotorOcrException(MotorOcrException.Causa.INDISPONIVEL, motivo.get());
         }
         conferente.exigirFontes(escolhas.idObra());
+        correcoes.ler();
         rodada.exigirPasta(escolhas.pastaSaida());
-        Saida saida = Saida.de(entrada, medicao.tipo, escolhas.pastaSaida(), rodada);
+        SaidaDaLegenda saida = SaidaDaLegenda.de(entrada, escolhas.pastaSaida(), rodada);
         saida.exigirSemEdicao();
 
-        List<ImagemLegenda> imagens = new ArrayList<>();
-        leitor.ler(entrada, imagens::add);
-        imagens.sort(Comparator.comparingLong(ImagemLegenda::inicioMs).thenComparingInt(ImagemLegenda::y));
+        List<ImagemLegenda> imagens = leitura.ler(entrada);
         medicao.leituraMs = medicao.marcar();
         medicao.imagens = imagens.size();
         aviso.accept(imagens.size() + " imagens de legenda no arquivo");
@@ -182,89 +173,60 @@ public class ConversorDeLegendaEmImagem {
         Conferencia conferencia = conferente.conferir(lidos, escolhas.idObra());
         List<TextoConferido> falas = conferencia.falas();
         exigirTodas(imagens, falas);
-        medicao.leitura = contar(conferencia);
+        medicao.leitura = contar(conferencia, falas, 0);
         medicao.conferenciaMs = medicao.marcar();
         if (medicao.leitura.falas() == 0) {
             throw new ConversaoOcrException(CausaFalha.SEM_FALA, "O arquivo não tem nenhuma legenda para ler");
         }
         exigirIngles(falas, medicao.leitura.falas());
-        avisarConferencia(conferencia, escolhas.topoEhMusica(), medicao.leitura.noTopo(), aviso);
 
         if (Thread.interrupted()) {
             throw new InterruptedException();
         }
-        int pendentes = medicao.leitura.falasComDuvida();
-        DocumentoLegenda documento = MontadorDeAss.montar(falas, escolhas.topoEhMusica(), List.of(
-            "Lida das imagens de " + entrada.getFileName() + " com " + motor.nome() + " " + motor.idioma(),
-            "Falas: " + medicao.leitura.falas() + "; para revisar: " + pendentes));
-        saida.gravar(documento, pendentes, aviso);
+        int pendentes = gravacao.fazer(() -> {
+            List<TextoConferido> corrigidas = corrigir(falas, medicao, conferencia, aviso);
+            avisarConferencia(conferencia, escolhas.topoEhMusica(), medicao.leitura.noTopo(), aviso);
+            LegendaEscrita legenda = MontadorDeAss.montar(corrigidas, escolhas.topoEhMusica(),
+                LegendaEscrita.origem(entrada.getFileName().toString(), motor.nome() + " " + motor.idioma()));
+            saida.gravar(legenda, aviso);
+            return legenda.pendentes();
+        });
         medicao.escritaMs = medicao.marcar();
         return medicao.fechar(pendentes == 0 ? Desfecho.CONCLUIDA : Desfecho.COM_PENDENCIA, null);
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: os dois nomes que a legenda de um arquivo pode ter na pasta de saída, e a
-     * gravação num deles.
+     * PROPÓSITO DE NEGÓCIO: põe de volta o que a pessoa já decidiu sobre estes desenhos.
      *
-     * <p>INVARIANTES DO DOMÍNIO: os dois são perguntados antes da leitura e outra vez antes de gravar, porque
-     * a pessoa pode salvar enquanto o OCR trabalha. Editado qualquer um, nenhum dos dois muda.
+     * <p>INVARIANTES DO DOMÍNIO: vem depois da conferência e de julgar o idioma, que olham o que o OCR leu. Lê
+     * as correções na hora de gravar, porque a pessoa pode ter salvado enquanto o OCR trabalhava. A medição
+     * passa a contar o que vai para a legenda.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: legenda editada lança com {@code LEGENDA_EDITADA}. Não conseguir
-     * tirar a parcial antiga é aviso, porque a definitiva já está gravada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: se tudo foi marcado como não sendo fala, lança com {@code SEM_FALA}.
      */
-    private record Saida(Path definitiva, Path parcial, Rodada rodada) {
-
-        private static Saida de(Path entrada, TipoImagem tipo, Path pasta, Rodada rodada) {
-            String nome = tipo.semExtensao(entrada.getFileName().toString());
-            return new Saida(pasta.resolve(nome + ".ass"),
-                pasta.resolve(nome + LegendaDeOcrPendente.FINAL_PARCIAL), rodada);
+    private List<TextoConferido> corrigir(List<TextoConferido> falas, Medicao medicao, Conferencia conferencia,
+                                          Consumer<String> aviso) {
+        Map<String, Correcao> guardadas = correcoes.ler();
+        List<TextoConferido> corrigidas = new ArrayList<>();
+        int reaproveitadas = 0;
+        int naoSaoFala = 0;
+        for (TextoConferido fala : falas) {
+            Correcao correcao = fala.vazia() || fala.lido().imagem().bitmap() == null ? null
+                : guardadas.get(fala.lido().imagem().bitmap().impressao());
+            corrigidas.add(correcao == null ? fala : fala.com(correcao));
+            reaproveitadas += correcao == null ? 0 : 1;
+            naoSaoFala += correcao != null && correcao.naoEhFala() ? 1 : 0;
         }
-
-        private void exigirSemEdicao() {
-            exigirSemEdicao(definitiva, "Para converter de novo, tire-a da pasta");
-            exigirSemEdicao(parcial, "Termine a revisão e renomeie para "
-                + LegendaDeOcrPendente.nomeDepoisDaRevisao(parcial) + ", ou tire-a da pasta");
+        medicao.leitura = contar(conferencia, corrigidas, reaproveitadas);
+        if (medicao.leitura.falas() == 0) {
+            throw new ConversaoOcrException(CausaFalha.SEM_FALA,
+                "você marcou todas as imagens deste arquivo como \"não é fala\"; não sobrou legenda para gravar");
         }
-
-        private void exigirSemEdicao(Path legenda, String oQueFazer) {
-            if (rodada.foiMudada(legenda)) {
-                throw new ConversaoOcrException(CausaFalha.LEGENDA_EDITADA, "já existe " + legenda.getFileName()
-                    + ", talvez revisada por você; não mexi nela. " + oQueFazer);
-            }
+        if (reaproveitadas > 0) {
+            aviso.accept("Imagens em que valeu uma correção que você já tinha feito: " + reaproveitadas
+                + (naoSaoFala > 0 ? ", sendo " + naoSaoFala + " fora da legenda por não ser fala" : ""));
         }
-
-        private void gravar(DocumentoLegenda documento, int pendentes, Consumer<String> aviso) {
-            exigirSemEdicao();
-            Path destino = pendentes == 0 ? definitiva : parcial;
-            rodada.gravar(documento, destino).ifPresent(copia -> aviso.accept(
-                "Já havia uma " + destino.getFileName() + "; guardei a anterior em " + copia));
-            if (pendentes == 0) {
-                aviso.accept("Legenda gravada: " + definitiva.getFileName());
-                tirarParcial(aviso);
-                return;
-            }
-            aviso.accept("Legenda com " + pendentes + " falas para revisar: " + parcial.getFileName());
-            if (Files.exists(definitiva)) {
-                aviso.accept("Atenção: " + definitiva.getFileName()
-                    + " é de uma conversão anterior e continua na pasta sem mudança");
-            }
-        }
-
-        private void tirarParcial(Consumer<String> aviso) {
-            try {
-                rodada.retirar(parcial).ifPresent(copia -> aviso.accept(
-                    "Tirei da pasta a " + parcial.getFileName() + " antiga; ela está em " + copia));
-            } catch (ConversaoOcrException e) {
-                log.warn("Legenda parcial antiga continua na pasta: {}", parcial.getFileName(), e);
-                aviso.accept("A " + parcial.getFileName() + " antiga continua na pasta: " + e.getMessage());
-            }
-        }
-    }
-
-    private LeitorImagemLegendaPort leitorPara(TipoImagem tipo) {
-        return leitores.stream().filter(leitor -> leitor.tipo() == tipo).findFirst()
-            .orElseThrow(() -> new ConversaoOcrException(CausaFalha.ARQUIVO_INVALIDO,
-                "Só dá para ler legenda em imagem .sup (Blu-ray) ou .idx com o .sub ao lado (DVD)"));
+        return corrigidas;
     }
 
     /**
@@ -341,16 +303,16 @@ public class ConversorDeLegendaEmImagem {
         }
     }
 
-    private static Leitura contar(Conferencia conferencia) {
-        List<TextoConferido> falas = conferencia.falas().stream().filter(fala -> !fala.vazia()).toList();
-        return new Leitura(falas.size(), conferencia.falas().size() - falas.size(),
+    private static Leitura contar(Conferencia conferencia, List<TextoConferido> todas, int reaproveitadas) {
+        List<TextoConferido> falas = todas.stream().filter(fala -> !fala.vazia()).toList();
+        return new Leitura(falas.size(), todas.size() - falas.size(),
             (int) falas.stream().filter(fala -> fala.lido().imagem().noTopo()).count(),
             (int) falas.stream().filter(fala -> fala.lido().italico()).count(),
             (int) falas.stream().filter(fala -> !fala.duvidas().isEmpty()).count(),
             porMotivo(Duvida.class, falas, TextoConferido::duvidas),
             (int) falas.stream().filter(fala -> !fala.consertos().isEmpty()).count(),
             porMotivo(Conserto.class, falas, TextoConferido::consertos),
-            conferencia.tinta(), conferencia.nomesAceitos().size());
+            conferencia.tinta(), conferencia.nomesAceitos().size(), reaproveitadas);
     }
 
     /** Motivo que não apareceu entra com zero: foi medido. */

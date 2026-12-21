@@ -33,6 +33,10 @@ public record ImagemLegenda(
         }
     }
 
+    ImagemLegenda comFim(long outroFimMs) {
+        return new ImagemLegenda(inicioMs, outroFimMs, x, y, larguraTela, alturaTela, bitmap, problema);
+    }
+
     /** Legenda da metade de cima da tela, onde costuma ficar a letra de música. */
     public boolean noTopo() {
         return y < alturaTela / 2.0;

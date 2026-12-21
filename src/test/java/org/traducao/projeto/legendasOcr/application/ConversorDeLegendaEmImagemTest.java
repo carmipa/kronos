@@ -1,9 +1,12 @@
 package org.traducao.projeto.legendasOcr.application;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.legenda.application.ProtecaoCamadasMusicaisService;
 import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
@@ -19,6 +22,7 @@ import org.traducao.projeto.legendasOcr.domain.BitmapCinza;
 import org.traducao.projeto.legendasOcr.domain.CausaFalha;
 import org.traducao.projeto.legendasOcr.domain.ConversaoOcrException;
 import org.traducao.projeto.legendasOcr.domain.ConferenciaDeTinta;
+import org.traducao.projeto.legendasOcr.domain.Correcao;
 import org.traducao.projeto.legendasOcr.domain.Conserto;
 import org.traducao.projeto.legendasOcr.domain.DicionarioIndisponivelException;
 import org.traducao.projeto.legendasOcr.domain.Duvida;
@@ -29,6 +33,7 @@ import org.traducao.projeto.legendasOcr.domain.LeituraImagemException;
 import org.traducao.projeto.legendasOcr.domain.MotorOcrException;
 import org.traducao.projeto.legendasOcr.domain.ProblemaImagem;
 import org.traducao.projeto.legendasOcr.domain.ResumoDaRodada;
+import org.traducao.projeto.legendasOcr.domain.RevisaoDaLegenda;
 import org.traducao.projeto.legendasOcr.domain.TextoLido;
 import org.traducao.projeto.legendasOcr.domain.TipoImagem;
 import org.traducao.projeto.legendasOcr.domain.ports.DicionarioInglesPort;
@@ -36,6 +41,7 @@ import org.traducao.projeto.legendasOcr.domain.ports.GravadorLegendaPort;
 import org.traducao.projeto.legendasOcr.domain.ports.LeitorImagemLegendaPort;
 import org.traducao.projeto.legendasOcr.domain.ports.MotorOcrPort;
 import org.traducao.projeto.legendasOcr.domain.ports.TelemetriaOcrPort;
+import org.traducao.projeto.legendasOcr.infrastructure.CorrecoesEmJson;
 import org.traducao.projeto.legendasOcr.infrastructure.GravadorAss;
 import org.traducao.projeto.lore.domain.ContextoNaoEncontradoException;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
@@ -88,6 +94,8 @@ class ConversorDeLegendaEmImagemTest {
     private static final Set<String> INGLES = Set.of((
         "I I'm am here Hello there Who are you Run now It's me the song goes on A").split(" "));
 
+    private static final String PROGRAMA = System.getProperty(DiretorioBaseKronos.PROPRIEDADE_BASE);
+
     @TempDir
     Path pasta;
     private Path entrada;
@@ -112,6 +120,12 @@ class ConversorDeLegendaEmImagemTest {
     void pastas() throws IOException {
         entrada = Files.createDirectory(pasta.resolve("entrada"));
         saida = pasta.resolve("saida");
+        System.setProperty(DiretorioBaseKronos.PROPRIEDADE_BASE, pasta.resolve("programa").toString());
+    }
+
+    @AfterEach
+    void pastaDoProgramaDeVolta() {
+        System.setProperty(DiretorioBaseKronos.PROPRIEDADE_BASE, PROGRAMA);
     }
 
     @Test
@@ -630,7 +644,7 @@ class ConversorDeLegendaEmImagemTest {
 
     private String erroAoAbrir(Path pasta) {
         return assertThrows(ConversaoOcrException.class, () -> pasta().converter(
-            pasta, new Escolhas(saida, "obra", false), this::avisar)).getMessage();
+            pasta, List.of("ep1.sup"), new Escolhas(saida, "obra", false), this::avisar)).getMessage();
     }
 
     @Test
@@ -710,9 +724,9 @@ class ConversorDeLegendaEmImagemTest {
         assertNull(medidas.getFirst().imagens(), "o arquivo de imagens nem e aberto");
         assertEquals(1, imagensLidas.get());
         assertTrue(avisos.contains("Não converti a.sup: já existe a.ass, talvez revisada por você; não mexi nela. "
-            + "Para converter de novo, tire-a da pasta"), avisos.toString());
+            + "Se faltar algo nela, continue no editor; para converter de novo, tire-a da pasta"), avisos.toString());
         assertTrue(avisos.contains("Não converti b.sup: já existe b.parcial.ass, talvez revisada por você; não mexi "
-            + "nela. Termine a revisão e renomeie para b.ass, ou tire-a da pasta"), avisos.toString());
+            + "nela. Termine a revisão no editor e renomeie para b.ass, ou tire-a da pasta"), avisos.toString());
     }
 
     @Test
@@ -816,9 +830,160 @@ class ConversorDeLegendaEmImagemTest {
         assertEquals(List.of(), rodadas);
     }
 
+    @Test
+    @DisplayName("só converte o que foi marcado")
+    void soOsMarcados() throws IOException {
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Run now"));
+        arquivo("ep2.sup", fala(0, 1_000, 900, "Run now"));
+        arquivo("ep3.sup", fala(0, 1_000, 900, "Run now"));
+
+        ResumoDaRodada resumo = converter(List.of("ep3.sup", "ep1.sup"));
+
+        assertEquals(2, resumo.arquivos());
+        assertEquals(List.of("ep1.ass", "ep3.ass"), naSaida());
+        assertEquals("Arquivo 1 de 2: ep1.sup", avisos.getFirst());
+    }
+
+    @Test
+    @DisplayName("marcado que saiu da pasta enquanto esperava a fila conta como falha e não para os outros")
+    void marcadoQueSumiu() throws IOException {
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Run now"));
+
+        ResumoDaRodada resumo = converter(List.of("ep0.sup", "ep1.sup"));
+
+        assertEquals(1, resumo.concluidos());
+        assertEquals(1, resumo.falharam());
+        assertTrue(avisos.contains("Não converti ep0.sup: não está mais na pasta"), avisos.toString());
+        assertEquals(List.of("ep1.ass"), naSaida());
+    }
+
+    @Test
+    @DisplayName("pedido vazio ou com nome de fora da pasta é recusado na hora; com os nomes da pasta passa")
+    void marcadosConferidos() throws IOException {
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Run now"));
+        Files.createDirectory(entrada.resolve("dentro"));
+        Files.writeString(entrada.resolve("dentro").resolve("ep2.sup"), "x");
+        ConverterPastaUseCase caso = pasta();
+
+        caso.conferirMarcados(entrada, List.of("ep1.sup"));
+        caso.conferirMarcados(entrada.resolve("ep1.sup"), List.of("ep1.sup"));
+        for (List<String> ruim : List.of(List.<String>of(), List.of("ep1.sup", "outro.sup"),
+            List.of("dentro/ep2.sup"), List.of("ep1.srt"))) {
+            String erro = assertThrows(ConversaoOcrException.class,
+                () -> caso.conferirMarcados(entrada, ruim), ruim.toString()).getMessage();
+            assertFalse(erro.contains("ep1.sup"), "so diz o nome que falta: " + erro);
+        }
+        assertEquals(0, imagensLidas.get());
+    }
+
+    @Test
+    @DisplayName("o que a pessoa já corrigiu volta: texto, fim, o que não é fala, e a dúvida de tempo que ninguém resolveu")
+    void correcoesReaproveitadas() throws IOException {
+        ImagemLegenda nome = fala(1_004, 2_000, 900, "Hello Gorgomax");
+        ImagemLegenda sujeira = fala(3_000, 4_000, 900, "A");
+        ImagemLegenda semFim = comProblema(fala(5_000, 5_000, 900, "Who_"), ProblemaImagem.FIM_DESCONHECIDO);
+        ImagemLegenda outroFim = comProblema(fala(7_000, 7_000, 900, "I_"), ProblemaImagem.FIM_DESCONHECIDO);
+        arquivo("ep1.sup", nome, sujeira, semFim, outroFim, fala(9_000, 9_500, 900, "Hello there Gorgomax"));
+        guardar(nome, new Correcao("Hello {Gorgo}\nMax", false, Map.of()));
+        guardar(sujeira, new Correcao("", true, Map.of()));
+        guardar(semFim, new Correcao("Who", false, Map.of(1_000L, 2_000L)));
+        guardar(outroFim, new Correcao("I", false, Map.of(7_000L, 8_230L)));
+
+        ResumoDaRodada resumo = converter(false);
+
+        DocumentoLegenda lida = new LeitorLegendaAss().ler(saida.resolve("ep1.parcial.ass"));
+        assertEquals(List.of(
+            "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hello (Gorgo)\\NMax",
+            "Dialogue: 0,0:00:05.00,0:00:05.00,Default,,0,0,0,,Who",
+            "Dialogue: 0,0:00:07.00,0:00:08.23,Default,,0,0,0,,I",
+            "Dialogue: 0,0:00:09.00,0:00:09.50,Default,,0,0,0,,Hello there Gorgomax"), linhas(lida));
+        assertEquals(List.of("REVISAR: " + Duvida.TEMPO.explicacao(), "REVISAR: " + Duvida.PALAVRA.explicacao()),
+            lida.eventos().stream().filter(evento -> !evento.isDialogo()).map(EventoLegenda::texto).toList());
+        assertEquals(2, resumo.falasComDuvida());
+        ExecucaoOcr.Leitura leitura = medidas.getFirst().leitura();
+        assertEquals(4, leitura.correcoesReaproveitadas());
+        assertEquals(4, leitura.falas());
+        assertEquals(1, leitura.vazias());
+        assertTrue(avisos.contains("Imagens em que valeu uma correção que você já tinha feito: 4, sendo 1 fora da "
+            + "legenda por não ser fala"), avisos.toString());
+    }
+
+    @Test
+    @DisplayName("sem correção para estes desenhos nada muda e nada é dito")
+    void semCorrecoesParaEste() throws IOException {
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Run now"));
+        guardar(fala(0, 1_000, 900, "Run now there"), new Correcao("Outra", false, Map.of()));
+
+        converter(false);
+
+        assertEquals(List.of("Run now"), textosDe("ep1.ass"));
+        assertEquals(0, medidas.getFirst().leitura().correcoesReaproveitadas());
+        assertTrue(avisos.stream().noneMatch(aviso -> aviso.contains("correção")), avisos.toString());
+    }
+
+    @Test
+    @DisplayName("revisão salva enquanto o OCR trabalha entra na legenda")
+    void correcaoDuranteOcr() throws IOException {
+        ImagemLegenda nome = fala(0, 1_000, 900, "Hello Gorgomax");
+        arquivo("ep1.sup", nome);
+        duranteOcr = () -> guardar(nome, new Correcao("Hello there", false, Map.of()));
+
+        converter(false);
+
+        assertEquals(List.of("Hello there"), textosDe("ep1.ass"));
+    }
+
+    @Test
+    @DisplayName("correções que não abrem param a rodada antes do OCR, em vez de desfazer a revisão")
+    void correcoesIlegiveis() throws IOException {
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Run now"));
+        arquivo("ep2.sup", fala(0, 1_000, 900, "Run now"));
+        Path guardadas = pasta.resolve("programa").resolve("cache").resolve("legendas-ocr").resolve("correcoes.json");
+        Files.createDirectories(guardadas.getParent());
+        Files.writeString(guardadas, "{");
+
+        assertEquals(CausaFalha.CORRECOES_ILEGIVEIS, paraTudo("obra"));
+        assertEquals(0, imagensLidas.get());
+        assertEquals(List.of(), naSaida());
+        assertEquals("{", Files.readString(guardadas));
+    }
+
+    @Test
+    @DisplayName("tudo marcado como não sendo fala não vira legenda vazia")
+    void nadaEhFala() throws IOException {
+        ImagemLegenda sujeira = fala(0, 1_000, 900, "Run now");
+        arquivo("ep1.sup", sujeira);
+        guardar(sujeira, new Correcao("", true, Map.of()));
+
+        assertEquals(1, converter(false).falharam());
+        assertEquals(CausaFalha.SEM_FALA, medidas.getFirst().causa());
+        assertEquals(List.of(), naSaida());
+    }
+
+    @Test
+    @DisplayName("o idioma é julgado pelo que o OCR leu, não pelo que a pessoa escreveu")
+    void idiomaAntesDasCorrecoes() throws IOException {
+        ImagemLegenda[] estranhas = IntStream.range(0, 20)
+            .mapToObj(i -> fala(i * 1_000L, i * 1_000L + 900, 900, "Zorgo" + "z".repeat(i)))
+            .toArray(ImagemLegenda[]::new);
+        arquivo("ep1.sup", estranhas);
+        for (ImagemLegenda estranha : estranhas) {
+            guardar(estranha, new Correcao("Run now", false, Map.of()));
+        }
+
+        converter(false);
+
+        assertEquals(CausaFalha.FAIXA_EM_OUTRO_IDIOMA, medidas.getFirst().causa());
+    }
+
+    private static void guardar(ImagemLegenda imagem, Correcao correcao) {
+        new CorrecoesEmJson(new ObjectMapper()).gravar(Map.of(imagem.bitmap().impressao(), correcao));
+    }
+
     private CausaFalha paraTudo(String obra) {
         medidas.clear();
-        ResumoDaRodada resumo = pasta().converter(entrada, new Escolhas(saida, obra, false), this::avisar);
+        ResumoDaRodada resumo = pasta().converter(
+            entrada, nomes(entrada), new Escolhas(saida, obra, false), this::avisar);
         assertEquals(1, resumo.falharam());
         assertEquals(1, resumo.naoAlcancados());
         assertEquals(medidas.getFirst().causa(), medidas.getLast().causa());
@@ -827,7 +992,17 @@ class ConversorDeLegendaEmImagemTest {
     }
 
     private ResumoDaRodada converter(boolean topoEhMusica) {
-        return pasta().converter(entrada, new Escolhas(saida, "obra", topoEhMusica), this::avisar);
+        ConverterPastaUseCase caso = pasta();
+        caso.conferirMarcados(entrada, nomes(entrada));
+        return caso.converter(entrada, nomes(entrada), new Escolhas(saida, "obra", topoEhMusica), this::avisar);
+    }
+
+    private ResumoDaRodada converter(List<String> marcados) {
+        return pasta().converter(entrada, marcados, new Escolhas(saida, "obra", false), this::avisar);
+    }
+
+    private static List<String> nomes(Path pasta) {
+        return ArquivosDaPasta.em(pasta).stream().map(arquivo -> arquivo.getFileName().toString()).toList();
     }
 
     private ConverterPastaUseCase pasta() {
@@ -868,6 +1043,11 @@ class ConversorDeLegendaEmImagemTest {
                 assertFalse(Thread.currentThread().isInterrupted(), "o envio ao Redis desiste com o sinal ligado");
                 rodadas.add(resumo);
             }
+
+            @Override
+            public void registrarRevisao(RevisaoDaLegenda revisao, Path arquivo) {
+                throw new UnsupportedOperationException();
+            }
         };
         GravadorAss gravador = new GravadorAss(new EscritorLegendaAss() {
             @Override
@@ -877,8 +1057,9 @@ class ConversorDeLegendaEmImagemTest {
             }
         }, new LeitorLegendaAss());
         return new ConverterPastaUseCase(new ConversorDeLegendaEmImagem(
-            List.of(new LeitorDeMentira(TipoImagem.PGS), new LeitorDeMentira(TipoImagem.VOBSUB)), motor,
-            new LeitorEmLotes(ocr), conferente, telemetria),
+            new LeituraDeImagens(List.of(new LeitorDeMentira(TipoImagem.PGS), new LeitorDeMentira(TipoImagem.VOBSUB))),
+            motor, new LeitorEmLotes(ocr), conferente, new CorrecoesEmJson(new ObjectMapper()), new UmaGravacaoPorVez(),
+            telemetria),
             () -> parcialPresa ? new RodadaQueNaoRetira(gravador.novaRodada()) : gravador.novaRodada(), telemetria);
     }
 
@@ -891,6 +1072,11 @@ class ConversorDeLegendaEmImagemTest {
         @Override
         public Optional<Path> retirar(Path legenda) {
             throw new ConversaoOcrException(CausaFalha.GRAVACAO, "arquivo em uso");
+        }
+
+        @Override
+        public GravadorLegendaPort.Lida ler(Path legenda) {
+            return deVerdade.ler(legenda);
         }
 
         @Override

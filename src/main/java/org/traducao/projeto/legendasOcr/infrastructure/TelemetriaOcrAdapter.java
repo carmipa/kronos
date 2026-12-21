@@ -10,6 +10,7 @@ import org.traducao.projeto.core.util.ArquivoAtomicoUtil;
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr;
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Desfecho;
 import org.traducao.projeto.legendasOcr.domain.ResumoDaRodada;
+import org.traducao.projeto.legendasOcr.domain.RevisaoDaLegenda;
 import org.traducao.projeto.legendasOcr.domain.TipoImagem;
 import org.traducao.projeto.legendasOcr.domain.ports.TelemetriaOcrPort;
 import org.traducao.projeto.telemetria.OperacaoTelemetria;
@@ -32,7 +33,8 @@ import java.util.List;
 /**
  * PROPÓSITO DE NEGÓCIO: leva a medição da conversão ao que o KRONOS já usa: uma linha por arquivo no acervo
  * próprio desta etapa, de onde sai o dataset público, e uma operação por pasta no registro geral, que
- * alimenta o painel e o fluxo ao vivo.
+ * alimenta o painel e o fluxo ao vivo. A revisão tem o acervo dela, e entra no registro geral só quando a
+ * legenda termina.
  *
  * <p>INVARIANTES DO DOMÍNIO: do caminho só saem o nome do arquivo e o SHA-256 do conteúdo; no DVD, também o
  * do {@code .sub} ao lado, que é onde estão os desenhos. O acervo só recebe linha nova no fim; acima do teto
@@ -46,8 +48,12 @@ public class TelemetriaOcrAdapter implements TelemetriaOcrPort {
     /** O publicador do dataset lê o arquivo por este nome. */
     public static final String NOME_ARQUIVO = "telemetria_ocr_execucoes.jsonl";
 
-    /** Precisa existir em {@code FatiaTelemetria}, senão a operação cai em "outros". */
+    /** Uma linha por revisão salva. */
+    static final String NOME_ARQUIVO_REVISOES = "telemetria_ocr_revisoes.jsonl";
+
+    /** Os dois precisam existir em {@code FatiaTelemetria}, senão a operação cai em "outros". */
     static final String TIPO_OPERACAO = "Leitura de legendas em imagem (OCR)";
+    static final String TIPO_REVISAO = "Revisão de legendas em imagem (OCR)";
 
     private static final Logger log = LoggerFactory.getLogger(TelemetriaOcrAdapter.class);
     private static final int VERSAO = 1;
@@ -78,11 +84,7 @@ public class TelemetriaOcrAdapter implements TelemetriaOcrPort {
                 linha.put("sha256Sub", aberto ? impressao(desenhos) : null);
             }
             linha.setAll((ObjectNode) json.valueToTree(execucao));
-            Path acervo = DiretorioBaseKronos.resolver("logs").resolve(NOME_ARQUIVO);
-            Files.createDirectories(acervo.getParent());
-            Files.writeString(acervo, json.writeValueAsString(linha) + "\n", StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-            podar(acervo);
+            acrescentar(NOME_ARQUIVO, linha);
         } catch (IOException | RuntimeException e) {
             log.warn("[TELEMETRIA] falha ao registrar a leitura de legenda em imagem: {}", e.toString());
         }
@@ -109,6 +111,52 @@ public class TelemetriaOcrAdapter implements TelemetriaOcrPort {
         }
     }
 
+    @Override
+    public void registrarRevisao(RevisaoDaLegenda revisao, Path entrada) {
+        try {
+            ObjectNode linha = json.createObjectNode()
+                .put("schemaVersion", VERSAO)
+                .put("registradoEm", Instant.now().toString())
+                .put("sha256Entrada", impressao(entrada));
+            linha.setAll((ObjectNode) json.valueToTree(revisao));
+            acrescentar(NOME_ARQUIVO_REVISOES, linha);
+        } catch (IOException | RuntimeException e) {
+            log.warn("[TELEMETRIA] falha ao registrar a revisão de legenda em imagem: {}", e.toString());
+        }
+        if (revisao.pronta()) {
+            registrarTermino(revisao, entrada);
+        }
+    }
+
+    /** O registro geral guarda poucas operações: entra só a legenda que terminou, não cada vez que se salva. */
+    private void registrarTermino(RevisaoDaLegenda revisao, Path entrada) {
+        try {
+            OperacaoTelemetria operacao = TelemetriaService.criarOperacao(TIPO_REVISAO,
+                "obra " + revisao.contextoId() + ": legenda terminada", 0, 1, revisao.revisadas(),
+                revisao.textoMudado() + revisao.naoEramFala());
+            geral.finalizarOperacao(operacao, entrada.toAbsolutePath().getParent(), "legendas-ocr-revisao",
+                String.join("\n",
+                    TIPO_REVISAO,
+                    "Obra: " + revisao.contextoId(),
+                    "Falas decididas no último salvar: " + revisao.revisadas(),
+                    "Com o texto mudado: " + revisao.textoMudado(),
+                    "Confirmadas como estavam: " + revisao.confirmadasSemMudar(),
+                    "Com o tempo corrigido: " + revisao.tempoCorrigido(),
+                    "Não eram fala: " + revisao.naoEramFala(),
+                    ""));
+        } catch (RuntimeException e) {
+            log.warn("[TELEMETRIA] falha ao registrar o fim da revisão de legenda em imagem: {}", e.toString());
+        }
+    }
+
+    private void acrescentar(String nome, ObjectNode linha) throws IOException {
+        Path acervo = DiretorioBaseKronos.resolver("logs").resolve(nome);
+        Files.createDirectories(acervo.getParent());
+        Files.writeString(acervo, json.writeValueAsString(linha) + "\n", StandardCharsets.UTF_8,
+            StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        podar(acervo);
+    }
+
     /** Arquivo que falta ou que não abre fica sem impressão; o resto da linha ainda vale. */
     private static String impressao(Path arquivo) {
         if (!Files.isRegularFile(arquivo)) {
@@ -131,7 +179,7 @@ public class TelemetriaOcrAdapter implements TelemetriaOcrPort {
         if (linhas.size() <= LIMITE_LOCAL + FOLGA_PODA) {
             return;
         }
-        Path temporario = acervo.resolveSibling(NOME_ARQUIVO + ".tmp");
+        Path temporario = acervo.resolveSibling(acervo.getFileName() + ".tmp");
         Files.write(temporario, linhas.subList(linhas.size() - LIMITE_LOCAL, linhas.size()), StandardCharsets.UTF_8);
         ArquivoAtomicoUtil.substituirAtomico(temporario, acervo);
     }

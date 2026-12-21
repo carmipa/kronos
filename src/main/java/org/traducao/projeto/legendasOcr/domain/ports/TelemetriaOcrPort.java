@@ -2,12 +2,13 @@ package org.traducao.projeto.legendasOcr.domain.ports;
 
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr;
 import org.traducao.projeto.legendasOcr.domain.ResumoDaRodada;
+import org.traducao.projeto.legendasOcr.domain.RevisaoDaLegenda;
 
 import java.nio.file.Path;
 
 /**
- * PROPÓSITO DE NEGÓCIO: guarda o que foi medido na conversão: uma linha por arquivo no dataset e uma
- * operação por pasta no registro geral.
+ * PROPÓSITO DE NEGÓCIO: guarda o que foi medido: uma linha por arquivo convertido no dataset, uma linha por
+ * revisão salva e, no registro geral, uma operação por pasta convertida e uma por legenda terminada.
  *
  * <p>INVARIANTES DO DOMÍNIO: do caminho recebido só saem o nome do arquivo e a impressão digital dele.
  *
@@ -18,4 +19,6 @@ public interface TelemetriaOcrPort {
     void registrarArquivo(ExecucaoOcr execucao, Path entrada);
 
     void registrarRodada(ResumoDaRodada resumo, Path pastaEntrada);
+
+    void registrarRevisao(RevisaoDaLegenda revisao, Path entrada);
 }

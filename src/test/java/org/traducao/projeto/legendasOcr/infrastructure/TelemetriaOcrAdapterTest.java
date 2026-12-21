@@ -2,6 +2,7 @@ package org.traducao.projeto.legendasOcr.infrastructure;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.nio.file.ExtendedOpenOption;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +20,7 @@ import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Desfecho;
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Leitura;
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Tempos;
 import org.traducao.projeto.legendasOcr.domain.ResumoDaRodada;
+import org.traducao.projeto.legendasOcr.domain.RevisaoDaLegenda;
 import org.traducao.projeto.legendasOcr.domain.TipoImagem;
 import org.traducao.projeto.telemetria.FatiaTelemetria;
 import org.traducao.projeto.telemetria.OperacaoTelemetria;
@@ -95,6 +97,7 @@ class TelemetriaOcrAdapterTest {
         assertEquals("CONCLUIDA", linha.get("desfecho").asText());
         assertEquals(7, linha.at("/leitura/duvidas/PALAVRA").asInt());
         assertEquals(9, linha.at("/leitura/consertos/I_OU_L").asInt());
+        assertEquals(6, linha.at("/leitura/correcoesReaproveitadas").asInt());
         assertEquals(11, linha.at("/tempos/leituraMs").asLong());
         assertFalse(String.join("", linhas).contains(pastaComNomeReconhecivel.getFileName().toString()));
     }
@@ -172,7 +175,7 @@ class TelemetriaOcrAdapterTest {
         TreeSet<String> leitura = new TreeSet<>();
         linha.get("leitura").fieldNames().forEachRemaining(leitura::add);
         assertEquals(new TreeSet<>(List.of("falas", "vazias", "noTopo", "emItalico", "falasComDuvida", "duvidas",
-            "falasConsertadas", "consertos", "tinta", "nomesAceitos")), leitura);
+            "falasConsertadas", "consertos", "tinta", "nomesAceitos", "correcoesReaproveitadas")), leitura);
     }
 
     @Test
@@ -188,6 +191,52 @@ class TelemetriaOcrAdapterTest {
         assertEquals(30, operacao.itensCorrigidos());
         assertEquals("obra obra_x: 1 prontos, 1 para revisar, 1 com falha, 1 não abertos", operacao.detalhe());
         assertFalse(relatorios.getFirst().contains(pastaComNomeReconhecivel.getFileName().toString()));
+    }
+
+    @Test
+    @DisplayName("cada revisão salva é uma linha no acervo dela, só com número e código")
+    void revisaoSalva() throws IOException {
+        Path revisoes = acervo.resolveSibling("telemetria_ocr_revisoes.jsonl");
+        Files.deleteIfExists(revisoes);
+        Path entrada = Files.writeString(pastaComNomeReconhecivel.resolve("ep1.sup"), "abc");
+
+        adapter.registrarRevisao(new RevisaoDaLegenda("obra_x", 9, 5, 3, 2, 1, 4, false), entrada);
+        adapter.registrarRevisao(new RevisaoDaLegenda("obra_x", 4, 1, 1, 0, 2, 0, true), entrada);
+
+        List<String> linhas = Files.readAllLines(revisoes);
+        assertEquals(2, linhas.size());
+        ObjectNode linha = (ObjectNode) new ObjectMapper().readTree(linhas.getFirst());
+        assertFalse(linha.remove("registradoEm").asText().isBlank());
+        assertEquals(new ObjectMapper().readTree("{\"schemaVersion\":1,\"sha256Entrada\":\"" + SHA_DE_ABC
+            + "\",\"contextoId\":\"obra_x\",\"revisadas\":9,\"textoMudado\":5,\"confirmadasSemMudar\":3,"
+            + "\"tempoCorrigido\":2,\"naoEramFala\":1,\"pendentesRestantes\":4,\"pronta\":false}"), linha);
+        assertFalse(String.join("", linhas).contains(pastaComNomeReconhecivel.getFileName().toString()));
+        assertFalse(Files.exists(acervo), "nao e uma conversao");
+
+        assertEquals(1, operacoes.size(), "no registro geral so entra a legenda que terminou");
+        OperacaoTelemetria operacao = operacoes.getFirst();
+        assertEquals("revisao", FatiaTelemetria.de(operacao.tipo()));
+        assertEquals("obra obra_x: legenda terminada", operacao.detalhe());
+        assertEquals(1, operacao.arquivosProcessados());
+        assertEquals(4, operacao.itensDetectados());
+        assertEquals(3, operacao.itensCorrigidos());
+        assertFalse(relatorios.getFirst().contains(pastaComNomeReconhecivel.getFileName().toString()));
+        assertFalse(relatorios.getFirst().contains("ep1"));
+    }
+
+    @Test
+    @DisplayName("registro geral que falha não impede de avisar que a legenda foi salva")
+    void revisaoSemRegistroGeral() throws IOException {
+        TelemetriaOcrAdapter semGeral = new TelemetriaOcrAdapter(new ObjectMapper(), new TelemetriaService() {
+            @Override
+            public synchronized void finalizarOperacao(OperacaoTelemetria operacao, Path pastaEntrada,
+                                                       String prefixoRelatorio, String conteudoRelatorio) {
+                throw new IllegalStateException("registro fora do ar");
+            }
+        });
+
+        assertDoesNotThrow(() -> semGeral.registrarRevisao(
+            new RevisaoDaLegenda("obra_x", 1, 1, 0, 0, 0, 0, true), pastaComNomeReconhecivel.resolve("sumiu.sup")));
     }
 
     @Test
@@ -246,7 +295,7 @@ class TelemetriaOcrAdapterTest {
     private static ExecucaoOcr boa() {
         return new ExecucaoOcr(TipoImagem.PGS, "motor", "en-US", "obra_x", false, 21,
             new Leitura(20, 1, 2, 3, 7, Map.of(Duvida.PALAVRA, 7), 9, Map.of(Conserto.I_OU_L, 9),
-                ConferenciaDeTinta.NOS_DOIS_SENTIDOS, 4),
+                ConferenciaDeTinta.NOS_DOIS_SENTIDOS, 4, 6),
             new Tempos(11L, 12L, 13L, 14L, 50), Desfecho.CONCLUIDA, null);
     }
 

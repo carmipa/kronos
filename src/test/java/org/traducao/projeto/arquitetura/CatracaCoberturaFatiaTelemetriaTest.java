@@ -109,6 +109,7 @@ class CatracaCoberturaFatiaTelemetriaTest {
             assertEquals("extracao", FatiaTelemetria.de(tipo), tipo);
         }
         assertEquals("extracao", FatiaTelemetria.de("Leitura de legendas em imagem (OCR)"));
+        assertEquals("revisao", FatiaTelemetria.de("Revisão de legendas em imagem (OCR)"));
         assertEquals("arquivos", FatiaTelemetria.de("Reverter Renomeação"));
         assertEquals(FatiaTelemetria.OUTROS, FatiaTelemetria.de("Extracao de Legendas (XYZ)"),
             "o casamento é nominal: formato que não existe continua visível em outros");

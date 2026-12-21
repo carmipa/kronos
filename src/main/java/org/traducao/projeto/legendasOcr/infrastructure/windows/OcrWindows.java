@@ -10,9 +10,8 @@ import org.traducao.projeto.legendasOcr.domain.BitmapCinza;
 import org.traducao.projeto.legendasOcr.domain.MotorOcrException;
 import org.traducao.projeto.legendasOcr.domain.MotorOcrException.Causa;
 import org.traducao.projeto.legendasOcr.domain.ports.MotorOcrPort;
+import org.traducao.projeto.legendasOcr.infrastructure.DesenhoEmPng;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -174,7 +173,7 @@ public class OcrWindows implements MotorOcrPort {
                 if (Thread.interrupted()) {
                     throw new InterruptedException("Leitura das imagens interrompida");
                 }
-                gravarPng(desenhos.get(i), pasta.resolve(nomeDaImagem(i) + ".png"));
+                Files.write(pasta.resolve(nomeDaImagem(i) + ".png"), new DesenhoEmPng().png(desenhos.get(i)));
             }
             ProcessoExternoUtil.Resultado resultado = programa.rodar(
                 comando(pasta), PRAZO_PARA_ABRIR.plus(PRAZO_POR_IMAGEM.multipliedBy(desenhos.size())), pasta);
@@ -249,18 +248,6 @@ public class OcrWindows implements MotorOcrPort {
 
     private static String nomeDaImagem(int i) {
         return String.format(Locale.ROOT, "%06d", i + 1);
-    }
-
-    private static void gravarPng(BitmapCinza desenho, Path destino) throws IOException {
-        BufferedImage imagem = new BufferedImage(desenho.largura(), desenho.altura(), BufferedImage.TYPE_BYTE_GRAY);
-        for (int y = 0; y < desenho.altura(); y++) {
-            for (int x = 0; x < desenho.largura(); x++) {
-                imagem.getRaster().setSample(x, y, 0, desenho.tom(x, y));
-            }
-        }
-        if (!ImageIO.write(imagem, "png", destino.toFile())) {
-            throw new IOException("Este Java não grava PNG");
-        }
     }
 
     /** Arquivo preso por outro programa fica para trás com aviso no log; os outros saem assim mesmo. */
