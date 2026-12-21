@@ -1,6 +1,6 @@
 # 🌐 Módulo: Tradução Local (LLM)
 
-[← Análise de Legenda](etapa-1.4-analise-conteudo.md) | [Tradução sem Lore →](etapa-2.2-traducao-sem-lore.md)
+[← Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md) | [Tradução sem Lore →](etapa-2.2-traducao-sem-lore.md)
 
 ---
 
@@ -588,4 +588,4 @@ A resposta imediata é `200 OK` (job assíncrono); o progresso e o relatório de
 
 | Anterior | Próximo |
 |----------|---------|
-| [← Análise de Legenda](etapa-1.4-analise-conteudo.md) | [Tradução sem Lore →](etapa-2.2-traducao-sem-lore.md) |
+| [← Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md) | [Tradução sem Lore →](etapa-2.2-traducao-sem-lore.md) |

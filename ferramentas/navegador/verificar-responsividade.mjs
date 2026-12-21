@@ -7,7 +7,7 @@
  * Chromium de verdade, contra o que o servidor entrega (não contra o disco), painel por painel.
  *
  * INVARIANTES DO DOMÍNIO:
- *  - mede os 19 painéis do menu (menos "Sair") em 320, 360, 390, 768 (toque), 1024 (toque) e 1366;
+ *  - mede os 20 painéis do menu (menos "Sair") em 320, 360, 390, 768 (toque), 1024 (toque) e 1366;
  *  - estouro: largura rolável do documento nunca passa da janela;
  *  - gaveta (até 992 px): abre por cima, foco na própria gaveta, item fecha e mostra o painel com o
  *    foco no título, Esc em dois tempos quando há dica aberta, conteúdo atrás inerte, alargar a

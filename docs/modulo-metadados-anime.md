@@ -42,7 +42,7 @@ graph TD
 
 ## Onde aparece na UI
 
-Treze painéis possuem `.anime-meta-banner`: 1.1 Análise de Mídia, 1.2 Extração, 1.3 Troca de Tipo de Legenda, 1.4 Análise de Legenda (auditor), 2.1 Tradução Local, 2.3 Correção de Cache, 3.1 Revisão de Legendas, 3.2 Revisão de Lore, 3.3 Revisão de Concordância, 4.1 Karaokê, 4.2 Correção de Karaokê, 5.1 Remuxer e 5.2 Renomear Arquivos. Ao digitar/selecionar um caminho ou mudar o select de obra, o frontend (`inicializarMetadadosDinamicos()` em `js/app.js`) chama `GET /api/metadata?caminho=...` e renderiza o banner (pôster, título, sinopse, score) acima do formulário. Se todas as fontes falharem, o banner fica oculto e nunca bloqueia a operação.
+Catorze painéis possuem `.anime-meta-banner`: 1.1 Análise de Mídia, 1.2 Extração, 1.3 Troca de Tipo de Legenda, 1.4 Análise de Legenda (auditor), 1.5 Ler Legenda em Imagem, 2.1 Tradução Local, 2.3 Correção de Cache, 3.1 Revisão de Legendas, 3.2 Revisão de Lore, 3.3 Revisão de Concordância, 4.1 Karaokê, 4.2 Correção de Karaokê, 5.1 Remuxer e 5.2 Renomear Arquivos. Ao digitar/selecionar um caminho ou mudar o select de obra, o frontend (`inicializarMetadadosDinamicos()` em `js/app.js`) chama `GET /api/metadata?caminho=...` e renderiza o banner (pôster, título, sinopse, score) acima do formulário. Se todas as fontes falharem, o banner fica oculto e nunca bloqueia a operação.
 
 ---
 

@@ -73,6 +73,7 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | **1.2** ✂️ | [**Extração de Legendas**](docs/etapa-1.2-extracao-legendas.md) | Extração em lote ASS/SRT/PGS via MKVToolNix/ffmpeg, e da legenda de DVD (VobSub) via MKVToolNix |
 | **1.3** 🔤 | [**Troca de Tipo de Legenda**](docs/etapa-1.3-troca-tipo-legenda.md) | Troca fontes legadas (TCVN3/VNI) por Unicode — **antes** de traduzir, para o texto não chegar corrompido ao LLM |
 | **1.4** 🔎 | [**Análise de Legenda**](docs/etapa-1.4-analise-conteudo.md) | Auditoria de anomalias: efeitos vazados, karaokê danificado, alucinações de LLM |
+| **1.5** 🖼️ | [**Ler Legenda em Imagem**](docs/etapa-1.5-legendas-em-imagem.md) | Lê a legenda de Blu-ray (`.sup`) e de DVD (`.idx`/`.sub`), que é imagem, e grava um `.ass`; as falas em dúvida se conferem na tela, com a imagem ao lado |
 | **2.1** 🌐 | [**Tradução Local (LLM)**](docs/etapa-2.1-traducao-llm.md) | Núcleo: LM Studio, cache, proteção de tags, contextos |
 | **2.2** ⚡ | [**Tradução sem Lore**](docs/etapa-2.2-traducao-sem-lore.md) | Para o anime recém-baixado: sai em `traducao_ptbr_sem_lore` e diz o que se perde sem lore |
 | **2.3** 🗃️ | [**Correção de Cache**](docs/etapa-2.3-correcao-revisao.md) | Os 3 fluxos sobre o **cache** (limpeza de fallback, Google Translate e LLM) e o quadro **Falas sem tradução**, para terminar à mão um episódio parcial |
@@ -183,7 +184,7 @@ graph LR
 
     subgraph P["1 · PREPARAÇÃO"]
         direction LR
-        P1["1.1 Análise de Mídia"] --> P2["1.2 Extração"] --> P3["1.3 Troca de Tipo de Legenda"] --> P4["1.4 Análise de Legenda"]
+        P1["1.1 Análise de Mídia"] --> P2["1.2 Extração"] --> P3["1.3 Troca de Tipo de Legenda"] --> P4["1.4 Análise de Legenda"] --> P5["1.5 Ler Legenda em Imagem"]
     end
 
     subgraph T["2 · TRADUÇÃO"]
@@ -311,7 +312,7 @@ A barra lateral organiza os painéis em **6 grupos acordeão** (recolhíveis, co
 
 | Grupo | Cor | Painéis |
 |-------|-----|---------|
-| 🎬 **Preparação** | teal | `1.1 Análise de Mídia` · `1.2 Extração` · `1.3 Troca de Tipo de Legenda` · `1.4 Análise de Legenda` |
+| 🎬 **Preparação** | teal | `1.1 Análise de Mídia` · `1.2 Extração` · `1.3 Troca de Tipo de Legenda` · `1.4 Análise de Legenda` · `1.5 Ler Legenda em Imagem` |
 | 🌐 **Tradução** | verde | `2.1 Tradução Local` · `2.2 Tradução sem Lore` · `2.3 Correção de Cache` |
 | ✅ **Qualidade** | roxo | `3.1 Revisão de Legendas` · `3.2 Revisão de Lore` · `3.3 Revisão de Concordância` |
 | 🎤 **Karaokê** | rosa | `4.1 Karaokê` · `4.2 Correção de Karaokê` |

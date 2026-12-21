@@ -65,7 +65,7 @@ O menu lateral agrupa os painéis em **6 grupos acordeão** que espelham o fluxo
 
 | Grupo | Painéis |
 |-------|---------|
-| Preparação | `1.1 Análise de Mídia` · `1.2 Extração` · `1.3 Troca de Tipo de Legenda` · `1.4 Análise de Legenda` |
+| Preparação | `1.1 Análise de Mídia` · `1.2 Extração` · `1.3 Troca de Tipo de Legenda` · `1.4 Análise de Legenda` · `1.5 Ler Legenda em Imagem` |
 | Tradução | `2.1 Tradução Local` · `2.2 Tradução sem Lore` · `2.3 Correção de Cache` |
 | Qualidade | `3.1 Revisão de Legendas` · `3.2 Revisão de Lore` · `3.3 Revisão de Concordância` |
 | Karaokê | `4.1 Karaokê` (tela única: traduz a letra e depois achata) · `4.2 Correção de Karaokê` |
@@ -115,7 +115,7 @@ O painel serve do celular de 320 px ao computador. Medido em 14/10/2026: antes, 
 - **Nada passa da borda:** cabeçalho de console que quebra linha, margem lateral em `%`, grades com `minmax(0, 1fr)` e `auto-fit`, textos longos que quebram.
 - **Alvo de toque:** com o dedo (`pointer: coarse`), botão, seletor e campo têm 44 px de altura e nada fica abaixo de 24 px; o mouse do computador não muda.
 - **Dicas:** todo botão, campo, título e cabeçalho de coluna tem dica pelo componente canônico da regra de tooltip (`/dica/`, sem edição). O HTML continua escrevendo o texto em `data-tooltip`; `js/dicas.js` o converte na marcação acessível — abre no foco, no toque e no hover, fecha com Esc e é lida pelo leitor de tela —, dá a mesma dica aos controles repetidos (`registrarDicaPadrao`) e converte o que aparece depois. O balão antigo, só de CSS, saiu: não abria pelo teclado e, mesmo invisível, ocupava largura (o celular encolhia o zoom da página).
-- **Guardas:** `CatracaResponsividadeTest` no build; no navegador, `ferramentas/navegador/verificar-responsividade.mjs` (19 painéis de 320 a 1366 px: estouro, gaveta, alvos de toque, posição e Esc de cada dica, varredura de tooltip e axe WCAG 2.2 AA, e a tabela que vira cartão no celular — o histórico da telemetria — com o nome da coluna em cada célula; cada detector calibrado com um defeito plantado).
+- **Guardas:** `CatracaResponsividadeTest` no build; no navegador, `ferramentas/navegador/verificar-responsividade.mjs` (20 painéis de 320 a 1366 px: estouro, gaveta, alvos de toque, posição e Esc de cada dica, varredura de tooltip e axe WCAG 2.2 AA, e a tabela que vira cartão no celular — o histórico da telemetria — com o nome da coluna em cada célula; cada detector calibrado com um defeito plantado).
 
 ### Páginas de erro
 
@@ -386,6 +386,8 @@ graph LR
     B --> C["✂️ 1.2 Extração de Legenda<br/>ASS / SRT / PGS / VobSub"]
     C --> H3["🔤 1.3 Troca Tipo Legenda<br/>fontes legadas → Unicode"]
     H3 --> QA["🔎 1.4 Análise de Legenda<br/>anomalias de LLM e efeitos"]
+    C -->|"legenda em imagem"| IM["🖼️ 1.5 Ler Legenda em Imagem<br/>Blu-ray e DVD → texto"]
+    IM --> D
     QA --> D["🌐 2.1 Tradução Local<br/>LLM via LM Studio + cache"]
     D --> E{"Resíduo em<br/>inglês?"}
     E -->|Sim| F["🩹 2.3 Correção Cache<br/>(cache LLM / Google scraping)"]

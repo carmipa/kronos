@@ -7,6 +7,7 @@
 import { initAnalise } from '../analise/analise.js?v=4.1';
 import { initExtracao } from '../extracao/extracao.js?v=3.1';
 import { initAuditorConteudo } from '../auditorConteudoLegendas/auditorConteudoLegendas.js?v=4.3';
+import { initLegendasOcr } from '../legendasOcr/legendasOcr.js?v=1.0';
 import { initTraducao } from '../traducao/traducao.js?v=3.3';
 import { initTraducaoSemLore } from '../traducaoSemLore/traducaoSemLore.js?v=1.1';
 import { initCorrecao } from '../correcao/correcao.js?v=3.4';
@@ -56,6 +57,10 @@ const CONFIG_SECOES = {
     "auditor-conteudo": {
         titulo: "1.4 Análise de Legenda",
         subtitulo: "Auditoria da legenda: roda sobre a fonte sozinha ou comparando original e tradução"
+    },
+    "legendas-ocr": {
+        titulo: "1.5 Ler Legenda em Imagem",
+        subtitulo: "Transforma a legenda de Blu-ray e de DVD, que é imagem, em texto que dá para traduzir"
     },
 
     // --- 2. TRADUÇÃO ---
@@ -312,6 +317,7 @@ async function inicializarModulos() {
     initAnalise();
     initExtracao();
     await initAuditorConteudo();
+    initLegendasOcr();
     await initTraducaoKaraoke();
     initTraducao();
     initTraducaoSemLore();
@@ -362,6 +368,9 @@ function conectarFluxoLugsSSE() {
         'analise': 'console-analise',
         'extracao': 'console-extracao',
         'auditor-conteudo': 'console-auditor-conteudo',
+        // O servidor publica no canal "ocr". A segunda entrada é o nome da tela, usado pela linha sem canal.
+        'ocr': 'console-legendas-ocr',
+        'legendas-ocr': 'console-legendas-ocr',
         'traducao': 'console-traducao',
         // Sem esta entrada a tela 2.2 fica MUDA: não é só falta de listener nomeado — o canal
         // genérico de fallback resolve o destino por consoleMap[aba ativa], não acha nada e
@@ -1206,6 +1215,7 @@ function inicializarMetadadosDinamicos() {
         { inputId: 'analise-entrada', selectId: 'analise-contexto', bannerId: 'meta-banner-analise' },
         { inputId: 'extracao-entrada', selectId: 'extracao-contexto', bannerId: 'meta-banner-extracao' },
         { inputId: 'auditor-original', selectId: 'auditor-conteudo-contexto', bannerId: 'meta-banner-auditor-conteudo' },
+        { inputId: 'legendas-ocr-entrada', selectId: 'legendas-ocr-contexto', bannerId: 'meta-banner-legendas-ocr' },
         { inputId: 'remuxer-videos', selectId: 'remuxer-contexto', bannerId: 'meta-banner-remuxer' },
         { inputId: 'traducao-entrada', selectId: 'traducao-contexto', bannerId: 'meta-banner-traducao' },
         { inputId: 'correcao-entrada', selectId: 'correcao-contexto', bannerId: 'meta-banner-correcao' },
@@ -1250,7 +1260,7 @@ function inicializarMetadadosDinamicos() {
 
     // Popula automaticamente todos os selects de contexto dos módulos auxiliares.
     const popularContextos = () => {
-        carregarContextosAuxiliares(['extracao-contexto', 'auditor-conteudo-contexto', 'remuxer-contexto', 'analise-contexto', 'traducao-contexto', 'correcao-contexto', 'revisao-contexto', 'cura-contexto', 'revisao-lore-contexto', 'troca-tipo-legenda-contexto', 'renomear-arquivos-contexto', 'traducao-karaoke-contexto', 'revisao-concordancia-contexto'], () => {
+        carregarContextosAuxiliares(['extracao-contexto', 'auditor-conteudo-contexto', 'legendas-ocr-contexto', 'remuxer-contexto', 'analise-contexto', 'traducao-contexto', 'correcao-contexto', 'revisao-contexto', 'cura-contexto', 'revisao-lore-contexto', 'troca-tipo-legenda-contexto', 'renomear-arquivos-contexto', 'traducao-karaoke-contexto', 'revisao-concordancia-contexto'], () => {
             mapeamentoFormularios.forEach(atualizarItem);
         });
     };
@@ -1376,7 +1386,7 @@ async function carregarContextosAuxiliares(idsSelects, onComplete) {
         // traducao-karaoke-contexto NÃO é auxiliar: o contexto alimenta o prompt
         // do LLM (lore), então recebe a obra padrão pré-selecionada, como o
         // select da Tradução Local.
-        const todosSelects = ['extracao-contexto', 'auditor-conteudo-contexto', 'remuxer-contexto', 'analise-contexto', 'traducao-contexto', 'correcao-contexto', 'revisao-contexto', 'cura-contexto', 'revisao-lore-contexto', 'troca-tipo-legenda-contexto', 'renomear-arquivos-contexto', 'traducao-karaoke-contexto', 'revisao-concordancia-contexto'];
+        const todosSelects = ['extracao-contexto', 'auditor-conteudo-contexto', 'legendas-ocr-contexto', 'remuxer-contexto', 'analise-contexto', 'traducao-contexto', 'correcao-contexto', 'revisao-contexto', 'cura-contexto', 'revisao-lore-contexto', 'troca-tipo-legenda-contexto', 'renomear-arquivos-contexto', 'traducao-karaoke-contexto', 'revisao-concordancia-contexto'];
         todosSelects.forEach(id => {
             const select = document.getElementById(id);
             if (!select) return;
@@ -1391,7 +1401,7 @@ async function carregarContextosAuxiliares(idsSelects, onComplete) {
             // operação, não de motor — o remux publica um arquivo definitivo, de gigabytes, com
             // nome derivado da legenda; começar o lote sem ter dito de qual obra se trata é o
             // caminho curto para publicar a temporada errada numa pasta e só descobrir depois.
-            const ehAuxiliar = (id === 'extracao-contexto' || id === 'auditor-conteudo-contexto' || id === 'analise-contexto' || id === 'correcao-contexto' || id === 'cura-contexto' || id === 'troca-tipo-legenda-contexto' || id === 'renomear-arquivos-contexto' || id === 'revisao-concordancia-contexto');
+            const ehAuxiliar = (id === 'extracao-contexto' || id === 'auditor-conteudo-contexto' || id === 'legendas-ocr-contexto' || id === 'analise-contexto' || id === 'correcao-contexto' || id === 'cura-contexto' || id === 'troca-tipo-legenda-contexto' || id === 'renomear-arquivos-contexto' || id === 'revisao-concordancia-contexto');
             const ehRevisaoLore = (id === 'revisao-lore-contexto');
             select.innerHTML = '';
 
@@ -1416,7 +1426,9 @@ async function carregarContextosAuxiliares(idsSelects, onComplete) {
             if (ehAuxiliar) {
                 const optSemObra = document.createElement('option');
                 optSemObra.value = '';
-                optSemObra.textContent = '— Sem obra (seguir sem capa/lore) —';
+                optSemObra.textContent = id === 'legendas-ocr-contexto'
+                    ? '— Sem obra (mais palavras ficam para conferir) —'
+                    : '— Sem obra (seguir sem capa/lore) —';
                 optSemObra.dataset.liberaTrava = 'true';
                 select.appendChild(optSemObra);
             }
