@@ -288,12 +288,102 @@ class ConversorDeLegendaEmImagemTest {
 
         assertEquals(CausaFalha.FAIXA_EM_OUTRO_IDIOMA, medidas.getFirst().causa());
         assertEquals(CausaFalha.FAIXA_EM_OUTRO_IDIOMA, medidas.getLast().causa(), "fala que o OCR nao leu conta");
+        assertTrue(avisos.contains("Não converti a.sup: das 20 falas, 14 têm palavra que não é inglesa e 0 ficaram "
+            + "sem leitura. Escolha a faixa em inglês do vídeo"), avisos.toString());
+        assertTrue(avisos.contains("Não converti d.sup: das 20 falas, 0 têm palavra que não é inglesa e 14 ficaram "
+            + "sem leitura. Escolha a faixa em inglês do vídeo"), avisos.toString());
         assertEquals(20, medidas.getFirst().leitura().falas(), "o que ja foi medido fica na linha da falha");
         assertNull(medidas.getFirst().tempos().escritaMs());
         assertEquals(List.of("b.parcial.ass", "c.parcial.ass"), naSaida());
         assertEquals(2, resumo.falharam());
         assertEquals(20 + 19, resumo.falas(), "fala de arquivo que nao virou legenda nao entra na soma");
         assertEquals(13 + 19, resumo.falasComDuvida());
+    }
+
+    @Test
+    @DisplayName("imagem que veio sem desenho não diz nada do idioma: o arquivo segue como pendência")
+    void semDesenhoNaoEhOutroIdioma() throws IOException {
+        ImagemLegenda[] imagens = falas(20, 0, "");
+        for (int i = 0; i < 14; i++) {
+            imagens[i] = semDesenho(i * 1_000L, i * 1_000L + 900);
+        }
+        arquivo("a.sup", imagens);
+
+        ResumoDaRodada resumo = converter(false);
+
+        assertEquals(1, resumo.comPendencia(), avisos.toString());
+        assertEquals(14, resumo.falasComDuvida());
+    }
+
+    @Test
+    @DisplayName("nenhuma imagem com letra e alguma com problema: recusado antes do OCR; uma com letra basta")
+    void semLetraNenhuma() throws IOException {
+        arquivo("a.sup", semDesenho(0, 1_000), semDesenho(2_000, 3_000));
+        arquivo("b.sup", branca(0, 1_000), semDesenho(2_000, 3_000));
+        arquivo("c.sup", branca(0, 1_000), semDesenho(2_000, 3_000), fala(4_000, 5_000, 900, "Run now"));
+
+        converter(false);
+
+        assertEquals(Arrays.asList(CausaFalha.ARQUIVO_INVALIDO, CausaFalha.ARQUIVO_INVALIDO, null),
+            medidas.stream().map(ExecucaoOcr::causa).toList());
+        assertEquals(3, imagensLidas.get(), "so o ultimo vai ao OCR");
+        assertEquals(List.of("c.parcial.ass"), naSaida());
+        assertTrue(avisos.contains("Não converti a.sup: nenhuma imagem tem letra que dê para ver; o arquivo pode "
+            + "estar sem as cores. Extraia a legenda do vídeo de novo"), avisos.toString());
+    }
+
+    @Test
+    @DisplayName("arquivo que não cabe na memória falha sozinho e o seguinte segue")
+    void semMemoria() throws IOException {
+        arquivo("a.sup", fala(0, 1_000, 900, "Run now"));
+        arquivo("b.sup", fala(0, 1_000, 900, "Run now"));
+        duranteOcr = () -> {
+            duranteOcr = () -> { };
+            throw new OutOfMemoryError("Java heap space");
+        };
+
+        ResumoDaRodada resumo = converter(false);
+
+        assertEquals(1, resumo.falharam());
+        assertEquals(1, resumo.concluidos());
+        assertEquals(CausaFalha.MEMORIA, medidas.getFirst().causa());
+        assertTrue(avisos.contains("Não converti a.sup: imagens demais para a memória do programa. Reinicie o KRONOS "
+            + "e converta só este arquivo"), avisos.toString());
+        assertEquals(List.of("b.ass"), naSaida());
+    }
+
+    @Test
+    @DisplayName("o que a conferência decidiu sozinha é dito: nomes repetidos, pontuação sem conferir e música")
+    void avisosDaConferencia() throws IOException {
+        List<ImagemLegenda> imagens = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            ImagemLegenda maisTinta = fala(0, 1, 1, "Hello there Zandibar");
+            imagens.add(lida(new ImagemLegenda(i * 1_000L, i * 1_000L + 900, 0, i < 2 ? 60 : 900, 1920, 1080,
+                maisTinta.bitmap(), ProblemaImagem.NENHUM), "Zandibar Gorgomax", false));
+        }
+        arquivo("a.sup", imagens.toArray(ImagemLegenda[]::new));
+
+        converter(true);
+
+        assertEquals(List.of(
+            "Nomes aceitos porque se repetem, embora não estejam na lore da obra: Gorgomax, Zandibar. Confira a grafia",
+            "Neste arquivo o desenho das letras não serve para conferir a pontuação; olhe a pontuação com mais atenção",
+            "Falas do alto da tela marcadas como letra de música: 2",
+            "Legenda gravada: a.ass"), avisos.subList(avisos.indexOf("Lidas 4 de 4") + 1, avisos.size()));
+    }
+
+    @Test
+    @DisplayName("arquivo comum não ganha aviso à toa; música pedida e não achada é dita")
+    void semAvisoAToa() throws IOException {
+        arquivo("a.sup", fala(0, 1_000, 900, "Run now"), fala(2_000, 3_000, 60, "Hello there"));
+        converter(false);
+        assertEquals(List.of("Legenda gravada: a.ass"),
+            avisos.subList(avisos.indexOf("Lidas 2 de 2") + 1, avisos.size()));
+
+        avisos.clear();
+        arquivo("a.sup", fala(0, 1_000, 900, "Hello there"));
+        converter(true);
+        assertTrue(avisos.contains("Falas do alto da tela marcadas como letra de música: nenhuma"), avisos.toString());
     }
 
     @Test

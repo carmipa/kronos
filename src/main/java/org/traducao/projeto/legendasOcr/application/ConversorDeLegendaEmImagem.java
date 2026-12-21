@@ -9,6 +9,7 @@ import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.LegendaDeOcrPendente;
 import org.traducao.projeto.legendasOcr.application.ConferenteDeTexto.Conferencia;
 import org.traducao.projeto.legendasOcr.domain.CausaFalha;
+import org.traducao.projeto.legendasOcr.domain.ConferenciaDeTinta;
 import org.traducao.projeto.legendasOcr.domain.Conserto;
 import org.traducao.projeto.legendasOcr.domain.ConversaoOcrException;
 import org.traducao.projeto.legendasOcr.domain.DicionarioIndisponivelException;
@@ -20,6 +21,7 @@ import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Tempos;
 import org.traducao.projeto.legendasOcr.domain.ImagemLegenda;
 import org.traducao.projeto.legendasOcr.domain.LeituraImagemException;
 import org.traducao.projeto.legendasOcr.domain.MotorOcrException;
+import org.traducao.projeto.legendasOcr.domain.ProblemaImagem;
 import org.traducao.projeto.legendasOcr.domain.TextoConferido;
 import org.traducao.projeto.legendasOcr.domain.TextoLido;
 import org.traducao.projeto.legendasOcr.domain.TipoImagem;
@@ -39,6 +41,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -109,7 +112,8 @@ public class ConversorDeLegendaEmImagem {
      * <p>INVARIANTES DO DOMÍNIO: ver a classe. O que falta na máquina (OCR, dicionário, obra, pasta em que
      * dê para gravar) é conferido antes de ler a primeira imagem.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: ver a classe. A parada deixa o sinal de interrupção ligado.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: ver a classe. A parada deixa o sinal de interrupção ligado. Arquivo
+     * que não cabe na memória falha sozinho; as imagens dele são soltas e o próximo arquivo segue.
      */
     ExecucaoOcr converter(Path entrada, Escolhas escolhas, Rodada rodada, Consumer<String> aviso) {
         Medicao medicao = new Medicao(entrada, escolhas);
@@ -119,19 +123,21 @@ public class ConversorDeLegendaEmImagem {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             execucao = medicao.fechar(Desfecho.NAO_ALCANCADA, CausaFalha.PARADA_PEDIDA);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | OutOfMemoryError e) {
             execucao = falhou(entrada, medicao, e, aviso);
         }
         telemetria.registrarArquivo(execucao, entrada);
         return execucao;
     }
 
-    private static ExecucaoOcr falhou(Path entrada, Medicao medicao, RuntimeException erro,
-                                      Consumer<String> aviso) {
+    private static ExecucaoOcr falhou(Path entrada, Medicao medicao, Throwable erro, Consumer<String> aviso) {
         CausaFalha causa = causaDe(erro);
         log.warn("Legenda em imagem {} não foi convertida ({})", entrada.getFileName(), causa, erro);
-        aviso.accept("Não converti " + entrada.getFileName() + ": "
-            + (causa == CausaFalha.INESPERADA ? "erro inesperado, detalhes no log" : erro.getMessage()));
+        aviso.accept("Não converti " + entrada.getFileName() + ": " + switch (causa) {
+            case INESPERADA -> "erro inesperado, detalhes no log";
+            case MEMORIA -> "imagens demais para a memória do programa. Reinicie o KRONOS e converta só este arquivo";
+            default -> erro.getMessage();
+        });
         return medicao.fechar(
             causa == CausaFalha.LEGENDA_EDITADA ? Desfecho.NAO_ALCANCADA : Desfecho.FALHOU, causa);
     }
@@ -167,6 +173,7 @@ public class ConversorDeLegendaEmImagem {
         medicao.leituraMs = medicao.marcar();
         medicao.imagens = imagens.size();
         aviso.accept(imagens.size() + " imagens de legenda no arquivo");
+        exigirLetra(imagens);
 
         List<TextoLido> lidos = ocr.ler(imagens,
             lidas -> aviso.accept("Lidas " + lidas + " de " + imagens.size()));
@@ -181,6 +188,7 @@ public class ConversorDeLegendaEmImagem {
             throw new ConversaoOcrException(CausaFalha.SEM_FALA, "O arquivo não tem nenhuma legenda para ler");
         }
         exigirIngles(falas, medicao.leitura.falas());
+        avisarConferencia(conferencia, escolhas.topoEhMusica(), medicao.leitura.noTopo(), aviso);
 
         if (Thread.interrupted()) {
             throw new InterruptedException();
@@ -258,6 +266,24 @@ public class ConversorDeLegendaEmImagem {
                 "Só dá para ler legenda em imagem .sup (Blu-ray) ou .idx com o .sub ao lado (DVD)"));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: descobre antes do OCR o arquivo que perdeu as cores ou os desenhos, para ele não
+     * virar uma legenda inteira de falas não lidas.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: basta uma imagem com letra para o arquivo seguir; as outras viram pendência.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nenhuma letra e alguma imagem com problema lança com
+     * {@code ARQUIVO_INVALIDO}. Só imagens em branco, sem problema, passam: é o arquivo sem fala.
+     */
+    private static void exigirLetra(List<ImagemLegenda> imagens) {
+        boolean temLetra = imagens.stream()
+            .anyMatch(imagem -> imagem.bitmap() != null && imagem.bitmap().tinta() > 0);
+        if (!temLetra && imagens.stream().anyMatch(imagem -> imagem.problema() != ProblemaImagem.NENHUM)) {
+            throw new ConversaoOcrException(CausaFalha.ARQUIVO_INVALIDO, "nenhuma imagem tem letra que dê para ver; "
+                + "o arquivo pode estar sem as cores. Extraia a legenda do vídeo de novo");
+        }
+    }
+
     private static void exigirTodas(List<ImagemLegenda> imagens, List<TextoConferido> falas) {
         boolean todas = imagens.size() == falas.size();
         for (int i = 0; todas && i < falas.size(); i++) {
@@ -273,17 +299,44 @@ public class ConversorDeLegendaEmImagem {
      * PROPÓSITO DE NEGÓCIO: o OCR lê inglês. Uma faixa em japonês ou francês sairia como texto sem sentido
      * e ainda assim pareceria convertida.
      *
-     * <p>INVARIANTES DO DOMÍNIO: julga pela parte de falas com palavra desconhecida ou sem leitura.
+     * <p>INVARIANTES DO DOMÍNIO: julga pela parte de falas com palavra desconhecida ou que o OCR viu e não
+     * leu. Fala sem desenho não conta: o defeito é do arquivo e não diz nada do idioma.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: passou do limite, lança com {@code FAIXA_EM_OUTRO_IDIOMA}. Arquivo
      * curto demais para julgar passa.
      */
     private static void exigirIngles(List<TextoConferido> falas, int total) {
-        long estranhas = falas.stream().filter(fala -> fala.duvidas().contains(Duvida.PALAVRA)
-            || fala.duvidas().contains(Duvida.NAO_LIDA)).count();
-        if (total >= FALAS_PARA_JULGAR_IDIOMA && estranhas > total * PARTE_FORA_DO_INGLES) {
-            throw new ConversaoOcrException(CausaFalha.FAIXA_EM_OUTRO_IDIOMA, estranhas + " de " + total
-                + " falas têm palavra que não é inglesa. Escolha a faixa em inglês do vídeo");
+        long comPalavra = falas.stream().filter(fala -> fala.duvidas().contains(Duvida.PALAVRA)).count();
+        long semLeitura = falas.stream().filter(fala -> fala.duvidas().contains(Duvida.NAO_LIDA)
+            && fala.lido().imagem().bitmap() != null).count();
+        if (total >= FALAS_PARA_JULGAR_IDIOMA && comPalavra + semLeitura > total * PARTE_FORA_DO_INGLES) {
+            throw new ConversaoOcrException(CausaFalha.FAIXA_EM_OUTRO_IDIOMA, "das " + total + " falas, " + comPalavra
+                + " têm palavra que não é inglesa e " + semLeitura
+                + " ficaram sem leitura. Escolha a faixa em inglês do vídeo");
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz a quem opera o que a conferência decidiu sozinha, que na legenda pronta não
+     * aparece: nome aceito só por se repetir, pontuação que não deu para conferir e letra de música.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: os nomes saem todos, em ordem alfabética.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem nada a dizer, não diz nada. Quando a pessoa pediu o alto da tela
+     * como música, a conta sai mesmo sendo nenhuma.
+     */
+    private static void avisarConferencia(Conferencia conferencia, boolean topoEhMusica, int noTopo,
+                                          Consumer<String> aviso) {
+        if (!conferencia.nomesAceitos().isEmpty()) {
+            aviso.accept("Nomes aceitos porque se repetem, embora não estejam na lore da obra: "
+                + String.join(", ", new TreeSet<>(conferencia.nomesAceitos())) + ". Confira a grafia");
+        }
+        if (conferencia.tinta() == ConferenciaDeTinta.DESLIGADA) {
+            aviso.accept("Neste arquivo o desenho das letras não serve para conferir a pontuação; "
+                + "olhe a pontuação com mais atenção");
+        }
+        if (topoEhMusica) {
+            aviso.accept("Falas do alto da tela marcadas como letra de música: " + (noTopo == 0 ? "nenhuma" : noTopo));
         }
     }
 
@@ -309,8 +362,9 @@ public class ConversorDeLegendaEmImagem {
         return contagem;
     }
 
-    private static CausaFalha causaDe(RuntimeException erro) {
+    private static CausaFalha causaDe(Throwable erro) {
         return switch (erro) {
+            case OutOfMemoryError _ -> CausaFalha.MEMORIA;
             case ConversaoOcrException conversao -> conversao.causa();
             case LeituraImagemException _ -> CausaFalha.ARQUIVO_INVALIDO;
             case DicionarioIndisponivelException _ -> CausaFalha.DICIONARIO_INDISPONIVEL;

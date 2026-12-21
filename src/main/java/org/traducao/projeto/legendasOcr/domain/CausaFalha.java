@@ -24,5 +24,6 @@ public enum CausaFalha {
     /** Já havia na pasta uma legenda que alguém editou, e ela ficou como estava. */
     LEGENDA_EDITADA,
     PARADA_PEDIDA,
+    MEMORIA,
     INESPERADA
 }
