@@ -58,7 +58,11 @@ public class ConversorDeLegendaEmImagem {
 
     /** Com poucas falas, uma ou duas palavras estranhas já passariam do limite. */
     private static final int FALAS_PARA_JULGAR_IDIOMA = 20;
-    private static final double PARTE_FORA_DO_INGLES = 0.45;
+    /**
+     * Meio do vão medido sem obra escolhida: inglês cheio de nome inventado chega a 39% de falas estranhas;
+     * francês, espanhol, italiano, português e japonês começam em 91%.
+     */
+    private static final double PARTE_FORA_DO_INGLES = 0.65;
 
     private static final Logger log = LoggerFactory.getLogger(ConversorDeLegendaEmImagem.class);
 

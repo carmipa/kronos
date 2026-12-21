@@ -224,17 +224,19 @@ class ConversorDeLegendaEmImagemTest {
     @Test
     @DisplayName("faixa em outro idioma é recusada; inglês com muito nome próprio passa")
     void outroIdioma() throws IOException {
-        arquivo("a.sup", falas(20, 10, "Bonjour Madame"));
-        arquivo("b.sup", falas(20, 9, "Hello Gorgomax"));
+        arquivo("a.sup", falas(20, 14, "Bonjour Madame"));
+        arquivo("b.sup", falas(20, 13, "Hello Gorgomax"));
         arquivo("c.sup", falas(19, 19, "Bonjour Madame"));
+        arquivo("d.sup", falas(20, 14, ""));
 
         ResumoDaRodada resumo = converter(false);
 
         assertEquals(CausaFalha.FAIXA_EM_OUTRO_IDIOMA, medidas.getFirst().causa());
+        assertEquals(CausaFalha.FAIXA_EM_OUTRO_IDIOMA, medidas.getLast().causa(), "fala que o OCR nao leu conta");
         assertEquals(20, medidas.getFirst().leitura().falas(), "o que ja foi medido fica na linha da falha");
         assertNull(medidas.getFirst().tempos().escritaMs());
         assertEquals(List.of("b.parcial.ass", "c.parcial.ass"), naSaida());
-        assertEquals(1, resumo.falharam());
+        assertEquals(2, resumo.falharam());
     }
 
     @Test
@@ -627,7 +629,8 @@ class ConversorDeLegendaEmImagemTest {
 
     private ImagemLegenda[] falas(int total, int estranhas, String estranha) {
         return IntStream.range(0, total)
-            .mapToObj(i -> fala(i * 1_000L, i * 1_000L + 900, 900, i < estranhas ? estranha + letra(i) : "Run now"))
+            .mapToObj(i -> fala(i * 1_000L, i * 1_000L + 900, 900,
+                i >= estranhas ? "Run now" : estranha.isEmpty() ? "" : estranha + letra(i)))
             .toArray(ImagemLegenda[]::new);
     }
 
