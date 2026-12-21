@@ -8,7 +8,9 @@ import org.slf4j.LoggerFactory;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.core.util.ArquivoAtomicoUtil;
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr;
+import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Desfecho;
 import org.traducao.projeto.legendasOcr.domain.ResumoDaRodada;
+import org.traducao.projeto.legendasOcr.domain.TipoImagem;
 import org.traducao.projeto.legendasOcr.domain.ports.TelemetriaOcrPort;
 import org.traducao.projeto.telemetria.OperacaoTelemetria;
 import org.traducao.projeto.telemetria.TelemetriaService;
@@ -32,8 +34,9 @@ import java.util.List;
  * próprio desta etapa, de onde sai o dataset público, e uma operação por pasta no registro geral, que
  * alimenta o painel e o fluxo ao vivo.
  *
- * <p>INVARIANTES DO DOMÍNIO: do caminho só saem o nome do arquivo e o SHA-256 do conteúdo. O acervo só
- * recebe linha nova no fim; acima do teto local saem as mais antigas, que o repositório do dataset guarda.
+ * <p>INVARIANTES DO DOMÍNIO: do caminho só saem o nome do arquivo e o SHA-256 do conteúdo; no DVD, também o
+ * do {@code .sub} ao lado, que é onde estão os desenhos. O acervo só recebe linha nova no fim; acima do teto
+ * local saem as mais antigas, que o repositório do dataset guarda.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança. Erro ao medir vira aviso no log e a legenda fica como está.
  */
@@ -62,11 +65,18 @@ public class TelemetriaOcrAdapter implements TelemetriaOcrPort {
     @Override
     public void registrarArquivo(ExecucaoOcr execucao, Path entrada) {
         try {
+            String nome = entrada.getFileName().toString();
+            // A rodada parada registra todos os arquivos que faltavam: calcular aqui faria a parada demorar.
+            boolean aberto = execucao.desfecho() != Desfecho.NAO_ALCANCADA;
             ObjectNode linha = json.createObjectNode()
                 .put("schemaVersion", VERSAO)
                 .put("registradoEm", Instant.now().toString())
-                .put("arquivo", entrada.getFileName().toString())
-                .put("sha256Entrada", impressao(entrada));
+                .put("arquivo", nome)
+                .put("sha256Entrada", aberto ? impressao(entrada) : null);
+            if (execucao.tipoImagem() == TipoImagem.VOBSUB) {
+                Path desenhos = entrada.resolveSibling(TipoImagem.VOBSUB.semExtensao(nome) + ".sub");
+                linha.put("sha256Sub", aberto ? impressao(desenhos) : null);
+            }
             linha.setAll((ObjectNode) json.valueToTree(execucao));
             Path acervo = DiretorioBaseKronos.resolver("logs").resolve(NOME_ARQUIVO);
             Files.createDirectories(acervo.getParent());
@@ -99,15 +109,18 @@ public class TelemetriaOcrAdapter implements TelemetriaOcrPort {
         }
     }
 
-    /** Arquivo que não abre fica sem impressão; o resto da linha ainda vale. */
-    private static String impressao(Path entrada) throws IOException {
-        if (!Files.isRegularFile(entrada)) {
+    /** Arquivo que falta ou que não abre fica sem impressão; o resto da linha ainda vale. */
+    private static String impressao(Path arquivo) {
+        if (!Files.isRegularFile(arquivo)) {
             return null;
         }
-        try (InputStream conteudo = Files.newInputStream(entrada);
+        try (InputStream conteudo = Files.newInputStream(arquivo);
              DigestInputStream lido = new DigestInputStream(conteudo, MessageDigest.getInstance("SHA-256"))) {
             lido.transferTo(OutputStream.nullOutputStream());
             return HexFormat.of().formatHex(lido.getMessageDigest().digest());
+        } catch (IOException e) {
+            log.warn("[TELEMETRIA] {} fica sem impressão digital: {}", arquivo.getFileName(), e.toString());
+            return null;
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

@@ -1,8 +1,11 @@
 package org.traducao.projeto.legendasOcr.infrastructure.windows;
 
+import com.sun.nio.file.ExtendedOpenOption;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.traducao.projeto.core.util.ProcessoExternoUtil.Resultado;
 import org.traducao.projeto.legendasOcr.domain.BitmapCinza;
 import org.traducao.projeto.legendasOcr.domain.MotorOcrException;
@@ -18,14 +21,18 @@ import java.awt.image.BufferedImage;
 import java.awt.image.Raster;
 import java.io.IOException;
 import java.nio.channels.ClosedByInterruptException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -116,6 +123,40 @@ class OcrWindowsTest {
         assertEquals(Causa.PRAZO_ESGOTADO, causa(pasta -> {
             throw new TimeoutException("parado");
         }));
+    }
+
+    @Test
+    @DisplayName("o motivo que o sistema deu chega a quem opera, sem nome de erro do Java")
+    void motivoDaFalha() {
+        assertEquals("Não foi possível usar o OCR do Windows: não encontrado",
+            assertThrows(MotorOcrException.class, () -> ocr(pasta -> {
+                throw new NoSuchFileException("powershell.exe");
+            }).ler(List.of(A))).getMessage());
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    @DisplayName("desenho preso por outro programa nao segura os outros na pasta temporaria nem perde a leitura")
+    void desenhoPreso() throws InterruptedException, IOException {
+        FileChannel[] trava = new FileChannel[1];
+        try {
+            List<Leitura> leituras = ocr(pasta -> {
+                Files.writeString(pasta.resolve("000001.txt"), "a");
+                Files.writeString(pasta.resolve("000002.txt"), "b");
+                trava[0] = FileChannel.open(pasta.resolve("000001.png"), StandardOpenOption.READ,
+                    ExtendedOpenOption.NOSHARE_DELETE);
+                return saida(0);
+            }).ler(List.of(A, B));
+
+            assertEquals(List.of("a", "b"), leituras.stream().map(Leitura::texto).toList());
+            try (Stream<Path> sobras = Files.list(pastaUsada)) {
+                assertEquals(List.of("000001.png"), sobras.map(sobra -> sobra.getFileName().toString()).toList());
+            }
+        } finally {
+            trava[0].close();
+            Files.deleteIfExists(pastaUsada.resolve("000001.png"));
+            Files.deleteIfExists(pastaUsada);
+        }
     }
 
     @Test

@@ -3,6 +3,7 @@ package org.traducao.projeto.legendasOcr.infrastructure.windows;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.traducao.projeto.core.io.MotivoDaFalha;
 import org.traducao.projeto.core.util.ProcessoExternoUtil;
 import org.traducao.projeto.core.vitrine.OperacaoBloqueadaNaVitrineException;
 import org.traducao.projeto.legendasOcr.domain.BitmapCinza;
@@ -39,7 +40,8 @@ import java.util.stream.Stream;
  *       fecham, a leitura sai sem as larguras; o texto continua valendo.</li>
  *   <li>O caminho da pasta entra no script codificado, para nome de usuário com aspas não virar
  *       comando.</li>
- *   <li>Os desenhos ficam em pasta temporária própria, apagada no fim, dê certo ou não.</li>
+ *   <li>Os desenhos ficam em pasta temporária própria, apagada no fim, dê certo ou não. O que não der
+ *       para apagar não atrapalha a leitura nem segura o resto.</li>
  * </ul>
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: fora do Windows, sem o idioma, com prazo vencido, com o programa
@@ -187,7 +189,8 @@ public class OcrWindows implements MotorOcrPort {
             if (Thread.interrupted()) {
                 throw new InterruptedException("Leitura das imagens interrompida");
             }
-            throw new MotorOcrException(Causa.FALHA_DO_PROGRAMA, "Não foi possível usar o OCR do Windows", e);
+            throw new MotorOcrException(Causa.FALHA_DO_PROGRAMA,
+                "Não foi possível usar o OCR do Windows: " + MotivoDaFalha.doSistema(e), e);
         } finally {
             apagar(pasta);
         }
@@ -260,17 +263,26 @@ public class OcrWindows implements MotorOcrPort {
         }
     }
 
+    /** Arquivo preso por outro programa fica para trás com aviso no log; os outros saem assim mesmo. */
     private static void apagar(Path pasta) {
         if (pasta == null) {
             return;
         }
+        List<Path> sobras = List.of();
         try (Stream<Path> arquivos = Files.list(pasta)) {
-            for (Path arquivo : arquivos.toList()) {
-                Files.deleteIfExists(arquivo);
-            }
-            Files.deleteIfExists(pasta);
+            sobras = arquivos.toList();
         } catch (IOException e) {
-            log.warn("Pasta temporária do OCR não foi apagada: {}", pasta, e);
+            log.warn("Pasta temporária do OCR não abriu para ser apagada: {}", pasta, e);
+        }
+        sobras.forEach(OcrWindows::apagarUm);
+        apagarUm(pasta);
+    }
+
+    private static void apagarUm(Path caminho) {
+        try {
+            Files.deleteIfExists(caminho);
+        } catch (IOException e) {
+            log.warn("Ficou para trás na pasta temporária do OCR: {}", caminho, e);
         }
     }
 
