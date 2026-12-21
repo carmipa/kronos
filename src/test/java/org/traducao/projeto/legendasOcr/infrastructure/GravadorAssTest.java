@@ -1,6 +1,5 @@
 package org.traducao.projeto.legendasOcr.infrastructure;
 
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -8,6 +7,7 @@ import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
+import org.traducao.projeto.legendasOcr.PastaProibida;
 import org.traducao.projeto.legendasOcr.domain.CausaFalha;
 import org.traducao.projeto.legendasOcr.domain.ConversaoOcrException;
 import org.traducao.projeto.legendasOcr.domain.ports.GravadorLegendaPort.Rodada;
@@ -18,10 +18,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.AclEntry;
 import java.nio.file.attribute.AclEntryPermission;
-import java.nio.file.attribute.AclEntryType;
-import java.nio.file.attribute.AclFileAttributeView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -288,21 +285,10 @@ class GravadorAssTest {
     @DisplayName("pasta de saída que existe e recusa arquivo novo é descoberta na hora")
     void pastaSoDeLeitura() throws IOException {
         Path fechada = Files.createDirectory(pasta.resolve("fechada"));
-        AclFileAttributeView acesso = Files.getFileAttributeView(fechada, AclFileAttributeView.class);
-        Assumptions.assumeTrue(acesso != null, "NAO VERIFICADO: a proibicao por usuario e do Windows");
-        List<AclEntry> antes = acesso.getAcl();
-        List<AclEntry> proibido = new ArrayList<>(antes);
-        proibido.addFirst(AclEntry.newBuilder().setType(AclEntryType.DENY)
-            .setPrincipal(fechada.getFileSystem().getUserPrincipalLookupService()
-                .lookupPrincipalByName(System.getProperty("user.name")))
-            .setPermissions(AclEntryPermission.ADD_FILE).build());
-        acesso.setAcl(proibido);
-        try {
+        try (var _ = PastaProibida.para(fechada, AclEntryPermission.ADD_FILE)) {
             ConversaoOcrException erro = assertThrows(ConversaoOcrException.class, () -> rodada.exigirPasta(fechada));
             assertEquals("Não dá para gravar na pasta " + fechada
                 + ": acesso negado. Escolha outra pasta de saída", erro.getMessage());
-        } finally {
-            acesso.setAcl(antes);
         }
         rodada.exigirPasta(fechada);
     }

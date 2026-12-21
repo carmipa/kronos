@@ -13,6 +13,7 @@ import org.traducao.projeto.legenda.domain.LegendaDeOcrPendente;
 import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
+import org.traducao.projeto.legendasOcr.PastaProibida;
 import org.traducao.projeto.legendasOcr.application.ConversorDeLegendaEmImagem.Escolhas;
 import org.traducao.projeto.legendasOcr.domain.BitmapCinza;
 import org.traducao.projeto.legendasOcr.domain.CausaFalha;
@@ -46,6 +47,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntryPermission;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -290,6 +292,8 @@ class ConversorDeLegendaEmImagemTest {
         assertNull(medidas.getFirst().tempos().escritaMs());
         assertEquals(List.of("b.parcial.ass", "c.parcial.ass"), naSaida());
         assertEquals(2, resumo.falharam());
+        assertEquals(20 + 19, resumo.falas(), "fala de arquivo que nao virou legenda nao entra na soma");
+        assertEquals(13 + 19, resumo.falasComDuvida());
     }
 
     @Test
@@ -455,18 +459,83 @@ class ConversorDeLegendaEmImagemTest {
     }
 
     @Test
-    @DisplayName("dois arquivos que dariam a mesma legenda: o segundo é recusado")
+    @DisplayName("dois arquivos que dariam a mesma legenda: vale o do Blu-ray e o do DVD é recusado")
     void nomeRepetido() throws IOException {
         arquivo("Ep1.idx", fala(0, 1_000, 900, "Hello there"));
-        arquivo("ep1.sup", fala(0, 1_000, 900, "Run now"));
+        for (String texto : List.of("Run now", "Run Gorgomax")) {
+            medidas.clear();
+            arquivo("ep1.sup", fala(0, 1_000, 900, texto));
 
-        ResumoDaRodada resumo = converter(false);
+            ResumoDaRodada resumo = converter(false);
 
-        assertEquals(1, resumo.concluidos());
-        assertEquals(1, resumo.falharam());
-        assertEquals(CausaFalha.NOME_REPETIDO, medidas.getLast().causa());
-        assertEquals(1, naSaida().size());
-        assertEquals(TipoImagem.VOBSUB, medidas.getFirst().tipoImagem());
+            assertEquals(1, resumo.concluidos() + resumo.comPendencia());
+            assertEquals(1, resumo.falharam());
+            assertEquals(TipoImagem.PGS, medidas.getFirst().tipoImagem());
+            assertEquals(CausaFalha.NOME_REPETIDO, medidas.getLast().causa());
+            assertNull(medidas.getLast().imagens());
+            assertEquals(List.of(texto), textosDe(texto.equals("Run now") ? "ep1.ass" : "ep1.parcial.ass"));
+        }
+    }
+
+    @Test
+    @DisplayName("dos dois de mesmo nome, o que falha não impede o outro, seja qual for")
+    void nomeRepetidoComFalha() throws IOException {
+        for (String ruim : List.of("ep1.sup", "Ep1.idx")) {
+            Files.deleteIfExists(saida.resolve("ep1.ass"));
+            medidas.clear();
+            arquivo("ep1.sup", fala(0, 1_000, 900, "Run now"));
+            arquivo("Ep1.idx", fala(0, 1_000, 900, "Hello there"));
+            arquivo(ruim, (ImagemLegenda[]) null);
+
+            ResumoDaRodada resumo = converter(false);
+
+            assertEquals(1, resumo.concluidos(), "ruim: " + ruim);
+            assertEquals(1, resumo.falharam());
+            assertEquals(List.of(ruim.equals("ep1.sup") ? "Hello there" : "Run now"), textosDe("ep1.ass"));
+        }
+    }
+
+    @Test
+    @DisplayName("a pasta é lida pela ordem do nome da legenda, sem separar maiúsculas nem formatos")
+    void ordemDaPasta() throws IOException {
+        for (String nome : List.of("c.sup", "B.idx", "a.sup", "a 2.idx")) {
+            arquivo(nome, fala(0, 1_000, 900, "Run now"));
+        }
+
+        converter(false);
+
+        assertEquals(List.of("Arquivo 1 de 4: a.sup", "Arquivo 2 de 4: a 2.idx", "Arquivo 3 de 4: B.idx",
+            "Arquivo 4 de 4: c.sup"), avisos.stream().filter(aviso -> aviso.startsWith("Arquivo ")).toList());
+    }
+
+    @Test
+    @DisplayName("nome que daria uma legenda com cara de parcial é recusado; parecido passa")
+    void nomeDeParcial() throws IOException {
+        arquivo("a.PARCIAL.sup", fala(0, 1_000, 900, "Run now"));
+        arquivo("b parcial.sup", fala(0, 1_000, 900, "Run now"));
+
+        converter(false);
+
+        assertEquals(List.of("b parcial.ass"), naSaida());
+        assertEquals(CausaFalha.ARQUIVO_INVALIDO, medidas.getFirst().causa());
+        assertTrue(avisos.contains("Não converti a.PARCIAL.sup: o nome termina em .parcial, que é o final da legenda "
+            + "por revisar. Renomeie e converta de novo"), avisos.toString());
+    }
+
+    @Test
+    @DisplayName("pasta que não existe ou não abre: a mensagem diz o motivo, sem nome de erro do Java")
+    void pastaQueNaoAbre() throws IOException {
+        Path sumida = entrada.resolve("sumida");
+        assertEquals("Não achei " + sumida + ". Confira se a pasta existe e se o disco está ligado", erroAoAbrir(sumida));
+
+        try (var _ = PastaProibida.para(entrada, AclEntryPermission.LIST_DIRECTORY)) {
+            assertEquals("A pasta " + entrada + " não pôde ser lida: acesso negado", erroAoAbrir(entrada));
+        }
+    }
+
+    private String erroAoAbrir(Path pasta) {
+        return assertThrows(ConversaoOcrException.class, () -> pasta().converter(
+            pasta, new Escolhas(saida, "obra", false), this::avisar)).getMessage();
     }
 
     @Test

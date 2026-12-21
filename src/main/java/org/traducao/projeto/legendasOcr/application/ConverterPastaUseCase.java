@@ -1,6 +1,7 @@
 package org.traducao.projeto.legendasOcr.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import org.traducao.projeto.core.io.MotivoDaFalha;
 import org.traducao.projeto.legendasOcr.application.ConversorDeLegendaEmImagem.Escolhas;
 import org.traducao.projeto.legendasOcr.domain.CausaFalha;
 import org.traducao.projeto.legendasOcr.domain.ConversaoOcrException;
@@ -17,11 +18,11 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.ToIntFunction;
@@ -32,11 +33,12 @@ import java.util.stream.Stream;
  * fim quantas saíram prontas, quantas esperam revisão e quantas não saíram.
  *
  * <p>INVARIANTES DO DOMÍNIO: um arquivo que falha não para os outros. O que falta na máquina para a rodada
- * toda, como o OCR ou uma pasta em que dê para gravar, sim: não adianta repetir o mesmo erro em cada episódio. Dois arquivos que dariam a mesma legenda
- * não disputam o nome; o segundo é recusado. Todo arquivo encontrado aparece na conta. Olha só os arquivos
- * da própria pasta, sem entrar nas pastas de dentro.
+ * toda, como o OCR ou uma pasta em que dê para gravar, sim: não adianta repetir o mesmo erro em cada
+ * episódio. De dois arquivos que dariam a mesma legenda vale o primeiro que virar legenda, com o do Blu-ray
+ * antes do de DVD; o outro é recusado. Todo arquivo encontrado aparece na conta, e as falas somadas são só as
+ * das legendas gravadas. Olha só os arquivos da própria pasta, sem entrar nas pastas de dentro.
  *
- * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não abre ou sem legenda em imagem lança
+ * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não existe, não abre ou não tem legenda em imagem lança
  * {@code ConversaoOcrException}. Parada pedida devolve a conta com o que faltou como não alcançado e deixa o
  * sinal de interrupção ligado.
  */
@@ -81,15 +83,22 @@ public class ConverterPastaUseCase {
             }
             aviso.accept("Arquivo " + (execucoes.size() + 1) + " de " + arquivos.size() + ": "
                 + arquivo.getFileName());
-            if (!nomes.add(nomeDaLegenda(arquivo))) {
-                aviso.accept("Não converti " + arquivo.getFileName()
-                    + ": outro arquivo da pasta tem o mesmo nome e daria a mesma legenda");
-                execucoes.add(conversor.semAbrir(
-                    arquivo, escolhas, Desfecho.FALHOU, CausaFalha.NOME_REPETIDO));
+            String nome = nomeDaLegenda(arquivo);
+            if (nome.endsWith(".parcial")) {
+                execucoes.add(recusar(arquivo, escolhas, CausaFalha.ARQUIVO_INVALIDO, aviso,
+                    "o nome termina em .parcial, que é o final da legenda por revisar. Renomeie e converta de novo"));
+                continue;
+            }
+            if (nomes.contains(nome)) {
+                execucoes.add(recusar(arquivo, escolhas, CausaFalha.NOME_REPETIDO, aviso,
+                    "outro arquivo da pasta tem o mesmo nome e já deu a legenda"));
                 continue;
             }
             ExecucaoOcr execucao = conversor.converter(arquivo, escolhas, rodada, aviso);
             execucoes.add(execucao);
+            if (virouLegenda(execucao)) {
+                nomes.add(nome);
+            }
             parou = valeParaTodos(execucao) ? execucao.causa() : null;
         }
         ResumoDaRodada resumo = somar(execucoes, escolhas.idObra(), (System.nanoTime() - comeco) / 1_000_000);
@@ -108,25 +117,44 @@ public class ConverterPastaUseCase {
             || execucao.causa() == CausaFalha.GRAVACAO && execucao.imagens() == null;
     }
 
+    private ExecucaoOcr recusar(Path arquivo, Escolhas escolhas, CausaFalha causa, Consumer<String> aviso,
+                                String motivo) {
+        aviso.accept("Não converti " + arquivo.getFileName() + ": " + motivo);
+        return conversor.semAbrir(arquivo, escolhas, Desfecho.FALHOU, causa);
+    }
+
+    private static boolean virouLegenda(ExecucaoOcr execucao) {
+        return execucao.desfecho() == Desfecho.CONCLUIDA || execucao.desfecho() == Desfecho.COM_PENDENCIA;
+    }
+
     private static List<Path> arquivos(Path entrada) {
+        if (!Files.exists(entrada)) {
+            throw new ConversaoOcrException(CausaFalha.ARQUIVO_INVALIDO,
+                "Não achei " + entrada + ". Confira se a pasta existe e se o disco está ligado");
+        }
         try (Stream<Path> caminhos = Files.isDirectory(entrada) ? Files.list(entrada) : Stream.of(entrada)) {
             List<Path> arquivos = caminhos.filter(Files::isRegularFile)
                 .filter(arquivo -> TipoImagem.doArquivo(arquivo.getFileName().toString()).isPresent())
-                .sorted().toList();
+                .sorted(Comparator.comparing(ConverterPastaUseCase::nomeDaLegenda)
+                    .thenComparing(ConverterPastaUseCase::tipo)).toList();
             if (arquivos.isEmpty()) {
                 throw new ConversaoOcrException(CausaFalha.ARQUIVO_INVALIDO,
                     "Não achei legenda em imagem (.sup, ou .idx com .sub) em " + entrada);
             }
             return arquivos;
         } catch (IOException | UncheckedIOException e) {
-            throw new ConversaoOcrException(CausaFalha.ARQUIVO_INVALIDO, "Não consegui abrir " + entrada, e);
+            throw new ConversaoOcrException(
+                CausaFalha.ARQUIVO_INVALIDO, MotivoDaFalha.aoLerPasta(entrada, e), e);
         }
     }
 
     /** O Windows não distingue maiúscula em nome de arquivo. */
     private static String nomeDaLegenda(Path arquivo) {
-        String nome = arquivo.getFileName().toString();
-        return TipoImagem.doArquivo(nome).orElseThrow().semExtensao(nome).toLowerCase(Locale.ROOT);
+        return tipo(arquivo).semExtensao(arquivo.getFileName().toString()).toLowerCase(Locale.ROOT);
+    }
+
+    private static TipoImagem tipo(Path arquivo) {
+        return TipoImagem.doArquivo(arquivo.getFileName().toString()).orElseThrow();
     }
 
     private static ResumoDaRodada somar(List<ExecucaoOcr> execucoes, String idObra, long totalMs) {
@@ -141,6 +169,7 @@ public class ConverterPastaUseCase {
     }
 
     private static int soma(List<ExecucaoOcr> execucoes, ToIntFunction<Leitura> numero) {
-        return execucoes.stream().map(ExecucaoOcr::leitura).filter(Objects::nonNull).mapToInt(numero).sum();
+        return execucoes.stream().filter(ConverterPastaUseCase::virouLegenda).map(ExecucaoOcr::leitura)
+            .mapToInt(numero).sum();
     }
 }
