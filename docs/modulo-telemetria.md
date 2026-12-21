@@ -141,9 +141,9 @@ Fluxo do `TelemetriaDatasetService`:
 2. **Sanitiza** — nas métricas agregadas os avisos viram `quantidadeAvisos` (nenhum texto de legenda) e nenhum caminho de máquina sai; só as **tabelas de aviso** citam a linha que provocou a falha, porque sem ela a falha não pode ser estudada (declaração no README do dataset);
 3. **Gera**, em `metrics/` no repositório local (clonado/bootstrapado automaticamente, com README e LICENSE na primeira publicação):
    - `kronos-telemetria-dataset.json` (resumo agregado + ambiente de execução);
-   - os acervos acumulados `kronos-telemetria-execucoes.jsonl` (tradução) e `kronos-karaoke-execucoes.jsonl` (karaokê);
+   - os acervos acumulados `kronos-telemetria-execucoes.jsonl` (tradução), `kronos-karaoke-execucoes.jsonl` (karaokê), `kronos-ocr-execucoes.jsonl` (legendas em imagem convertidas, uma linha por arquivo) e `kronos-ocr-revisoes.jsonl` (uma linha por revisão salva dessas legendas);
    - `fatias/kronos-fatia-*.json`, uma por fatia consolidada;
-   - `csv/kronos-*.csv` — resumo, ambiente de execução, traduções LLM, operações, execuções, avisos, karaokê e avisos de karaokê. No karaokê, `traduzidas` e `reaproveitadasCache` mudaram de sentido em 16/12/2026 ([leitura do resumo](etapa-4.1-traducao-karaoke.md#resultado-no-acervo));
+   - `csv/kronos-*.csv` — resumo, ambiente de execução, traduções LLM, operações, execuções, avisos, karaokê, avisos de karaokê, legendas em imagem (`kronos-ocr.csv`) e revisões delas (`kronos-ocr-revisoes.csv`). No karaokê, `traduzidas` e `reaproveitadasCache` mudaram de sentido em 16/12/2026 ([leitura do resumo](etapa-4.1-traducao-karaoke.md#resultado-no-acervo)). Nas duas tabelas de OCR, vazio é o que não foi medido e `0` é o que foi medido e deu zero; as duas, e os acervos delas, só levam número, código, nome do arquivo e SHA-256, nunca texto de fala;
 4. **Commita e faz push** — cada publicação é um commit; o histórico Git é a linha do tempo dos snapshots.
 
 Configuração em `application.yml`: `telemetria-dataset.repositorio-local` (padrão `${KRONOS_DATASET_REPO:../kronos-anime-translation-telemetry-dataset}`), `repositorio-remoto` e `telemetria-dataset.hardware.*` (se publica o ambiente de execução e se detecta o hardware automaticamente). Único passo manual, uma vez: criar o repositório vazio no GitHub.
