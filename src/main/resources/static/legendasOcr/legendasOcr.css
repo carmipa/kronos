@@ -1,0 +1,422 @@
+/* ==========================================================================
+   KRONOS CORE — 1.5 LER LEGENDA EM IMAGEM
+   Pasta espelha legendasOcr/legendasOcr.js
+   ========================================================================== */
+
+/* Botões, listas e campos daqui têm display próprio, que venceria o atributo hidden. */
+#panel-legendas-ocr [hidden] {
+    display: none;
+}
+
+/* O contorno do foco sai no CSS base. Aqui a revisão inteira se faz pelo teclado. */
+#panel-legendas-ocr :is(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+}
+
+#panel-legendas-ocr fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+#ocr-converter-ajuda {
+    margin-bottom: 0.5rem;
+}
+
+#panel-legendas-ocr fieldset:disabled {
+    opacity: 0.6;
+}
+
+/* O CSS base não muda a aparência do botão desligado, e ele pareceria aceitar clique. */
+#panel-legendas-ocr .btn[disabled] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#btn-ocr-voltar-duvidas {
+    margin-block: 0.5rem 0.75rem;
+}
+
+#panel-legendas-ocr :is(h3, h4, h5) {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+#panel-legendas-ocr :is(textarea, .ocr-fixo) {
+    unicode-bidi: plaintext;
+}
+
+#link-ocr-ajuda {
+    color: var(--accent-blue);
+}
+
+/* --- formulário: usa a largura toda, com os campos lado a lado quando cabem --- */
+#form-legendas-ocr {
+    max-width: none;
+}
+
+.ocr-campos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 1rem 1.5rem;
+    align-items: end;
+}
+
+#panel-legendas-ocr .form-group small,
+.ocr-ajuda {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.ocr-ajuda:empty,
+.ocr-erro:empty {
+    display: none;
+}
+
+/* --- avisos --- */
+.ocr-avisos {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.ocr-avisos:empty {
+    display: none;
+}
+
+.ocr-avisos:not(:empty) {
+    margin-block: 0.75rem;
+}
+
+.ocr-aviso {
+    margin: 0;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--border-active);
+    border-radius: 0.5rem;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.ocr-aviso-sucesso {
+    border-color: var(--accent-green);
+}
+
+.ocr-aviso-aviso {
+    border-color: var(--accent-yellow);
+}
+
+.ocr-aviso-erro {
+    border-color: var(--accent-red);
+}
+
+.ocr-aviso-sucesso .icone-rotulo {
+    color: var(--accent-green);
+}
+
+.ocr-aviso-aviso .icone-rotulo {
+    color: var(--accent-yellow);
+}
+
+.ocr-aviso-erro .icone-rotulo,
+.ocr-erro {
+    color: var(--accent-red);
+}
+
+.ocr-erro {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.ocr-perdidas {
+    font-size: 0.85rem;
+    line-height: 1.6;
+}
+
+.ocr-perdidas ul {
+    margin: 0.5rem 0 0;
+    padding-left: 1.25rem;
+}
+
+.ocr-perdidas .ocr-fixo {
+    white-space: pre-line;
+}
+
+/* --- listas, blocos e botões --- */
+.ocr-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0.75rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ocr-grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+
+.ocr-bloco {
+    margin-bottom: 1rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 0.625rem;
+}
+
+.ocr-bloco > summary {
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ocr-bloco > .ocr-ajuda {
+    margin-block: 0.5rem;
+}
+
+.ocr-botoes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.ocr-campo-e-botao {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.ocr-campo-e-botao input[type="text"] {
+    flex: 1 1 10rem;
+    width: auto;
+    min-width: 0;
+}
+
+/* --- arquivos, palavras e nomes --- */
+.ocr-arquivo,
+.ocr-palavra-linha,
+.ocr-nome-linha {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 0.625rem;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.ocr-arquivo p,
+.ocr-palavra-linha p {
+    margin: 0;
+}
+
+.ocr-arquivo-nome {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-weight: 500;
+}
+
+.ocr-arquivo-nome input {
+    flex: none;
+}
+
+.ocr-nome-linha {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.ocr-palavra-linha[data-estado="decidida"] {
+    border-color: var(--accent-green);
+}
+
+.ocr-estado,
+.ocr-palavra-estado {
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+/* --- cartão de cada fala --- */
+.ocr-cartao {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--border-active);
+    border-radius: 0.625rem;
+}
+
+.ocr-cartao[data-estado="decidida"] {
+    border-left-color: var(--accent-green);
+}
+
+.ocr-cartao[data-estado="meio"] {
+    border-left-color: var(--accent-yellow);
+}
+
+.ocr-cartao[data-estado="erro"] {
+    border-left-color: var(--accent-red);
+}
+
+.ocr-cartao[data-estado="decidida"] .ocr-estado {
+    color: var(--accent-green);
+}
+
+.ocr-cartao[data-estado="erro"] .ocr-estado {
+    color: var(--accent-red);
+}
+
+.ocr-cartao-topo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.ocr-cartao-topo h5 {
+    font-size: 0.95rem;
+}
+
+.ocr-cartao-topo .ocr-estado {
+    margin: 0;
+}
+
+.ocr-tempo {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.ocr-cartao-corpo {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    gap: 1rem 1.5rem;
+    align-items: start;
+}
+
+/* A imagem é letra escura em fundo claro. Ela encolhe até a letra ficar no menor tamanho legível (medida posta pelo
+   revisaoOcr.js); daí em diante rola para o lado. */
+.ocr-imagem {
+    overflow-x: auto;
+    padding: 0.5rem;
+    border: 1px solid var(--border-active);
+    border-radius: 0.5rem;
+    background: #fff;
+}
+
+.ocr-imagem img {
+    display: block;
+    height: auto;
+    max-width: 100%;
+    margin-inline: auto;
+}
+
+.ocr-sem-imagem {
+    margin: 0;
+    padding: 0.875rem 1rem;
+    border: 1px dashed var(--border-active);
+    border-radius: 0.5rem;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.ocr-cartao-corpo > * {
+    min-width: 0;
+}
+
+.ocr-imagem + .ocr-ajuda {
+    margin-top: 0.375rem;
+}
+
+.ocr-escrita {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.ocr-motivos {
+    margin: 0;
+    padding-left: 1.125rem;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.ocr-motivos .ocr-fixo {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.ocr-escrita textarea {
+    font-size: 1rem;
+    line-height: 1.4;
+    min-height: 4.5rem;
+    field-sizing: content;
+    resize: vertical;
+}
+
+#panel-legendas-ocr [aria-invalid="true"] {
+    border-color: var(--accent-red);
+}
+
+/* --- contagem e botão de salvar, sempre à vista --- */
+.ocr-barra {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border-active);
+    border-radius: 0.625rem;
+    background: var(--bg-card-solid);
+}
+
+.ocr-barra p {
+    margin: 0;
+}
+
+.ocr-barra .ocr-ajuda {
+    flex: 1 1 18rem;
+}
+
+#ocr-contagem {
+    font-weight: 600;
+}
+
+/* Quem anda com Tab não pode parar num campo escondido atrás da barra de salvar, nem da barra do topo no celular. */
+#panel-legendas-ocr :is(section, h3, h4, li, button, input, textarea, summary, [role="status"]) {
+    scroll-margin-block: 5rem 7rem;
+}
+
+@media (pointer: coarse) {
+    #link-ocr-ajuda {
+        display: block;
+        width: fit-content;
+        padding-block: 0.875rem;
+    }
+
+    .ocr-bloco > summary {
+        padding-block: 0.875rem;
+    }
+}
+
+/* Em tela estreita ela ocuparia metade da altura: fica no fim da lista, sem acompanhar a rolagem. */
+@media (max-width: 640px) {
+    .ocr-barra {
+        position: static;
+    }
+}
