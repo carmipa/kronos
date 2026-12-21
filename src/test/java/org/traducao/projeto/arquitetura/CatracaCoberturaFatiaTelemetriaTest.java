@@ -2,6 +2,7 @@ package org.traducao.projeto.arquitetura;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.traducao.projeto.legendasExtracao.domain.FormatoLegenda;
 import org.traducao.projeto.telemetria.FatiaTelemetria;
 
 import java.util.ArrayList;
@@ -93,17 +94,20 @@ class CatracaCoberturaFatiaTelemetriaTest {
      * ficaram sem aba.
      *
      * <p>INVARIANTES DO DOMÍNIO: a extração grava um tipo por formato, montado com o nome do
-     * {@code FormatoLegenda}; só o ASS estava no mapa. Medido em 20/12/2026 em
+     * {@link FormatoLegenda}, e o teste percorre todos: o próximo formato não fica sem aba. Só o ASS
+     * estava no mapa. Medido em 20/12/2026 em
      * {@code logs/telemetria_compartilhada.json}: 4 extrações de SRT e 3 reversões de renomeação
      * presas em {@code outros}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: reprova dizendo o tipo que perdeu a aba.
      */
     @Test
-    @DisplayName("extracao de PGS e SRT e reversao de renomeacao tem aba propria")
+    @DisplayName("extracao de todo formato, leitura de imagem e reversao de renomeacao tem aba propria")
     void tiposQueCaiamEmOutros() {
-        assertEquals("extracao", FatiaTelemetria.de("Extracao de Legendas (PGS)"));
-        assertEquals("extracao", FatiaTelemetria.de("Extracao de Legendas (SRT)"));
+        for (FormatoLegenda formato : FormatoLegenda.values()) {
+            String tipo = "Extracao de Legendas (" + formato.name() + ")";
+            assertEquals("extracao", FatiaTelemetria.de(tipo), tipo);
+        }
         assertEquals("extracao", FatiaTelemetria.de("Leitura de legendas em imagem (OCR)"));
         assertEquals("arquivos", FatiaTelemetria.de("Reverter Renomeação"));
         assertEquals(FatiaTelemetria.OUTROS, FatiaTelemetria.de("Extracao de Legendas (XYZ)"),

@@ -53,7 +53,7 @@ public class ExtracaoBeansConfig {
 
     /**
      * PROPÓSITO DE NEGÓCIO: expõe todas as strategies de seleção de faixa por
-     * formato de legenda (ASS/SRT/PGS).
+     * formato de legenda (ASS/SRT/PGS/VOBSUB).
      * <p>INVARIANTES DO DOMÍNIO: agrega todas as implementações CDI de
      * {@link ExtratorStrategy} sem ordenação imposta.
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem implementações registradas, devolve

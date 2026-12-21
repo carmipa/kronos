@@ -8,6 +8,7 @@ import org.traducao.projeto.legendasExtracao.application.strategy.ExtratorAssStr
 import org.traducao.projeto.legendasExtracao.application.strategy.ExtratorPgsStrategy;
 import org.traducao.projeto.legendasExtracao.application.strategy.ExtratorSrtStrategy;
 import org.traducao.projeto.legendasExtracao.application.strategy.ExtratorStrategy;
+import org.traducao.projeto.legendasExtracao.application.strategy.ExtratorVobSubStrategy;
 import org.traducao.projeto.legendasExtracao.domain.FormatoLegenda;
 import org.traducao.projeto.legendasExtracao.domain.ports.ExtratorVideoPort;
 import org.traducao.projeto.legendasExtracao.infrastructure.adapters.FfmpegAdapter;
@@ -32,8 +33,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li>{@code List<ExtratorVideoPort>} contém exatamente {@link MkvToolNixAdapter}
  *       e {@link FfmpegAdapter}, sem duplicatas nem implementações inesperadas.</li>
  *   <li>{@code List<ExtratorStrategy>} contém exatamente {@link ExtratorAssStrategy},
- *       {@link ExtratorSrtStrategy} e {@link ExtratorPgsStrategy}, idem.</li>
- *   <li>Cada formato (ASS/SRT/PGS) tem exatamente uma strategy compatível; cada
+ *       {@link ExtratorSrtStrategy}, {@link ExtratorPgsStrategy} e
+ *       {@link ExtratorVobSubStrategy}, idem.</li>
+ *   <li>Cada {@link FormatoLegenda} tem exatamente uma strategy compatível; cada
  *       extensão de contêiner conhecida (.mkv/.mp4) tem exatamente um adapter
  *       compatível; extensão desconhecida não tem adapter compatível.</li>
  *   <li>Comparações por CONJUNTO/tipo, nunca por ordem de lista.</li>
@@ -65,15 +67,17 @@ class ExtratoresInjecaoIT {
     }
 
     @Test
-    @DisplayName("List<ExtratorStrategy>: exatamente ASS + SRT + PGS, sem duplicatas nem inesperados")
+    @DisplayName("List<ExtratorStrategy>: exatamente ASS + SRT + PGS + VobSub, sem duplicatas nem inesperados")
     void colecaoDeStrategies() {
-        assertEquals(3, extratoresStrategy.size(), "Esperadas exatamente 3 ExtratorStrategy");
+        assertEquals(4, extratoresStrategy.size(), "Esperadas exatamente 4 ExtratorStrategy");
         assertEquals(1, contar(extratoresStrategy, ExtratorAssStrategy.class), "Exatamente uma ExtratorAssStrategy");
         assertEquals(1, contar(extratoresStrategy, ExtratorSrtStrategy.class), "Exatamente uma ExtratorSrtStrategy");
         assertEquals(1, contar(extratoresStrategy, ExtratorPgsStrategy.class), "Exatamente uma ExtratorPgsStrategy");
+        assertEquals(1, contar(extratoresStrategy, ExtratorVobSubStrategy.class), "Exatamente uma ExtratorVobSubStrategy");
         assertTrue(
             extratoresStrategy.stream().allMatch(s ->
-                s instanceof ExtratorAssStrategy || s instanceof ExtratorSrtStrategy || s instanceof ExtratorPgsStrategy),
+                s instanceof ExtratorAssStrategy || s instanceof ExtratorSrtStrategy || s instanceof ExtratorPgsStrategy
+                    || s instanceof ExtratorVobSubStrategy),
             "Nenhuma implementação inesperada de ExtratorStrategy");
     }
 
@@ -83,6 +87,7 @@ class ExtratoresInjecaoIT {
         assertResolveUnica(FormatoLegenda.ASS, ExtratorAssStrategy.class);
         assertResolveUnica(FormatoLegenda.SRT, ExtratorSrtStrategy.class);
         assertResolveUnica(FormatoLegenda.PGS, ExtratorPgsStrategy.class);
+        assertResolveUnica(FormatoLegenda.VOBSUB, ExtratorVobSubStrategy.class);
     }
 
     @Test

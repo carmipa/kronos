@@ -3,6 +3,7 @@ package org.traducao.projeto.legendasExtracao.application.strategy;
 import org.traducao.projeto.legendasExtracao.domain.FaixaLegenda;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -62,5 +63,22 @@ public final class FaixaDeLetreiro {
         List<FaixaLegenda> restantes = completas.isEmpty() ? candidatas : completas;
         List<FaixaLegenda> inglesas = restantes.stream().filter(FaixaLegenda::ehIngles).toList();
         return inglesas.isEmpty() ? restantes : inglesas;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a faixa que sai quando a legenda é imagem, a mesma escolha para a do Blu-ray (PGS) e
+     * a do DVD (VobSub).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: entre as que {@link #queDisputam}, a primeira marcada como padrão ou em
+     * português ou inglês; sem nenhuma assim, a primeira.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lista vazia devolve {@link Optional#empty()}; nunca lança.
+     */
+    static Optional<FaixaLegenda> melhorImagem(List<FaixaLegenda> candidatas) {
+        List<FaixaLegenda> disputam = queDisputam(candidatas);
+        return disputam.stream()
+            .filter(f -> f.isDefault() || "por".equalsIgnoreCase(f.idioma()) || "eng".equalsIgnoreCase(f.idioma()))
+            .findFirst()
+            .or(() -> disputam.stream().findFirst());
     }
 }
