@@ -35,4 +35,8 @@ public record TextoLido(ImagemLegenda imagem, String texto, boolean italico, Lis
     public boolean naoLida() {
         return texto.isBlank() && (imagem.bitmap() == null || imagem.bitmap().tinta() > 0);
     }
+
+    TextoLido comFim(long fimMs) {
+        return new TextoLido(imagem.comFim(fimMs), texto, italico, folgas);
+    }
 }

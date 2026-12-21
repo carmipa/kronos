@@ -95,6 +95,7 @@ class TelemetriaOcrAdapterTest {
         assertEquals("CONCLUIDA", linha.get("desfecho").asText());
         assertEquals(7, linha.at("/leitura/duvidas/PALAVRA").asInt());
         assertEquals(9, linha.at("/leitura/consertos/I_OU_L").asInt());
+        assertEquals(6, linha.at("/leitura/correcoesReaproveitadas").asInt());
         assertEquals(11, linha.at("/tempos/leituraMs").asLong());
         assertFalse(String.join("", linhas).contains(pastaComNomeReconhecivel.getFileName().toString()));
     }
@@ -172,7 +173,7 @@ class TelemetriaOcrAdapterTest {
         TreeSet<String> leitura = new TreeSet<>();
         linha.get("leitura").fieldNames().forEachRemaining(leitura::add);
         assertEquals(new TreeSet<>(List.of("falas", "vazias", "noTopo", "emItalico", "falasComDuvida", "duvidas",
-            "falasConsertadas", "consertos", "tinta", "nomesAceitos")), leitura);
+            "falasConsertadas", "consertos", "tinta", "nomesAceitos", "correcoesReaproveitadas")), leitura);
     }
 
     @Test
@@ -246,7 +247,7 @@ class TelemetriaOcrAdapterTest {
     private static ExecucaoOcr boa() {
         return new ExecucaoOcr(TipoImagem.PGS, "motor", "en-US", "obra_x", false, 21,
             new Leitura(20, 1, 2, 3, 7, Map.of(Duvida.PALAVRA, 7), 9, Map.of(Conserto.I_OU_L, 9),
-                ConferenciaDeTinta.NOS_DOIS_SENTIDOS, 4),
+                ConferenciaDeTinta.NOS_DOIS_SENTIDOS, 4, 6),
             new Tempos(11L, 12L, 13L, 14L, 50), Desfecho.CONCLUIDA, null);
     }
 

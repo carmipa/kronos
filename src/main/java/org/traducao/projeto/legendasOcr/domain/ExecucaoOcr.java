@@ -29,7 +29,15 @@ public record ExecucaoOcr(
     CausaFalha causa
 ) {
 
-    /** {@code vazias} são os desenhos sem tinta nenhuma, que não viram fala. */
+    /**
+     * PROPÓSITO DE NEGÓCIO: o que saiu das imagens, já com as correções que a pessoa tinha feito.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: {@code vazias} são os desenhos que não viram fala, por não terem tinta ou
+     * porque a pessoa disse que não são fala. {@code correcoesReaproveitadas} conta os desenhos em que valeu
+     * uma correção já guardada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica; são só os dados.
+     */
     public record Leitura(
         int falas,
         int vazias,
@@ -40,7 +48,8 @@ public record ExecucaoOcr(
         int falasConsertadas,
         Map<Conserto, Integer> consertos,
         ConferenciaDeTinta tinta,
-        int nomesAceitos
+        int nomesAceitos,
+        int correcoesReaproveitadas
     ) {
     }
 

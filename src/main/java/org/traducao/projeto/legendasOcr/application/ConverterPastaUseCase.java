@@ -42,7 +42,7 @@ import java.util.stream.Collectors;
 public class ConverterPastaUseCase {
 
     private static final Set<CausaFalha> VALEM_PARA_TODOS = EnumSet.of(CausaFalha.OCR_INDISPONIVEL,
-        CausaFalha.DICIONARIO_INDISPONIVEL, CausaFalha.OBRA_DESCONHECIDA);
+        CausaFalha.DICIONARIO_INDISPONIVEL, CausaFalha.OBRA_DESCONHECIDA, CausaFalha.CORRECOES_ILEGIVEIS);
 
     private final ConversorDeLegendaEmImagem conversor;
     private final GravadorLegendaPort gravador;
