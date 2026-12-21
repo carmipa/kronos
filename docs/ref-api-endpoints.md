@@ -44,46 +44,6 @@ Numa pasta que tem os vídeos originais, os MKVs publicados pelo remux (`*_PTBR.
 
 ---
 
-### `POST /api/legendas-ocr/examinar`
-Lista as legendas em imagem (`.sup` e `.idx` + `.sub`) da pasta e diz a situação de cada uma: `NOVA`, `PARCIAL`, `PRONTA`, `EDITADA` ou `RECUSADA`. Responde na hora e não grava nada. Nas quatro rotas desta tela, `saida` vazia vale a pasta de entrada e `contexto` vazio quer dizer sem obra.
-
-```json
-{ "entrada": "D:/legendas", "saida": "", "contexto": "" }
-```
-
----
-
-### `POST /api/legendas-ocr/converter`
-Lê as imagens e grava a legenda em texto: `<nome>.ass` quando não sobra dúvida, `<nome>.parcial.ass` quando falta revisar. `arquivos` traz os nomes marcados na tela; lista vazia ou nome que não está na pasta responde `400`.
-
-```json
-{ "entrada": "D:/legendas", "saida": "", "contexto": "", "topoEhMusica": false, "arquivos": ["episodio 01.sup"] }
-```
-**Canal SSE:** `ocr`
-
----
-
-### `POST /api/legendas-ocr/revisao/abrir`
-Devolve as falas em dúvida da legenda parcial, cada uma com a imagem original em PNG. Com `busca` (2 letras ou mais), devolve as falas que têm o trecho, com ou sem dúvida.
-
-```json
-{ "entrada": "D:/legendas", "saida": "", "contexto": "", "arquivo": "episodio 01.sup", "busca": null }
-```
-
----
-
-### `POST /api/legendas-ocr/revisao/salvar`
-Grava as decisões da pessoa na legenda e as guarda para as próximas conversões. `versao` é a que `abrir` devolveu; se a legenda mudou desde então, responde `409 Conflict` e nada muda.
-
-```json
-{
-  "entrada": "D:/legendas", "saida": "", "contexto": "", "arquivo": "episodio 01.sup", "versao": "<versao de abrir>",
-  "correcoes": [{ "numero": 12, "inicioMs": 61000, "imagem": "<imagem de abrir>", "texto": "Fala certa", "fimMs": null, "naoEhFala": false }]
-}
-```
-
----
-
 ### `POST /api/traduzir`
 Tradução via LLM local com cache. Ver [Tradução Local](etapa-2.1-traducao-llm.md).
 
@@ -249,7 +209,7 @@ Lista as legendas em imagem de uma pasta (`.sup`, e `.idx` com o `.sub` ao lado)
 ```json
 { "entrada": "C:/animes/Serie/legendas_extraidas_pgs", "saida": "C:/animes/Serie/legendas_extraidas_pgs", "contexto": "" }
 ```
-`contexto` vazio = sem obra; id que não existe responde `400`. Resposta:
+Nas quatro rotas desta tela, `saida` vazia vale a pasta de entrada e `contexto` vazio quer dizer sem obra; id de obra que não existe responde `400`. Resposta:
 
 ```json
 { "indisponivel": null, "avisoObra": null, "pastasDentro": 0,
@@ -259,7 +219,7 @@ Lista as legendas em imagem de uma pasta (`.sup`, e `.idx` com o `.sub` ao lado)
 `tipo`: `PGS` ou `VOBSUB`. `situacao`: `NOVA`, `PRONTA`, `PARCIAL`, `EDITADA` ou `RECUSADA`. `indisponivel` traz o motivo quando a máquina não consegue ler imagens.
 
 ### `POST /api/legendas-ocr/converter`
-Converte os arquivos escolhidos. Assíncrono: entra na fila do pipeline. Lista vazia ou nome que não está na pasta responde `400`. **Canal SSE:** `ocr`
+Lê as imagens dos arquivos escolhidos e grava `<nome>.ass` quando não sobra dúvida, ou `<nome>.parcial.ass` quando falta revisar. Assíncrono: entra na fila do pipeline. Lista vazia ou nome que não está na pasta responde `400`. **Canal SSE:** `ocr`
 
 ```json
 { "entrada": "...", "saida": "...", "contexto": "", "topoEhMusica": false, "arquivos": ["ep1.sup"] }
@@ -274,7 +234,7 @@ Devolve as falas com dúvida de uma legenda convertida, cada uma com a imagem em
 Resposta: `versao`, `legenda`, `falas`, `pendentes`, `cortadas`, `nomesAceitos` (`nome`, `falas`) e `linhas` (`numero`, `inicioMs`, `fimMs`, `texto`, `motivos`, `palavras`, `tempo`, `imagem`, `png`, `duvida`).
 
 ### `POST /api/legendas-ocr/revisao/salvar`
-Grava as falas decididas. `versao` é a que veio ao abrir: se a legenda mudou no disco, responde `409` e nada muda. Texto vazio sem `naoEhFala`, ou `fimMs` que não é depois do começo, responde `400`.
+Grava as falas decididas na legenda e as guarda pela imagem: a próxima conversão em que a mesma imagem aparecer já sai corrigida. `versao` é a que veio ao abrir: se a legenda mudou no disco, responde `409` e nada muda. Texto vazio sem `naoEhFala`, ou `fimMs` que não é depois do começo, responde `400`.
 
 ```json
 { "entrada": "...", "saida": "...", "contexto": "", "arquivo": "ep1.sup", "versao": "...",
@@ -462,7 +422,6 @@ Conexão `EventSource` única para **todos** os logs em tempo real. Cada operaç
 | `revisao-lore` | `/api/revisar-lore` |
 | `troca-tipo-legenda` | `/api/troca-legenda/aplicar`, `/api/troca-legenda/achatar-estilos` |
 | `auditor-conteudo` | `/api/auditoria-conteudo` |
-| `ocr` | `/api/legendas-ocr/converter` |
 | `novo-karaoke` | `/api/novo-karaoke/*` |
 | `traducao-karaoke` | `/api/traducao-karaoke/*` |
 | `renomear-arquivos` | `/api/renomear-arquivos/*` |

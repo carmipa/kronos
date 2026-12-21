@@ -88,7 +88,11 @@ O rascunho só é apagado depois que o KRONOS confirma que salvou, ou quando voc
 | `static/legendasOcr/revisaoOcr.js` | Cartões, palavras, busca, salvar |
 | `static/legendasOcr/decisoesOcr.js` | O que foi decidido, desfazer e troca de palavra inteira, sem tocar na página |
 | `static/legendasOcr/rascunhoOcr.js` | Rascunho no navegador |
-| `ConverterPastaUseCase` e `ConversorDeLegendaEmImagem` (`legendasOcr/application`) | Conversão da pasta e de cada arquivo |
+| `LegendasOcrController` (`legendasOcr/presentation/web`) | As quatro rotas; só a conversão entra na fila |
+| `ExaminarPastaUseCase` (`legendasOcr/application`) | A situação de cada arquivo da pasta, sem gravar nada |
+| `ConverterPastaUseCase` e `ConversorDeLegendaEmImagem` | Conversão da pasta e de cada arquivo |
+| `RevisarLegendaUseCase` | Abre as falas com a imagem de cada uma e grava o que foi decidido |
+| `infrastructure/pgs`, `infrastructure/vobsub`, `infrastructure/windows` | Leitura do Blu-ray, do DVD e o leitor de texto do Windows |
 
 ```mermaid
 flowchart LR

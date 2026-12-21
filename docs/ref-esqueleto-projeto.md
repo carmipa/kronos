@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **22** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **631** |
-| classes em `src/test` | **639** |
+| classes em `src/main` | **653** |
+| classes em `src/test` | **650** |
 
 ---
 
@@ -35,7 +35,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 ```mermaid
 graph TB
-    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (28)<br/>legendasOcr (44)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
+    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (30)<br/>legendasOcr (64)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (89)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
@@ -99,7 +99,7 @@ analisadorMidia/
     └── AnalisadorMidiaCLI.java
 ```
 
-#### `legendasExtracao` — 28 classes
+#### `legendasExtracao` — 30 classes
 
 ```text
 legendasExtracao/
@@ -109,9 +109,11 @@ legendasExtracao/
 │   │   ├── ExtratorPgsStrategy.java
 │   │   ├── ExtratorSrtStrategy.java
 │   │   ├── ExtratorStrategy.java
+│   │   ├── ExtratorVobSubStrategy.java
 │   │   └── FaixaDeLetreiro.java
 │   ├── ConferenciaDeFalas.java
 │   ├── ExtrairLegendaUseCase.java
+│   ├── ParVobSub.java
 │   ├── TextoDaFaixa.java
 │   └── ValidadorSaidaExtracao.java
 ├── domain/
@@ -144,19 +146,31 @@ legendasExtracao/
     └── ExtratorCLI.java
 ```
 
-#### `legendasOcr` — 44 classes
+#### `legendasOcr` — 64 classes
 
 ```text
 legendasOcr/
 ├── application/
+│   ├── ArquivosDaPasta.java
 │   ├── ConferenteDeTexto.java
 │   ├── ConversorDeLegendaEmImagem.java
 │   ├── ConverterPastaUseCase.java
+│   ├── DecisoesDaRevisao.java
+│   ├── ExaminarPastaUseCase.java
+│   ├── ImagensDasFalas.java
+│   ├── LegendaEscrita.java
 │   ├── LeitorDeTexto.java
 │   ├── LeitorEmLotes.java
-│   └── MontadorDeAss.java
+│   ├── LeituraDeImagens.java
+│   ├── MontadorDeAss.java
+│   ├── ObraEscolhida.java
+│   ├── RevisarLegendaUseCase.java
+│   ├── SaidaDaLegenda.java
+│   └── UmaGravacaoPorVez.java
 ├── domain/
 │   ├── ports/
+│   │   ├── CorrecoesPort.java
+│   │   ├── DesenhoEmPngPort.java
 │   │   ├── DicionarioInglesPort.java
 │   │   ├── GravadorLegendaPort.java
 │   │   ├── LeitorImagemLegendaPort.java
@@ -170,35 +184,46 @@ legendasOcr/
 │   ├── Conserto.java
 │   ├── ConsertosSeguros.java
 │   ├── ConversaoOcrException.java
+│   ├── Correcao.java
 │   ├── DicionarioIndisponivelException.java
 │   ├── Duvida.java
 │   ├── EspacosFalsos.java
 │   ├── ExecucaoOcr.java
 │   ├── FormasDeLeitura.java
 │   ├── ImagemLegenda.java
+│   ├── LegendaMudouException.java
 │   ├── LeituraImagemException.java
 │   ├── MotorOcrException.java
 │   ├── Palavras.java
 │   ├── ProblemaImagem.java
 │   ├── ResumoDaRodada.java
+│   ├── RevisaoDaLegenda.java
+│   ├── TempoDaLegenda.java
 │   ├── TextoConferido.java
 │   ├── TextoLido.java
 │   ├── TipoImagem.java
 │   └── Vocabulario.java
-└── infrastructure/
-    ├── pgs/
-    │   ├── DecodificadorPgs.java
-    │   └── LeitorPgs.java
-    ├── vobsub/
-    │   ├── DecodificadorVobSub.java
-    │   └── LeitorVobSub.java
-    ├── windows/
-    │   └── OcrWindows.java
-    ├── AssinaturaDaLegenda.java
-    ├── DicionarioInglesHunspell.java
-    ├── GravadorAss.java
-    ├── NomesDaObraLore.java
-    └── TelemetriaOcrAdapter.java
+├── infrastructure/
+│   ├── pgs/
+│   │   ├── DecodificadorPgs.java
+│   │   └── LeitorPgs.java
+│   ├── vobsub/
+│   │   ├── DecodificadorVobSub.java
+│   │   └── LeitorVobSub.java
+│   ├── windows/
+│   │   └── OcrWindows.java
+│   ├── AssinaturaDaLegenda.java
+│   ├── CorrecoesEmJson.java
+│   ├── DesenhoEmPng.java
+│   ├── DicionarioInglesHunspell.java
+│   ├── GravadorAss.java
+│   ├── NomesDaObraLore.java
+│   └── TelemetriaOcrAdapter.java
+└── presentation/
+    ├── ui/
+    │   └── FechamentoOcrRenderer.java
+    └── web/
+        └── LegendasOcrController.java
 ```
 
 #### `trocaTipoLegenda` — 26 classes
@@ -1064,7 +1089,7 @@ core/
 
 ---
 
-## Testes — 639 classes
+## Testes — 650 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1333,7 +1358,7 @@ legenda/
     └── QuebraCruaNaGravacaoTest.java
 ```
 
-#### `legendasExtracao` — 10 classes
+#### `legendasExtracao` — 13 classes
 
 ```text
 legendasExtracao/
@@ -1342,9 +1367,12 @@ legendasExtracao/
 │   │   ├── ExtratorAssStrategyTest.java
 │   │   └── ExtratorSrtPgsLetreiroTest.java
 │   ├── ExtrairLegendaUseCaseTest.java
+│   ├── ExtrairVobSubTest.java
+│   ├── MedicaoExtracaoDvdIT.java
 │   └── ValidadorSaidaExtracaoTest.java
 ├── domain/
-│   └── FaixaLegendaTest.java
+│   ├── FaixaLegendaTest.java
+│   └── FormatoLegendaTest.java
 ├── infrastructure/
 │   ├── adapters/
 │   │   ├── FfmpegAdapterTest.java
@@ -1357,22 +1385,27 @@ legendasExtracao/
     └── ExtratorCLITest.java
 ```
 
-#### `legendasOcr` — 19 classes
+#### `legendasOcr` — 27 classes
 
 ```text
 legendasOcr/
 ├── application/
+│   ├── BancadaOcr.java
 │   ├── ConferenteDeTextoTest.java
 │   ├── ConversorDeLegendaEmImagemTest.java
+│   ├── ExaminarPastaUseCaseTest.java
+│   ├── LegendaEscritaTest.java
 │   ├── LeitorDeTextoTest.java
 │   ├── LeitorEmLotesTest.java
-│   └── MedicaoConversaoOcrIT.java
+│   ├── MedicaoConversaoOcrIT.java
+│   └── RevisarLegendaUseCaseTest.java
 ├── domain/
 │   ├── BitmapCinzaTest.java
 │   ├── ConferenciaDeTintaTest.java
 │   ├── EspacosFalsosTest.java
 │   ├── FormasDeLeituraTest.java
 │   ├── PecasDeTintaTest.java
+│   ├── TempoDaLegendaTest.java
 │   └── VocabularioTest.java
 ├── infrastructure/
 │   ├── pgs/
@@ -1381,10 +1414,16 @@ legendasOcr/
 │   │   └── LeitorVobSubTest.java
 │   ├── windows/
 │   │   └── OcrWindowsTest.java
+│   ├── CorrecoesEmJsonTest.java
 │   ├── DicionarioInglesHunspellTest.java
 │   ├── GravadorAssTest.java
 │   ├── NomesDaObraLoreTest.java
 │   └── TelemetriaOcrAdapterTest.java
+├── presentation/
+│   ├── ui/
+│   │   └── FechamentoOcrRendererTest.java
+│   └── web/
+│       └── LegendasOcrControllerTest.java
 └── PastaProibida.java
 ```
 
