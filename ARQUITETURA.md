@@ -57,6 +57,13 @@ pastas de obra no cache, 553 arquivos de cache, 122.307 entradas, 90 MB.
 > Desde 09/10/2026 a lore não é mais o `lore.yaml`: é um arquivo SQL por obra em
 > `src/main/resources/lore/obras/`, carregado num SQLite em memória no arranque. Ver
 > [Contextos & Lore](docs/modulo-contextos-lore.md).
+>
+> **Remedido em 21/12/2026:** 107.925 linhas em 654 classes de `src/main`, 22 fatias, 5 peers, 30
+> controllers, 82 obras na lista da UI e 5.583 testes, dos quais 215 são das 51 guardas de
+> arquitetura. As duas fatias que entraram desde a medição de 19/08 são `vitrine` (14/10/2026: a
+> versão pública, em que as telas abrem e toda função é recusada) e `legendasOcr` (20/12/2026: lê a
+> legenda de Blu-ray e de DVD, que é imagem). Os números das seções abaixo continuam sendo os da data
+> que cada uma declara; o estado atual está em [docs/arquitetura.md](docs/arquitetura.md).
 
 ---
 
@@ -105,6 +112,11 @@ A aplicação sobe com `gradlew quarkusDev` e escuta em `127.0.0.1:8099` — **l
 `0.0.0.0`**. Não há container, não há borda TLS, não há orquestrador, não há deploy. O sistema
 lê e escreve arquivos no disco local do usuário e conversa com um LLM que roda na mesma
 máquina.
+
+> **Mudou depois desta leitura.** Desde 06/08/2026 há um contêiner para uso **local**, e desde
+> 14/10/2026 uma [vitrine pública](docs/ref-docker.md#vitrine-pública-vps) na internet. Ela é outra
+> imagem, sem acervo, sem modelo e sem ferramenta, e recusa toda função. O sistema completo continua
+> só na máquina de quem usa.
 
 A consequência de segurança é agradável e vale explicitar: **a superfície de rede é zero**.
 Não existe autenticação porque não existe acesso remoto; não existe sessão porque não existe
@@ -496,6 +508,11 @@ Não são ideias de melhoria. São coisas que estão erradas hoje, com endereço
 refatoração parou, e está declarado como tier secundário. A correção certa é um Plano-Mestre
 que eleve o **tier inteiro** — elevar uma fatia isolada a deixa mais desacoplada que as irmãs
 sem tornar o sistema mais consistente.
+
+> **Reduzida em 16/12/2026.** O `FronteiraEntreFatiasArchTest` passou a provar, para todas as fatias
+> (hoje 22) e para as que ainda vão nascer, que nenhuma depende de outra. O que segue em aberto é a
+> fronteira própria de cada uma, que congela quais tipos dos peers ela usa. Ver
+> [Catracas & Fronteiras](docs/catracas-e-fronteiras.md).
 
 **2. A escolha de faixa de legenda erra em release com ordem invertida.**
 `ExtratorAssStrategy` tenta palavras-chave e, falhando, **pega a última candidata**, com o

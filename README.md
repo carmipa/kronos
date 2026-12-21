@@ -92,7 +92,8 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | 🗺️ | [**Mapa do Projeto**](docs/modulo-mapa-projeto.md) | Gerador automático do índice de código-fonte |
 | 📋 | [**API REST — Referência**](docs/ref-api-endpoints.md) | Todos os endpoints documentados com exemplos |
 | ⚙️ | [**Configuração**](docs/ref-configuracao.md) | Referência completa de `application.yml` |
-| 🩺 | [**Solução de Problemas**](docs/ref-solucao-problemas.md) | Diagnósticos reais: dessincronismo, LM Studio, SSE |
+| 🐳 | [**Docker & Contêineres**](docs/ref-docker.md) | O KRONOS completo em contêiner, para uso local, e a [vitrine pública](docs/ref-docker.md#vitrine-pública-vps), em que as telas abrem e nenhuma função roda |
+| 🩺 | [**Solução de Problemas**](docs/ref-solucao-problemas.md) | Diagnósticos reais: dessincronismo, cache, legenda em imagem, LM Studio, SSE |
 | 🧠 | [**Memória de Decisões da IA**](docs/ref-memoria-decisoes-ia.md) | Registro das decisões de engenharia tomadas com assistência de IA |
 
 > A mesma navegação está disponível **dentro da aplicação**, no menu **📖 Documentação** da interface web.
@@ -110,6 +111,11 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | FFmpeg / FFprobe | Qualquer build recente |
 | MKVToolNix | Qualquer build recente |
 | LM Studio | Com servidor local ativo |
+| hunspell com o dicionário `en_US` | Só para a tela 1.5; recomendado nas outras |
+| OCR do Windows em inglês | Só para a tela 1.5 (vem com o idioma inglês do Windows) |
+
+> `.\instalar-pre-requisitos.ps1` instala o hunspell e os dicionários. O passo a passo de cada item
+> está em [Instalação & Configuração](docs/instalacao.md#pré-requisitos).
 
 ### Executar em modo desenvolvimento
 
@@ -210,7 +216,8 @@ graph LR
     end
 
     A --> P1
-    P4 --> T1
+    P4 -->|legenda em texto| T1
+    P5 -->|legenda em imagem| T1
     T3 --> Q1
     Q3 --> K1
     K2 --> F1
@@ -222,7 +229,7 @@ graph LR
     classDef kara fill:#831843,stroke:#F472B6,color:#F9FAFB
     classDef fin fill:#78350f,stroke:#FBBF24,color:#F9FAFB
     classDef midia fill:#1e293b,stroke:#3B82F6,color:#F9FAFB
-    class P1,P2,P3,P4 prep
+    class P1,P2,P3,P4,P5 prep
     class T1,T2,T3 trad
     class Q1,Q2,Q3 qual
     class K1,K2 kara
@@ -286,6 +293,7 @@ kronos/
 │   ├── apiDadosAnime/           ← Metadados (Jikan/TMDB)
 │   ├── mcp/                     ← Ferramentas MCP (Model Context Protocol)
 │   ├── sistema/                 ← Encerramento gracioso (menu "Sair")
+│   ├── vitrine/                 ← Vitrine pública: as telas abrem, toda função é recusada
 │   │   ── Peers (importáveis; superfície congelada por ArchUnit) ──
 │   ├── legenda/                 ← Modelo + I/O .ass/.srt
 │   ├── cachetraducao/           ← Dono único do cache (+ proveniência)

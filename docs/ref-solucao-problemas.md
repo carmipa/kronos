@@ -146,9 +146,48 @@ Só apague o `.conflito_` depois de conferir que a legenda está com a traduçã
 
 **Sintoma:** suspeita de que pedir um formato (ex.: ASS) resultou em extração de outro formato (ex.: PGS).
 
-**Diagnóstico:** cada estratégia de extração (`ExtratorAssStrategy`, `ExtratorPgsStrategy`, `ExtratorSrtStrategy`) filtra as faixas **estritamente pelo codec do próprio formato** — não existe fallback cruzado entre formatos no motor de extração. Se nenhuma faixa do formato pedido existir, o vídeo é marcado como "sem legenda" e pulado, nunca substituído por outro formato. Ver [Extração de Legendas](etapa-1.2-extracao-legendas.md#como-o-motor-escolhe-a-faixa-certa).
+**Diagnóstico:** cada estratégia de extração (`ExtratorAssStrategy`, `ExtratorPgsStrategy`, `ExtratorSrtStrategy`, `ExtratorVobSubStrategy`) filtra as faixas **estritamente pelo codec do próprio formato** — não existe fallback cruzado entre formatos no motor de extração. Se nenhuma faixa do formato pedido existir, o vídeo é marcado como "sem legenda" e pulado, nunca substituído por outro formato. Ver [Extração de Legendas](etapa-1.2-extracao-legendas.md#como-o-motor-escolhe-a-faixa-certa).
 
 O que **de fato** podia acontecer (e foi corrigido): se o campo `formato` da requisição chegasse vazio ou com um valor não reconhecido, o app caía silenciosamente para `ASS` como padrão. Hoje isso lança um erro `400` explícito em vez de mascarar o problema — ver `FormatoLegenda.fromString()`.
+
+---
+
+## A legenda em imagem não converte
+
+Vale para a [1.5 Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md). O que falta na máquina aparece ao clicar em **Procurar legendas**; o defeito de um arquivo aparece no console, durante a conversão, e os outros arquivos da pasta seguem.
+
+**Falta algo na máquina.** A frase começa com `Não dá para converter nesta máquina:` e o botão de converter some.
+
+| O que a frase diz | Causa | O que fazer |
+|---|---|---|
+| `O Windows desta máquina não tem o OCR em inglês (en-US)` | O idioma inglês não está instalado no Windows | Adicione o **Inglês (Estados Unidos)** em Configurações > Hora e idioma > Idioma e região e procure de novo. Como conferir está em [Instalação](instalacao.md#2-instalar-as-ferramentas-externas) |
+| `esta máquina não tem o Windows PowerShell 5.1` | O KRONOS está rodando no [contêiner](ref-docker.md) ou em outro sistema que não é Windows | Converta no KRONOS que roda direto no Windows e use a legenda pronta onde quiser |
+| `O dicionário de inglês não respondeu` | Falta o hunspell, ou o dicionário `en_US` dele | Rode `.\instalar-pre-requisitos.ps1`, feche o KRONOS e abra de novo |
+| `não consegui ler as correções que você já fez` | O `cache/legendas-ocr/correcoes.json` está estragado. O KRONOS não mexe nele | Ponha no lugar a última cópia boa, que está em `backups/legendas-ocr/`. Sem cópia, mova o arquivo para outra pasta: a conversão segue, sem as correções antigas |
+
+**O defeito é de um arquivo.**
+
+| O que a frase diz | Causa | O que fazer |
+|---|---|---|
+| `Falta o arquivo … .sub ao lado de … .idx` | A legenda de DVD são dois arquivos | Deixe os dois na mesma pasta, com o mesmo nome |
+| `tem mais de um idioma` | O `.idx` reúne várias legendas | Separe um arquivo para cada idioma. A [1.2 Extração](etapa-1.2-extracao-legendas.md) já tira do vídeo uma faixa só |
+| `tem atraso escrito à mão` | Alguém escreveu um ajuste de tempo dentro do `.idx`, e cada programa soma esse ajuste de um jeito | Extraia a legenda do vídeo de novo |
+| `está cortada ou corrompida a partir do byte …` | A extração ou a cópia parou no meio | Extraia de novo |
+| `nenhuma imagem tem letra que dê para ver` | O arquivo pode estar sem as cores | Extraia de novo |
+| `das N falas, … têm palavra que não é inglesa` | A faixa é de outro idioma | Escolha a faixa em inglês do vídeo |
+| `outro arquivo da pasta tem o mesmo nome` | Um `.sup` e um `.idx` de mesmo nome dariam a mesma legenda | Renomeie um deles, ou converta só o que interessa |
+
+**A tela não deixa mexer numa legenda.** `Mudada fora do KRONOS` quer dizer que ela foi editada em outro programa: termine lá e tire o `.parcial` do nome. `A legenda mudou desde que você abriu` quer dizer que o arquivo mudou no disco durante a revisão: clique em **Abrir de novo**, e as decisões das falas que continuam iguais voltam. Para trazer de volta uma fala tirada por engano, siga [este passo a passo](etapa-1.5-legendas-em-imagem.md#salvou-não-é-fala-por-engano).
+
+---
+
+## A tradução recusa a legenda lida de imagens
+
+**Sintoma:** a 2.1 mostra `[ BLOQUEADO ] Legenda lida de imagens ainda com falas para revisar`, ou `ainda com fala por escrever`, e não traduz o arquivo.
+
+**Causa raiz:** a revisão da 1.5 não terminou. No primeiro caso o arquivo ainda se chama `nome.parcial.ass`. No segundo, o `.parcial` foi tirado do nome à mão, mas a legenda ainda tem `[FALA NÃO LIDA]` no lugar de uma fala que o KRONOS viu e não conseguiu ler.
+
+**Como resolver:** termine a revisão na [1.5](etapa-1.5-legendas-em-imagem.md#conferir-as-falas). Quando a última fala é decidida, ela grava `nome.ass`, que é a que se traduz. Se você prefere outro programa, troque cada `[FALA NÃO LIDA]` pela fala que aparece no vídeo e só então tire o `.parcial` do nome.
 
 ---
 

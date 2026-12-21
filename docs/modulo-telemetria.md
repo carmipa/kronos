@@ -6,7 +6,7 @@
 
 ## Para que serve
 
-Rastreia **todas** as operações do pipeline (análise, extração, tradução, correção, revisão, remux) em um armazenamento único e persistente, alimentando o painel **Telemetria** da UI em tempo real via SSE e permitindo auditoria histórica de tudo que já foi processado.
+Rastreia **todas** as operações do pipeline (análise, extração, leitura de legenda em imagem, tradução, correção, revisão, remux) em um armazenamento único e persistente, alimentando o painel **Telemetria** da UI em tempo real via SSE e permitindo auditoria histórica de tudo que já foi processado.
 
 ![Painel de Telemetria](../src/main/resources/static/img/screenshots/telemetria.webp)
 
@@ -18,6 +18,7 @@ Rastreia **todas** as operações do pipeline (análise, extração, tradução,
 graph TB
     subgraph OPS["Operações do pipeline"]
         AN["Análise"]
+        OC["Legenda em imagem (1.5)"]
         TR["Tradução"]
         CO["Correção/Revisão"]
         RX["Remuxer"]
@@ -55,16 +56,34 @@ Para isolar a Tradução Local do módulo `telemetria` (o fence ArchUnit proíbe
 
 ---
 
+## Telemetria da tela 1.5
+
+A [1.5 Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md) tem dois registros próprios em `logs/`, com uma linha JSON por acontecimento:
+
+| Arquivo | Uma linha por | O que leva |
+|---------|---------------|------------|
+| `telemetria_ocr_execucoes.jsonl` | arquivo da rodada, inclusive o que falhou e o que nem foi aberto | Nome e SHA-256 do arquivo de imagens (no DVD, também o do `.sub`), obra, tempos, contagem de falas e de dúvidas, desfecho e causa |
+| `telemetria_ocr_revisoes.jsonl` | revisão salva | SHA-256 do arquivo de imagens, obra, quantas falas foram decididas, quantas mudaram e quantas faltam |
+
+- **Nunca o texto de uma fala.** Só número, código, nome de arquivo e SHA-256.
+- **Teto de 20.000 linhas** em cada arquivo, com 1.000 de folga antes de tirar as mais antigas.
+- **No histórico geral** entra uma operação por pasta convertida (`Leitura de legendas em imagem (OCR)`) e uma quando a revisão de uma legenda termina (`Revisão de legendas em imagem (OCR)`), não a cada vez que se salva.
+- **Se o registro falhar**, o log ganha um aviso e a legenda sai do mesmo jeito.
+
+As duas tabelas também vão para o dataset público, descrito mais abaixo.
+
+---
+
 ## O que é rastreado
 
 | Registro | Campos principais |
 |----------|---------------------|
 | `MidiaTelemetria` (por vídeo) | Formato do contêiner, tamanho MB, duração, codec, resolução, fps e a lista de legendas (`LegendaTelemetria`: índice, idioma, formato, tipo, categoria, traduzível e `diferencaFimSegundos`) |
 | `LlmTelemetria` (por episódio traduzido) | Modelo LLM usado, total de linhas, falas traduzidas, falas do cache, tempo total, erros, nome do anime/temporada |
-| `OperacaoTelemetria` (genérica) | Tipo, detalhe (pasta), duração, arquivos processados, itens detectados/corrigidos, timestamp ISO — cobre revisão, correção Google, limpeza de cache, remuxer |
+| `OperacaoTelemetria` (genérica) | Tipo, detalhe (pasta), duração, arquivos processados, itens detectados/corrigidos, timestamp ISO — cobre leitura de legenda em imagem, revisão, correção Google, limpeza de cache, remuxer |
 | Contador de alucinações prevenidas | Quantas vezes o `MascaradorTags`/validadores impediram uma tag corrompida de ir parar no arquivo final |
 
-As operações que chamam `finalizarOperacao` (revisão de legendas, correções, karaokê) também gravam, em `relatorios/<pasta-da-operação>/`, um relatório `.txt` + `.json` individual timestampado, além da cópia no JSON compartilhado. Quem só chama `registrarOperacao` não gera esse relatório.
+As operações que chamam `finalizarOperacao` (leitura de legenda em imagem, revisão de legendas, correções, karaokê) também gravam, em `relatorios/<pasta-da-operação>/`, um relatório `.txt` + `.json` individual timestampado, além da cópia no JSON compartilhado. Quem só chama `registrarOperacao` não gera esse relatório.
 
 ---
 

@@ -15,8 +15,8 @@
 #      está aqui para rodar;
 #   4. o arranque recusa subir com app.modo != WEB, navegador automático ou MCP ligados.
 #
-# O que ela leva além do jar: só as 28 páginas de docs/ que o menu Documentação mostra (já
-# públicas no repositório, conferidas sem conteúdo interno em 14/10/2026).
+# O que ela leva além do jar: só as páginas de docs/ que o menu Documentação mostra (já públicas no
+# repositório; as 28 que havia em 14/10/2026 foram conferidas sem conteúdo interno).
 #
 # Uso local de prova: docker compose -f docker-compose.vitrine.yml up -d --build
 # Deploy na VPS: decisão de Paulo (domínio, NPM) — ver docs/ref-docker.md, seção Vitrine.

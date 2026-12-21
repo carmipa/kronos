@@ -190,6 +190,18 @@ quarkus.http.static-resources.caching-enabled=false
 | `quarkus.http.host` (env `QUARKUS_HTTP_HOST`) | `127.0.0.1` | Bind apenas local. No contêiner o compose define `QUARKUS_HTTP_HOST=0.0.0.0` |
 | `kronos.vitrine.ativa` (env `KRONOS_VITRINE_ATIVA`) | `false` | Liga a **vitrine pública**: telas abertas, toda função recusada com 403, dados de demonstração no lugar do que leria disco/rede/LLM. Só a imagem `Dockerfile.vitrine` a liga — ver [Contêiner](ref-docker.md#vitrine-pública-vps) |
 
+### O que a tela 1.5 grava
+
+A [1.5 Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md) **não tem chave própria** no `application.yml`: pasta, obra e opções se escolhem na tela. A legenda vai para a pasta escolhida. O resto fica na raiz do KRONOS (`kronos.dir.base`):
+
+| Onde | O que é |
+|------|---------|
+| `cache/legendas-ocr/correcoes.json` | As correções que você já salvou, presas à imagem de cada fala. É por ele que elas voltam numa conversão nova: **não apague** |
+| `backups/legendas-ocr/correcoes_<data>_<hora>/` | O `correcoes.json` de antes de cada salvar |
+| `backups/legendas-ocr/conversao_<data>_<hora>/` | A legenda que existia antes de uma conversão trocá-la |
+| `logs/telemetria_ocr_execucoes.jsonl` e `logs/telemetria_ocr_revisoes.jsonl` | Os registros das conversões e das revisões — ver [Telemetria](modulo-telemetria.md#telemetria-da-tela-15) |
+| `relatorios/<nome da pasta das imagens>/legendas-ocr_….txt` e `.json` | O relatório de cada conversão; o do fim de uma revisão começa com `legendas-ocr-revisao_` |
+
 ---
 
 ## Navegação

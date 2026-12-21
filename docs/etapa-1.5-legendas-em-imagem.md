@@ -142,9 +142,11 @@ flowchart LR
 ## Pontos de atenção
 
 - **Só legenda em inglês**, e só no Windows: a leitura usa o leitor de texto do próprio Windows, com o idioma inglês instalado (Configurações > Hora e idioma > Idioma e região). Nada vai para a internet. Faltando isso, a tela diz o motivo e não oferece o botão de converter. É o caso do [contêiner](ref-docker.md), que é Linux: converta no KRONOS que roda direto no Windows.
+- **O hunspell com o dicionário de inglês (`en_US`) também é obrigatório** aqui: é ele que aponta a palavra lida errado. Como instalar os dois está em [Instalação](instalacao.md#pré-requisitos).
 - **As pastas de dentro não entram.** Se houver uma pasta por temporada, escolha uma de cada vez.
 - **O rascunho é do navegador.** Em outro navegador ou outra máquina ele não aparece: salve antes de trocar.
 - **"Não achei a imagem desta fala"**: a correção entra na legenda, mas não volta sozinha se o arquivo for convertido de novo.
+- **Onde as coisas ficam:** as correções salvas, as cópias de segurança e os registros estão listados em [Configuração](ref-configuracao.md#o-que-a-tela-15-grava). As mensagens de erro, com o que fazer em cada uma, em [Solução de Problemas](ref-solucao-problemas.md#a-legenda-em-imagem-não-converte).
 
 ---
 
