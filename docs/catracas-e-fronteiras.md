@@ -13,8 +13,8 @@ dela, mas porque ninguém a lê no momento em que ela importa.
 Documentação não impõe nada. Um arquivo de instruções pode ser ignorado por qualquer agente que
 abra o projeto amanhã. **Um teste vermelho, não.**
 
-Daí a peça central da arquitetura do KRONOS: **50 guardas executáveis** (39 `Catraca*` + 11
-`Fronteira*`), 210 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
+Daí a peça central da arquitetura do KRONOS: **51 guardas executáveis** (40 `Catraca*` + 11
+`Fronteira*`), 215 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
 verificam comportamento — verificam que **um padrão perigoso não voltou**. Elas leem o
 código-fonte, a estrutura de pacotes ou o HTML, e **reprovam o build** ao encontrar a forma do
 bug.
@@ -55,7 +55,7 @@ graph TB
         A3["Homologar é decisão consciente:<br/>entra na lista, com justificativa"]
     end
 
-    subgraph B["🔒 Catraca*Test — 39 guardas, 138 testes"]
+    subgraph B["🔒 Catraca*Test — 40 guardas, 143 testes"]
         direction TB
         B1["Varre o FONTE atrás da<br/>forma de um defeito conhecido"]
         B2["Sem número congelado<br/>quando o invariante é universal"]
@@ -81,8 +81,8 @@ do código.
 
 ## O inventário completo
 
-Contado em **16/12/2026** nas anotações `@Test` de cada classe: **50 guardas · 210 testes**
-(39 `Catraca*Test` com 138, 11 `Fronteira*` com 72). A suíte completa de 16/12/2026 rodou
+Contado em **21/12/2026** nas anotações `@Test` de cada classe: **51 guardas · 215 testes**
+(40 `Catraca*Test` com 143, 11 `Fronteira*` com 72). A suíte completa de 16/12/2026 rodou
 **5.289 testes, 0 falhas, 75 pulados** (os pulados são medições condicionadas: acervo ausente nesta
 máquina ou LM Studio sem modelo carregado).
 
@@ -144,12 +144,13 @@ catraca é cega fora do próprio prefixo — foi por isso que precisaram ser qua
 | `CatracaCicatrizNaLoreSqlTest` | 2 | A cicatriz da lore (medição escrita em comentário `--` nos arquivos SQL) ser apagada. Conta fora de literal, sem os comentários `[gerado]`, com piso 673 |
 | `CatracaParidadeDaLoreTest` | 4 | O que é cópia entre obras divergir numa obra só: os 52 pares do núcleo UC nas 23 obras Gundam e as linhas do prompt-base em todos os prompts, com a dispensa do `sem_lore_fr` apontando só linha que existe |
 
-### Catracas de arquitetura e formato (9 guardas, 27 testes)
+### Catracas de arquitetura e formato (10 guardas, 32 testes)
 
 | Guarda | Testes | O que impede |
 |--------|-------:|--------------|
-| `CatracaCoberturaFatiaTelemetriaTest` | 4 | O mapa que decide em que aba do painel — e em que dataset publicado — cada operação aparece perder cobertura |
+| `CatracaCoberturaFatiaTelemetriaTest` | 5 | O mapa que decide em que aba do painel — e em que dataset publicado — cada operação aparece perder cobertura |
 | `CatracaTelemetriaKaraokeCompletaTest` | 6 | Contador novo da fatia de karaokê entrar no manifesto e sumir do dataset público (JSONL e CSV). Lê os records por reflexão: campo órfão reprova até alguém decidir, por escrito, se ele vai ao dataset |
+| `CatracaTelemetriaOcrCompletaTest` | 4 | O mesmo na leitura de legendas em imagem (1.5): campo, motivo de dúvida ou conserto novo sem coluna, coluna que ninguém mede e nome de acervo diferente entre quem grava e quem publica. Além dos records e enums, lê uma linha gravada pela própria fatia |
 | `CatracaFonteSemByteNuloTest` | 2 | Byte NUL gravado dentro de um `.java` — compila, mas o arquivo vira "binário" para `grep`, diff e revisão, e o trecho some das buscas |
 | `CatracaOrdemDocumentacaoTest` | 4 | O menu, o nome do arquivo em `docs/` e o índice da documentação contarem histórias diferentes |
 | `CatracaEsqueletoDoProjetoAtualizadoTest` | 2 | O esqueleto desenhado em [Esqueleto do Projeto](ref-esqueleto-projeto.md) deixar de bater com o disco. Ela é o **gerador e a guarda** da página: regrava com `-Dkronos.esqueleto.regravar=true`, compara sem a flag |
@@ -198,7 +199,7 @@ classes provam isso, e o portão as roda pelo filtro `org.traducao.projeto.*Vitr
 ### 1. Guarda nasce de prejuízo real, nunca de bug hipotético
 
 Guarda preventiva é cerimônia, e cerimônia é a primeira coisa abandonada na pressa. Cada uma das
-39 catracas carrega, no próprio javadoc, o incidente que a originou. Exemplos verdadeiros:
+40 catracas carrega, no próprio javadoc, o incidente que a originou. Exemplos verdadeiros:
 
 - `CatracaRegraDuplicadaEntreFatiasTest` — *"cópia não declarada foi a causa de três defeitos em
   03/08/2026, um deles vivo por nove dias."*

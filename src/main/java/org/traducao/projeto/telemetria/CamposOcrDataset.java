@@ -1,0 +1,132 @@
+package org.traducao.projeto.telemetria;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/**
+ * PROPÓSITO DE NEGÓCIO: diz o que a leitura de legendas em imagem publica no dataset: os campos de cada linha e a
+ * coluna da tabela em que cada um cai.
+ *
+ * <p>INVARIANTES DO DOMÍNIO: só sai o que está nestas listas, e só número, sim ou não, código e nome de arquivo. Os
+ * nomes nascem na fatia {@code legendasOcr}, que este módulo não importa; {@code CatracaTelemetriaOcrCompletaTest}
+ * compara os dois lados. Na tabela, célula vazia é o que não foi medido e zero é o que foi medido e deu zero.
+ *
+ * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança. Campo fora da lista não sai; campo da lista com valor que não é
+ * número nem código sai vazio.
+ */
+final class CamposOcrDataset {
+
+    private static final String DUVIDAS = "/leitura/duvidas";
+    private static final String CONSERTOS = "/leitura/consertos";
+
+    /** Data, impressão digital, id de obra, constante e nome de programa: em nenhum deles há espaço ou barra. */
+    private static final Pattern CODIGO = Pattern.compile("[\\w.:-]+");
+
+    /** Coluna da tabela e endereço do campo na linha: uma linha por arquivo convertido. */
+    static final Map<String, String> EXECUCOES = execucoes();
+
+    /** Coluna da tabela e endereço do campo na linha: uma linha por revisão salva. */
+    static final Map<String, String> REVISOES = revisoes();
+
+    private CamposOcrDataset() {
+    }
+
+    private static Map<String, String> execucoes() {
+        Map<String, String> colunas = new LinkedHashMap<>();
+        comOMesmoNome(colunas, "", "registradoEm", "schemaVersion", "arquivo", "sha256Entrada", "sha256Sub",
+            "tipoImagem", "motor", "idioma", "contextoId", "topoComoMusica", "desfecho", "causa", "imagens");
+        comOMesmoNome(colunas, "/leitura", "falas", "vazias", "noTopo", "emItalico", "falasComDuvida");
+        colunas.put("duvidaNaoLida", DUVIDAS + "/NAO_LIDA");
+        colunas.put("duvidaPalavra", DUVIDAS + "/PALAVRA");
+        colunas.put("duvidaSimbolo", DUVIDAS + "/SIMBOLO");
+        colunas.put("duvidaLetraSolta", DUVIDAS + "/LETRA_SOLTA");
+        colunas.put("duvidaTinta", DUVIDAS + "/TINTA");
+        colunas.put("duvidaTempo", DUVIDAS + "/TEMPO");
+        comOMesmoNome(colunas, "/leitura", "falasConsertadas");
+        colunas.put("consertoPonto", CONSERTOS + "/PONTO");
+        colunas.put("consertoSeta", CONSERTOS + "/SETA");
+        colunas.put("consertoIOuL", CONSERTOS + "/I_OU_L");
+        colunas.put("consertoNomeDaObra", CONSERTOS + "/NOME_DA_OBRA");
+        colunas.put("consertoExclamacao", CONSERTOS + "/EXCLAMACAO");
+        colunas.put("consertoReticencias", CONSERTOS + "/RETICENCIAS");
+        colunas.put("consertoEspaco", CONSERTOS + "/ESPACO");
+        comOMesmoNome(colunas, "/leitura", "tinta", "nomesAceitos", "correcoesReaproveitadas");
+        comOMesmoNome(colunas, "/tempos", "leituraMs", "ocrMs", "conferenciaMs", "escritaMs", "totalMs");
+        return Collections.unmodifiableMap(colunas);
+    }
+
+    private static Map<String, String> revisoes() {
+        Map<String, String> colunas = new LinkedHashMap<>();
+        comOMesmoNome(colunas, "", "registradoEm", "schemaVersion", "sha256Entrada", "contextoId", "revisadas",
+            "textoMudado", "confirmadasSemMudar", "tempoCorrigido", "naoEramFala", "pendentesRestantes", "pronta");
+        return Collections.unmodifiableMap(colunas);
+    }
+
+    private static void comOMesmoNome(Map<String, String> colunas, String pai, String... campos) {
+        for (String campo : campos) {
+            colunas.put(campo, pai + "/" + campo);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a linha como ela pode ficar pública.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: mantém a forma e a ordem da linha recebida; de {@code arquivo} fica só o nome.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha que não é objeto devolve objeto vazio.
+     */
+    static ObjectNode soDeclarados(JsonNode linha, Collection<String> enderecos) {
+        ObjectNode publicavel = JsonNodeFactory.instance.objectNode();
+        copiar(linha, "", enderecos, publicavel);
+        return publicavel;
+    }
+
+    private static void copiar(JsonNode de, String pai, Collection<String> enderecos, ObjectNode para) {
+        for (Map.Entry<String, JsonNode> campo : de.properties()) {
+            String nome = campo.getKey();
+            JsonNode valor = campo.getValue();
+            String endereco = pai + "/" + nome;
+            if (enderecos.contains(endereco)) {
+                para.set(nome, publicavel(endereco, valor));
+            } else if (enderecos.stream().anyMatch(declarado -> declarado.startsWith(endereco + "/"))) {
+                if (valor.isObject()) {
+                    copiar(valor, endereco, enderecos, para.putObject(nome));
+                } else {
+                    para.putNull(nome);
+                }
+            }
+        }
+    }
+
+    private static JsonNode publicavel(String endereco, JsonNode valor) {
+        if (valor.isTextual() && endereco.equals("/arquivo")) {
+            return JsonNodeFactory.instance.textNode(TelemetriaDatasetService.apenasNomeDeArquivo(valor.textValue()));
+        }
+        boolean codigo = valor.isTextual() && CODIGO.matcher(valor.textValue()).matches();
+        return valor.isNumber() || valor.isBoolean() || codigo ? valor : JsonNodeFactory.instance.nullNode();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o texto da célula.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a linha só traz os motivos que apareceram. O motivo que falta vale zero quando a
+     * contagem por motivo está lá; sem ela, o arquivo não chegou a ser medido e a célula fica vazia.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: campo ausente ou nulo devolve texto vazio.
+     */
+    static String celula(JsonNode linha, String endereco) {
+        JsonNode valor = linha.at(endereco);
+        String pai = endereco.substring(0, endereco.lastIndexOf('/'));
+        if (valor.isMissingNode() && (pai.equals(DUVIDAS) || pai.equals(CONSERTOS)) && linha.at(pai).isObject()) {
+            return "0";
+        }
+        return valor.isMissingNode() || valor.isNull() ? "" : valor.asText();
+    }
+}
