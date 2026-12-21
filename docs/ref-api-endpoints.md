@@ -203,6 +203,47 @@ Audita legendas com **12 regras**: 6 de par original ↔ traduzido (karaokê dan
 
 ---
 
+### `POST /api/legendas-ocr/examinar`
+Lista as legendas em imagem de uma pasta (`.sup`, e `.idx` com o `.sub` ao lado) e diz o que aconteceria com cada uma. Não grava nada. Ver [Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md).
+
+```json
+{ "entrada": "C:/animes/Serie/legendas_extraidas_pgs", "saida": "C:/animes/Serie/legendas_extraidas_pgs", "contexto": "" }
+```
+`contexto` vazio = sem obra; id que não existe responde `400`. Resposta:
+
+```json
+{ "indisponivel": null, "avisoObra": null, "pastasDentro": 0,
+  "arquivos": [ { "nome": "ep1.sup", "tipo": "PGS", "legenda": "ep1.ass", "situacao": "NOVA", "pendentes": null,
+                  "explicacao": "o que vai acontecer com este arquivo", "marcado": true } ] }
+```
+`tipo`: `PGS` ou `VOBSUB`. `situacao`: `NOVA`, `PRONTA`, `PARCIAL`, `EDITADA` ou `RECUSADA`. `indisponivel` traz o motivo quando a máquina não consegue ler imagens.
+
+### `POST /api/legendas-ocr/converter`
+Converte os arquivos escolhidos. Assíncrono: entra na fila do pipeline. Lista vazia ou nome que não está na pasta responde `400`. **Canal SSE:** `ocr`
+
+```json
+{ "entrada": "...", "saida": "...", "contexto": "", "topoEhMusica": false, "arquivos": ["ep1.sup"] }
+```
+
+### `POST /api/legendas-ocr/revisao/abrir`
+Devolve as falas com dúvida de uma legenda convertida, cada uma com a imagem em `png` (`data:` URI). Com `busca` (mínimo 2 letras), devolve as falas que têm o texto, até 200; `cortadas` diz quantas ficaram de fora.
+
+```json
+{ "entrada": "...", "saida": "...", "contexto": "", "arquivo": "ep1.sup", "busca": null }
+```
+Resposta: `versao`, `legenda`, `falas`, `pendentes`, `cortadas`, `nomesAceitos` (`nome`, `falas`) e `linhas` (`numero`, `inicioMs`, `fimMs`, `texto`, `motivos`, `palavras`, `tempo`, `imagem`, `png`, `duvida`).
+
+### `POST /api/legendas-ocr/revisao/salvar`
+Grava as falas decididas. `versao` é a que veio ao abrir: se a legenda mudou no disco, responde `409` e nada muda. Texto vazio sem `naoEhFala`, ou `fimMs` que não é depois do começo, responde `400`.
+
+```json
+{ "entrada": "...", "saida": "...", "contexto": "", "arquivo": "ep1.sup", "versao": "...",
+  "correcoes": [ { "numero": 57, "inicioMs": 61000, "imagem": "...", "texto": "linha 1\nlinha 2", "fimMs": null, "naoEhFala": false } ] }
+```
+Resposta: `versao`, `legenda`, `pendentes`, `pronta` e `mensagem`.
+
+---
+
 ### `POST /api/novo-karaoke/simular`
 ### `POST /api/novo-karaoke/aplicar`
 Converte karaokê KFX (milhares de eventos por sílaba/frame) em legendas simples — uma linha limpa por frase, no tempo original. Simulação não grava nada. É o **Passo 2 (Achatar)** da tela única de Karaokê. Ver [Karaokê](etapa-4.1-traducao-karaoke.md).
@@ -380,6 +421,7 @@ Conexão `EventSource` única para **todos** os logs em tempo real. Cada operaç
 | `revisao-lore` | `/api/revisar-lore` |
 | `troca-tipo-legenda` | `/api/troca-legenda/aplicar`, `/api/troca-legenda/achatar-estilos` |
 | `auditor-conteudo` | `/api/auditoria-conteudo` |
+| `ocr` | `/api/legendas-ocr/converter` |
 | `novo-karaoke` | `/api/novo-karaoke/*` |
 | `traducao-karaoke` | `/api/traducao-karaoke/*` |
 | `renomear-arquivos` | `/api/renomear-arquivos/*` |

@@ -1,6 +1,6 @@
 # 🔎 Módulo: Análise de Conteúdo de Legendas
 
-[← Troca de Tipo de Legenda](etapa-1.3-troca-tipo-legenda.md) | [Tradução Local (LLM) →](etapa-2.1-traducao-llm.md)
+[← Troca de Tipo de Legenda](etapa-1.3-troca-tipo-legenda.md) | [Ler Legenda em Imagem →](etapa-1.5-legendas-em-imagem.md)
 
 ---
 
@@ -101,4 +101,4 @@ Diferente dos jobs longos, a auditoria responde o relatório **na própria requi
 
 | Anterior | Próximo |
 |----------|---------|
-| [← Troca de Tipo de Legenda](etapa-1.3-troca-tipo-legenda.md) | [Tradução Local (LLM) →](etapa-2.1-traducao-llm.md) |
+| [← Troca de Tipo de Legenda](etapa-1.3-troca-tipo-legenda.md) | [Ler Legenda em Imagem →](etapa-1.5-legendas-em-imagem.md) |
