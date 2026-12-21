@@ -630,7 +630,7 @@ class ConversorDeLegendaEmImagemTest {
 
     private String erroAoAbrir(Path pasta) {
         return assertThrows(ConversaoOcrException.class, () -> pasta().converter(
-            pasta, new Escolhas(saida, "obra", false), this::avisar)).getMessage();
+            pasta, List.of("ep1.sup"), new Escolhas(saida, "obra", false), this::avisar)).getMessage();
     }
 
     @Test
@@ -816,9 +816,56 @@ class ConversorDeLegendaEmImagemTest {
         assertEquals(List.of(), rodadas);
     }
 
+    @Test
+    @DisplayName("só converte o que foi marcado")
+    void soOsMarcados() throws IOException {
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Run now"));
+        arquivo("ep2.sup", fala(0, 1_000, 900, "Run now"));
+        arquivo("ep3.sup", fala(0, 1_000, 900, "Run now"));
+
+        ResumoDaRodada resumo = converter(List.of("ep3.sup", "ep1.sup"));
+
+        assertEquals(2, resumo.arquivos());
+        assertEquals(List.of("ep1.ass", "ep3.ass"), naSaida());
+        assertEquals("Arquivo 1 de 2: ep1.sup", avisos.getFirst());
+    }
+
+    @Test
+    @DisplayName("marcado que saiu da pasta enquanto esperava a fila conta como falha e não para os outros")
+    void marcadoQueSumiu() throws IOException {
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Run now"));
+
+        ResumoDaRodada resumo = converter(List.of("ep0.sup", "ep1.sup"));
+
+        assertEquals(1, resumo.concluidos());
+        assertEquals(1, resumo.falharam());
+        assertTrue(avisos.contains("Não converti ep0.sup: não está mais na pasta"), avisos.toString());
+        assertEquals(List.of("ep1.ass"), naSaida());
+    }
+
+    @Test
+    @DisplayName("pedido vazio ou com nome de fora da pasta é recusado na hora; com os nomes da pasta passa")
+    void marcadosConferidos() throws IOException {
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Run now"));
+        Files.createDirectory(entrada.resolve("dentro"));
+        Files.writeString(entrada.resolve("dentro").resolve("ep2.sup"), "x");
+        ConverterPastaUseCase caso = pasta();
+
+        caso.conferirMarcados(entrada, List.of("ep1.sup"));
+        caso.conferirMarcados(entrada.resolve("ep1.sup"), List.of("ep1.sup"));
+        for (List<String> ruim : List.of(List.<String>of(), List.of("ep1.sup", "outro.sup"),
+            List.of("dentro/ep2.sup"), List.of("ep1.srt"))) {
+            String erro = assertThrows(ConversaoOcrException.class,
+                () -> caso.conferirMarcados(entrada, ruim), ruim.toString()).getMessage();
+            assertFalse(erro.contains("ep1.sup"), "so diz o nome que falta: " + erro);
+        }
+        assertEquals(0, imagensLidas.get());
+    }
+
     private CausaFalha paraTudo(String obra) {
         medidas.clear();
-        ResumoDaRodada resumo = pasta().converter(entrada, new Escolhas(saida, obra, false), this::avisar);
+        ResumoDaRodada resumo = pasta().converter(
+            entrada, nomes(entrada), new Escolhas(saida, obra, false), this::avisar);
         assertEquals(1, resumo.falharam());
         assertEquals(1, resumo.naoAlcancados());
         assertEquals(medidas.getFirst().causa(), medidas.getLast().causa());
@@ -827,7 +874,17 @@ class ConversorDeLegendaEmImagemTest {
     }
 
     private ResumoDaRodada converter(boolean topoEhMusica) {
-        return pasta().converter(entrada, new Escolhas(saida, "obra", topoEhMusica), this::avisar);
+        ConverterPastaUseCase caso = pasta();
+        caso.conferirMarcados(entrada, nomes(entrada));
+        return caso.converter(entrada, nomes(entrada), new Escolhas(saida, "obra", topoEhMusica), this::avisar);
+    }
+
+    private ResumoDaRodada converter(List<String> marcados) {
+        return pasta().converter(entrada, marcados, new Escolhas(saida, "obra", false), this::avisar);
+    }
+
+    private static List<String> nomes(Path pasta) {
+        return ArquivosDaPasta.em(pasta).stream().map(arquivo -> arquivo.getFileName().toString()).toList();
     }
 
     private ConverterPastaUseCase pasta() {

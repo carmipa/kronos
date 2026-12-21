@@ -158,7 +158,8 @@ class MedicaoConversaoOcrIT {
             new ConferenteDeTexto(new DicionarioInglesHunspell(), new NomesDaObraLore(lore)), telemetria);
         ResumoDaRodada resumo = new ConverterPastaUseCase(conversor,
             new GravadorAss(new EscritorLegendaAss(), new LeitorLegendaAss()), telemetria)
-            .converter(entrada, new Escolhas(saida, obra, topoEhMusica), linha -> { });
+            .converter(entrada, List.of(entrada.getFileName().toString()),
+                new Escolhas(saida, obra, topoEhMusica), linha -> { });
         assertEquals(1, resumo.arquivos());
         return resumo;
     }

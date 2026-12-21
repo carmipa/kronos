@@ -1,7 +1,6 @@
 package org.traducao.projeto.legendasOcr.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
-import org.traducao.projeto.core.io.MotivoDaFalha;
 import org.traducao.projeto.legendasOcr.application.ConversorDeLegendaEmImagem.Escolhas;
 import org.traducao.projeto.legendasOcr.domain.CausaFalha;
 import org.traducao.projeto.legendasOcr.domain.ConversaoOcrException;
@@ -9,38 +8,35 @@ import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr;
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Desfecho;
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Leitura;
 import org.traducao.projeto.legendasOcr.domain.ResumoDaRodada;
-import org.traducao.projeto.legendasOcr.domain.TipoImagem;
 import org.traducao.projeto.legendasOcr.domain.ports.GravadorLegendaPort;
 import org.traducao.projeto.legendasOcr.domain.ports.TelemetriaOcrPort;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.ToIntFunction;
-import java.util.stream.Stream;
+import java.util.stream.Collectors;
 
 /**
- * PROPÓSITO DE NEGÓCIO: converte todas as legendas em imagem de uma pasta, ou um arquivo só, e conta no
- * fim quantas saíram prontas, quantas esperam revisão e quantas não saíram.
+ * PROPÓSITO DE NEGÓCIO: converte as legendas em imagem que a pessoa marcou numa pasta e conta no fim
+ * quantas saíram prontas, quantas esperam revisão e quantas não saíram.
  *
  * <p>INVARIANTES DO DOMÍNIO: um arquivo que falha não para os outros. O que falta na máquina para a rodada
  * toda, como o OCR ou uma pasta em que dê para gravar, sim: não adianta repetir o mesmo erro em cada
  * episódio. De dois arquivos que dariam a mesma legenda vale o primeiro que virar legenda, com o do Blu-ray
- * antes do de DVD; o outro é recusado. Todo arquivo encontrado aparece na conta, e as falas somadas são só as
- * das legendas gravadas. Olha só os arquivos da própria pasta, sem entrar nas pastas de dentro.
+ * antes do de DVD; o outro é recusado. Todo arquivo marcado aparece na conta, e as falas somadas são só as
+ * das legendas gravadas.
  *
- * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não existe, não abre ou não tem legenda em imagem lança
- * {@code ConversaoOcrException}. Parada pedida devolve a conta com o que faltou como não alcançado e deixa o
- * sinal de interrupção ligado.
+ * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não existe ou não abre lança {@code ConversaoOcrException}.
+ * Arquivo marcado que saiu da pasta antes da vez dele conta como falha, e os outros seguem. Parada pedida
+ * devolve a conta com o que faltou como não alcançado e deixa o sinal de interrupção ligado.
  */
 @ApplicationScoped
 public class ConverterPastaUseCase {
@@ -60,15 +56,39 @@ public class ConverterPastaUseCase {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: roda a pasta e devolve a conta.
+     * PROPÓSITO DE NEGÓCIO: recusa na hora do clique o pedido que não tem o que converter, em vez de deixar a
+     * pessoa descobrir quando a fila chegar nele.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só passa nome que está na pasta agora, escrito como a lista mostrou.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lista vazia ou nome de fora lança {@code ConversaoOcrException}.
+     */
+    public void conferirMarcados(Path entrada, Collection<String> marcados) {
+        if (marcados.isEmpty()) {
+            throw new ConversaoOcrException(CausaFalha.ARQUIVO_INVALIDO, "Marque pelo menos um arquivo para converter");
+        }
+        Set<String> fora = foraDaPasta(ArquivosDaPasta.em(entrada), marcados);
+        if (!fora.isEmpty()) {
+            throw new ConversaoOcrException(CausaFalha.ARQUIVO_INVALIDO,
+                "Não achei na pasta: " + String.join(", ", fora) + ". Procure de novo e marque outra vez");
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: converte os arquivos marcados e devolve a conta.
      *
      * <p>INVARIANTES DO DOMÍNIO: ver a classe.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: ver a classe.
      */
-    public ResumoDaRodada converter(Path entrada, Escolhas escolhas, Consumer<String> aviso) {
+    public ResumoDaRodada converter(Path entrada, Collection<String> marcados, Escolhas escolhas,
+                                    Consumer<String> aviso) {
         long comeco = System.nanoTime();
-        List<Path> arquivos = arquivos(entrada);
+        List<Path> daPasta = ArquivosDaPasta.em(entrada);
+        List<Path> arquivos = new ArrayList<>(
+            daPasta.stream().filter(arquivo -> marcados.contains(arquivo.getFileName().toString())).toList());
+        Set<Path> sumiram = foraDaPasta(daPasta, marcados).stream().map(entrada::resolve).collect(Collectors.toSet());
+        arquivos.addAll(sumiram);
         GravadorLegendaPort.Rodada rodada = gravador.novaRodada();
         List<ExecucaoOcr> execucoes = new ArrayList<>();
         Set<String> nomes = new HashSet<>();
@@ -83,14 +103,13 @@ public class ConverterPastaUseCase {
             }
             aviso.accept("Arquivo " + (execucoes.size() + 1) + " de " + arquivos.size() + ": "
                 + arquivo.getFileName());
-            String nome = nomeDaLegenda(arquivo);
-            if (nome.endsWith(".parcial") || nome.endsWith("_pt-br")) {
-                execucoes.add(recusar(arquivo, escolhas, CausaFalha.ARQUIVO_INVALIDO, aviso,
-                    nome.endsWith(".parcial")
-                        ? "o nome termina em .parcial, que é o final da legenda por revisar. Renomeie e converta de novo"
-                        : "o nome termina em _PT-BR, que é o final da legenda já traduzida. Renomeie e converta de novo"));
+            Optional<String> recusa = sumiram.contains(arquivo)
+                ? Optional.of("não está mais na pasta") : ArquivosDaPasta.nomeReservado(arquivo);
+            if (recusa.isPresent()) {
+                execucoes.add(recusar(arquivo, escolhas, CausaFalha.ARQUIVO_INVALIDO, aviso, recusa.get()));
                 continue;
             }
+            String nome = ArquivosDaPasta.chave(arquivo);
             if (nomes.contains(nome)) {
                 execucoes.add(recusar(arquivo, escolhas, CausaFalha.NOME_REPETIDO, aviso,
                     "outro arquivo da pasta tem o mesmo nome e já deu a legenda"));
@@ -129,34 +148,10 @@ public class ConverterPastaUseCase {
         return execucao.desfecho() == Desfecho.CONCLUIDA || execucao.desfecho() == Desfecho.COM_PENDENCIA;
     }
 
-    private static List<Path> arquivos(Path entrada) {
-        if (!Files.exists(entrada)) {
-            throw new ConversaoOcrException(CausaFalha.ARQUIVO_INVALIDO,
-                "Não achei " + entrada + ". Confira se a pasta existe e se o disco está ligado");
-        }
-        try (Stream<Path> caminhos = Files.isDirectory(entrada) ? Files.list(entrada) : Stream.of(entrada)) {
-            List<Path> arquivos = caminhos.filter(Files::isRegularFile)
-                .filter(arquivo -> TipoImagem.doArquivo(arquivo.getFileName().toString()).isPresent())
-                .sorted(Comparator.comparing(ConverterPastaUseCase::nomeDaLegenda)
-                    .thenComparing(ConverterPastaUseCase::tipo)).toList();
-            if (arquivos.isEmpty()) {
-                throw new ConversaoOcrException(CausaFalha.ARQUIVO_INVALIDO,
-                    "Não achei legenda em imagem (.sup, ou .idx com .sub) em " + entrada);
-            }
-            return arquivos;
-        } catch (IOException | UncheckedIOException e) {
-            throw new ConversaoOcrException(
-                CausaFalha.ARQUIVO_INVALIDO, MotivoDaFalha.aoLerPasta(entrada, e), e);
-        }
-    }
-
-    /** O Windows não distingue maiúscula em nome de arquivo. */
-    private static String nomeDaLegenda(Path arquivo) {
-        return tipo(arquivo).semExtensao(arquivo.getFileName().toString()).toLowerCase(Locale.ROOT);
-    }
-
-    private static TipoImagem tipo(Path arquivo) {
-        return TipoImagem.doArquivo(arquivo.getFileName().toString()).orElseThrow();
+    private static Set<String> foraDaPasta(List<Path> daPasta, Collection<String> marcados) {
+        Set<String> fora = new TreeSet<>(marcados);
+        daPasta.forEach(arquivo -> fora.remove(arquivo.getFileName().toString()));
+        return fora;
     }
 
     private static ResumoDaRodada somar(List<ExecucaoOcr> execucoes, String idObra, long totalMs) {
