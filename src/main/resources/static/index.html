@@ -124,7 +124,7 @@
                             <span>1.1 Análise de Mídia</span>
                         </button>
                         <button class="nav-item" data-target="extracao" id="btn-menu-extracao"
-                            data-tooltip="Extraia faixas de legendas (ASS/SRT/PGS) em lote de vídeos (MKV/WebM/MP4/MOV/AVI...).">
+                            data-tooltip="Extraia faixas de legendas (ASS/SRT/PGS/VobSub) em lote de vídeos (MKV/WebM/MP4/MOV/AVI...).">
                             <span class="material-symbols-outlined nav-icon">download</span>
                             <span>1.2 Extração</span>
                         </button>
@@ -366,7 +366,7 @@
                             </div>
                             <p class="hero-desc-new">
                                 Plataforma integrada para gerenciamento em lote de legendas de animes. Realize auditoria
-                                detalhada de faixas de mídia, extração de faixas embutidas (ASS/PGS/SRT), tradução
+                                detalhada de faixas de mídia, extração de faixas embutidas (ASS/SRT/PGS/VobSub), tradução
                                 contextualizada por Inteligência Artificial rodando 100% localmente e remuxagem
                                 automatizada com preservação de qualidade original.
                             </p>
@@ -410,7 +410,7 @@
                                     <span class="material-symbols-outlined">download</span>
                                 </div>
                                 <span class="card-titulo">Extração</span>
-                                <p>Extraia faixas de legendas (ASS/PGS/SRT) em lote de arquivos MKV.</p>
+                                <p>Extraia faixas de legendas (ASS/SRT/PGS/VobSub) em lote de vídeos.</p>
                                 <span class="card-action-link">Acessar Painel →</span>
                             </div>
 
@@ -666,7 +666,7 @@
                     <div class="glass-card op-caixa">
                         <div class="op-caixa-cabecalho">
                             <span class="material-symbols-outlined op-caixa-icone">radar</span>
-                            <h3 data-tooltip="Resume o que a análise lê com o ffprobe e como separa cada legenda: texto (traduzível, segue para a 1.2) ou imagem (exige OCR). Não confere sincronia.">O que a análise faz</h3>
+                            <h3 data-tooltip="Resume o que a análise lê com o ffprobe e como separa cada legenda: texto (traduzível, segue para a 1.2) ou imagem (depois da 1.2, passa pela 1.5). Não confere sincronia.">O que a análise faz</h3>
                             <span class="op-caixa-etiqueta">não altera os vídeos</span>
                         </div>
                         <p class="op-caixa-desc">Recusa o MKV que o download não terminou, roda o <strong>ffprobe</strong> em cada vídeo da pasta e devolve contêiner, codecs e <strong>cada faixa de legenda embutida</strong>, classificada por traduzibilidade. <strong>Nada é gravado em disco</strong> — o relatório vive na tela, e o TXT só sai se você clicar em Exportar.</p>
@@ -685,7 +685,7 @@
                                 <span class="op-marca"><span class="material-symbols-outlined">image</span></span>
                                 <div class="op-texto">
                                     <span class="op-titulo">Legenda BITMAP (PGS, VobSub, DVB)</span>
-                                    <span class="op-desc">É imagem, não texto. Exige OCR, que este projeto não faz — saber disso <em>antes</em> evita gastar uma noite tentando.</span>
+                                    <span class="op-desc">É imagem, não texto, e imagem não se traduz. A do Blu-ray (PGS) e a do DVD (VobSub) saem na 1.2 e viram texto na 1.5. A de TV (DVB) o KRONOS ainda não extrai nem lê.</span>
                                     <span class="op-selos">
                                         <span class="op-selo op-selo-seguro">não altera os vídeos</span>
                                     </span>
@@ -763,11 +763,12 @@
                             </div>
                             <div class="form-group">
                                 <label for="extracao-formato"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">category</span> Formato desejado: <span class="help-icon"
-                                        data-tooltip="ASS guarda estilos, fontes e posições, o melhor para anime. Só ASS e SRT seguem para a tradução; PGS é imagem e não se traduz.">?</span></label>
+                                        data-tooltip="ASS guarda estilos, fontes e posições, o melhor para anime. ASS e SRT seguem direto para a tradução. PGS e VobSub são imagem: antes de traduzir, passe pela 1.5.">?</span></label>
                                 <select id="extracao-formato">
                                     <option value="ASS" selected>ASS (estilos/karaokê — recomendado p/ tradução)</option>
                                     <option value="SRT">SRT (texto simples — traduzível)</option>
-                                    <option value="PGS">PGS (bitmap/BD — requer OCR, não traduzível)</option>
+                                    <option value="PGS">PGS (imagem do Blu-ray — leia na 1.5 antes de traduzir)</option>
+                                    <option value="VOBSUB">VobSub (imagem do DVD — leia na 1.5 antes de traduzir)</option>
                                 </select>
                             </div>
                             <div class="correcao-actions">
@@ -808,7 +809,7 @@
                                 <span class="op-marca"><span class="material-symbols-outlined">theaters</span></span>
                                 <div class="op-texto">
                                     <span class="op-titulo">Demais contêineres (.mp4, .mov, .avi, .ts, .m2ts, .flv, .wmv) — ffmpeg</span>
-                                    <span class="op-desc">Usa <code>ffprobe</code> para achar a faixa e <code>ffmpeg -map</code> para extrair.</span>
+                                    <span class="op-desc">Usa <code>ffprobe</code> para achar a faixa e <code>ffmpeg -map</code> para extrair. A legenda de DVD (VobSub) não sai destes, só de .mkv.</span>
                                     <span class="op-selos">
                                         <span class="op-selo op-selo-escreve">grava arquivos novos</span>
                                         <span class="op-selo op-selo-rede">exige ffmpeg instalado</span>

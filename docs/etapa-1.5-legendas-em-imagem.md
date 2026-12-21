@@ -14,7 +14,7 @@ Leitura de imagem erra: um `I` vira `l`, um nome sai com uma letra trocada. Por 
 
 ## Como usar
 
-1. **Tire a legenda do vídeo**, se ela ainda estiver dentro dele: [1.2 Extração](etapa-1.2-extracao-legendas.md), formato PGS. A de DVD já vem em dois arquivos, `.idx` e `.sub`: deixe os dois na mesma pasta, com o mesmo nome.
+1. **Tire a legenda do vídeo**, se ela ainda estiver dentro dele: [1.2 Extração](etapa-1.2-extracao-legendas.md), formato PGS no Blu-ray e VobSub no DVD. A de DVD são dois arquivos, `.idx` e `.sub`: deixe os dois na mesma pasta, com o mesmo nome.
 2. **Escolha a obra e a pasta.** Os nomes da obra deixam de ser dúvida. "Sem obra" também funciona, mas mais palavras ficam para você conferir. A pasta onde gravar já vem com a mesma das imagens.
 3. **Marque "As falas do alto da tela são letra de música"** só se for esse o caso na sua legenda. Elas saem com o estilo de música.
 4. **Clique em Procurar legendas.** Nada é gravado: a tela lista cada arquivo e diz o que vai acontecer com ele.

@@ -38,7 +38,7 @@ Extração de faixas de legenda. Ver [Extração de Legendas](etapa-1.2-extracao
 ```json
 { "entrada": "C:/animes/DanMachi/Season 04", "saida": "C:/.../legendas_extraidas", "formato": "ASS" }
 ```
-`formato`: `ASS` | `SRT` | `PGS` (obrigatório — `400` se ausente/inválido). **Canal SSE:** `extracao`
+`formato`: `ASS` | `SRT` | `PGS` | `VOBSUB` (obrigatório — `400` se ausente/inválido). `VOBSUB` é a legenda de DVD: sai em dois arquivos, `.idx` e `.sub`, e só de `.mkv`. **Canal SSE:** `extracao`
 
 Numa pasta que tem os vídeos originais, os MKVs publicados pelo remux (`*_PTBR.mkv`) ficam de fora e o console avisa `[IGNORADOS]`; subpastas `_kronos_*` (cópia de trabalho e backup) nunca são percorridas. A rota só aceita **pasta** (arquivo avulso → 400); para extrair de um `_PTBR.mkv`, ele precisa estar numa pasta só com MKVs publicados, que continua sendo extraída.
 

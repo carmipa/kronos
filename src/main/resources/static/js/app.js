@@ -46,7 +46,7 @@ const CONFIG_SECOES = {
     },
     extracao: {
         titulo: "1.2 Extração de Legendas",
-        subtitulo: "Extração industrial de faixas de legendas embutidas in vídeos (MKV, MP4 e outros)"
+        subtitulo: "Extração industrial de faixas de legendas embutidas em vídeos (MKV, MP4 e outros)"
     },
     // A troca de fonte é 1.3, e não acabamento: fonte legada guarda bytes que só viram
     // letra com aquela fonte. Chegando assim ao LLM, ele traduz mojibake. Era 5.1 até 06/08/2026.
@@ -915,7 +915,10 @@ function renderizarAnaliseMidia(consoleId, jsonText) {
     const badgeTrad = (leg) => leg.traduzivel
         ? (leg.extraivel ? '<span class="badge-trad sim">Traduzível</span>'
             : '<span class="badge-trad ocr">É texto, mas a 1.2 ainda não extrai este formato</span>')
-        : (leg.exigeOcr ? '<span class="badge-trad ocr">OCR</span>' : '<span class="badge-trad nao">—</span>');
+        : (leg.exigeOcr
+            ? (leg.extraivel ? '<span class="badge-trad ocr">É imagem: extraia na 1.2 e leia na 1.5</span>'
+                : '<span class="badge-trad ocr">É imagem, e o KRONOS ainda não lê este formato</span>')
+            : '<span class="badge-trad nao">—</span>');
     const flags = (leg) => {
         const f = [];
         if (leg.isDefault) f.push('default');
@@ -1032,7 +1035,10 @@ export function montarTxtAnaliseMidia(dados) {
                     + (tituloDaFaixa(leg) ? ' "' + tituloDaFaixa(leg) + '"' : '') + ' / ' + (leg.tipoCurto || '')
                     + ' (' + (leg.categoria || '') + ') -> ' + (leg.traduzivel
                         ? (leg.extraivel ? 'traduzivel' : 'texto, mas a 1.2 ainda nao extrai este formato')
-                        : (leg.exigeOcr ? 'OCR' : '-'))
+                        : (leg.exigeOcr
+                            ? (leg.extraivel ? 'imagem: extraia na 1.2 e leia na 1.5'
+                                : 'imagem, e o KRONOS ainda nao le este formato')
+                            : '-'))
                     + ' | default=' + !!leg.isDefault + ' forced=' + !!leg.isForced + ' acess=' + !!leg.acessibilidade);
             }
         }
