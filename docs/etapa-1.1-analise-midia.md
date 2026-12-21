@@ -88,7 +88,7 @@ Para cada faixa, o módulo classifica o formato e deriva a traduzibilidade:
 |-----------|----------|------------|------------|
 | **Texto** | ASS, SSA, SRT/SubRip | Sim | Extraível para texto e apto ao pipeline de tradução |
 | **Texto sem extração** | WebVTT, MOV_TEXT (a legenda do MP4) | Ainda não | É texto, mas a [1.2](etapa-1.2-extracao-legendas.md) ainda não extrai este formato |
-| **Bitmap** | PGS, VobSub, DVB | Não (exige OCR) | Legenda em imagem; **não** é hardsub — é uma faixa embutida, apenas não textual |
+| **Bitmap** | PGS, VobSub, DVB | Depois de lida | Legenda em imagem; **não** é hardsub — é uma faixa embutida, apenas não textual. PGS e VobSub são extraídas na [1.2](etapa-1.2-extracao-legendas.md) e lidas na 1.5; a 1.2 ainda não extrai DVB |
 | **Sem faixa de legenda** | — | — | Pode ser RAW **ou** hardsub; a **ausência de faixa softsub não prova** que há hardsub |
 
 **Indicadores temporais** (duração da legenda e diferença para a duração do vídeo) são exibidos apenas como **informação técnica**, sem veredito de sincronia.
@@ -99,7 +99,7 @@ Para cada faixa, o módulo classifica o formato e deriva a traduzibilidade:
 
 Para cada arquivo, a tela monta **cartões** — Contêiner, Vídeo, Áudio, Capítulos e Anexos — e uma **tabela de Legendas** (número da faixa, idioma, título, formato, tipo, flags `default`/`forced`/acessibilidade e traduzibilidade: *Traduzível*, *É texto, mas a 1.2 ainda não extrai este formato*, *OCR* ou *—*). O número da faixa é o mesmo do nome da legenda extraída (`_Track3`), e o título ajuda a separar a legenda completa da que só tem placas e músicas. Arquivo sem nenhuma faixa mostra "pode ser RAW; hardsub não confirmado por esta análise". Os arquivos que falharam aparecem numa lista à parte. O **TXT exportado** sai dos mesmos dados e começa com `RELATORIO DE ANALISE DE MIDIA`. Atenção à terminologia:
 
-- **PGS** e **VobSub** são legendas **bitmap** (imagem), não extraíveis para texto sem OCR — **não** são hardsub.
+- **PGS** (Blu-ray) e **VobSub** (DVD) são legendas **bitmap** (imagem): extraia na [1.2](etapa-1.2-extracao-legendas.md) e leia na 1.5, "Ler Legenda em Imagem", antes de traduzir — **não** são hardsub.
 - **Hardsub** é conteúdo **queimado na imagem do vídeo**; não aparece como faixa de legenda.
 - **Nenhuma faixa de legenda** encontrada **não** confirma hardsub — o arquivo pode ser apenas RAW.
 

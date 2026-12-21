@@ -383,7 +383,7 @@ graph TB
 ```mermaid
 graph LR
     A["📼 Vídeo Original<br/>.mkv/.mp4"] --> B["🔍 1.1 Análise de Mídia<br/>ffprobe: codecs, drift de sync"]
-    B --> C["✂️ 1.2 Extração de Legenda<br/>ASS / SRT / PGS"]
+    B --> C["✂️ 1.2 Extração de Legenda<br/>ASS / SRT / PGS / VobSub"]
     C --> H3["🔤 1.3 Troca Tipo Legenda<br/>fontes legadas → Unicode"]
     H3 --> QA["🔎 1.4 Análise de Legenda<br/>anomalias de LLM e efeitos"]
     QA --> D["🌐 2.1 Tradução Local<br/>LLM via LM Studio + cache"]
@@ -468,7 +468,7 @@ org.traducao.projeto/
 │
 │  ── Fatias funcionais (uma etapa do pipeline; NÃO importam umas às outras) ──
 ├── traducao/               ← NÚCLEO da Tradução Local: orquestra ler → cache → traduzir → validar → publicar
-├── legendasExtracao/       ← Extração de faixas de legenda (ASS/SRT/PGS) via mkvextract/ffmpeg
+├── legendasExtracao/       ← Extração de faixas de legenda (ASS/SRT/PGS/VobSub) via mkvextract/ffmpeg
 ├── analisadorMidia/        ← Auditoria técnica (ffprobe): codecs, drift de sincronismo
 ├── auditorConteudoLegendas/← Análise de Conteúdo: anomalias de LLM, efeitos vazados, karaokê danificado
 ├── raspagemCorrecao/       ← Correção de cache via Google Translate (scraping)
