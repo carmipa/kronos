@@ -14,8 +14,10 @@ import org.traducao.projeto.legendasOcr.domain.Correcao;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -76,6 +78,20 @@ class CorrecoesEmJsonTest {
 
         assertEquals(Map.of("a1", new Correcao("Dois", false, Map.of(1_000L, 2_000L, 5_000L, 6_000L)),
             "b2", new Correcao("Outro", false, Map.of())), correcoes.ler());
+    }
+
+    @Test
+    @DisplayName("os fins corrigidos saem no arquivo em ordem de tempo, seja qual for a ordem em que chegaram")
+    void finsEmOrdemDeTempo() throws IOException {
+        Map<Long, Long> aoContrario = new LinkedHashMap<>();
+        for (long inicio = 12_000L; inicio > 0; inicio -= 1_000L) {
+            aoContrario.put(inicio, inicio + 500L);
+        }
+        correcoes.gravar(Map.of("a1", new Correcao("Um", false, aoContrario)));
+
+        List<Long> gravados = Pattern.compile("\"(\\d+)\"\\s*:").matcher(Files.readString(arquivo)).results()
+            .map(achado -> Long.valueOf(achado.group(1))).toList();
+        assertEquals(IntStream.rangeClosed(1, 12).mapToObj(n -> n * 1_000L).toList(), gravados);
     }
 
     @Test

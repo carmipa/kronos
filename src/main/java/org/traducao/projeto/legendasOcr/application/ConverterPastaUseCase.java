@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -87,7 +88,8 @@ public class ConverterPastaUseCase {
         List<Path> daPasta = ArquivosDaPasta.em(entrada);
         List<Path> arquivos = new ArrayList<>(
             daPasta.stream().filter(arquivo -> marcados.contains(arquivo.getFileName().toString())).toList());
-        Set<Path> sumiram = foraDaPasta(daPasta, marcados).stream().map(entrada::resolve).collect(Collectors.toSet());
+        Set<Path> sumiram = foraDaPasta(daPasta, marcados).stream().map(entrada::resolve)
+            .collect(Collectors.toCollection(LinkedHashSet::new));
         arquivos.addAll(sumiram);
         GravadorLegendaPort.Rodada rodada = gravador.novaRodada();
         List<ExecucaoOcr> execucoes = new ArrayList<>();

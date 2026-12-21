@@ -1,5 +1,6 @@
 package org.traducao.projeto.legendasOcr.domain;
 
+import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -26,7 +27,8 @@ public record Correcao(String texto, boolean naoEhFala, Map<Long, Long> fimPorIn
                 throw new IllegalArgumentException("Correção com fim antes do começo");
             }
         });
-        fimPorInicioMs = Map.copyOf(fimPorInicioMs);
+        // Em ordem de tempo: Map.copyOf embaralha a cada execução, e o arquivo gravado mudaria sem ninguém mexer.
+        fimPorInicioMs = Collections.unmodifiableMap(new TreeMap<>(fimPorInicioMs));
     }
 
     /** O fim corrigido da fala que entra neste instante, em milissegundos; vazio se ninguém o corrigiu. */
