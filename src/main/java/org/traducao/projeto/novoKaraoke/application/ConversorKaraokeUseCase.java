@@ -15,6 +15,7 @@ import org.traducao.projeto.novoKaraoke.infrastructure.NovoKaraokePersistencia;
 import org.traducao.projeto.telemetria.TelemetriaService;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.legenda.application.VersoBilingue;
+import org.traducao.projeto.legenda.domain.LegendaDeOcrPendente;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
@@ -155,7 +156,7 @@ public class ConversorKaraokeUseCase {
 
         List<Path> arquivos = listarLegendas(pastaOrigem);
         if (arquivos.isEmpty()) {
-            logStream.publicarLog(CANAL_LOG, "Nenhum arquivo .ass encontrado na pasta de origem.");
+            logStream.publicarLog(CANAL_LOG, "Nenhum arquivo .ass pronto para converter na pasta de origem.");
             return List.of();
         }
         logStream.publicarLog(CANAL_LOG, "Arquivos .ass encontrados: " + arquivos.size());
@@ -246,12 +247,26 @@ public class ConversorKaraokeUseCase {
         }
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: as legendas da pasta que esta tela converte. A legenda lida de imagens que ainda tem
+     * fala por revisar fica de fora, e o console diz o que fazer com ela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: ordem do nome; nenhum arquivo fica de fora sem aviso no console. Abertura e
+     * encerramento avulsos só entram quando a pasta não tem episódio. A {@code _PT-BR.parcial.ass}, tradução
+     * incompleta da tela 2.1, entra como as outras.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não abre lança {@link NovoKaraokeException}.
+     */
     private List<Path> listarLegendas(Path pasta) {
         try (Stream<Path> stream = Files.list(pasta)) {
-            List<Path> arquivos = stream.filter(Files::isRegularFile)
+            List<Path> legendas = stream.filter(Files::isRegularFile)
                 .filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".ass"))
                 .sorted()
                 .toList();
+            legendas.stream().filter(LegendaDeOcrPendente::peloNome).forEach(p -> logStream.publicarLog(CANAL_LOG,
+                "[AVISO] " + p.getFileName() + " ficou de fora: ainda tem falas para revisar; revise e renomeie para "
+                    + LegendaDeOcrPendente.nomeDepoisDaRevisao(p) + "."));
+            List<Path> arquivos = legendas.stream().filter(p -> !LegendaDeOcrPendente.peloNome(p)).toList();
             List<Path> principais = arquivos.stream()
                 .filter(p -> !ehArquivoAuxiliar(p))
                 .toList();

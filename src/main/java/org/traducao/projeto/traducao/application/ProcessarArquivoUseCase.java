@@ -18,6 +18,7 @@ import org.traducao.projeto.traducao.domain.exceptions.EntradaJaTraduzidaExcepti
 import org.traducao.projeto.traducao.domain.exceptions.LegendaDeOcrIncompletaException;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
+import org.traducao.projeto.legenda.domain.LegendaDeOcrPendente;
 import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
 import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
@@ -43,7 +44,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -676,7 +676,11 @@ public class ProcessarArquivoUseCase {
                 "Contexto do job obrigatório: a tradução de " + arquivoEntrada
                     + " não pode escolher lore por conta própria.");
         }
-        recusarLegendaDeOcrIncompleta(arquivoEntrada);
+        if (LegendaDeOcrPendente.peloNome(arquivoEntrada)) {
+            throw legendaDeOcrIncompleta("Legenda lida de imagens ainda com falas para revisar: " + arquivoEntrada
+                + ". Revise as falas e renomeie o arquivo para "
+                + LegendaDeOcrPendente.nomeDepoisDaRevisao(arquivoEntrada) + " antes de traduzir.");
+        }
         // Portão determinístico ANTES de ler a legenda, de chamar o LLM e de escrever cache:
         // arquivo cuja obra é reconhecida por outro contexto é BLOQUEADO aqui. Roda por
         // arquivo (a pasta de entrada pode misturar obras) contra o MESMO snapshot do job.
@@ -715,24 +719,19 @@ public class ProcessarArquivoUseCase {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: a leitura de legendas em imagem grava {@code Ep.parcial.ass} enquanto há fala por
-     * revisar. Esse arquivo não pode ser traduzido por engano junto com os outros da pasta.
+     * PROPÓSITO DE NEGÓCIO: a legenda lida de imagens que ainda tem fala por revisar não pode ser traduzida
+     * por engano junto com as outras da pasta. O bloqueio aparece no console com o que fazer.
      *
-     * <p>INVARIANTES DO DOMÍNIO: não alcança a {@code Ep_PT-BR.parcial.ass}, que é a tradução incompleta desta
-     * própria tela e tem o tratamento dela.
+     * <p>INVARIANTES DO DOMÍNIO: quem decide é {@link LegendaDeOcrPendente}, pelo nome antes de abrir o
+     * arquivo e pela marca no texto depois de ler. A {@code Ep_PT-BR.parcial.ass}, tradução incompleta desta
+     * própria tela, não é recusada pelo nome e segue com o tratamento dela.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link LegendaDeOcrIncompletaException} e avisa no console.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só avisa e devolve a exceção; quem lança é quem chama.
      */
-    private void recusarLegendaDeOcrIncompleta(Path arquivoEntrada) {
-        String nome = arquivoEntrada.getFileName().toString().toLowerCase(Locale.ROOT);
-        if (!nome.endsWith(".parcial.ass") || nome.contains("_pt-br")) {
-            return;
-        }
-        String msg = "Legenda lida de imagens ainda com falas para revisar: " + arquivoEntrada
-            + ". Termine a revisão antes de traduzir.";
+    private LegendaDeOcrIncompletaException legendaDeOcrIncompleta(String msg) {
         log.warn(msg);
         uiLogger.log("[ BLOQUEADO ] " + msg);
-        throw new LegendaDeOcrIncompletaException(msg);
+        return new LegendaDeOcrIncompletaException(msg);
     }
 
     /**
@@ -756,7 +755,8 @@ public class ProcessarArquivoUseCase {
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: mantém o contrato de erro do fluxo original —
      * entrada aparentemente já traduzida sem confirmação lança
-     * {@link EntradaJaTraduzidaException}; cancelamento no meio propaga
+     * {@link EntradaJaTraduzidaException}; legenda lida de imagens com fala que ninguém escreveu lança
+     * {@link LegendaDeOcrIncompletaException}, antes do cache e do modelo; cancelamento no meio propaga
      * {@link TraducaoParcialException} com o progresso persistido — se guardar o progresso
      * falhar, a falha segue suprimida nessa mesma exceção, para o sinal de parada nunca virar
      * outro erro, e a exceção sai marcada ({@link TraducaoParcialException#falhaAoGuardarNoCache})
@@ -773,6 +773,11 @@ public class ProcessarArquivoUseCase {
         boolean ehSrt = ehSrt(arquivoEntrada);
         log.info("Lendo arquivo de legenda: {}", arquivoEntrada);
         DocumentoLegenda documento = ehSrt ? leitorSrt.ler(arquivoEntrada) : leitor.ler(arquivoEntrada);
+        if (LegendaDeOcrPendente.temFalaNaoLida(documento)) {
+            throw legendaDeOcrIncompleta("Legenda lida de imagens ainda com fala por escrever: " + arquivoEntrada
+                + ". Troque cada " + LegendaDeOcrPendente.FALA_NAO_LIDA + " pela fala que aparece no vídeo antes "
+                + "de traduzir.");
+        }
 
         Path arquivoCache = resolvedorCache.resolverArquivoCache(arquivoEntrada, contexto.id());
         // Cache que já existe só se regrava guardando antes a versão anterior: com a pasta de
