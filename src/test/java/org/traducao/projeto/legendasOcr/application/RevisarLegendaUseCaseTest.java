@@ -438,6 +438,11 @@ class RevisarLegendaUseCaseTest {
             () -> bancada.revisar().salvar(pedido("ep1.sup"), versaoNova, List.of(decisao))).causa());
 
         assertArrayEquals(editada, bancada.bytes("ep1.parcial.ass"));
+        Files.writeString(bancada.saida.resolve("ep1.parcial.ass"), "nem parece legenda");
+        assertThrows(LegendaMudouException.class, () -> salvar(aberta, decisao));
+        assertEquals(CausaFalha.LEGENDA_EDITADA,
+            assertThrows(ConversaoOcrException.class, () -> abrir(null)).causa());
+        assertEquals("nem parece legenda", Files.readString(bancada.saida.resolve("ep1.parcial.ass")));
         assertEquals(Map.of(), bancada.guardadas());
     }
 
