@@ -4,8 +4,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
+import org.traducao.projeto.legenda.application.ProtecaoCamadasMusicaisService;
 import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
+import org.traducao.projeto.legenda.domain.EventoLegenda;
+import org.traducao.projeto.legenda.domain.LegendaDeOcrPendente;
+import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.legendasOcr.application.ConversorDeLegendaEmImagem.Escolhas;
@@ -32,6 +37,9 @@ import org.traducao.projeto.legendasOcr.domain.ports.MotorOcrPort;
 import org.traducao.projeto.legendasOcr.domain.ports.TelemetriaOcrPort;
 import org.traducao.projeto.legendasOcr.infrastructure.GravadorAss;
 import org.traducao.projeto.lore.domain.ContextoNaoEncontradoException;
+import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
+import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
+import org.traducao.projeto.traducao.application.SeletorEventosTraduziveis;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -151,12 +159,49 @@ class ConversorDeLegendaEmImagemTest {
         assertEquals(1, resumo.comPendencia());
         assertEquals(3, resumo.falasComDuvida());
         assertEquals(List.of("ep1.parcial.ass"), naSaida());
-        assertEquals(List.of("Hello Gorgomax", MontadorDeAss.NAO_LIDA, MontadorDeAss.NAO_LIDA, "Run now"),
-            textosDe("ep1.parcial.ass"));
+        assertEquals(List.of("Hello Gorgomax", LegendaDeOcrPendente.FALA_NAO_LIDA,
+            LegendaDeOcrPendente.FALA_NAO_LIDA, "Run now"), textosDe("ep1.parcial.ass"));
         ExecucaoOcr medida = medidas.getFirst();
         assertEquals(Desfecho.COM_PENDENCIA, medida.desfecho());
         assertEquals(2, medida.leitura().duvidas().get(Duvida.NAO_LIDA));
         assertEquals(1, medida.leitura().duvidas().get(Duvida.PALAVRA));
+    }
+
+    @Test
+    @DisplayName("na parcial cada fala com dúvida tem antes um comentário com os motivos, que a tradução ignora")
+    void motivoNaParcial() throws IOException {
+        arquivo("ep1.sup", fala(0, 1_000, 60, "Hello Gorgomax_"), fala(2_000, 3_000, 900, ""),
+            fala(4_000, 5_000, 900, "Run now"));
+
+        converter(true);
+
+        DocumentoLegenda lida = new LeitorLegendaAss().ler(saida.resolve("ep1.parcial.ass"));
+        assertEquals(List.of(
+            "Comment: 0,0:00:00.00,0:00:01.00,Song - English,,0,0,0,,REVISAR: tem palavra que não está no dicionário "
+                + "nem nos nomes da obra; tem sinal ou número que legenda não costuma ter",
+            "Dialogue: 0,0:00:00.00,0:00:01.00,Song - English,,0,0,0,,Hello Gorgomax_",
+            "Comment: 0,0:00:02.00,0:00:03.00,Default,,0,0,0,,REVISAR: o OCR não conseguiu ler esta fala",
+            "Dialogue: 0,0:00:02.00,0:00:03.00,Default,,0,0,0,,[FALA NÃO LIDA]",
+            "Dialogue: 0,0:00:04.00,0:00:05.00,Default,,0,0,0,,Run now"),
+            lida.eventos().stream().map(evento -> evento.prefixo() + evento.texto()).toList());
+
+        DetectorEfeitoKaraokeService detector = new DetectorEfeitoKaraokeService();
+        SeletorEventosTraduziveis daTraducao = new SeletorEventosTraduziveis(new PoliticaEstiloMusical(List.of()),
+            detector, new ProtecaoLegendaAssService(), new MascaradorTags(),
+            new ProtecaoCamadasMusicaisService(detector));
+        var frequencia = daTraducao.calcularFrequenciaTextoLimpo(lida);
+        var protecao = daTraducao.calcularProtecaoCamadas(lida);
+        assertEquals(List.of("[FALA NÃO LIDA]", "Run now"), lida.eventos().stream()
+            .filter(evento -> daTraducao.isTraduzivel(evento, frequencia, protecao)).map(EventoLegenda::texto).toList());
+    }
+
+    @Test
+    @DisplayName("todo motivo tem explicação própria, sem o sinal que separa um motivo do outro")
+    void explicacoes() {
+        List<String> explicacoes = Arrays.stream(Duvida.values()).map(Duvida::explicacao).toList();
+        assertEquals(explicacoes.size(), Set.copyOf(explicacoes).size());
+        assertTrue(explicacoes.stream().noneMatch(texto -> texto.isBlank() || texto.contains(";")),
+            explicacoes.toString());
     }
 
     @Test
@@ -825,11 +870,13 @@ class ConversorDeLegendaEmImagemTest {
     }
 
     private List<String> textosDe(String nome) {
-        return new LeitorLegendaAss().ler(saida.resolve(nome)).eventos().stream().map(evento -> evento.texto()).toList();
+        return new LeitorLegendaAss().ler(saida.resolve(nome)).eventos().stream()
+            .filter(EventoLegenda::isDialogo).map(EventoLegenda::texto).toList();
     }
 
     private static List<String> linhas(DocumentoLegenda legenda) {
-        return legenda.eventos().stream().map(evento -> evento.prefixo() + evento.texto()).toList();
+        return legenda.eventos().stream().filter(EventoLegenda::isDialogo)
+            .map(evento -> evento.prefixo() + evento.texto()).toList();
     }
 
     private Path copiaCitada(String trecho) {

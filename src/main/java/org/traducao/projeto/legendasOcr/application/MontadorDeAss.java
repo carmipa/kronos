@@ -3,12 +3,15 @@ package org.traducao.projeto.legendasOcr.application;
 import org.traducao.projeto.legenda.domain.CarimboCabecalhoLegenda;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
+import org.traducao.projeto.legenda.domain.LegendaDeOcrPendente;
+import org.traducao.projeto.legendasOcr.domain.Duvida;
 import org.traducao.projeto.legendasOcr.domain.ImagemLegenda;
 import org.traducao.projeto.legendasOcr.domain.TextoConferido;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 /**
  * PROPÓSITO DE NEGÓCIO: monta a legenda em texto a partir das falas conferidas, para as outras telas
@@ -16,14 +19,14 @@ import java.util.Locale;
  *
  * <p>INVARIANTES DO DOMÍNIO: cada fala vira um evento com o tempo do arquivo original, arredondado ao
  * centésimo que o formato aceita. Legenda do alto da tela continua no alto. Sinal que o {@code .ass}
- * trataria como comando é trocado por um parecido. Só o desenho sem tinta fica de fora.
+ * trataria como comando é trocado por um parecido. Só o desenho sem tinta fica de fora. Fala com dúvida
+ * tem logo antes um comentário com os motivos, que o editor de legenda mostra e o player não.
  *
- * <p>COMPORTAMENTO EM CASO DE FALHA: fala que o OCR não leu sai escrita como {@link #NAO_LIDA}, para
- * aparecer na tela em vez de sumir. Fim anterior ao começo sai igual ao começo.
+ * <p>COMPORTAMENTO EM CASO DE FALHA: fala que o OCR não leu sai escrita como
+ * {@link LegendaDeOcrPendente#FALA_NAO_LIDA}, para aparecer na tela em vez de sumir. Fim anterior ao começo
+ * sai igual ao começo.
  */
 final class MontadorDeAss {
-
-    static final String NAO_LIDA = "[FALA NÃO LIDA]";
 
     private static final String DIALOGO = "Default";
     private static final String MUSICA = "Song - English";
@@ -53,11 +56,16 @@ final class MontadorDeAss {
             boolean musica = topoEhMusica && imagem.noTopo();
             temMusica |= musica;
             String estilo = musica ? MUSICA : DIALOGO;
-            String prefixo = "Dialogue: 0," + tempo(imagem.inicioMs()) + ","
+            String campos = ": 0," + tempo(imagem.inicioMs()) + ","
                 + tempo(Math.max(imagem.inicioMs(), imagem.fimMs())) + "," + estilo + ",,0,0,0,,";
+            if (!fala.duvidas().isEmpty()) {
+                eventos.add(new EventoLegenda(eventos.size(), "Comment", estilo, "Comment" + campos,
+                    fala.duvidas().stream().sorted().map(Duvida::explicacao)
+                        .collect(Collectors.joining("; ", "REVISAR: ", ""))));
+            }
             String marca = (imagem.noTopo() && !musica ? "\\an8" : "") + (fala.lido().italico() ? "\\i1" : "");
-            String texto = fala.texto().isBlank() ? NAO_LIDA : semComando(fala.texto());
-            eventos.add(new EventoLegenda(eventos.size(), "Dialogue", estilo, prefixo,
+            String texto = fala.texto().isBlank() ? LegendaDeOcrPendente.FALA_NAO_LIDA : semComando(fala.texto());
+            eventos.add(new EventoLegenda(eventos.size(), "Dialogue", estilo, "Dialogue" + campos,
                 (marca.isEmpty() ? "" : "{" + marca + "}") + texto));
         }
         String cabecalho = cabecalho(largura, altura, temMusica);

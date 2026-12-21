@@ -62,6 +62,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Um limite mudou depois da primeira medição: três letras do Blu-ray não vão à tela de música, e estão
  * nomeadas em {@link #LETRAS_SEM_INGLES}. São idioma inventado e som de tiro; a tela as deixa como estão.
+ * E um entrou depois: cada fala com dúvida tem um comentário, que nenhuma das duas telas aceita.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: sem as referências ou sem o OCR, o teste é pulado dizendo NAO
  * VERIFICADO.
@@ -180,16 +181,21 @@ class MedicaoConversaoOcrIT {
             new ClassificadorLetraKaraokeService(detector), new CorretorOrtograficoLegenda());
         int dialogos = 0;
         int musicas = 0;
+        List<String> comentariosNasTelas = new ArrayList<>();
         List<Integer> dialogosForaDaTraducao = new ArrayList<>();
         List<Integer> musicasNaTraducao = new ArrayList<>();
         List<String> musicasForaDaTela = new ArrayList<>();
         List<Integer> dialogosNaTelaDeMusica = new ArrayList<>();
         for (int i = 0; i < legenda.eventos().size(); i++) {
             EventoLegenda evento = legenda.eventos().get(i);
-            int numero = i + 1;
+            int numero = dialogos + musicas + 1;
             ClasseLinhaKaraoke classe = daMusica.classeNaPosicao(i);
             boolean traduz = daTraducao.isTraduzivel(evento, frequencia, protecao);
-            if (evento.estilo().equals(MUSICA)) {
+            if (!evento.isDialogo()) {
+                if (traduz || classe != ClasseLinhaKaraoke.FORA_DE_MUSICA) {
+                    comentariosNasTelas.add(numero + " " + classe);
+                }
+            } else if (evento.estilo().equals(MUSICA)) {
                 musicas++;
                 if (traduz) {
                     musicasNaTraducao.add(numero);
@@ -211,11 +217,14 @@ class MedicaoConversaoOcrIT {
         System.out.printf("CONVERSAO %s: %d linhas gravadas, %d para revisar, %d erradas, %d dialogos (fora da "
                 + "traducao %s, na tela de musica %s), %d de musica (na traducao %s, fora da tela de musica %s), "
                 + "tempos %s%n",
-            nome, legenda.eventos().size(), medida.leitura().falasComDuvida(), erradas, dialogos,
+            nome, dialogos + musicas, medida.leitura().falasComDuvida(), erradas, dialogos,
             dialogosForaDaTraducao, dialogosNaTelaDeMusica, musicas, musicasNaTraducao, musicasForaDaTela,
             medida.tempos());
         assertEquals(Desfecho.COM_PENDENCIA, medida.desfecho());
-        assertEquals(legenda.eventos().size(), medida.leitura().falas());
+        assertEquals(dialogos + musicas, medida.leitura().falas());
+        assertEquals(legenda.eventos().size() - dialogos - musicas, medida.leitura().falasComDuvida(),
+            "um comentario por fala com duvida");
+        assertEquals(List.of(), comentariosNasTelas);
         assertEquals(List.of(), musicasNaTraducao);
         assertEquals(semIngles, musicasForaDaTela);
         assertEquals(List.of(), dialogosNaTelaDeMusica);
@@ -227,7 +236,7 @@ class MedicaoConversaoOcrIT {
     }
 
     private static List<Fala> gravadas(DocumentoLegenda legenda) {
-        return legenda.eventos().stream().map(evento -> {
+        return legenda.eventos().stream().filter(EventoLegenda::isDialogo).map(evento -> {
             String[] campos = evento.prefixo().split(",");
             return new Fala(emMs(campos[1]), emMs(campos[2]), evento.estilo().equals(MUSICA),
                 emUmaLinha(evento.texto().replace("\\N", " ")));
