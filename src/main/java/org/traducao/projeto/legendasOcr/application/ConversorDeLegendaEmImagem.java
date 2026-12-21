@@ -5,8 +5,6 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.traducao.projeto.legenda.domain.DocumentoLegenda;
-import org.traducao.projeto.legenda.domain.LegendaDeOcrPendente;
 import org.traducao.projeto.legendasOcr.application.ConferenteDeTexto.Conferencia;
 import org.traducao.projeto.legendasOcr.domain.CausaFalha;
 import org.traducao.projeto.legendasOcr.domain.ConferenciaDeTinta;
@@ -31,7 +29,6 @@ import org.traducao.projeto.legendasOcr.domain.ports.MotorOcrPort;
 import org.traducao.projeto.legendasOcr.domain.ports.TelemetriaOcrPort;
 import org.traducao.projeto.lore.domain.ContextoNaoEncontradoException;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -164,7 +161,7 @@ public class ConversorDeLegendaEmImagem {
         }
         conferente.exigirFontes(escolhas.idObra());
         rodada.exigirPasta(escolhas.pastaSaida());
-        Saida saida = Saida.de(entrada, medicao.tipo, escolhas.pastaSaida(), rodada);
+        SaidaDaLegenda saida = SaidaDaLegenda.de(entrada, escolhas.pastaSaida(), rodada);
         saida.exigirSemEdicao();
 
         List<ImagemLegenda> imagens = new ArrayList<>();
@@ -193,72 +190,11 @@ public class ConversorDeLegendaEmImagem {
         if (Thread.interrupted()) {
             throw new InterruptedException();
         }
-        int pendentes = medicao.leitura.falasComDuvida();
-        DocumentoLegenda documento = MontadorDeAss.montar(falas, escolhas.topoEhMusica(), List.of(
-            "Lida das imagens de " + entrada.getFileName() + " com " + motor.nome() + " " + motor.idioma(),
-            "Falas: " + medicao.leitura.falas() + "; para revisar: " + pendentes));
-        saida.gravar(documento, pendentes, aviso);
+        LegendaEscrita legenda = MontadorDeAss.montar(falas, escolhas.topoEhMusica(),
+            LegendaEscrita.origem(entrada.getFileName().toString(), motor.nome() + " " + motor.idioma()));
+        saida.gravar(legenda, aviso);
         medicao.escritaMs = medicao.marcar();
-        return medicao.fechar(pendentes == 0 ? Desfecho.CONCLUIDA : Desfecho.COM_PENDENCIA, null);
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: os dois nomes que a legenda de um arquivo pode ter na pasta de saída, e a
-     * gravação num deles.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: os dois são perguntados antes da leitura e outra vez antes de gravar, porque
-     * a pessoa pode salvar enquanto o OCR trabalha. Editado qualquer um, nenhum dos dois muda.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: legenda editada lança com {@code LEGENDA_EDITADA}. Não conseguir
-     * tirar a parcial antiga é aviso, porque a definitiva já está gravada.
-     */
-    private record Saida(Path definitiva, Path parcial, Rodada rodada) {
-
-        private static Saida de(Path entrada, TipoImagem tipo, Path pasta, Rodada rodada) {
-            String nome = tipo.semExtensao(entrada.getFileName().toString());
-            return new Saida(pasta.resolve(nome + ".ass"),
-                pasta.resolve(nome + LegendaDeOcrPendente.FINAL_PARCIAL), rodada);
-        }
-
-        private void exigirSemEdicao() {
-            exigirSemEdicao(definitiva, "Para converter de novo, tire-a da pasta");
-            exigirSemEdicao(parcial, "Termine a revisão e renomeie para "
-                + LegendaDeOcrPendente.nomeDepoisDaRevisao(parcial) + ", ou tire-a da pasta");
-        }
-
-        private void exigirSemEdicao(Path legenda, String oQueFazer) {
-            if (rodada.foiMudada(legenda)) {
-                throw new ConversaoOcrException(CausaFalha.LEGENDA_EDITADA, "já existe " + legenda.getFileName()
-                    + ", talvez revisada por você; não mexi nela. " + oQueFazer);
-            }
-        }
-
-        private void gravar(DocumentoLegenda documento, int pendentes, Consumer<String> aviso) {
-            exigirSemEdicao();
-            Path destino = pendentes == 0 ? definitiva : parcial;
-            rodada.gravar(documento, destino).ifPresent(copia -> aviso.accept(
-                "Já havia uma " + destino.getFileName() + "; guardei a anterior em " + copia));
-            if (pendentes == 0) {
-                aviso.accept("Legenda gravada: " + definitiva.getFileName());
-                tirarParcial(aviso);
-                return;
-            }
-            aviso.accept("Legenda com " + pendentes + " falas para revisar: " + parcial.getFileName());
-            if (Files.exists(definitiva)) {
-                aviso.accept("Atenção: " + definitiva.getFileName()
-                    + " é de uma conversão anterior e continua na pasta sem mudança");
-            }
-        }
-
-        private void tirarParcial(Consumer<String> aviso) {
-            try {
-                rodada.retirar(parcial).ifPresent(copia -> aviso.accept(
-                    "Tirei da pasta a " + parcial.getFileName() + " antiga; ela está em " + copia));
-            } catch (ConversaoOcrException e) {
-                log.warn("Legenda parcial antiga continua na pasta: {}", parcial.getFileName(), e);
-                aviso.accept("A " + parcial.getFileName() + " antiga continua na pasta: " + e.getMessage());
-            }
-        }
+        return medicao.fechar(legenda.pendentes() == 0 ? Desfecho.CONCLUIDA : Desfecho.COM_PENDENCIA, null);
     }
 
     private LeitorImagemLegendaPort leitorPara(TipoImagem tipo) {

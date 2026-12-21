@@ -712,7 +712,7 @@ class ConversorDeLegendaEmImagemTest {
         assertTrue(avisos.contains("Não converti a.sup: já existe a.ass, talvez revisada por você; não mexi nela. "
             + "Para converter de novo, tire-a da pasta"), avisos.toString());
         assertTrue(avisos.contains("Não converti b.sup: já existe b.parcial.ass, talvez revisada por você; não mexi "
-            + "nela. Termine a revisão e renomeie para b.ass, ou tire-a da pasta"), avisos.toString());
+            + "nela. Termine a revisão no editor e renomeie para b.ass, ou tire-a da pasta"), avisos.toString());
     }
 
     @Test
