@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **22** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **653** |
-| classes em `src/test` | **650** |
+| classes em `src/main` | **654** |
+| classes em `src/test` | **652** |
 
 ---
 
@@ -40,7 +40,7 @@ graph TB
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (9)"]:::fatia
-    G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
+    G5["<b>Sistema</b><br/>telemetria (23)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
     PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (19)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (20)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (42)"]:::base
     G0 --> PEERS
@@ -774,7 +774,7 @@ renomearArquivos/
 
 ### Sistema
 
-#### `telemetria` — 22 classes
+#### `telemetria` — 23 classes
 
 ```text
 telemetria/
@@ -787,6 +787,7 @@ telemetria/
 │       └── TelemetriaStreamResource.java
 ├── AmbienteExecucaoDataset.java
 ├── AmbienteExecucaoDatasetService.java
+├── CamposOcrDataset.java
 ├── ConsolidadorTelemetriaPorFatia.java
 ├── FatiaTelemetria.java
 ├── FluxoTelemetriaPort.java
@@ -1089,7 +1090,7 @@ core/
 
 ---
 
-## Testes — 650 classes
+## Testes — 652 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1815,14 +1816,16 @@ sistema/
         └── PaginasDeErroNavegadorHttpTest.java
 ```
 
-#### `telemetria` — 15 classes
+#### `telemetria` — 17 classes
 
 ```text
 telemetria/
 ├── AutoriaDaFalaForaDoDatasetTest.java
 ├── CatracaTelemetriaKaraokeCompletaTest.java
+├── CatracaTelemetriaOcrCompletaTest.java
 ├── ConsolidadorTelemetriaPorFatiaTest.java
 ├── DatasetKaraokePublicadoTest.java
+├── DatasetOcrPublicadoTest.java
 ├── FixtureCaminhoWindows.java
 ├── IsolamentoArtefatosTest.java
 ├── PublicacaoNoFluxoPorFatiaTest.java
