@@ -33,6 +33,7 @@
     <link rel="stylesheet" href="inicio/inicio.css?v=4.2">
     <link rel="stylesheet" href="analise/analise.css?v=5.0">
     <link rel="stylesheet" href="extracao/extracao.css?v=4.0">
+    <link rel="stylesheet" href="legendasOcr/legendasOcr.css?v=1.0">
     <link rel="stylesheet" href="traducao/traducao.css?v=4.0">
     <link rel="stylesheet" href="correcao/correcao.css?v=4.2">
     <link rel="stylesheet" href="auditorConteudoLegendas/auditorConteudoLegendas.css?v=4.2">
@@ -141,6 +142,11 @@
                             data-tooltip="Audite o conteúdo da legenda — roda sobre a fonte sozinha (modo ORIGINAL) ou comparando com a tradução.">
                             <span class="material-symbols-outlined nav-icon">content_paste_search</span>
                             <span>1.4 Análise de Legenda</span>
+                        </button>
+                        <button class="nav-item" data-target="legendas-ocr" id="btn-menu-legendas-ocr"
+                            data-tooltip="Lê a legenda de Blu-ray (.sup) e de DVD (.idx com .sub), que é imagem, e grava um .ass para traduzir na 2.1.">
+                            <span class="material-symbols-outlined nav-icon">document_scanner</span>
+                            <span>1.5 Ler Legenda em Imagem</span>
                         </button>
                     </div>
                 </div>
@@ -431,6 +437,19 @@
                                 </div>
                                 <span class="card-titulo">Análise de Legenda</span>
                                 <p>Verifique anomalias de LLM, formatação e metadados nas legendas traduzidas.</p>
+                                <span class="card-action-link">Acessar Painel →</span>
+                            </div>
+
+                            <!-- 1.5 -->
+                            <div class="pipeline-card card-legendas-ocr" role="button" tabindex="0"
+                                onclick="document.getElementById('btn-menu-legendas-ocr').click()">
+                                <div class="card-glow-bg"></div>
+                                <div class="card-step-num">1.5</div>
+                                <div class="card-icon-container">
+                                    <span class="material-symbols-outlined">document_scanner</span>
+                                </div>
+                                <span class="card-titulo">Ler Legenda em Imagem</span>
+                                <p>Transforma a legenda de Blu-ray e de DVD, que é imagem, em texto que dá para traduzir.</p>
                                 <span class="card-action-link">Acessar Painel →</span>
                             </div>
 
@@ -824,6 +843,271 @@
 
                 <!-- 1.4 PAINEL DE ANÁLISE DE LEGENDA (conteúdo em auditorConteudoLegendas/auditorConteudoLegendas.html) -->
                 <div class="panel" id="panel-auditor-conteudo" data-modulo="auditorConteudoLegendas"></div>
+
+                <!-- 1.5 PAINEL DE LEITURA DE LEGENDA EM IMAGEM -->
+                <div class="panel" id="panel-legendas-ocr">
+                    <div class="glass-card">
+                        <h2><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">document_scanner</span> Ler Legenda em Imagem</h2>
+                        <p class="card-desc">Legenda de Blu-ray (.sup) e de DVD (.idx com .sub) é uma imagem de cada fala, e
+                            imagem não se traduz. Esta tela lê as imagens e grava uma legenda de texto .ass para a etapa 2.1. O
+                            que ela não leu com certeza você confere olhando a imagem.
+                            <a href="#documentacao" id="link-ocr-ajuda">Como usar esta tela</a></p>
+
+                        <div class="anime-meta-banner hidden" id="meta-banner-legendas-ocr"></div>
+
+                        <form id="form-legendas-ocr" class="standard-form">
+                            <div class="ocr-campos">
+                                <div class="form-group">
+                                    <label for="legendas-ocr-contexto"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">auto_stories</span> Obra:</label>
+                                    <small id="ocr-ajuda-obra">Os nomes da obra escolhida deixam de ser dúvida. Sem obra também
+                                        funciona, mas mais palavras ficam para você conferir.</small>
+                                    <select id="legendas-ocr-contexto" aria-describedby="ocr-ajuda-obra">
+                                        <option value="" disabled selected>Carregando contextos...</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="legendas-ocr-entrada"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">folder_open</span> Pasta das legendas em imagem:</label>
+                                    <small id="ocr-ajuda-entrada">Onde estão os .sup, ou os .idx com o .sub ao lado. Também vale o
+                                        caminho de um arquivo só.</small>
+                                    <div class="input-with-button">
+                                        <input type="text" id="legendas-ocr-entrada" aria-describedby="ocr-ajuda-entrada"
+                                            placeholder="Ex: C:\animes\Minha Série\legendas_extraidas_pgs" required>
+                                        <button type="button" class="btn-procurar" data-target="legendas-ocr-entrada"
+                                            data-type="pasta"><span
+                                                class="material-symbols-outlined btn-inline-icon">folder_open</span>Procurar...</button>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="legendas-ocr-saida"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">folder_open</span> Pasta onde gravar o .ass:</label>
+                                    <small id="ocr-ajuda-saida">A sugestão é a mesma pasta das imagens. Troque se quiser gravar em
+                                        outro lugar.</small>
+                                    <div class="input-with-button">
+                                        <input type="text" id="legendas-ocr-saida" aria-describedby="ocr-ajuda-saida"
+                                            placeholder="Vazio: a mesma pasta das imagens">
+                                        <button type="button" class="btn-procurar" data-target="legendas-ocr-saida"
+                                            data-type="pasta"><span
+                                                class="material-symbols-outlined btn-inline-icon">folder_open</span>Procurar...</button>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="legendas-ocr-topo">
+                                        <input type="checkbox" id="legendas-ocr-topo" aria-describedby="ocr-ajuda-topo">
+                                        <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">music_note</span> As falas do alto da tela são letra de música
+                                    </label>
+                                    <small id="ocr-ajuda-topo">Marque se a letra das músicas aparece no alto da imagem. Ela sai com o
+                                        estilo de música, separada das falas.</small>
+                                </div>
+                            </div>
+                            <div class="correcao-actions">
+                                <button type="submit" class="btn btn-primary" id="btn-ocr-procurar"
+                                    data-tooltip="Fica desligado até você escolher a obra ou Sem obra. Procurar não grava nada.">
+                                    <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">search</span>
+                                    <span>Procurar legendas</span>
+                                </button>
+                                <button type="button" class="btn btn-secondary btn-clear-form" data-form="form-legendas-ocr">
+                                    <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">delete_sweep</span>
+                                    <span>Limpar Campos</span>
+                                </button>
+                            </div>
+                            <div id="ocr-procurar-avisos" class="ocr-avisos" role="status"></div>
+                        </form>
+                    </div>
+
+                    <section class="glass-card" id="ocr-quadro-arquivos" aria-labelledby="ocr-arquivos-titulo" hidden>
+                        <h3 id="ocr-arquivos-titulo" tabindex="-1"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">checklist</span> Arquivos encontrados: <span id="ocr-arquivos-conta">0</span></h3>
+                        <p class="card-desc">Marque o que quer converter, ou abra uma legenda já convertida para
+                            conferir as falas.</p>
+                        <div id="ocr-arquivos-avisos" class="ocr-avisos" role="status"></div>
+                        <p class="ocr-aviso ocr-aviso-aviso" id="ocr-lista-velha" role="status" hidden><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">warning</span> <span>Você mudou a
+                                pasta ou a obra depois desta busca. Clique em Procurar legendas de novo para converter ou
+                                conferir.</span></p>
+                        <fieldset id="ocr-arquivos-area" aria-label="Arquivos encontrados">
+                            <ul id="ocr-arquivos" class="ocr-lista"></ul>
+                            <div id="ocr-converter-acoes">
+                                <p class="ocr-ajuda" id="ocr-converter-ajuda">A conversão entra na fila do KRONOS e pode levar alguns
+                                    minutos por episódio. No fim, a lista se atualiza sozinha.</p>
+                                <div class="ocr-botoes">
+                                    <button type="button" class="btn btn-primary" id="btn-ocr-converter" aria-describedby="ocr-converter-ajuda"
+                                        data-tooltip="Fica desligado enquanto uma conversão está em andamento.">
+                                        <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">play_arrow</span>
+                                        <span>Converter os marcados</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </fieldset>
+                        <div id="ocr-converter-avisos" class="ocr-avisos" role="status"></div>
+                    </section>
+
+                    <div id="ocr-abrir-avisos" class="ocr-avisos" role="status"></div>
+
+                    <section class="glass-card" id="ocr-quadro-revisao" aria-labelledby="ocr-revisao-titulo" hidden>
+                        <h3 id="ocr-revisao-titulo" tabindex="-1"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">rule</span> Conferir as falas de <span id="ocr-revisao-arquivo" class="ocr-fixo" translate="no"></span></h3>
+                        <p class="card-desc" id="ocr-revisao-resumo"></p>
+                        <div id="ocr-revisao-avisos" class="ocr-avisos" role="status"></div>
+
+                        <fieldset id="ocr-revisao-area" aria-label="Conferir as falas">
+                            <details id="ocr-quadro-palavras" class="ocr-bloco" open>
+                                <summary><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">spellcheck</span> Palavras desconhecidas: <span id="ocr-palavras-conta">0</span></summary>
+                                <p class="ocr-ajuda">Não estão no dicionário de inglês nem nos nomes da obra. Decida cada uma aqui
+                                    e vale para todas as falas em que ela aparece. A fala que tem outra dúvida continua na lista.</p>
+                                <ul id="ocr-palavras" class="ocr-lista ocr-grade"></ul>
+                                <div class="ocr-botoes">
+                                    <button type="button" class="btn btn-secondary" id="btn-ocr-mais-palavras">
+                                        <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">expand_more</span>
+                                        <span></span>
+                                    </button>
+                                </div>
+                            </details>
+
+                            <details id="ocr-quadro-nomes" class="ocr-bloco">
+                                <summary><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">person</span> Nomes aceitos por se repetirem: <span id="ocr-nomes-conta">0</span></summary>
+                                <p class="ocr-ajuda">O KRONOS aceitou estas palavras sem perguntar, porque aparecem várias vezes. Um
+                                    nome lido errado sempre do mesmo jeito também aparece aqui: se algum estiver estranho, veja as
+                                    falas dele.</p>
+                                <ul id="ocr-nomes" class="ocr-lista ocr-grade"></ul>
+                            </details>
+
+                            <form id="ocr-form-busca" class="ocr-bloco">
+                                <div class="form-group">
+                                    <label for="ocr-busca"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">search</span> Procurar fala com...</label>
+                                    <small id="ocr-ajuda-busca">Procura em todas as falas da legenda, inclusive nas que não têm
+                                        dúvida. Pelo menos 2 letras.</small>
+                                    <div class="ocr-campo-e-botao">
+                                        <input type="text" id="ocr-busca" lang="en" spellcheck="false" translate="no" autocomplete="off"
+                                            aria-describedby="ocr-ajuda-busca ocr-busca-erro">
+                                        <button type="submit" class="btn btn-secondary">
+                                            <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">search</span>
+                                            <span>Procurar fala</span>
+                                        </button>
+                                    </div>
+                                    <p class="ocr-erro" id="ocr-busca-erro" role="status"></p>
+                                </div>
+                            </form>
+
+                            <h4 id="ocr-lista-titulo" tabindex="-1"></h4>
+                            <p class="ocr-ajuda" id="ocr-lista-ajuda"></p>
+                            <div class="ocr-botoes">
+                                <button type="button" class="btn btn-secondary" id="btn-ocr-voltar-duvidas" hidden>
+                                    <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">arrow_back</span>
+                                    <span>Voltar às falas com dúvida</span>
+                                </button>
+                            </div>
+                            <form id="ocr-troca-da-busca" class="ocr-bloco" hidden>
+                                <p class="ocr-ajuda" id="ocr-ajuda-troca">Troca a palavra inteira, escrita exatamente assim, em todas as
+                                    falas desta busca. Dá para desfazer.</p>
+                                <div class="ocr-campos">
+                                    <div class="form-group">
+                                        <label for="ocr-troca-de"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">find_replace</span> Trocar</label>
+                                        <input type="text" id="ocr-troca-de" lang="en" spellcheck="false" translate="no" autocomplete="off"
+                                            aria-describedby="ocr-ajuda-troca">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="ocr-troca-por"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">edit</span> Por</label>
+                                        <div class="ocr-campo-e-botao">
+                                            <input type="text" id="ocr-troca-por" lang="en" spellcheck="false" translate="no"
+                                                autocomplete="off" aria-describedby="ocr-ajuda-troca">
+                                            <button type="submit" class="btn btn-secondary">
+                                                <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">sync</span>
+                                                <span>Trocar nestas falas</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+
+                            <ol id="ocr-falas" class="ocr-lista"></ol>
+                            <nav id="ocr-paginas" class="ocr-botoes" aria-label="Páginas da lista de falas" hidden>
+                                <button type="button" class="btn btn-secondary" id="btn-ocr-pagina-anterior">
+                                    <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">arrow_back</span>
+                                    <span>Página anterior</span>
+                                </button>
+                                <span id="ocr-pagina-atual" class="ocr-ajuda"></span>
+                                <button type="button" class="btn btn-secondary" id="btn-ocr-pagina-seguinte">
+                                    <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">arrow_forward</span>
+                                    <span>Próxima página</span>
+                                </button>
+                            </nav>
+
+                            <div class="ocr-barra">
+                                <p id="ocr-contagem" aria-live="polite"></p>
+                                <p id="ocr-acao-feita" class="ocr-ajuda" role="status"></p>
+                                <div class="ocr-botoes">
+                                    <button type="button" class="btn btn-secondary" id="btn-ocr-proxima">
+                                        <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">arrow_forward</span>
+                                        <span>Próxima sem decisão</span>
+                                    </button>
+                                    <button type="button" class="btn btn-secondary" id="btn-ocr-desfazer">
+                                        <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">undo</span>
+                                        <span>Desfazer</span>
+                                    </button>
+                                    <button type="button" class="btn btn-secondary" id="btn-ocr-descartar">
+                                        <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">delete_sweep</span>
+                                        <span>Descartar decisões</span>
+                                    </button>
+                                    <button type="button" class="btn btn-primary" id="btn-ocr-salvar">
+                                        <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">save</span>
+                                        <span>Salvar revisão</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </fieldset>
+                    </section>
+
+                    <div class="glass-card op-caixa">
+                        <div class="op-caixa-cabecalho">
+                            <span class="material-symbols-outlined op-caixa-icone">document_scanner</span>
+                            <h3>O que esta tela faz</h3>
+                            <span class="op-caixa-etiqueta">escreve arquivos novos</span>
+                        </div>
+                        <p class="op-caixa-desc">A imagem de cada fala é lida nesta máquina, pelo leitor de texto do Windows. Nada vai para a internet.</p>
+                        <ol class="op-lista">
+                            <li class="op-linha">
+                                <span class="op-marca"><span class="material-symbols-outlined">play_arrow</span></span>
+                                <div class="op-texto">
+                                    <span class="op-titulo">Converter: das imagens para o texto</span>
+                                    <span class="op-desc">Só lê legenda em inglês. Sem dúvida nenhuma, sai <code>episodio.ass</code>, pronta para a 2.1. Com alguma dúvida, sai <code>episodio.parcial.ass</code>, que a 2.1 não aceita até você conferir as falas.</span>
+                                    <span class="op-selos">
+                                        <span class="op-selo op-selo-escreve">grava o .ass</span>
+                                        <span class="op-selo op-selo-seguro">guarda cópia do anterior</span>
+                                        <span class="op-selo op-selo-rede">exige Windows com inglês instalado</span>
+                                    </span>
+                                </div>
+                            </li>
+                            <li class="op-linha">
+                                <span class="op-marca"><span class="material-symbols-outlined">rule</span></span>
+                                <div class="op-texto">
+                                    <span class="op-titulo">Conferir: a imagem ao lado do texto</span>
+                                    <span class="op-desc">O KRONOS acerta sozinho só o que tem uma correção possível, como um <code>I</code> lido como <code>l</code>. Palavra desconhecida ele não troca: quem decide é você. O que você decidiu fica num rascunho deste navegador até salvar. Depois de salva, a correção volta sozinha se o arquivo for convertido de novo.</span>
+                                    <span class="op-selos">
+                                        <span class="op-selo op-selo-escreve">grava só ao clicar em Salvar</span>
+                                        <span class="op-selo op-selo-seguro">as imagens não mudam</span>
+                                    </span>
+                                </div>
+                            </li>
+                        </ol>
+                        <p class="op-escopo">
+                            <span class="material-symbols-outlined">edit_note</span>
+                            <span><strong>Mudou o .ass em outro programa?</strong> O KRONOS não troca nem abre essa legenda aqui, para não apagar o seu trabalho. Termine no mesmo programa e tire o <code>.parcial</code> do nome.</span>
+                        </p>
+                    </div>
+
+                    <div class="glass-card console-card">
+                        <div class="console-header">
+                            <h3><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">terminal</span> Console da Leitura</h3>
+                            <div class="console-actions">
+                                <button class="btn-toggle-console" data-target="console-legendas-ocr"><span
+                                        class="material-symbols-outlined console-action-icon">unfold_more</span>Expandir</button>
+                                <button class="btn-copy-console" data-target="console-legendas-ocr"><span
+                                        class="material-symbols-outlined console-action-icon">content_copy</span>Copiar</button>
+                                <button class="btn-clear-console" data-target="console-legendas-ocr"><span
+                                        class="material-symbols-outlined console-action-icon">mop</span>Limpar</button>
+                            </div>
+                        </div>
+                        <div class="console-body" id="console-legendas-ocr">
+                            <div class="system-message">Aguardando execução...</div>
+                        </div>
+                    </div>
+                </div>
 
                 <!-- 2.1 PAINEL DE TRADUÇÃO LOCAL -->
                 <div class="panel" id="panel-traducao">
@@ -2218,6 +2502,10 @@
                                         data-titulo="1.4 Análise de Legenda"><span
                                             class="material-symbols-outlined doc-item-icon">content_paste_search</span>1.4 Análise
                                         de Legenda</button>
+                                    <button class="doc-nav-item" data-pagina="etapa-1.5-legendas-em-imagem"
+                                        data-titulo="1.5 Ler Legenda em Imagem"><span
+                                            class="material-symbols-outlined doc-item-icon">document_scanner</span>1.5 Ler Legenda
+                                        em Imagem</button>
                                     <button class="doc-nav-item" data-pagina="etapa-2.1-traducao-llm"
                                         data-titulo="2.1 Tradução Local (LLM)"><span
                                             class="material-symbols-outlined doc-item-icon">translate</span>2.1 Tradução

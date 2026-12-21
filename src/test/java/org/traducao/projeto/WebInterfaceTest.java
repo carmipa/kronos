@@ -95,6 +95,11 @@ class WebInterfaceTest {
             "/cura/cura.js",
             "/revisaoLore/revisaoLore.js",
             "/auditorConteudoLegendas/auditorConteudoLegendas.js",
+            "/legendasOcr/legendasOcr.js",
+            "/legendasOcr/revisaoOcr.js",
+            "/legendasOcr/decisoesOcr.js",
+            "/legendasOcr/rascunhoOcr.js",
+            "/legendasOcr/elementosOcr.js",
             "/remuxer/remuxer.js",
             "/mapa/mapa.js",
             "/telemetria/telemetria.js"
