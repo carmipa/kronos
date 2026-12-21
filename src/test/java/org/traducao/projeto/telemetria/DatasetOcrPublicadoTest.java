@@ -23,6 +23,7 @@ import org.traducao.projeto.legendasOcr.infrastructure.TelemetriaOcrAdapter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -174,8 +175,11 @@ class DatasetOcrPublicadoTest {
         publicador.acumularExecucoesOcr(metrics);
         List<String> antes = Files.readAllLines(publicadas());
 
+        FileTime antigo = FileTime.fromMillis(0);
+        Files.setLastModifiedTime(publicadas(), antigo);
         assertEquals(0, publicador.acumularExecucoesOcr(metrics));
         assertEquals(antes, Files.readAllLines(publicadas()));
+        assertEquals(antigo, Files.getLastModifiedTime(publicadas()), "sem nada novo o arquivo nem é tocado");
 
         Files.write(acervo, antes.subList(3, 4));
         fatia.registrarArquivo(boa(), arquivo("ep5.sup", "abc"));
