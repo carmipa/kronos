@@ -21,6 +21,8 @@ import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.legenda.application.ProtecaoCamadasMusicaisService;
 import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
+import org.traducao.projeto.traducao.domain.exceptions.EntradaJaTraduzidaException;
+import org.traducao.projeto.traducao.domain.exceptions.LegendaDeOcrIncompletaException;
 import org.traducao.projeto.traducao.domain.exceptions.ObraDivergenteDoContextoException;
 import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
 import org.traducao.projeto.lore.application.ValidadorCompatibilidadeObraContexto;
@@ -917,6 +919,32 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         String conteudo = Files.readString(raiz.resolve("saida").resolve("ep_PT-BR.ass"), StandardCharsets.UTF_8);
         assertTrue(conteudo.contains(",Quem é você?\\NPor que está aqui?"),
             "a quebra fica onde o modelo separou, uma so: " + conteudo);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a legenda lida de imagens que ainda espera revisão não é traduzida.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a tradução incompleta desta tela leva o mesmo final de nome e continua com o
+     * bloqueio dela, que é outro; nome com "parcial" no meio é um episódio como qualquer um.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o teste reprova se algo for gravado para o arquivo recusado.
+     */
+    @Test
+    @DisplayName("legenda de OCR ainda parcial e recusada; nome parecido continua passando")
+    void legendaDeOcrParcialEhRecusada() throws Exception {
+        Path parcial = escreverAss("ep.PARCIAL.ass", "Who are you?");
+        var recusa = assertThrows(LegendaDeOcrIncompletaException.class,
+            () -> montar(new FakeLlmPort()).processar(parcial, true, gerenciadorMontado.snapshotAtivo()));
+        assertTrue(recusa.getMessage().contains("Termine a revisão"), recusa.getMessage());
+        assertFalse(Files.exists(raiz.resolve("saida").resolve("ep.PARCIAL_PT-BR.ass")));
+
+        Path daTela = escreverAss("ep_PT-BR.parcial.ass", "Who are you?");
+        assertThrows(EntradaJaTraduzidaException.class,
+            () -> montar(new FakeLlmPort()).processar(daTela, false, gerenciadorMontado.snapshotAtivo()));
+
+        Path parecido = escreverAss("ep.parcial.final.ass", "Who are you?");
+        montar(new FakeLlmPort()).processar(parecido, false, gerenciadorMontado.snapshotAtivo());
+        assertTrue(Files.exists(raiz.resolve("saida").resolve("ep.parcial.final_PT-BR.ass")));
     }
 
     /** Contra-caso: o MESMO sinal (duas linhas onde se esperava uma), mas uma das partes é inglês. */

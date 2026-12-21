@@ -1,0 +1,190 @@
+package org.traducao.projeto.legendasOcr.infrastructure;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.core.io.DiretorioBaseKronos;
+import org.traducao.projeto.legendasOcr.domain.CausaFalha;
+import org.traducao.projeto.legendasOcr.domain.ConferenciaDeTinta;
+import org.traducao.projeto.legendasOcr.domain.Conserto;
+import org.traducao.projeto.legendasOcr.domain.Duvida;
+import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr;
+import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Desfecho;
+import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Leitura;
+import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Tempos;
+import org.traducao.projeto.legendasOcr.domain.ResumoDaRodada;
+import org.traducao.projeto.legendasOcr.domain.TipoImagem;
+import org.traducao.projeto.telemetria.FatiaTelemetria;
+import org.traducao.projeto.telemetria.OperacaoTelemetria;
+import org.traducao.projeto.telemetria.TelemetriaService;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.stream.IntStream;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * PROPÓSITO DE NEGÓCIO: garante que a medição chega ao acervo e ao registro geral sem levar pasta nem fala,
+ * porque o dataset é público.
+ *
+ * <p>INVARIANTES DO DOMÍNIO: a pasta base dos testes é descartável; nada vai para o acervo de verdade.
+ *
+ * <p>COMPORTAMENTO EM CASO DE FALHA: o teste reprova mostrando a linha.
+ */
+class TelemetriaOcrAdapterTest {
+
+    /** SHA-256 de "abc", do exemplo publicado no padrão FIPS 180-2. */
+    private static final String SHA_DE_ABC = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+    @TempDir
+    Path pastaComNomeReconhecivel;
+
+    private final List<OperacaoTelemetria> operacoes = new ArrayList<>();
+    private final List<String> relatorios = new ArrayList<>();
+    private TelemetriaOcrAdapter adapter;
+    private Path acervo;
+
+    @BeforeEach
+    void acervoVazio() throws IOException {
+        acervo = DiretorioBaseKronos.resolver("logs").resolve(TelemetriaOcrAdapter.NOME_ARQUIVO);
+        Files.deleteIfExists(acervo);
+        adapter = new TelemetriaOcrAdapter(new ObjectMapper(), new TelemetriaService() {
+            @Override
+            public synchronized void finalizarOperacao(OperacaoTelemetria operacao, Path pastaEntrada,
+                                                       String prefixoRelatorio, String conteudoRelatorio) {
+                operacoes.add(operacao);
+                relatorios.add(conteudoRelatorio);
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("uma linha por arquivo, com todos os contadores e sem pasta")
+    void linhaCompleta() throws IOException {
+        Path entrada = Files.writeString(pastaComNomeReconhecivel.resolve("ep1.sup"), "abc");
+
+        adapter.registrarArquivo(boa(), entrada);
+        adapter.registrarArquivo(falha(), entrada);
+
+        List<String> linhas = Files.readAllLines(acervo);
+        assertEquals(2, linhas.size());
+        JsonNode linha = new ObjectMapper().readTree(linhas.getFirst());
+        assertEquals("ep1.sup", linha.get("arquivo").asText());
+        assertEquals(SHA_DE_ABC, linha.get("sha256Entrada").asText());
+        assertEquals(1, linha.get("schemaVersion").asInt());
+        assertEquals("PGS", linha.get("tipoImagem").asText());
+        assertEquals("CONCLUIDA", linha.get("desfecho").asText());
+        assertEquals(7, linha.at("/leitura/duvidas/PALAVRA").asInt());
+        assertEquals(9, linha.at("/leitura/consertos/I_OU_L").asInt());
+        assertEquals(11, linha.at("/tempos/leituraMs").asLong());
+        assertFalse(String.join("", linhas).contains(pastaComNomeReconhecivel.getFileName().toString()));
+    }
+
+    @Test
+    @DisplayName("o que não foi medido sai como null, não como zero")
+    void naoMedido() throws IOException {
+        adapter.registrarArquivo(falha(), pastaComNomeReconhecivel.resolve("sumiu.sup"));
+
+        JsonNode linha = new ObjectMapper().readTree(Files.readAllLines(acervo).getFirst());
+        assertTrue(linha.has("imagens") && linha.get("imagens").isNull(), linha.toString());
+        assertTrue(linha.has("leitura") && linha.get("leitura").isNull(), linha.toString());
+        assertTrue(linha.get("sha256Entrada").isNull(), linha.toString());
+        assertEquals("OCR_PRAZO_ESGOTADO", linha.get("causa").asText());
+    }
+
+    @Test
+    @DisplayName("todo campo da medição está na linha: contador novo sem coluna aparece aqui")
+    void nomesDasColunas() throws IOException {
+        adapter.registrarArquivo(boa(), Files.writeString(pastaComNomeReconhecivel.resolve("ep1.sup"), "abc"));
+
+        JsonNode linha = new ObjectMapper().readTree(Files.readAllLines(acervo).getFirst());
+        TreeSet<String> campos = new TreeSet<>();
+        linha.fieldNames().forEachRemaining(campos::add);
+        assertEquals(new TreeSet<>(List.of("schemaVersion", "registradoEm", "arquivo", "sha256Entrada",
+            "tipoImagem", "motor", "idioma", "contextoId", "topoComoMusica", "imagens", "leitura", "tempos",
+            "desfecho", "causa")), campos);
+        TreeSet<String> leitura = new TreeSet<>();
+        linha.get("leitura").fieldNames().forEachRemaining(leitura::add);
+        assertEquals(new TreeSet<>(List.of("falas", "vazias", "noTopo", "emItalico", "falasComDuvida", "duvidas",
+            "falasConsertadas", "consertos", "tinta", "nomesAceitos")), leitura);
+    }
+
+    @Test
+    @DisplayName("a rodada vira uma operação na aba de extração, sem caminho no detalhe")
+    void operacaoGeral() {
+        adapter.registrarRodada(new ResumoDaRodada("obra_x", 4, 1, 1, 1, 1, 100, 12, 30, 5_000),
+            pastaComNomeReconhecivel);
+
+        OperacaoTelemetria operacao = operacoes.getFirst();
+        assertEquals("extracao", FatiaTelemetria.de(operacao.tipo()));
+        assertEquals(4, operacao.arquivosProcessados());
+        assertEquals(12, operacao.itensDetectados());
+        assertEquals(30, operacao.itensCorrigidos());
+        assertEquals("obra obra_x: 1 prontos, 1 para revisar, 1 com falha, 1 não abertos", operacao.detalhe());
+        assertFalse(relatorios.getFirst().contains(pastaComNomeReconhecivel.getFileName().toString()));
+    }
+
+    @Test
+    @DisplayName("acervo que não dá para gravar não derruba a conversão")
+    void acervoOcupado() throws IOException {
+        Files.createDirectories(acervo);
+        try {
+            assertDoesNotThrow(() -> adapter.registrarArquivo(falha(), pastaComNomeReconhecivel.resolve("a.sup")));
+        } finally {
+            Files.delete(acervo);
+        }
+    }
+
+    @Test
+    @DisplayName("erro ao montar a linha não derruba a conversão")
+    void linhaImpossivel() {
+        TelemetriaOcrAdapter semJson = new TelemetriaOcrAdapter(new ObjectMapper() {
+            @Override
+            public <T extends JsonNode> T valueToTree(Object valor) {
+                throw new IllegalArgumentException("sem conversão");
+            }
+        }, new TelemetriaService());
+
+        assertDoesNotThrow(() -> semJson.registrarArquivo(falha(), pastaComNomeReconhecivel.resolve("a.sup")));
+    }
+
+    @Test
+    @DisplayName("acervo cheio perde as linhas mais antigas, e só quando passa da folga")
+    void poda() throws IOException {
+        Files.createDirectories(acervo.getParent());
+        Files.write(acervo, IntStream.rangeClosed(1, 20_999).mapToObj(i -> "{\"n\":" + i + "}").toList());
+
+        adapter.registrarArquivo(falha(), pastaComNomeReconhecivel.resolve("a.sup"));
+        assertEquals(21_000, Files.readAllLines(acervo).size());
+
+        adapter.registrarArquivo(falha(), pastaComNomeReconhecivel.resolve("b.sup"));
+        List<String> linhas = Files.readAllLines(acervo);
+        assertEquals(20_000, linhas.size());
+        assertEquals("{\"n\":1002}", linhas.getFirst());
+        assertTrue(linhas.getLast().contains("b.sup"), linhas.getLast());
+    }
+
+    private static ExecucaoOcr boa() {
+        return new ExecucaoOcr(TipoImagem.PGS, "motor", "en-US", "obra_x", false, 21,
+            new Leitura(20, 1, 2, 3, 7, Map.of(Duvida.PALAVRA, 7), 9, Map.of(Conserto.I_OU_L, 9),
+                ConferenciaDeTinta.NOS_DOIS_SENTIDOS, 4),
+            new Tempos(11L, 12L, 13L, 14L, 50), Desfecho.CONCLUIDA, null);
+    }
+
+    private static ExecucaoOcr falha() {
+        return new ExecucaoOcr(TipoImagem.PGS, "motor", "en-US", "obra_x", false, null, null,
+            new Tempos(null, null, null, null, 5), Desfecho.FALHOU, CausaFalha.OCR_PRAZO_ESGOTADO);
+    }
+}

@@ -55,6 +55,18 @@ public class ConferenteDeTexto {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: descobre antes do OCR, que leva minutos, que falta o dicionário ou a obra.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: pergunta uma palavra de verdade às mesmas fontes que {@link #conferir} usa.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: os mesmos erros de {@link #conferir}.
+     */
+    public void exigirFontes(String idObra) throws InterruptedException {
+        nomesDaObra.termos(idObra);
+        dicionario.conhecidas(Set.of("the"));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: confere todas as leituras de um arquivo com os nomes da obra escolhida.
      *
      * <p>INVARIANTES DO DOMÍNIO: ver a classe.

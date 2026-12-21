@@ -1,6 +1,7 @@
 package org.traducao.projeto.legendasOcr.domain.ports;
 
 import org.traducao.projeto.legendasOcr.domain.ImagemLegenda;
+import org.traducao.projeto.legendasOcr.domain.TipoImagem;
 
 import java.nio.file.Path;
 import java.util.function.Consumer;
@@ -16,6 +17,8 @@ import java.util.function.Consumer;
  * foi entregue antes disso não vale como leitura completa, e quem chama deve descartar.
  */
 public interface LeitorImagemLegendaPort {
+
+    TipoImagem tipo();
 
     void ler(Path arquivo, Consumer<ImagemLegenda> destino);
 }

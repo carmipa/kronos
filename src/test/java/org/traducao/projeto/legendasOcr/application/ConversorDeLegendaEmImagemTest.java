@@ -1,0 +1,659 @@
+package org.traducao.projeto.legendasOcr.application;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.legenda.domain.DocumentoLegenda;
+import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
+import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
+import org.traducao.projeto.legendasOcr.application.ConversorDeLegendaEmImagem.Escolhas;
+import org.traducao.projeto.legendasOcr.domain.BitmapCinza;
+import org.traducao.projeto.legendasOcr.domain.CausaFalha;
+import org.traducao.projeto.legendasOcr.domain.ConferenciaDeTinta;
+import org.traducao.projeto.legendasOcr.domain.Conserto;
+import org.traducao.projeto.legendasOcr.domain.DicionarioIndisponivelException;
+import org.traducao.projeto.legendasOcr.domain.Duvida;
+import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr;
+import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Desfecho;
+import org.traducao.projeto.legendasOcr.domain.ImagemLegenda;
+import org.traducao.projeto.legendasOcr.domain.LeituraImagemException;
+import org.traducao.projeto.legendasOcr.domain.MotorOcrException;
+import org.traducao.projeto.legendasOcr.domain.ProblemaImagem;
+import org.traducao.projeto.legendasOcr.domain.ResumoDaRodada;
+import org.traducao.projeto.legendasOcr.domain.TextoLido;
+import org.traducao.projeto.legendasOcr.domain.TipoImagem;
+import org.traducao.projeto.legendasOcr.domain.ports.DicionarioInglesPort;
+import org.traducao.projeto.legendasOcr.domain.ports.LeitorImagemLegendaPort;
+import org.traducao.projeto.legendasOcr.domain.ports.MotorOcrPort;
+import org.traducao.projeto.legendasOcr.domain.ports.TelemetriaOcrPort;
+import org.traducao.projeto.legendasOcr.infrastructure.GravadorAss;
+import org.traducao.projeto.lore.domain.ContextoNaoEncontradoException;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * PROPÓSITO DE NEGÓCIO: garante que a conversão entrega uma legenda que não perde fala, que diz o que
+ * falta revisar e que, quando dá errado, não deixa arquivo com cara de pronto.
+ *
+ * <p>INVARIANTES DO DOMÍNIO: leitor de imagem, OCR, dicionário e obra são de mentira; conferência, montagem,
+ * gravação e releitura são as de produção, num disco de verdade.
+ *
+ * <p>COMPORTAMENTO EM CASO DE FALHA: o teste reprova mostrando o que ficou na pasta.
+ */
+class ConversorDeLegendaEmImagemTest {
+
+    private static final Set<String> INGLES = Set.of((
+        "I I'm am here Hello there Who are you Run now It's me the song goes on A").split(" "));
+
+    @TempDir
+    Path pasta;
+    private Path entrada;
+    private Path saida;
+
+    private final Map<String, List<ImagemLegenda>> arquivos = new TreeMap<>();
+    private final Map<ImagemLegenda, TextoLido> leituras = new IdentityHashMap<>();
+    private final List<ExecucaoOcr> medidas = Collections.synchronizedList(new ArrayList<>());
+    private final List<ResumoDaRodada> rodadas = new ArrayList<>();
+    private final List<String> avisos = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicInteger imagensLidas = new AtomicInteger();
+    private Optional<String> semMotor = Optional.empty();
+    private RuntimeException erroDoMotor;
+    private boolean semDicionario;
+    private Runnable duranteOcr = () -> { };
+    private String paraQuandoAvisar = "";
+    private Runnable antesDeGravar = () -> { };
+    private boolean ocrPerdeUma;
+
+    @BeforeEach
+    void pastas() throws IOException {
+        entrada = Files.createDirectory(pasta.resolve("entrada"));
+        saida = pasta.resolve("saida");
+    }
+
+    @Test
+    @DisplayName("sem dúvida: sai a legenda definitiva, com tempo, lugar e itálico, relida do disco")
+    void definitiva() throws IOException {
+        arquivo("ep1.sup",
+            fala(1_004, 2_005, 900, "Hello there"),
+            emItalico(fala(3_000, 4_996, 60, "I'm here\nWho are you")),
+            branca(5_000, 6_000),
+            fala(3_600_000, 3_661_230, 900, "Run now"));
+
+        ResumoDaRodada resumo = converter(false);
+
+        assertEquals(1, resumo.concluidos(), avisos.toString());
+        assertEquals(List.of("ep1.ass"), naSaida());
+        DocumentoLegenda lida = new LeitorLegendaAss().ler(saida.resolve("ep1.ass"));
+        assertEquals(List.of(
+            "Dialogue: 0,0:00:01.00,0:00:02.01,Default,,0,0,0,,Hello there",
+            "Dialogue: 0,0:00:03.00,0:00:05.00,Default,,0,0,0,,{\\an8\\i1}I'm here\\NWho are you",
+            "Dialogue: 0,1:00:00.00,1:01:01.23,Default,,0,0,0,,Run now"), linhas(lida));
+        assertTrue(lida.cabecalho().contains("PlayResX: 1920\nPlayResY: 1080\n"), lida.cabecalho());
+        assertFalse(lida.cabecalho().contains("Song - English"), "estilo de musica so quando quem opera pede");
+
+        ExecucaoOcr medida = medidas.getFirst();
+        assertEquals(Desfecho.CONCLUIDA, medida.desfecho());
+        assertNull(medida.causa());
+        assertEquals(TipoImagem.PGS, medida.tipoImagem());
+        assertEquals(4, medida.imagens());
+        assertEquals(3, medida.leitura().falas());
+        assertEquals(1, medida.leitura().vazias());
+        assertEquals(1, medida.leitura().noTopo());
+        assertEquals(1, medida.leitura().emItalico());
+        assertEquals(0, medida.leitura().falasComDuvida());
+        assertEquals(Set.of(Duvida.values()), medida.leitura().duvidas().keySet());
+        assertEquals(Set.of(Conserto.values()), medida.leitura().consertos().keySet());
+        assertNotNull(medida.tempos().escritaMs());
+    }
+
+    @Test
+    @DisplayName("com dúvida: sai só a parcial, e a fala não lida aparece escrita")
+    void parcial() throws IOException {
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Hello Gorgomax"), fala(2_000, 3_000, 900, ""),
+            semDesenho(4_000, 5_000), fala(6_000, 7_000, 900, "Run now"));
+
+        ResumoDaRodada resumo = converter(false);
+
+        assertEquals(1, resumo.comPendencia());
+        assertEquals(3, resumo.falasComDuvida());
+        assertEquals(List.of("ep1.parcial.ass"), naSaida());
+        assertEquals(List.of("Hello Gorgomax", MontadorDeAss.NAO_LIDA, MontadorDeAss.NAO_LIDA, "Run now"),
+            textosDe("ep1.parcial.ass"));
+        ExecucaoOcr medida = medidas.getFirst();
+        assertEquals(Desfecho.COM_PENDENCIA, medida.desfecho());
+        assertEquals(2, medida.leitura().duvidas().get(Duvida.NAO_LIDA));
+        assertEquals(1, medida.leitura().duvidas().get(Duvida.PALAVRA));
+    }
+
+    @Test
+    @DisplayName("música no alto só vira estilo de música quando quem opera diz")
+    void musicaNoAlto() throws IOException {
+        arquivo("ep1.sup", fala(0, 1_000, 60, "the song goes on"), fala(0, 1_000, 900, "Run now"));
+
+        converter(true);
+
+        DocumentoLegenda lida = new LeitorLegendaAss().ler(saida.resolve("ep1.ass"));
+        assertEquals(List.of(
+            "Dialogue: 0,0:00:00.00,0:00:01.00,Song - English,,0,0,0,,the song goes on",
+            "Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,Run now"), linhas(lida));
+        assertTrue(lida.cabecalho().contains("\nStyle: Song - English,Arial,72,"), lida.cabecalho());
+        assertTrue(medidas.getFirst().topoComoMusica());
+    }
+
+    @Test
+    @DisplayName("sinal que o .ass leria como comando não vira comando")
+    void semComandoEscondido() throws IOException {
+        arquivo("ep1.sup", fala(0, 1_000, 900, "{I am} here\\N"));
+
+        converter(false);
+
+        assertEquals(List.of("(I am) here/N"), textosDe(naSaida().getFirst()));
+    }
+
+    @Test
+    @DisplayName("fim desconhecido ou antes do começo vira dúvida, sem tempo inventado")
+    void tempoRuim() throws IOException {
+        ImagemLegenda semFim = comProblema(fala(1_000, 1_000, 900, "Run now"), ProblemaImagem.FIM_DESCONHECIDO);
+        ImagemLegenda invertida = comProblema(fala(5_000, 4_000, 900, "Run now"), ProblemaImagem.TEMPO_INVALIDO);
+        arquivo("ep1.sup", semFim, invertida);
+
+        converter(false);
+
+        assertEquals(List.of("ep1.parcial.ass"), naSaida());
+        assertEquals(2, medidas.getFirst().leitura().duvidas().get(Duvida.TEMPO));
+        assertEquals(List.of(
+            "Dialogue: 0,0:00:01.00,0:00:01.00,Default,,0,0,0,,Run now",
+            "Dialogue: 0,0:00:05.00,0:00:05.00,Default,,0,0,0,,Run now"),
+            linhas(new LeitorLegendaAss().ler(saida.resolve("ep1.parcial.ass"))));
+    }
+
+    @Test
+    @DisplayName("a entrega do leitor vem pela saída da tela; a legenda sai na ordem de entrada")
+    void ordemDeEntrada() throws IOException {
+        arquivo("ep1.sup", fala(2_000, 3_000, 900, "Run now"), fala(1_000, 4_000, 900, "Hello there"),
+            fala(1_000, 4_000, 60, "I'm here"));
+
+        converter(false);
+
+        assertEquals(List.of("{\\an8}I'm here", "Hello there", "Run now"), textosDe("ep1.ass"));
+    }
+
+    @Test
+    @DisplayName("mais de um lote: tudo volta na ordem e o avanço chega ao total")
+    void variosLotes() throws IOException {
+        int total = LeitorEmLotes.LOTE * 5 + 1;
+        arquivo("ep1.sup", IntStream.range(0, total)
+            .mapToObj(i -> fala(i * 1_000L, i * 1_000L + 900, 900, i % 2 == 0 ? "Run now" : "Hello there"))
+            .toArray(ImagemLegenda[]::new));
+
+        converter(false);
+
+        List<String> lidas = textosDe("ep1.ass");
+        assertEquals(total, lidas.size());
+        assertEquals("Run now", lidas.getLast());
+        assertEquals("Hello there", lidas.get(LeitorEmLotes.LOTE * 5 - 1));
+        assertTrue(avisos.contains("Lidas " + total + " de " + total), avisos.toString());
+    }
+
+    @Test
+    @DisplayName("faixa em outro idioma é recusada; inglês com muito nome próprio passa")
+    void outroIdioma() throws IOException {
+        arquivo("a.sup", falas(20, 10, "Bonjour Madame"));
+        arquivo("b.sup", falas(20, 9, "Hello Gorgomax"));
+        arquivo("c.sup", falas(19, 19, "Bonjour Madame"));
+
+        ResumoDaRodada resumo = converter(false);
+
+        assertEquals(CausaFalha.FAIXA_EM_OUTRO_IDIOMA, medidas.getFirst().causa());
+        assertEquals(20, medidas.getFirst().leitura().falas(), "o que ja foi medido fica na linha da falha");
+        assertNull(medidas.getFirst().tempos().escritaMs());
+        assertEquals(List.of("b.parcial.ass", "c.parcial.ass"), naSaida());
+        assertEquals(1, resumo.falharam());
+    }
+
+    @Test
+    @DisplayName("nada para ler não vira legenda vazia")
+    void semFala() throws IOException {
+        arquivo("a.sup");
+        arquivo("b.sup", branca(0, 1_000));
+
+        converter(false);
+
+        assertEquals(List.of(CausaFalha.SEM_FALA, CausaFalha.SEM_FALA),
+            medidas.stream().map(ExecucaoOcr::causa).toList());
+        assertEquals(List.of(), naSaida());
+    }
+
+    @Test
+    @DisplayName("arquivo quebrado não para os outros, e a falha aparece na conta e na tela")
+    void umQuebrado() throws IOException {
+        arquivo("a.sup", (ImagemLegenda[]) null);
+        arquivo("b.sup", fala(0, 1_000, 900, "Run now"));
+
+        ResumoDaRodada resumo = converter(false);
+
+        assertEquals(List.of("b.ass"), naSaida());
+        assertEquals(1, resumo.falharam());
+        assertEquals(1, resumo.concluidos());
+        assertEquals(CausaFalha.ARQUIVO_INVALIDO, medidas.getFirst().causa());
+        assertNull(medidas.getFirst().imagens(), "nao medido e nulo, nao zero");
+        assertTrue(avisos.contains("Não converti a.sup: arquivo cortado"), avisos.toString());
+    }
+
+    @Test
+    @DisplayName("o que falta na máquina para a rodada antes de ler, e o resto fica como não aberto")
+    void faltaNaMaquina() throws IOException {
+        arquivo("a.sup", fala(0, 1_000, 900, "Run now"));
+        arquivo("b.sup", fala(0, 1_000, 900, "Run now"));
+
+        semMotor = Optional.of("sem o OCR em inglês");
+        assertEquals(CausaFalha.OCR_INDISPONIVEL, paraTudo("obra"));
+        semMotor = Optional.empty();
+        semDicionario = true;
+        assertEquals(CausaFalha.DICIONARIO_INDISPONIVEL, paraTudo("obra"));
+        semDicionario = false;
+        assertEquals(CausaFalha.OBRA_DESCONHECIDA, paraTudo("obra-que-nao-existe"));
+
+        assertEquals(0, imagensLidas.get(), "nenhuma imagem deveria ter ido ao OCR");
+        assertEquals(List.of(), naSaida());
+    }
+
+    @Test
+    @DisplayName("falha do OCR no meio: causa certa e nada gravado")
+    void motorQuebra() throws IOException {
+        for (MotorOcrException.Causa causa : MotorOcrException.Causa.values()) {
+            medidas.clear();
+            arquivo("a.sup", falas(LeitorEmLotes.LOTE * 2, 0, ""));
+            erroDoMotor = new MotorOcrException(causa, "quebrou");
+
+            converter(false);
+
+            assertEquals("OCR_" + causa.name(), medidas.getFirst().causa().name());
+            assertEquals(LeitorEmLotes.LOTE * 2, medidas.getFirst().imagens());
+            assertNull(medidas.getFirst().leitura());
+            assertEquals(List.of(), naSaida());
+        }
+    }
+
+    @Test
+    @DisplayName("erro que ninguém previu não leva o texto dele para a tela")
+    void erroInesperado() throws IOException {
+        arquivo("a.sup", fala(0, 1_000, 900, "Run now"));
+        erroDoMotor = new IllegalStateException("detalhe interno");
+
+        converter(false);
+
+        assertEquals(CausaFalha.INESPERADA, medidas.getFirst().causa());
+        assertTrue(avisos.contains("Não converti a.sup: erro inesperado, detalhes no log"), avisos.toString());
+    }
+
+    @Test
+    @DisplayName("parada pedida: não é falha, o resto fica como não aberto e o sinal continua ligado")
+    void parada() throws IOException {
+        arquivo("a.sup", falas(LeitorEmLotes.LOTE * 6, 0, ""));
+        arquivo("b.sup", fala(0, 1_000, 900, "Run now"));
+        Thread operador = Thread.currentThread();
+        duranteOcr = operador::interrupt;
+
+        ResumoDaRodada resumo = converter(false);
+
+        assertTrue(Thread.interrupted(), "a fila precisa saber que a rodada foi parada");
+        assertEquals(2, resumo.naoAlcancados());
+        assertEquals(0, resumo.falharam());
+        assertEquals(List.of(CausaFalha.PARADA_PEDIDA, CausaFalha.PARADA_PEDIDA),
+            medidas.stream().map(ExecucaoOcr::causa).toList());
+        assertEquals(List.of(), naSaida());
+        assertEquals(1, rodadas.size());
+    }
+
+    @Test
+    @DisplayName("parada pedida depois do OCR: para antes de gravar; depois de gravar, a legenda vale")
+    void paradaForaDoOcr() throws IOException {
+        arquivo("a.sup", fala(0, 1_000, 900, "Run now"));
+        arquivo("b.sup", fala(0, 1_000, 900, "Run now"));
+        paraQuandoAvisar = "Lidas 1 de 1";
+        converter(false);
+        assertTrue(Thread.interrupted());
+        assertEquals(List.of(), naSaida());
+        assertEquals(List.of(CausaFalha.PARADA_PEDIDA, CausaFalha.PARADA_PEDIDA),
+            medidas.stream().map(ExecucaoOcr::causa).toList());
+
+        medidas.clear();
+        paraQuandoAvisar = "Legenda gravada: a.ass";
+        ResumoDaRodada resumo = converter(false);
+        assertTrue(Thread.interrupted());
+        assertEquals(1, resumo.concluidos());
+        assertEquals(1, resumo.naoAlcancados());
+        assertNull(medidas.getLast().imagens(), "depois da parada nem abre o seguinte");
+        assertEquals(List.of("a.ass"), naSaida());
+    }
+
+    @Test
+    @DisplayName("parada pedida durante a gravação: a legenda termina inteira e o arquivo seguinte não é aberto")
+    void paradaAoGravar() throws IOException {
+        arquivo("a.sup", fala(0, 1_000, 900, "Run now"));
+        arquivo("b.sup", fala(0, 1_000, 900, "Run now"));
+        Thread operador = Thread.currentThread();
+        antesDeGravar = operador::interrupt;
+
+        ResumoDaRodada resumo = converter(false);
+
+        assertTrue(Thread.interrupted());
+        assertEquals(1, resumo.concluidos());
+        assertEquals(1, resumo.naoAlcancados());
+        assertEquals(List.of("a.ass"), naSaida());
+        assertEquals(List.of("Run now"), textosDe("a.ass"));
+    }
+
+    @Test
+    @DisplayName("fala que some entre o OCR e a conferência: nada é gravado")
+    void somaNaoFecha() throws IOException {
+        arquivo("a.sup", fala(0, 1_000, 900, "Run now"), fala(2_000, 3_000, 900, "Hello there"));
+        ocrPerdeUma = true;
+
+        converter(false);
+
+        assertEquals(CausaFalha.SOMA_NAO_FECHA, medidas.getFirst().causa());
+        assertEquals(List.of(), naSaida());
+    }
+
+    @Test
+    @DisplayName("parcial antiga que não sai da pasta: a definitiva vale e a tela avisa")
+    void parcialAntigaPresa() throws IOException {
+        Files.createDirectories(saida.resolve("ep1.parcial.ass").resolve("ocupada"));
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Run now"));
+
+        ResumoDaRodada resumo = converter(false);
+
+        assertEquals(1, resumo.concluidos());
+        assertEquals(List.of("Run now"), textosDe("ep1.ass"));
+        assertTrue(avisos.stream().anyMatch(aviso -> aviso.contains("ep1.parcial.ass antiga continua na pasta")),
+            avisos.toString());
+    }
+
+    @Test
+    @DisplayName("dois arquivos que dariam a mesma legenda: o segundo é recusado")
+    void nomeRepetido() throws IOException {
+        arquivo("Ep1.idx", fala(0, 1_000, 900, "Hello there"));
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Run now"));
+
+        ResumoDaRodada resumo = converter(false);
+
+        assertEquals(1, resumo.concluidos());
+        assertEquals(1, resumo.falharam());
+        assertEquals(CausaFalha.NOME_REPETIDO, medidas.getLast().causa());
+        assertEquals(1, naSaida().size());
+        assertEquals(TipoImagem.VOBSUB, medidas.getFirst().tipoImagem());
+    }
+
+    @Test
+    @DisplayName("de novo sem dúvida: a parcial antiga sai da pasta com cópia")
+    void parcialAntigaSai() throws IOException {
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Hello Gorgomax"));
+        converter(false);
+        String antiga = Files.readString(saida.resolve("ep1.parcial.ass"));
+
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Hello there"));
+        converter(false);
+
+        assertEquals(List.of("ep1.ass"), naSaida());
+        assertEquals(antiga, Files.readString(copiaCitada("ep1.parcial.ass antiga")));
+    }
+
+    @Test
+    @DisplayName("de novo com dúvida: a definitiva antiga não é tocada e a tela avisa")
+    void definitivaAntigaFica() throws IOException {
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Hello there"));
+        converter(false);
+        String antiga = Files.readString(saida.resolve("ep1.ass"));
+
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Hello Gorgomax"));
+        converter(false);
+
+        assertEquals(antiga, Files.readString(saida.resolve("ep1.ass")));
+        assertEquals(List.of("ep1.ass", "ep1.parcial.ass"), naSaida());
+        assertTrue(avisos.stream().anyMatch(aviso -> aviso.contains("ep1.ass é de uma conversão anterior")),
+            avisos.toString());
+    }
+
+    @Test
+    @DisplayName("legenda que já estava na pasta com o mesmo nome vai para backups antes da troca")
+    void copiaDaAnterior() throws IOException {
+        Files.createDirectories(saida);
+        Files.writeString(saida.resolve("ep1.ass"), "revisada a mão", StandardCharsets.UTF_8);
+        arquivo("ep1.sup", fala(0, 1_000, 900, "Hello there"));
+
+        converter(false);
+
+        assertEquals("revisada a mão", Files.readString(copiaCitada("Já havia uma ep1.ass")));
+        assertEquals(List.of("Hello there"), textosDe("ep1.ass"));
+    }
+
+    @Test
+    @DisplayName("pasta sem legenda em imagem é erro, não rodada vazia")
+    void pastaSemNada() throws IOException {
+        Files.writeString(entrada.resolve("ep1.srt"), "x");
+
+        assertThrows(RuntimeException.class, () -> converter(false));
+        assertEquals(List.of(), rodadas);
+    }
+
+    private CausaFalha paraTudo(String obra) {
+        medidas.clear();
+        ResumoDaRodada resumo = pasta().converter(entrada, new Escolhas(saida, obra, false), this::avisar);
+        assertEquals(1, resumo.falharam());
+        assertEquals(1, resumo.naoAlcancados());
+        assertEquals(medidas.getFirst().causa(), medidas.getLast().causa());
+        assertEquals(Desfecho.NAO_ALCANCADA, medidas.getLast().desfecho());
+        return medidas.getFirst().causa();
+    }
+
+    private ResumoDaRodada converter(boolean topoEhMusica) {
+        return pasta().converter(entrada, new Escolhas(saida, "obra", topoEhMusica), this::avisar);
+    }
+
+    private ConverterPastaUseCase pasta() {
+        MotorOcrPort motor = new MotorDeMentira();
+        LeitorDeTexto ocr = new LeitorDeTexto(motor) {
+            @Override
+            public List<TextoLido> ler(List<ImagemLegenda> lote) {
+                imagensLidas.addAndGet(lote.size());
+                duranteOcr.run();
+                if (erroDoMotor != null) {
+                    throw erroDoMotor;
+                }
+                return lote.stream().skip(ocrPerdeUma ? 1 : 0).map(leituras::get).toList();
+            }
+        };
+        DicionarioInglesPort dicionario = palavras -> {
+            if (semDicionario) {
+                throw new DicionarioIndisponivelException("sem dicionário");
+            }
+            Set<String> conhecidas = new HashSet<>(palavras);
+            conhecidas.retainAll(INGLES);
+            return conhecidas;
+        };
+        ConferenteDeTexto conferente = new ConferenteDeTexto(dicionario, obra -> {
+            if (!obra.equals("obra")) {
+                throw new ContextoNaoEncontradoException("obra desconhecida");
+            }
+            return Set.of();
+        });
+        TelemetriaOcrPort telemetria = new TelemetriaOcrPort() {
+            @Override
+            public void registrarArquivo(ExecucaoOcr execucao, Path arquivo) {
+                medidas.add(execucao);
+            }
+
+            @Override
+            public void registrarRodada(ResumoDaRodada resumo, Path pastaEntrada) {
+                assertFalse(Thread.currentThread().isInterrupted(), "o envio ao Redis desiste com o sinal ligado");
+                rodadas.add(resumo);
+            }
+        };
+        return new ConverterPastaUseCase(new ConversorDeLegendaEmImagem(
+            List.of(new LeitorDeMentira(TipoImagem.PGS), new LeitorDeMentira(TipoImagem.VOBSUB)), motor,
+            new LeitorEmLotes(ocr), conferente,
+            new GravadorAss(new EscritorLegendaAss() {
+                @Override
+                public void escrever(Path destino, DocumentoLegenda documento) {
+                    antesDeGravar.run();
+                    super.escrever(destino, documento);
+                }
+            }, new LeitorLegendaAss()), telemetria), telemetria);
+    }
+
+    private final class LeitorDeMentira implements LeitorImagemLegendaPort {
+        private final TipoImagem tipo;
+
+        private LeitorDeMentira(TipoImagem tipo) {
+            this.tipo = tipo;
+        }
+
+        @Override
+        public TipoImagem tipo() {
+            return tipo;
+        }
+
+        @Override
+        public void ler(Path arquivo, Consumer<ImagemLegenda> destino) {
+            assertEquals(Optional.of(tipo), TipoImagem.doArquivo(arquivo.getFileName().toString()));
+            List<ImagemLegenda> imagens = arquivos.get(arquivo.getFileName().toString());
+            if (imagens == null) {
+                throw new LeituraImagemException("arquivo cortado");
+            }
+            imagens.forEach(destino);
+        }
+    }
+
+    private final class MotorDeMentira implements MotorOcrPort {
+        @Override
+        public String nome() {
+            return "motor-de-teste";
+        }
+
+        @Override
+        public String idioma() {
+            return "en-US";
+        }
+
+        @Override
+        public Optional<String> motivoIndisponivel() {
+            return semMotor;
+        }
+
+        @Override
+        public List<Leitura> ler(List<BitmapCinza> desenhos) {
+            throw new UnsupportedOperationException();
+        }
+    }
+
+    private void avisar(String texto) {
+        avisos.add(texto);
+        if (texto.equals(paraQuandoAvisar)) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** O desenho tem tantos pedaços de tinta quanto o texto pede, para a conta da tinta não reclamar. */
+    private ImagemLegenda fala(long inicio, long fim, int y, String texto) {
+        int riscos = Math.max(1, ConferenciaDeTinta.pecasDoTexto(texto));
+        int largura = 2 * riscos + 1;
+        byte[] pontos = new byte[largura * 6];
+        for (int i = 0; i < pontos.length; i++) {
+            pontos[i] = (byte) (i % largura % 2 == 1 ? 0 : 255);
+        }
+        return lida(new ImagemLegenda(inicio, fim, 0, y, 1920, 1080,
+            new BitmapCinza(largura, 6, pontos), ProblemaImagem.NENHUM), texto, false);
+    }
+
+    private ImagemLegenda branca(long inicio, long fim) {
+        return lida(new ImagemLegenda(inicio, fim, 0, 900, 1920, 1080,
+            new BitmapCinza(1, 1, new byte[] {(byte) 255}), ProblemaImagem.NENHUM), "", false);
+    }
+
+    private ImagemLegenda semDesenho(long inicio, long fim) {
+        return lida(new ImagemLegenda(inicio, fim, 0, 900, 1920, 1080, null, ProblemaImagem.OBJETO_AUSENTE), "", false);
+    }
+
+    private ImagemLegenda emItalico(ImagemLegenda fala) {
+        return lida(fala, leituras.get(fala).texto(), true);
+    }
+
+    private ImagemLegenda comProblema(ImagemLegenda fala, ProblemaImagem problema) {
+        return lida(new ImagemLegenda(fala.inicioMs(), fala.fimMs(), fala.x(), fala.y(), fala.larguraTela(),
+            fala.alturaTela(), fala.bitmap(), problema), leituras.get(fala).texto(), false);
+    }
+
+    private ImagemLegenda lida(ImagemLegenda imagem, String texto, boolean italico) {
+        leituras.put(imagem, new TextoLido(imagem, texto, italico));
+        return imagem;
+    }
+
+    private void arquivo(String nome, ImagemLegenda... imagens) throws IOException {
+        Files.writeString(entrada.resolve(nome), nome);
+        if (imagens == null) {
+            arquivos.remove(nome);
+        } else {
+            arquivos.put(nome, Arrays.asList(imagens));
+        }
+    }
+
+    private ImagemLegenda[] falas(int total, int estranhas, String estranha) {
+        return IntStream.range(0, total)
+            .mapToObj(i -> fala(i * 1_000L, i * 1_000L + 900, 900, i < estranhas ? estranha + letra(i) : "Run now"))
+            .toArray(ImagemLegenda[]::new);
+    }
+
+    private static String letra(int i) {
+        return String.valueOf((char) ('a' + i));
+    }
+
+    private List<String> naSaida() throws IOException {
+        if (!Files.exists(saida)) {
+            return List.of();
+        }
+        try (Stream<Path> nomes = Files.list(saida)) {
+            return nomes.map(caminho -> caminho.getFileName().toString()).sorted().toList();
+        }
+    }
+
+    private List<String> textosDe(String nome) {
+        return new LeitorLegendaAss().ler(saida.resolve(nome)).eventos().stream().map(evento -> evento.texto()).toList();
+    }
+
+    private static List<String> linhas(DocumentoLegenda legenda) {
+        return legenda.eventos().stream().map(evento -> evento.prefixo() + evento.texto()).toList();
+    }
+
+    private Path copiaCitada(String trecho) {
+        String aviso = avisos.stream().filter(texto -> texto.contains(trecho)).findFirst().orElseThrow();
+        return Path.of(aviso.substring(aviso.lastIndexOf(" em ") + 4));
+    }
+}

@@ -99,6 +99,10 @@ public final class AvisosDeLeitura {
         if (pecas.isPresent() && tinta.estranha(pecas.getAsInt() - ConferenciaDeTinta.pecasDoTexto(texto))) {
             duvidas.add(Duvida.TINTA);
         }
+        ProblemaImagem problema = lido.imagem().problema();
+        if (problema == ProblemaImagem.FIM_DESCONHECIDO || problema == ProblemaImagem.TEMPO_INVALIDO) {
+            duvidas.add(Duvida.TEMPO);
+        }
         return duvidas;
     }
 

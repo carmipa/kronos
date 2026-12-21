@@ -18,5 +18,7 @@ public enum Duvida {
     /** Uma letra sozinha que não é palavra. */
     LETRA_SOLTA,
     /** O desenho tem mais ou menos pedaços de tinta do que o texto pede. */
-    TINTA
+    TINTA,
+    /** O arquivo não diz quando a legenda sai da tela, ou diz que sai antes de entrar. */
+    TEMPO
 }

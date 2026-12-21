@@ -4,6 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.traducao.projeto.legendasOcr.domain.ImagemLegenda;
 import org.traducao.projeto.legendasOcr.domain.LeituraImagemException;
 import org.traducao.projeto.legendasOcr.domain.ProblemaImagem;
+import org.traducao.projeto.legendasOcr.domain.TipoImagem;
 import org.traducao.projeto.legendasOcr.domain.ports.LeitorImagemLegendaPort;
 import org.traducao.projeto.legendasOcr.infrastructure.vobsub.DecodificadorVobSub.Desenho;
 
@@ -66,6 +67,11 @@ public class LeitorVobSub implements LeitorImagemLegendaPort {
     }
 
     private record Montada(long inicioMs, Desenho desenho) {
+    }
+
+    @Override
+    public TipoImagem tipo() {
+        return TipoImagem.VOBSUB;
     }
 
     @Override

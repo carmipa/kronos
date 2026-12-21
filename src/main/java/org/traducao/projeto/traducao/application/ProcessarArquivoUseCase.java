@@ -15,6 +15,7 @@ import org.traducao.projeto.legenda.application.ProtecaoCamadasMusicaisService.P
 import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legenda.domain.CarimboCabecalhoLegenda;
 import org.traducao.projeto.traducao.domain.exceptions.EntradaJaTraduzidaException;
+import org.traducao.projeto.traducao.domain.exceptions.LegendaDeOcrIncompletaException;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
@@ -42,6 +43,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -674,6 +676,7 @@ public class ProcessarArquivoUseCase {
                 "Contexto do job obrigatório: a tradução de " + arquivoEntrada
                     + " não pode escolher lore por conta própria.");
         }
+        recusarLegendaDeOcrIncompleta(arquivoEntrada);
         // Portão determinístico ANTES de ler a legenda, de chamar o LLM e de escrever cache:
         // arquivo cuja obra é reconhecida por outro contexto é BLOQUEADO aqui. Roda por
         // arquivo (a pasta de entrada pode misturar obras) contra o MESMO snapshot do job.
@@ -709,6 +712,27 @@ public class ProcessarArquivoUseCase {
             // o próximo job com a lore do arquivo anterior.
             contextoCongelado.limpar();
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a leitura de legendas em imagem grava {@code Ep.parcial.ass} enquanto há fala por
+     * revisar. Esse arquivo não pode ser traduzido por engano junto com os outros da pasta.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: não alcança a {@code Ep_PT-BR.parcial.ass}, que é a tradução incompleta desta
+     * própria tela e tem o tratamento dela.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link LegendaDeOcrIncompletaException} e avisa no console.
+     */
+    private void recusarLegendaDeOcrIncompleta(Path arquivoEntrada) {
+        String nome = arquivoEntrada.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (!nome.endsWith(".parcial.ass") || nome.contains("_pt-br")) {
+            return;
+        }
+        String msg = "Legenda lida de imagens ainda com falas para revisar: " + arquivoEntrada
+            + ". Termine a revisão antes de traduzir.";
+        log.warn(msg);
+        uiLogger.log("[ BLOQUEADO ] " + msg);
+        throw new LegendaDeOcrIncompletaException(msg);
     }
 
     /**

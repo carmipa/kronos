@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **22** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **615** |
-| classes em `src/test` | **632** |
+| classes em `src/main` | **629** |
+| classes em `src/test` | **636** |
 
 ---
 
@@ -35,8 +35,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 ```mermaid
 graph TB
-    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (28)<br/>legendasOcr (30)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (88)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
+    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (28)<br/>legendasOcr (43)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (89)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (9)"]:::fatia
@@ -144,35 +144,46 @@ legendasExtracao/
     └── ExtratorCLI.java
 ```
 
-#### `legendasOcr` — 30 classes
+#### `legendasOcr` — 43 classes
 
 ```text
 legendasOcr/
 ├── application/
 │   ├── ConferenteDeTexto.java
-│   └── LeitorDeTexto.java
+│   ├── ConversorDeLegendaEmImagem.java
+│   ├── ConverterPastaUseCase.java
+│   ├── LeitorDeTexto.java
+│   ├── LeitorEmLotes.java
+│   └── MontadorDeAss.java
 ├── domain/
 │   ├── ports/
 │   │   ├── DicionarioInglesPort.java
+│   │   ├── GravadorLegendaPort.java
 │   │   ├── LeitorImagemLegendaPort.java
 │   │   ├── MotorOcrPort.java
-│   │   └── NomesDaObraPort.java
+│   │   ├── NomesDaObraPort.java
+│   │   └── TelemetriaOcrPort.java
 │   ├── AvisosDeLeitura.java
 │   ├── BitmapCinza.java
+│   ├── CausaFalha.java
 │   ├── ConferenciaDeTinta.java
 │   ├── Conserto.java
 │   ├── ConsertosSeguros.java
+│   ├── ConversaoOcrException.java
 │   ├── DicionarioIndisponivelException.java
 │   ├── Duvida.java
 │   ├── EspacosFalsos.java
+│   ├── ExecucaoOcr.java
 │   ├── FormasDeLeitura.java
 │   ├── ImagemLegenda.java
 │   ├── LeituraImagemException.java
 │   ├── MotorOcrException.java
 │   ├── Palavras.java
 │   ├── ProblemaImagem.java
+│   ├── ResumoDaRodada.java
 │   ├── TextoConferido.java
 │   ├── TextoLido.java
+│   ├── TipoImagem.java
 │   └── Vocabulario.java
 └── infrastructure/
     ├── pgs/
@@ -184,7 +195,9 @@ legendasOcr/
     ├── windows/
     │   └── OcrWindows.java
     ├── DicionarioInglesHunspell.java
-    └── NomesDaObraLore.java
+    ├── GravadorAss.java
+    ├── NomesDaObraLore.java
+    └── TelemetriaOcrAdapter.java
 ```
 
 #### `trocaTipoLegenda` — 26 classes
@@ -264,7 +277,7 @@ auditorConteudoLegendas/
 
 ### Tradução
 
-#### `traducao` — 88 classes
+#### `traducao` — 89 classes
 
 ```text
 traducao/
@@ -305,6 +318,7 @@ traducao/
 │   ├── exceptions/
 │   │   ├── DivergenciaLinhasException.java
 │   │   ├── EntradaJaTraduzidaException.java
+│   │   ├── LegendaDeOcrIncompletaException.java
 │   │   ├── MarcadorCorrompidoException.java
 │   │   ├── ObraDivergenteDoContextoException.java
 │   │   ├── RequisicaoRecusadaPeloLlmException.java
@@ -1048,7 +1062,7 @@ core/
 
 ---
 
-## Testes — 632 classes
+## Testes — 636 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1340,13 +1354,15 @@ legendasExtracao/
     └── ExtratorCLITest.java
 ```
 
-#### `legendasOcr` — 13 classes
+#### `legendasOcr` — 17 classes
 
 ```text
 legendasOcr/
 ├── application/
 │   ├── ConferenteDeTextoTest.java
-│   └── LeitorDeTextoTest.java
+│   ├── ConversorDeLegendaEmImagemTest.java
+│   ├── LeitorDeTextoTest.java
+│   └── LeitorEmLotesTest.java
 ├── domain/
 │   ├── BitmapCinzaTest.java
 │   ├── ConferenciaDeTintaTest.java
@@ -1362,7 +1378,9 @@ legendasOcr/
     ├── windows/
     │   └── OcrWindowsTest.java
     ├── DicionarioInglesHunspellTest.java
-    └── NomesDaObraLoreTest.java
+    ├── GravadorAssTest.java
+    ├── NomesDaObraLoreTest.java
+    └── TelemetriaOcrAdapterTest.java
 ```
 
 #### `llm` — 1 classes

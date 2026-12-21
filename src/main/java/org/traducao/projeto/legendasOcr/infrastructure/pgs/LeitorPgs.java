@@ -5,6 +5,7 @@ import org.traducao.projeto.legendasOcr.domain.BitmapCinza;
 import org.traducao.projeto.legendasOcr.domain.ImagemLegenda;
 import org.traducao.projeto.legendasOcr.domain.LeituraImagemException;
 import org.traducao.projeto.legendasOcr.domain.ProblemaImagem;
+import org.traducao.projeto.legendasOcr.domain.TipoImagem;
 import org.traducao.projeto.legendasOcr.domain.ports.LeitorImagemLegendaPort;
 import org.traducao.projeto.legendasOcr.infrastructure.pgs.DecodificadorPgs.Recorte;
 
@@ -60,6 +61,11 @@ public class LeitorPgs implements LeitorImagemLegendaPort {
      * desenho, já com margem e ampliado, abaixo dos 10.000 pontos de lado que o OCR do Windows aceita.
      */
     static final int LADO_MAXIMO = 4096;
+
+    @Override
+    public TipoImagem tipo() {
+        return TipoImagem.PGS;
+    }
 
     @Override
     public void ler(Path arquivo, Consumer<ImagemLegenda> destino) {
