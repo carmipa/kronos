@@ -1,6 +1,7 @@
 package org.traducao.projeto.legendasOcr.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legendasOcr.application.ConferenteDeTexto.PalavrasEstranhas;
 import org.traducao.projeto.legendasOcr.application.DecisoesDaRevisao.Aplicadas;
 import org.traducao.projeto.legendasOcr.application.LegendaEscrita.Fala;
@@ -149,7 +150,8 @@ public class RevisarLegendaUseCase {
         Aberta aberta = gravacao.fazer(() -> {
             Path legenda = saida.atual().orElseThrow(() -> recusa("Ainda não há legenda de " + pedido.arquivo()
                 + " na pasta de saída. Converta o arquivo primeiro"));
-            return abrir(saida, legenda, saida.rodada().ler(legenda), pedido.arquivo());
+            saida.exigirSemEdicao();
+            return abrir(legenda, saida.rodada().ler(legenda), pedido.arquivo());
         });
         List<Fala> falas = aberta.escrita().falas();
         List<Optional<BitmapCinza>> imagens = ImagensDasFalas.casar(falas, leitura.ler(arquivo), aberta.correcoes());
@@ -188,11 +190,12 @@ public class RevisarLegendaUseCase {
                            List<ImagemLegenda> imagens) {
         SaidaDaLegenda saida = SaidaDaLegenda.de(arquivo, pedido.saida(), gravador.novaRodada());
         Path legenda = saida.atual().orElseThrow(LegendaMudouException::new);
-        Lida lida = saida.rodada().ler(legenda);
+        Lida lida = lerParaSalvar(saida, legenda);
         if (!lida.versao().equals(versao)) {
             throw new LegendaMudouException();
         }
-        Aberta aberta = abrir(saida, legenda, lida, pedido.arquivo());
+        saida.exigirSemEdicao();
+        Aberta aberta = abrir(legenda, lida, pedido.arquivo());
         DecisoesDaRevisao revisao = new DecisoesDaRevisao(aberta.escrita(),
             ImagensDasFalas.casar(aberta.escrita().falas(), imagens, aberta.correcoes()).stream()
                 .map(desenho -> desenho.map(BitmapCinza::impressao)).toList(), decisoes);
@@ -221,8 +224,16 @@ public class RevisarLegendaUseCase {
                 pendentes == 0));
     }
 
-    private Aberta abrir(SaidaDaLegenda saida, Path legenda, Lida lida, String arquivo) {
-        saida.exigirSemEdicao();
+    /** A legenda que a tela abriu era lida; a que já não é mudou. */
+    private static Lida lerParaSalvar(SaidaDaLegenda saida, Path legenda) {
+        try {
+            return saida.rodada().ler(legenda);
+        } catch (ArquivoLegendaException e) {
+            throw new LegendaMudouException();
+        }
+    }
+
+    private Aberta abrir(Path legenda, Lida lida, String arquivo) {
         LegendaEscrita escrita = LegendaEscrita.ler(lida.documento());
         if (!escrita.veioDe(arquivo)) {
             throw recusa(legenda.getFileName() + " não foi lida de " + arquivo + ". Converta este arquivo de novo");

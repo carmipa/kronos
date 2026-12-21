@@ -8,7 +8,7 @@
 
 - **Base URL:** `http://127.0.0.1:8099`
 - **Content-Type:** `application/json` nas requisições e respostas — exceto `GET /api/docs/{pagina}` (`text/plain`), os dois fluxos SSE (`text/event-stream`) e os erros da auditoria de conteúdo (texto puro)
-- A maioria das operações do pipeline (`/analisar`, `/extrair`, `/traduzir`, `/corrigir-*`, `/revisar-*`, `/remuxar`) é **assíncrona**: o endpoint responde `200 OK` imediatamente com uma mensagem de confirmação, e o progresso/relatório real chega via **[SSE](#sse--apilogsstream)** no canal correspondente. `/correcao-legendas` responde `202 Accepted`; ela e `/remuxar` respondem `409 Conflict` quando a fila do pipeline já está ocupada.
+- A maioria das operações do pipeline (`/analisar`, `/extrair`, `/legendas-ocr/converter`, `/traduzir`, `/corrigir-*`, `/revisar-*`, `/remuxar`) é **assíncrona**: o endpoint responde `200 OK` imediatamente com uma mensagem de confirmação, e o progresso/relatório real chega via **[SSE](#sse--apilogsstream)** no canal correspondente. `/correcao-legendas` responde `202 Accepted`; ela e `/remuxar` respondem `409 Conflict` quando a fila do pipeline já está ocupada.
 - Erros de validação de entrada retornam `400 Bad Request` com `{"mensagem": "..."}` ou `{"erro": "..."}`, conforme a rota; as rotas JAX-RS de karaokê e de renomeação usam `{"error": "..."}`, e a auditoria de conteúdo responde o erro em texto puro.
 
 ---
@@ -41,6 +41,46 @@ Extração de faixas de legenda. Ver [Extração de Legendas](etapa-1.2-extracao
 `formato`: `ASS` | `SRT` | `PGS` | `VOBSUB` (obrigatório — `400` se ausente/inválido). `VOBSUB` é a legenda de DVD: sai em dois arquivos, `.idx` e `.sub`, e só de `.mkv`. **Canal SSE:** `extracao`
 
 Numa pasta que tem os vídeos originais, os MKVs publicados pelo remux (`*_PTBR.mkv`) ficam de fora e o console avisa `[IGNORADOS]`; subpastas `_kronos_*` (cópia de trabalho e backup) nunca são percorridas. A rota só aceita **pasta** (arquivo avulso → 400); para extrair de um `_PTBR.mkv`, ele precisa estar numa pasta só com MKVs publicados, que continua sendo extraída.
+
+---
+
+### `POST /api/legendas-ocr/examinar`
+Lista as legendas em imagem (`.sup` e `.idx` + `.sub`) da pasta e diz a situação de cada uma: `NOVA`, `PARCIAL`, `PRONTA`, `EDITADA` ou `RECUSADA`. Responde na hora e não grava nada. Nas quatro rotas desta tela, `saida` vazia vale a pasta de entrada e `contexto` vazio quer dizer sem obra.
+
+```json
+{ "entrada": "D:/legendas", "saida": "", "contexto": "" }
+```
+
+---
+
+### `POST /api/legendas-ocr/converter`
+Lê as imagens e grava a legenda em texto: `<nome>.ass` quando não sobra dúvida, `<nome>.parcial.ass` quando falta revisar. `arquivos` traz os nomes marcados na tela; lista vazia ou nome que não está na pasta responde `400`.
+
+```json
+{ "entrada": "D:/legendas", "saida": "", "contexto": "", "topoEhMusica": false, "arquivos": ["episodio 01.sup"] }
+```
+**Canal SSE:** `ocr`
+
+---
+
+### `POST /api/legendas-ocr/revisao/abrir`
+Devolve as falas em dúvida da legenda parcial, cada uma com a imagem original em PNG. Com `busca` (2 letras ou mais), devolve as falas que têm o trecho, com ou sem dúvida.
+
+```json
+{ "entrada": "D:/legendas", "saida": "", "contexto": "", "arquivo": "episodio 01.sup", "busca": null }
+```
+
+---
+
+### `POST /api/legendas-ocr/revisao/salvar`
+Grava as decisões da pessoa na legenda e as guarda para as próximas conversões. `versao` é a que `abrir` devolveu; se a legenda mudou desde então, responde `409 Conflict` e nada muda.
+
+```json
+{
+  "entrada": "D:/legendas", "saida": "", "contexto": "", "arquivo": "episodio 01.sup", "versao": "<versao de abrir>",
+  "correcoes": [{ "numero": 12, "inicioMs": 61000, "imagem": "<imagem de abrir>", "texto": "Fala certa", "fimMs": null, "naoEhFala": false }]
+}
+```
 
 ---
 
@@ -411,6 +451,7 @@ Conexão `EventSource` única para **todos** os logs em tempo real. Cada operaç
 |-------|--------|
 | `analise` | `/api/analisar` |
 | `extracao` | `/api/extrair` |
+| `ocr` | `/api/legendas-ocr/converter` |
 | `traducao` | `/api/traduzir` (com lore) |
 | `traducao-sem-lore` | `/api/traduzir` com `contextoId: "sem_lore"` |
 | `traducao-finalizada` / `traducao-sem-lore-finalizada` | Evento único de fim do lote de tradução (desfecho + resultado do aviso sonoro) |
