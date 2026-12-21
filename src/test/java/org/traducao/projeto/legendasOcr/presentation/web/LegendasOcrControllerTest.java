@@ -67,6 +67,7 @@ class LegendasOcrControllerTest {
     @TempDir
     Path pasta;
     private List<String> textos = List.of();
+    private int alturaNaTela = 900;
 
     @BeforeEach
     void ocrDeMentira() throws IOException {
@@ -156,18 +157,20 @@ class LegendasOcrControllerTest {
     }
 
     @Test
-    @DisplayName("com outra pasta de saída a legenda vai para ela, que é criada na conversão")
+    @DisplayName("com outra pasta de saída a legenda vai para ela, que é criada na conversão; o alto pode ser música")
     void outraSaida() throws IOException {
+        alturaNaTela = 60;
         arquivo("ep1.sup", "Run now");
         Path saida = pasta.resolve("nova").resolve("legendas");
 
         ok("examinar", Map.of("entrada", pasta.toString(), "saida", saida.toString()));
         assertFalse(Files.exists(saida));
         ok("converter", Map.of("entrada", pasta.resolve("ep1.sup").toString(), "saida", saida.toString(),
-            "contexto", "sem_lore", "arquivos", List.of("ep1.sup")));
+            "contexto", "sem_lore", "topoEhMusica", true, "arquivos", List.of("ep1.sup")));
         esperarFila();
 
-        assertTrue(Files.exists(saida.resolve("ep1.ass")));
+        String legenda = Files.readString(saida.resolve("ep1.ass"));
+        assertTrue(legenda.endsWith("Dialogue: 0,0:00:01.00,0:00:01.50,Song - English,,0,0,0,,Run now\n"), legenda);
         assertEquals(List.of("ep1.sup", "nova"), naPasta());
     }
 
@@ -316,7 +319,8 @@ class LegendasOcrControllerTest {
         for (int i = 0; i < falas.length; i++) {
             int riscos = ConferenciaDeTinta.pecasDoTexto(falas[i]);
             int entra = (i + 1) * 90_000;
-            segmento(arquivo, entra, 0x16, 7, 128, 4, 56, 16, 0, 0, 0x80, 0, 0, 1, 0, 0, 0, 0, 0, 100, 3, 132);
+            segmento(arquivo, entra, 0x16, 7, 128, 4, 56, 16, 0, 0, 0x80, 0, 0, 1, 0, 0, 0, 0, 0, 100,
+                alturaNaTela >> 8, alturaNaTela);
             segmento(arquivo, entra, 0x14, 0, 0, 1, 255, 128, 128, 255);
             segmento(arquivo, entra, 0x15, IntStream.concat(
                 IntStream.of(0, 0, 0, 0xC0, 0, 0, 4 + 2 * (5 * riscos + 2), 0, 4 * riscos, 0, 2),

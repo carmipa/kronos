@@ -251,7 +251,7 @@ class TelemetriaOcrAdapterTest {
     }
 
     @Test
-    @DisplayName("erro ao montar a linha não derruba a conversão")
+    @DisplayName("erro ao montar a linha não derruba a conversão nem a revisão")
     void linhaImpossivel() {
         TelemetriaOcrAdapter semJson = new TelemetriaOcrAdapter(new ObjectMapper() {
             @Override
@@ -261,6 +261,8 @@ class TelemetriaOcrAdapterTest {
         }, new TelemetriaService());
 
         assertDoesNotThrow(() -> semJson.registrarArquivo(falha(), pastaComNomeReconhecivel.resolve("a.sup")));
+        assertDoesNotThrow(() -> semJson.registrarRevisao(
+            new RevisaoDaLegenda("obra_x", 1, 1, 0, 0, 0, 1, false), pastaComNomeReconhecivel.resolve("a.sup")));
     }
 
     @Test

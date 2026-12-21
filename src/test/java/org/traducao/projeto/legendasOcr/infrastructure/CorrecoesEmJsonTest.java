@@ -1,5 +1,6 @@
 package org.traducao.projeto.legendasOcr.infrastructure;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -144,6 +145,21 @@ class CorrecoesEmJsonTest {
 
         ConversaoOcrException erro = assertThrows(ConversaoOcrException.class,
             () -> correcoes.gravar(Map.of("a1", new Correcao("Dois", false, Map.of()))));
+
+        assertEquals(CausaFalha.GRAVACAO, erro.causa());
+        assertEquals(antes, Files.readString(arquivo));
+    }
+
+    @Test
+    @DisplayName("o que foi escrito e não volta igual na releitura não troca o arquivo bom")
+    void releitura() throws IOException {
+        correcoes.gravar(Map.of("a1", new Correcao("Um", false, Map.of())));
+        String antes = Files.readString(arquivo);
+        CorrecoesEmJson comDefeito = new CorrecoesEmJson(
+            new ObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_EMPTY));
+
+        ConversaoOcrException erro = assertThrows(ConversaoOcrException.class,
+            () -> comDefeito.gravar(Map.of("a1", new Correcao("Dois", false, Map.of()))));
 
         assertEquals(CausaFalha.GRAVACAO, erro.causa());
         assertEquals(antes, Files.readString(arquivo));
