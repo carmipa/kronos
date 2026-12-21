@@ -91,7 +91,7 @@ record LegendaEscrita(int largura, int altura, String origem, List<Fala> falas) 
         Fala com(Correcao correcao) {
             Optional<Long> fimMs = correcao.fim(inicio * 10);
             return new Fala(inicio, fimMs.map(TempoDaLegenda::centesimos).orElse(fim), musica, marca,
-                semComando(correcao.texto()),
+                correcao.texto(),
                 fimMs.isEmpty() && temDuvida(Duvida.TEMPO) ? List.of(Duvida.TEMPO.explicacao()) : List.of());
         }
 

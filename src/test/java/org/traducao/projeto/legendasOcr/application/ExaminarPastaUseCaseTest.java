@@ -71,7 +71,7 @@ class ExaminarPastaUseCaseTest {
         bancada.arquivo("h_PT-BR.sup");
         bancada.arquivo("i.parcial.sup");
         Files.writeString(bancada.entrada.resolve("ep1.mkv"), "outra coisa");
-        Files.createDirectories(bancada.entrada.resolve("extras"));
+        Files.createDirectories(bancada.entrada.resolve("extras.sup"));
         bancada.lotesDeOcr = 0;
         List<String> antes = bancada.naSaida();
 
@@ -174,6 +174,10 @@ class ExaminarPastaUseCaseTest {
         assertEquals(1, examinar().arquivos().size());
 
         bancada.semDicionario = false;
+        Thread.currentThread().interrupt();
+        assertEquals("a conferência foi interrompida. Procure de novo", examinar().indisponivel());
+        assertTrue(Thread.interrupted(), "quem pediu a parada continua sabendo dela");
+
         Path correcoes = pasta.resolve("programa/cache/legendas-ocr/correcoes.json");
         Files.createDirectories(correcoes.getParent());
         Files.writeString(correcoes, "{");

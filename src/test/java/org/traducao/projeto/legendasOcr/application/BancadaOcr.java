@@ -135,6 +135,9 @@ final class BancadaOcr implements AutoCloseable {
 
     private ConferenteDeTexto conferente() {
         return new ConferenteDeTexto(palavras -> {
+            if (Thread.interrupted()) {
+                throw new InterruptedException();
+            }
             if (semDicionario) {
                 throw new DicionarioIndisponivelException("falta o dicionário");
             }

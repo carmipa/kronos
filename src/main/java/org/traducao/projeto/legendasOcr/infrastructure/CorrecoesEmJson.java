@@ -45,7 +45,7 @@ public class CorrecoesEmJson implements CorrecoesPort {
     public CorrecoesEmJson(ObjectMapper json) {
         this.json = json;
         this.leitor = json.readerFor(Guardado.class).with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
-            DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES, DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+            DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     }
 
     @Override

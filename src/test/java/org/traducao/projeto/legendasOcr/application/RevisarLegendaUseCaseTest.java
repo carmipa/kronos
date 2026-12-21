@@ -148,6 +148,7 @@ class RevisarLegendaUseCaseTest {
 
         assertEquals(List.of(), abrir("nada disto").linhas());
         assertEquals(1, abrir("gorgomax").linhas().size());
+        assertEquals(1, abrir("ar").linhas().size(), "duas letras bastam");
         for (String curta : List.of("", "  ", "a", " a ")) {
             assertRecusa("Escreva pelo menos 2 letras para procurar", () -> abrir(curta));
         }
@@ -229,7 +230,7 @@ class RevisarLegendaUseCaseTest {
     @Test
     @DisplayName("nomes aceitos por se repetirem vêm com a conta de falas; a palavra em dúvida continua em dúvida")
     void nomesAceitos() {
-        bancada.arquivo("ep1.sup", bancada.fala(0, "Hello Zelgard"), bancada.fala(2_000, "Zelgard Zelgard"),
+        bancada.arquivo("ep1.sup", bancada.fala(0, "Hello Zelgard"), bancada.fala(2_000, "Zelgard Zelgard's"),
             bancada.fala(4_000, "Run now Zelgard's"), bancada.fala(6_000, "Who are Gorgomax"));
         bancada.converter("ep1.sup");
 
@@ -238,6 +239,7 @@ class RevisarLegendaUseCaseTest {
         assertEquals(List.of(new NomeAceito("Zelgard", 3)), aberta.nomesAceitos());
         assertEquals(List.of("Gorgomax"), aberta.linhas().getFirst().palavras());
         assertEquals(1, aberta.linhas().size());
+        assertEquals(List.of(), abrir("zelgard").linhas().getFirst().palavras(), "esta fala não está em dúvida");
     }
 
     @Test
@@ -255,6 +257,18 @@ class RevisarLegendaUseCaseTest {
         assertEquals(2, depois.pendentes(), "salvar uma fala nao resolve as outras");
         assertEquals(List.of(List.of("Zelgard"), List.of("Zelgard")),
             depois.linhas().stream().map(Linha::palavras).toList());
+    }
+
+    @Test
+    @DisplayName("parada pedida enquanto abre: diz para abrir de novo, e o pedido de parada continua valendo")
+    void paradaAoAbrir() {
+        bancada.arquivo("ep1.sup", bancada.fala(0, "Hello Gorgomax"));
+        bancada.converter("ep1.sup");
+
+        Thread.currentThread().interrupt();
+        assertRecusa("A leitura foi interrompida. Abra de novo", () -> abrir(null));
+
+        assertTrue(Thread.interrupted());
     }
 
     // ---- desenho certo ou nenhum
@@ -327,16 +341,17 @@ class RevisarLegendaUseCaseTest {
             bancada.fala(1_004, 2_006, 60, "Hello Gorgomax"),
             bancada.fala(3_000, "Who are Zelgurd"),
             bancada.fala(5_000, "A_"),
-            bancada.semFim(7_000, "Run now"),
+            bancada.semFim(7_004, "Run now"),
             bancada.fala(9_000, "Hello there"),
             bancada.fala(11_000, "I'm Plombix"),
             bancada.semFim(13_000, "Run_"),
-            bancada.ilegivel(15_000, "qualquer"));
+            bancada.ilegivel(15_000, "qualquer"),
+            bancada.ilegivel(17_000, "uma mancha"));
         bancada.converter("ep1.sup");
         byte[] semRevisao = bancada.bytes("ep1.parcial.ass");
         Revisao aberta = abrir(null);
         List<Linha> linhas = aberta.linhas();
-        assertEquals(7, linhas.size());
+        assertEquals(8, linhas.size());
 
         Salva salva = salvar(aberta,
             texto(linhas.get(0), "Hello {Gorgon}\\Nmax\n\n  \u200Bhere  "),
@@ -344,7 +359,8 @@ class RevisarLegendaUseCaseTest {
             naoEhFala(linhas.get(2)),
             fim(linhas.get(3), 8_234),
             texto(abrir("there").linhas().getFirst(), "Hello here"),
-            texto(linhas.get(5), "Run"));
+            texto(linhas.get(5), "Run"),
+            naoEhFala(linhas.get(7)));
 
         byte[] revisada = bancada.bytes("ep1.parcial.ass");
         assertEquals(List.of(
@@ -368,7 +384,7 @@ class RevisarLegendaUseCaseTest {
         assertFalse(Arrays.equals(semRevisao, revisada));
         assertEquals(salva.versao(), abrir(null).versao());
 
-        assertEquals(List.of(new RevisaoDaLegenda("zorgon", 6, 3, 2, 1, 1, 3, false)), bancada.revisoes);
+        assertEquals(List.of(new RevisaoDaLegenda("zorgon", 7, 3, 2, 1, 2, 3, false)), bancada.revisoes);
     }
 
     @Test
@@ -427,7 +443,7 @@ class RevisarLegendaUseCaseTest {
         bancada.arquivo("ep1.sup", bancada.fala(0, "Hello Gorgomax"));
         bancada.converter("ep1.sup");
         Revisao aberta = abrir(null);
-        bancada.editar("ep1.parcial.ass", "Gorgomax", "here");
+        bancada.editar("ep1.parcial.ass", "Gorgomax", "Gorgumax");
         byte[] editada = bancada.bytes("ep1.parcial.ass");
         Decisao decisao = texto(aberta.linhas().getFirst(), "Hello there");
 
@@ -602,6 +618,24 @@ class RevisarLegendaUseCaseTest {
         salvar(achada, texto(achada.linhas().getFirst(), "Hello here"));
 
         assertEquals("Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,Hello here",
+            bancada.linhas("ep1.parcial.ass").getFirst());
+        byte[] revisada = bancada.bytes("ep1.parcial.ass");
+        bancada.converter("ep1.sup");
+        assertArrayEquals(revisada, bancada.bytes("ep1.parcial.ass"));
+    }
+
+    @Test
+    @DisplayName("fim corrigido que a queda não deixou chegar à legenda entra quando a pessoa decide a mesma fala")
+    void fimQueSobrouDaQueda() {
+        bancada.arquivo("ep1.sup", bancada.semFim(1_000, "Hello Gorgomax"), bancada.fala(4_000, "Who_"));
+        bancada.converter("ep1.sup");
+        BancadaOcr.correcoes().gravar(Map.of(bancada.desenho("Hello Gorgomax").impressao(),
+            new Correcao("Hello Gorgomax", false, Map.of(1_000L, 3_000L))));
+        Revisao aberta = abrir(null);
+
+        salvar(aberta, texto(aberta.linhas().getFirst(), "Hello there"));
+
+        assertEquals("Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,Hello there",
             bancada.linhas("ep1.parcial.ass").getFirst());
         byte[] revisada = bancada.bytes("ep1.parcial.ass");
         bancada.converter("ep1.sup");

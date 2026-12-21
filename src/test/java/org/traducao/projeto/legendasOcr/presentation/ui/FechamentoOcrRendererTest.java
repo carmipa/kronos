@@ -2,6 +2,7 @@ package org.traducao.projeto.legendasOcr.presentation.ui;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.traducao.projeto.core.presentation.ui.AnsiCores;
 import org.traducao.projeto.legendasOcr.domain.ResumoDaRodada;
 
 import java.nio.file.Path;
@@ -35,6 +36,8 @@ class FechamentoOcrRendererTest {
         String quadro = tela(FechamentoOcrRenderer.render(rodada, Path.of("saida"), parada));
         assertTrue(quadro.contains("\n  " + titulo + "\n  alvo: saida\n"), quadro);
         assertEquals(titulo.startsWith("[SUCESSO]"), quadro.contains("SUCESSO"), quadro);
+        assertEquals(titulo.startsWith("[SUCESSO]"), FechamentoOcrRenderer.render(rodada, Path.of("saida"), parada)
+            .contains(AnsiCores.GREEN + "  " + titulo), "só o sucesso é verde");
     }
 
     @Test
@@ -52,6 +55,10 @@ class FechamentoOcrRendererTest {
         for (String zerada : new String[] {"para revisar", "não convertidos", "Falas lidas"}) {
             assertFalse(vazio.contains(zerada), vazio);
         }
+
+        String umaSo = tela(FechamentoOcrRenderer.render(
+            new ResumoDaRodada("obra", 1, 0, 1, 0, 0, 100, 1, 30, 5), Path.of("saida"), false));
+        assertTrue(umaSo.contains("  Legendas para revisar     : 1, com 1 fala em dúvida\n"), umaSo);
     }
 
     @Test
