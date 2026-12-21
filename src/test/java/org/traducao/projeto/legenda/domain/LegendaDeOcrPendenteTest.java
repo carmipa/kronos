@@ -41,6 +41,13 @@ class LegendaDeOcrPendenteTest {
     }
 
     @Test
+    @DisplayName("quem recebe a legenda por revisar e mandado para a tela que da o nome final")
+    void comoTerminar() {
+        assertEquals("Termine a revisão na tela 1.5: quando a última fala for decidida, ela grava ep.ass",
+            LegendaDeOcrPendente.comoTerminar(Path.of("pasta").resolve("ep.parcial.ass")));
+    }
+
+    @Test
     @DisplayName("a marca so conta em linha que aparece na tela; colchete comum e fala normal")
     void marca() {
         assertTrue(LegendaDeOcrPendente.temFalaNaoLida(com("Dialogue", "oi", LegendaDeOcrPendente.FALA_NAO_LIDA)));

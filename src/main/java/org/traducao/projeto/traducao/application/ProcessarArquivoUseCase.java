@@ -678,8 +678,7 @@ public class ProcessarArquivoUseCase {
         }
         if (LegendaDeOcrPendente.peloNome(arquivoEntrada)) {
             throw legendaDeOcrIncompleta("Legenda lida de imagens ainda com falas para revisar: " + arquivoEntrada
-                + ". Revise as falas e renomeie o arquivo para "
-                + LegendaDeOcrPendente.nomeDepoisDaRevisao(arquivoEntrada) + " antes de traduzir.");
+                + ". " + LegendaDeOcrPendente.comoTerminar(arquivoEntrada) + ", que é a que se traduz.");
         }
         // Portão determinístico ANTES de ler a legenda, de chamar o LLM e de escrever cache:
         // arquivo cuja obra é reconhecida por outro contexto é BLOQUEADO aqui. Roda por

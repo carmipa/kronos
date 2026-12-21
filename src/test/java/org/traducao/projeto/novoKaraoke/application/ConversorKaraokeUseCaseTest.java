@@ -592,8 +592,8 @@ class ConversorKaraokeUseCaseTest {
                 painel.add(mensagem);
             }
         };
-        String aviso = "[AVISO] ep2.parcial.ass ficou de fora: ainda tem falas para revisar; revise e renomeie para "
-            + "ep2.ass.";
+        String aviso = "[AVISO] ep2.parcial.ass ficou de fora: ainda tem falas para revisar. Termine a revisão na tela "
+            + "1.5: quando a última fala for decidida, ela grava ep2.ass.";
 
         assertTrue(conversor.aplicar(origem, destino).isEmpty());
         assertEquals(1, painel.stream().filter(aviso::equals).count(), painel::toString);

@@ -1185,8 +1185,8 @@ public class TraduzirKaraokeUseCase {
                 .sorted(Comparator.comparing(p -> p.getFileName().toString()))
                 .toList();
             legendas.stream().filter(LegendaDeOcrPendente::peloNome).forEach(p -> logStream.publicarLog(CANAL_LOG,
-                "[AVISO] " + p.getFileName() + " ficou de fora: ainda tem falas para revisar; revise e renomeie para "
-                    + LegendaDeOcrPendente.nomeDepoisDaRevisao(p) + "."));
+                "[AVISO] " + p.getFileName() + " ficou de fora: ainda tem falas para revisar. "
+                    + LegendaDeOcrPendente.comoTerminar(p) + "."));
             return legendas.stream().filter(p -> !LegendaDeOcrPendente.peloNome(p)).filter(this::semFalaPorEscrever)
                 .toList();
         } catch (IOException e) {

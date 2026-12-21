@@ -333,8 +333,8 @@ class TraduzirKaraokeUseCaseTest {
                 console.add(mensagem);
             }
         };
-        String aviso = "[AVISO] ep2.parcial.ass ficou de fora: ainda tem falas para revisar; revise e renomeie para "
-            + "ep2.ass.";
+        String aviso = "[AVISO] ep2.parcial.ass ficou de fora: ainda tem falas para revisar. Termine a revisão na tela "
+            + "1.5: quando a última fala for decidida, ela grava ep2.ass.";
         Files.delete(pastaEntrada.resolve(NOME_ARQUIVO));
         escreverLegenda(pastaEntrada.resolve("ep2.parcial.ass"));
 

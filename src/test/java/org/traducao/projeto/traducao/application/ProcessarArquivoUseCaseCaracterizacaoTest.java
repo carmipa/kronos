@@ -935,7 +935,7 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         Path parcial = escreverAss("ep.PARCIAL.ass", "Who are you?");
         var recusa = assertThrows(LegendaDeOcrIncompletaException.class,
             () -> montar(new FakeLlmPort()).processar(parcial, true, gerenciadorMontado.snapshotAtivo()));
-        assertTrue(recusa.getMessage().contains("Revise as falas e renomeie o arquivo para ep.ass"),
+        assertTrue(recusa.getMessage().contains("Termine a revisão na tela 1.5: quando a última fala for decidida, ela grava ep.ass"),
             recusa.getMessage());
 
         Path deVideoComPtBrNoNome = escreverAss("ep_PT-BR_Track3.parcial.ass", "Who are you?");

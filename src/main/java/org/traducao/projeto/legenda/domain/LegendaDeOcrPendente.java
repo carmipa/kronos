@@ -59,6 +59,19 @@ public final class LegendaDeOcrPendente {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a instrução que as telas dão quando recebem uma legenda ainda por revisar. É uma
+     * frase só, para nenhuma delas ensinar a renomear o arquivo sem revisar.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: quem dá o nome final é a tela 1.5, ao gravar a última fala decidida.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o mesmo de {@link #nomeDepoisDaRevisao}.
+     */
+    public static String comoTerminar(Path arquivo) {
+        return "Termine a revisão na tela 1.5: quando a última fala for decidida, ela grava "
+            + nomeDepoisDaRevisao(arquivo);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: pega o arquivo que foi renomeado sem ser revisado.
      *
      * <p>INVARIANTES DO DOMÍNIO: olha só as linhas que aparecem na tela; comentário não conta.
