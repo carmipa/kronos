@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Function;
@@ -114,6 +115,38 @@ public class ConferenteDeTexto {
                 avisos.de(lidos.get(i), textos.get(i), pecas.get(i))));
         }
         return new Conferencia(List.copyOf(falas), tinta, avisos.nomesAceitos());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as palavras que a tela de revisão mostra, julgadas pela regra que põe a fala em
+     * dúvida na conversão.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: as duas listas têm uma posição para cada texto, na ordem recebida.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica; são só os dados.
+     *
+     * @param desconhecidas as que deixam a fala em dúvida
+     * @param aceitas as que só passam porque o arquivo as repete
+     * @param falasPorNomeAceito em quantas falas está cada nome aceito
+     */
+    public record PalavrasEstranhas(List<List<String>> desconhecidas, List<List<String>> aceitas,
+                                    Map<String, Integer> falasPorNomeAceito) {
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: julga as palavras de uma legenda já gravada, para a revisão.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: olha os textos como estão agora, com o que a pessoa já corrigiu. Fala não lida
+     * vem com texto vazio e não tem palavra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: os mesmos erros de {@link #conferir}.
+     */
+    public PalavrasEstranhas palavrasEstranhas(List<String> textos, String idObra) throws InterruptedException {
+        Vocabulario vocabulario = new Vocabulario(nomesDaObra.termos(idObra));
+        perguntar(vocabulario, textos, AvisosDeLeitura::palavras);
+        AvisosDeLeitura avisos = new AvisosDeLeitura(textos, vocabulario, ConferenciaDeTinta.DESLIGADA);
+        return new PalavrasEstranhas(textos.stream().map(avisos::desconhecidas).toList(),
+            textos.stream().map(avisos::aceitas).toList(), avisos.falasPorNomeAceito(textos));
     }
 
     private void perguntar(Vocabulario vocabulario, List<String> textos,

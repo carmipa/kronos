@@ -22,6 +22,7 @@ import org.traducao.projeto.legendasOcr.domain.CausaFalha;
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr;
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Desfecho;
 import org.traducao.projeto.legendasOcr.domain.ResumoDaRodada;
+import org.traducao.projeto.legendasOcr.domain.RevisaoDaLegenda;
 import org.traducao.projeto.legendasOcr.domain.ports.TelemetriaOcrPort;
 import org.traducao.projeto.legendasOcr.infrastructure.CorrecoesEmJson;
 import org.traducao.projeto.legendasOcr.infrastructure.DicionarioInglesHunspell;
@@ -170,11 +171,16 @@ class MedicaoConversaoOcrIT {
             public void registrarRodada(ResumoDaRodada resumo, Path pastaEntrada) {
                 // A medição não pode entrar na telemetria de verdade.
             }
+
+            @Override
+            public void registrarRevisao(RevisaoDaLegenda revisao, Path arquivo) {
+                throw new UnsupportedOperationException();
+            }
         };
         GerenciadorContexto lore = new GerenciadorContexto(List.of(LoreDeTeste.obra(obra)));
         OcrWindows motor = new OcrWindows();
         ConversorDeLegendaEmImagem conversor = new ConversorDeLegendaEmImagem(
-            List.of(new LeitorPgs(), new LeitorVobSub()), motor, new LeitorEmLotes(new LeitorDeTexto(motor)),
+            new LeituraDeImagens(List.of(new LeitorPgs(), new LeitorVobSub())), motor, new LeitorEmLotes(new LeitorDeTexto(motor)),
             new ConferenteDeTexto(new DicionarioInglesHunspell(), new NomesDaObraLore(lore)),
             new CorrecoesEmJson(new ObjectMapper()), new UmaGravacaoPorVez(), telemetria);
         ResumoDaRodada resumo = new ConverterPastaUseCase(conversor,

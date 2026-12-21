@@ -18,6 +18,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -194,6 +195,25 @@ class ConferenteDeTextoTest {
     }
 
     @Test
+    @DisplayName("as palavras que a revisão mostra são as que puseram a fala em dúvida, nem mais nem menos")
+    void palavrasDaRevisao() throws InterruptedException {
+        lore = Set.of("Freyja");
+        List<String> textos = List.of("Zorgo is here", "Sorry, Zorgo", "Zorgo's here", "Freyja and Plimba, Plimba",
+            "Goin' to Plombix", "Sorry, plimbo", "I'm here", "");
+
+        List<TextoConferido> falas = conferir(ingles("Going"),
+            textos.stream().map(ConferenteDeTextoTest::semDesenho).toList()).falas();
+        ConferenteDeTexto.PalavrasEstranhas palavras = conferente(ingles("Going")).palavrasEstranhas(textos, "obra");
+
+        assertEquals(List.of(List.of(), List.of(), List.of(), List.of("Plimba"), List.of("Plombix"),
+            List.of("plimbo"), List.of(), List.of()), palavras.desconhecidas());
+        assertEquals(falas.stream().map(fala -> fala.duvidas().contains(Duvida.PALAVRA)).toList(),
+            palavras.desconhecidas().stream().map(lista -> !lista.isEmpty()).toList());
+        assertEquals(List.of(List.of("Zorgo"), List.of("Zorgo"), List.of("Zorgo's")), palavras.aceitas().subList(0, 3));
+        assertEquals(Map.of("Zorgo", 3), palavras.falasPorNomeAceito());
+    }
+
+    @Test
     @DisplayName("nome repetido que esta a uma letra de outro mais confiavel vira duvida")
     void nomeParecidoComOutro() throws InterruptedException {
         List<TextoLido> lidos = new ArrayList<>(Collections.nCopies(3, semDesenho("Elula")));
@@ -312,12 +332,16 @@ class ConferenteDeTextoTest {
 
     private ConferenteDeTexto.Conferencia conferir(Set<String> ingles, List<TextoLido> lidos) throws InterruptedException {
         consultas.clear();
+        return conferente(ingles).conferir(lidos, "obra");
+    }
+
+    private ConferenteDeTexto conferente(Set<String> ingles) {
         return new ConferenteDeTexto(palavras -> {
             consultas.add(palavras);
             Set<String> conhecidas = new HashSet<>(palavras);
             conhecidas.retainAll(ingles);
             return conhecidas;
-        }, id -> lore).conferir(lidos, "obra");
+        }, id -> lore);
     }
 
     private static Set<String> ingles(String mais) {

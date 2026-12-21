@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
  * PROPÓSITO DE NEGÓCIO: os dois nomes que a legenda de um arquivo pode ter na pasta de saída, e a gravação
@@ -35,9 +36,14 @@ record SaidaDaLegenda(Path definitiva, Path parcial, Rodada rodada) {
             pasta.resolve(nome + LegendaDeOcrPendente.FINAL_PARCIAL), rodada);
     }
 
+    /** A legenda que está na pasta agora. Com as duas, é a parcial, que é a da última conversão. */
+    Optional<Path> atual() {
+        return Stream.of(parcial, definitiva).filter(Files::exists).findFirst();
+    }
+
     /** O que dizer da legenda que alguém editou; vazio quando dá para gravar. */
     Optional<String> edicao() {
-        return edicao(definitiva, "Para converter de novo, tire-a da pasta")
+        return edicao(definitiva, "Se faltar algo nela, continue no editor; para converter de novo, tire-a da pasta")
             .or(() -> edicao(parcial, "Termine a revisão no editor e renomeie para "
                 + LegendaDeOcrPendente.nomeDepoisDaRevisao(parcial) + ", ou tire-a da pasta"));
     }
@@ -57,15 +63,15 @@ record SaidaDaLegenda(Path definitiva, Path parcial, Rodada rodada) {
         exigirSemEdicao();
         int pendentes = legenda.pendentes();
         Path destino = pendentes == 0 ? definitiva : parcial;
-        rodada.gravar(legenda.documento(), destino).ifPresent(copia -> aviso.accept(
-            "Já havia uma " + destino.getFileName() + "; guardei a anterior em " + copia));
+        Optional<Path> copia = rodada.gravar(legenda.documento(), destino);
+        aviso.accept(pendentes == 0 ? "Legenda gravada: " + definitiva.getFileName()
+            : "Legenda com " + (pendentes == 1 ? "1 fala" : pendentes + " falas") + " para revisar: "
+                + parcial.getFileName());
+        copia.ifPresent(onde -> aviso.accept(
+            "Já havia uma " + destino.getFileName() + "; guardei a anterior em " + onde));
         if (pendentes == 0) {
-            aviso.accept("Legenda gravada: " + definitiva.getFileName());
             tirarParcial(aviso);
-            return;
-        }
-        aviso.accept("Legenda com " + pendentes + " falas para revisar: " + parcial.getFileName());
-        if (Files.exists(definitiva)) {
+        } else if (Files.exists(definitiva)) {
             aviso.accept("Atenção: " + definitiva.getFileName()
                 + " é de uma conversão anterior e continua na pasta sem mudança");
         }

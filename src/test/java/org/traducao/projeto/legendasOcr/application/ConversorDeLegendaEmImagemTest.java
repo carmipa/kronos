@@ -33,6 +33,7 @@ import org.traducao.projeto.legendasOcr.domain.LeituraImagemException;
 import org.traducao.projeto.legendasOcr.domain.MotorOcrException;
 import org.traducao.projeto.legendasOcr.domain.ProblemaImagem;
 import org.traducao.projeto.legendasOcr.domain.ResumoDaRodada;
+import org.traducao.projeto.legendasOcr.domain.RevisaoDaLegenda;
 import org.traducao.projeto.legendasOcr.domain.TextoLido;
 import org.traducao.projeto.legendasOcr.domain.TipoImagem;
 import org.traducao.projeto.legendasOcr.domain.ports.DicionarioInglesPort;
@@ -723,7 +724,7 @@ class ConversorDeLegendaEmImagemTest {
         assertNull(medidas.getFirst().imagens(), "o arquivo de imagens nem e aberto");
         assertEquals(1, imagensLidas.get());
         assertTrue(avisos.contains("Não converti a.sup: já existe a.ass, talvez revisada por você; não mexi nela. "
-            + "Para converter de novo, tire-a da pasta"), avisos.toString());
+            + "Se faltar algo nela, continue no editor; para converter de novo, tire-a da pasta"), avisos.toString());
         assertTrue(avisos.contains("Não converti b.sup: já existe b.parcial.ass, talvez revisada por você; não mexi "
             + "nela. Termine a revisão no editor e renomeie para b.ass, ou tire-a da pasta"), avisos.toString());
     }
@@ -1042,6 +1043,11 @@ class ConversorDeLegendaEmImagemTest {
                 assertFalse(Thread.currentThread().isInterrupted(), "o envio ao Redis desiste com o sinal ligado");
                 rodadas.add(resumo);
             }
+
+            @Override
+            public void registrarRevisao(RevisaoDaLegenda revisao, Path arquivo) {
+                throw new UnsupportedOperationException();
+            }
         };
         GravadorAss gravador = new GravadorAss(new EscritorLegendaAss() {
             @Override
@@ -1051,8 +1057,8 @@ class ConversorDeLegendaEmImagemTest {
             }
         }, new LeitorLegendaAss());
         return new ConverterPastaUseCase(new ConversorDeLegendaEmImagem(
-            List.of(new LeitorDeMentira(TipoImagem.PGS), new LeitorDeMentira(TipoImagem.VOBSUB)), motor,
-            new LeitorEmLotes(ocr), conferente, new CorrecoesEmJson(new ObjectMapper()), new UmaGravacaoPorVez(),
+            new LeituraDeImagens(List.of(new LeitorDeMentira(TipoImagem.PGS), new LeitorDeMentira(TipoImagem.VOBSUB))),
+            motor, new LeitorEmLotes(ocr), conferente, new CorrecoesEmJson(new ObjectMapper()), new UmaGravacaoPorVez(),
             telemetria),
             () -> parcialPresa ? new RodadaQueNaoRetira(gravador.novaRodada()) : gravador.novaRodada(), telemetria);
     }
@@ -1066,6 +1072,11 @@ class ConversorDeLegendaEmImagemTest {
         @Override
         public Optional<Path> retirar(Path legenda) {
             throw new ConversaoOcrException(CausaFalha.GRAVACAO, "arquivo em uso");
+        }
+
+        @Override
+        public GravadorLegendaPort.Lida ler(Path legenda) {
+            return deVerdade.ler(legenda);
         }
 
         @Override

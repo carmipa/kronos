@@ -17,6 +17,17 @@ import java.util.Optional;
  */
 public interface GravadorLegendaPort {
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: uma legenda lida da pasta, com a versão que a tela devolve ao salvar.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: {@code versao} é o SHA-256 dos bytes de onde saiu {@code documento}; qualquer
+     * mudança no arquivo dá outra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica; são só os dados.
+     */
+    record Lida(String versao, DocumentoLegenda documento) {
+    }
+
     /** Todas as cópias de uma rodada ficam numa pasta só, criada na primeira cópia. */
     Rodada novaRodada();
 
@@ -35,6 +46,8 @@ public interface GravadorLegendaPort {
 
         /** Tira da pasta uma legenda de rodada anterior. Sem arquivo, nada faz. */
         Optional<Path> retirar(Path legenda);
+
+        Lida ler(Path legenda);
 
         /** Existe e não é o que o programa gravou. Na dúvida, como no arquivo que não abre, é {@code true}. */
         boolean foiMudada(Path legenda);

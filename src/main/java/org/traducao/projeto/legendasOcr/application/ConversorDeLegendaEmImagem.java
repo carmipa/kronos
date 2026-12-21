@@ -1,8 +1,6 @@
 package org.traducao.projeto.legendasOcr.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.traducao.projeto.legendasOcr.application.ConferenteDeTexto.Conferencia;
@@ -26,7 +24,6 @@ import org.traducao.projeto.legendasOcr.domain.TextoLido;
 import org.traducao.projeto.legendasOcr.domain.TipoImagem;
 import org.traducao.projeto.legendasOcr.domain.ports.CorrecoesPort;
 import org.traducao.projeto.legendasOcr.domain.ports.GravadorLegendaPort.Rodada;
-import org.traducao.projeto.legendasOcr.domain.ports.LeitorImagemLegendaPort;
 import org.traducao.projeto.legendasOcr.domain.ports.MotorOcrPort;
 import org.traducao.projeto.legendasOcr.domain.ports.TelemetriaOcrPort;
 import org.traducao.projeto.lore.domain.ContextoNaoEncontradoException;
@@ -35,7 +32,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +67,7 @@ public class ConversorDeLegendaEmImagem {
 
     private static final Logger log = LoggerFactory.getLogger(ConversorDeLegendaEmImagem.class);
 
-    private final Collection<LeitorImagemLegendaPort> leitores;
+    private final LeituraDeImagens leitura;
     private final MotorOcrPort motor;
     private final LeitorEmLotes ocr;
     private final ConferenteDeTexto conferente;
@@ -79,17 +75,10 @@ public class ConversorDeLegendaEmImagem {
     private final UmaGravacaoPorVez gravacao;
     private final TelemetriaOcrPort telemetria;
 
-    @Inject
-    public ConversorDeLegendaEmImagem(Instance<LeitorImagemLegendaPort> leitores, MotorOcrPort motor,
-                                      LeitorEmLotes ocr, ConferenteDeTexto conferente, CorrecoesPort correcoes,
+    public ConversorDeLegendaEmImagem(LeituraDeImagens leitura, MotorOcrPort motor, LeitorEmLotes ocr,
+                                      ConferenteDeTexto conferente, CorrecoesPort correcoes,
                                       UmaGravacaoPorVez gravacao, TelemetriaOcrPort telemetria) {
-        this(leitores.stream().toList(), motor, ocr, conferente, correcoes, gravacao, telemetria);
-    }
-
-    ConversorDeLegendaEmImagem(Collection<LeitorImagemLegendaPort> leitores, MotorOcrPort motor,
-                               LeitorEmLotes ocr, ConferenteDeTexto conferente, CorrecoesPort correcoes,
-                               UmaGravacaoPorVez gravacao, TelemetriaOcrPort telemetria) {
-        this.leitores = leitores;
+        this.leitura = leitura;
         this.motor = motor;
         this.ocr = ocr;
         this.conferente = conferente;
@@ -161,7 +150,6 @@ public class ConversorDeLegendaEmImagem {
 
     private ExecucaoOcr executar(Path entrada, Escolhas escolhas, Rodada rodada, Consumer<String> aviso,
                                  Medicao medicao) throws InterruptedException {
-        LeitorImagemLegendaPort leitor = leitorPara(medicao.tipo);
         Optional<String> motivo = motor.motivoIndisponivel();
         if (motivo.isPresent()) {
             throw new MotorOcrException(MotorOcrException.Causa.INDISPONIVEL, motivo.get());
@@ -172,9 +160,7 @@ public class ConversorDeLegendaEmImagem {
         SaidaDaLegenda saida = SaidaDaLegenda.de(entrada, escolhas.pastaSaida(), rodada);
         saida.exigirSemEdicao();
 
-        List<ImagemLegenda> imagens = new ArrayList<>();
-        leitor.ler(entrada, imagens::add);
-        imagens.sort(Comparator.comparingLong(ImagemLegenda::inicioMs).thenComparingInt(ImagemLegenda::y));
+        List<ImagemLegenda> imagens = leitura.ler(entrada);
         medicao.leituraMs = medicao.marcar();
         medicao.imagens = imagens.size();
         aviso.accept(imagens.size() + " imagens de legenda no arquivo");
@@ -241,12 +227,6 @@ public class ConversorDeLegendaEmImagem {
                 + (naoSaoFala > 0 ? ", sendo " + naoSaoFala + " fora da legenda por não ser fala" : ""));
         }
         return corrigidas;
-    }
-
-    private LeitorImagemLegendaPort leitorPara(TipoImagem tipo) {
-        return leitores.stream().filter(leitor -> leitor.tipo() == tipo).findFirst()
-            .orElseThrow(() -> new ConversaoOcrException(CausaFalha.ARQUIVO_INVALIDO,
-                "Só dá para ler legenda em imagem .sup (Blu-ray) ou .idx com o .sub ao lado (DVD)"));
     }
 
     /**

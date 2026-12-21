@@ -17,6 +17,9 @@ import org.traducao.projeto.legendasOcr.domain.ports.GravadorLegendaPort;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.Optional;
 
 /**
@@ -93,6 +96,32 @@ public class GravadorAss implements GravadorLegendaPort {
             } catch (IOException e) {
                 throw new ConversaoOcrException(CausaFalha.GRAVACAO,
                     "Não consegui tirar " + legenda + ": " + MotivoDaFalha.doSistema(e), e);
+            }
+        }
+
+        /** O leitor abre o arquivo por conta própria: a versão é conferida antes e depois dele. */
+        @Override
+        public Lida ler(Path legenda) {
+            try {
+                String versao = versao(legenda);
+                DocumentoLegenda documento = leitor.ler(legenda);
+                if (!versao(legenda).equals(versao)) {
+                    throw new ConversaoOcrException(CausaFalha.GRAVACAO,
+                        legenda.getFileName() + " estava sendo gravada. Tente de novo");
+                }
+                return new Lida(versao, documento);
+            } catch (IOException e) {
+                throw new ConversaoOcrException(CausaFalha.GRAVACAO,
+                    "Não consegui ler " + legenda + ": " + MotivoDaFalha.doSistema(e), e);
+            }
+        }
+
+        private static String versao(Path legenda) throws IOException {
+            try {
+                return HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(legenda)));
+            } catch (NoSuchAlgorithmException e) {
+                throw new IllegalStateException(e);
             }
         }
 

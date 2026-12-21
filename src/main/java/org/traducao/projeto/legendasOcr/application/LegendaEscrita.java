@@ -6,13 +6,18 @@ import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.legenda.domain.LegendaDeOcrPendente;
 import org.traducao.projeto.legendasOcr.domain.CausaFalha;
 import org.traducao.projeto.legendasOcr.domain.ConversaoOcrException;
+import org.traducao.projeto.legendasOcr.domain.Correcao;
+import org.traducao.projeto.legendasOcr.domain.Duvida;
 import org.traducao.projeto.legendasOcr.domain.TempoDaLegenda;
+import org.traducao.projeto.legendasOcr.domain.TextoConferido;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * PROPÓSITO DE NEGÓCIO: a legenda lida de imagens como fica no {@code .ass}. A conversão a escreve, e a tela
@@ -37,6 +42,7 @@ record LegendaEscrita(int largura, int altura, String origem, List<Fala> falas) 
     private static final String REVISAR = "REVISAR: ";
     private static final String ENTRE_MOTIVOS = "; ";
     private static final String ORIGEM = "Lida das imagens de ";
+    private static final String COM = " com ";
 
     private static final Pattern MARCA = Pattern.compile("^\\{((?:\\\\an8)?(?:\\\\i1)?)}");
     private static final Pattern TELA = Pattern.compile("(?m)^PlayResX: (\\d+)\nPlayResY: (\\d+)$");
@@ -69,6 +75,26 @@ record LegendaEscrita(int largura, int altura, String origem, List<Fala> falas) 
             return musica || marca.contains("\\an8");
         }
 
+        boolean temDuvida(Duvida duvida) {
+            return motivos.contains(duvida.explicacao());
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: a fala como a pessoa a deixou na revisão.
+         *
+         * <p>INVARIANTES DO DOMÍNIO: a mesma regra de {@link TextoConferido#com}, que a conversão usa: quem
+         * olhou resolveu as dúvidas de texto, e a de tempo só sai com o fim corrigido. Lugar, itálico e estilo
+         * não mudam.
+         *
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+         */
+        Fala com(Correcao correcao) {
+            Optional<Long> fimMs = correcao.fim(inicio * 10);
+            return new Fala(inicio, fimMs.map(TempoDaLegenda::centesimos).orElse(fim), musica, marca,
+                semComando(correcao.texto()),
+                fimMs.isEmpty() && temDuvida(Duvida.TEMPO) ? List.of(Duvida.TEMPO.explicacao()) : List.of());
+        }
+
         private String textoEscrito() {
             return (marca.isEmpty() ? "" : "{" + marca + "}") + (texto.isBlank() ? LegendaDeOcrPendente.FALA_NAO_LIDA
                 : semComando(texto).replace(QUEBRA, "\\N"));
@@ -76,11 +102,30 @@ record LegendaEscrita(int largura, int altura, String origem, List<Fala> falas) 
     }
 
     static String origem(String arquivo, String motor) {
-        return ORIGEM + arquivo + " com " + motor;
+        return ORIGEM + arquivo + COM + motor;
+    }
+
+    /** Falso quando a legenda de mesmo nome saiu do outro arquivo, o do DVD ou o do Blu-ray. */
+    boolean veioDe(String arquivo) {
+        return origem.startsWith(origem(arquivo, ""));
     }
 
     static String semComando(String texto) {
         return texto.replace('{', '(').replace('}', ')').replace('\\', '/');
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o texto que a pessoa digitou, como fica na legenda.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: linha vazia, espaço nas pontas e sinal invisível saem; o que o {@code .ass}
+     * leria como comando é trocado, como no texto que vem do OCR. Limpar duas vezes dá o mesmo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto só de espaços devolve vazio.
+     */
+    static String limpo(String texto) {
+        return semComando(texto).lines()
+            .map(linha -> linha.replaceAll("\\p{Cf}", "").replaceAll("[\\p{Cc}\\p{Z}]", " ").strip())
+            .filter(linha -> !linha.isEmpty()).collect(Collectors.joining(QUEBRA));
     }
 
     int pendentes() {

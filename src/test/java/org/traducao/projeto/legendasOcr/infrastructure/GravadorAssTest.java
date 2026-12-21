@@ -10,6 +10,7 @@ import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.legendasOcr.PastaProibida;
 import org.traducao.projeto.legendasOcr.domain.CausaFalha;
 import org.traducao.projeto.legendasOcr.domain.ConversaoOcrException;
+import org.traducao.projeto.legendasOcr.domain.ports.GravadorLegendaPort.Lida;
 import org.traducao.projeto.legendasOcr.domain.ports.GravadorLegendaPort.Rodada;
 
 import java.io.FileInputStream;
@@ -18,6 +19,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.AclEntryPermission;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +30,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -304,6 +307,48 @@ class GravadorAssTest {
 
         assertFalse(Files.exists(parcial));
         assertEquals("Hello", new LeitorLegendaAss().ler(copia).eventos().getFirst().texto());
+    }
+
+    @Test
+    @DisplayName("a versão é a impressão dos bytes do arquivo: muda com qualquer mudança e volta com eles")
+    void versao() throws IOException {
+        Path arquivo = pasta.resolve("ep.ass");
+        rodada.gravar(legenda("Hello"), arquivo);
+        byte[] bytes = Files.readAllBytes(arquivo);
+
+        Lida lida = rodada.ler(arquivo);
+        assertEquals(new LeitorLegendaAss().ler(arquivo), lida.documento());
+        assertTrue(lida.versao().matches("[0-9a-f]{64}"), lida.versao());
+        assertEquals(lida.versao(), rodada.ler(arquivo).versao());
+
+        Files.writeString(arquivo, "\n", StandardOpenOption.APPEND);
+        assertNotEquals(lida.versao(), rodada.ler(arquivo).versao());
+        Files.write(arquivo, bytes);
+        assertEquals(lida.versao(), rodada.ler(arquivo).versao());
+    }
+
+    @Test
+    @DisplayName("legenda trocada no meio da leitura não é entregue, e a que não existe diz qual é")
+    void versaoTrocadaNoMeio() throws IOException {
+        Path arquivo = pasta.resolve("ep.ass");
+        rodada.gravar(legenda("Hello"), arquivo);
+        Rodada comTroca = new GravadorAss(new EscritorLegendaAss(), new LeitorLegendaAss() {
+            @Override
+            public DocumentoLegenda ler(Path legenda) {
+                DocumentoLegenda lida = super.ler(legenda);
+                try {
+                    Files.writeString(legenda, "\n", StandardOpenOption.APPEND);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+                return lida;
+            }
+        }).novaRodada();
+
+        assertEquals("ep.ass estava sendo gravada. Tente de novo",
+            assertThrows(ConversaoOcrException.class, () -> comTroca.ler(arquivo)).getMessage());
+        assertTrue(assertThrows(ConversaoOcrException.class, () -> rodada.ler(pasta.resolve("nada.ass")))
+            .getMessage().contains("nada.ass"));
     }
 
     private boolean mudada(String gravada, UnaryOperator<String> edicao) throws IOException {
