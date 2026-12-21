@@ -92,9 +92,17 @@ export function initDocumentacao() {
         });
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: o link de uma página da documentação para outra abre
+     * dentro do programa, em vez de tirar a pessoa da tela.
+     * INVARIANTES DO DOMÍNIO: o nome da página pode ter ponto, porque as páginas
+     * das telas levam o número delas (`etapa-1.5-….md`), e a âncora pode ter
+     * acento; link para fora do programa não é tocado.
+     * COMPORTAMENTO EM CASO DE FALHA: link que não casa fica como veio.
+     */
     function sanitizarLinks(html) {
         return html.replace(
-            /href="(?:\.\/|\.\.\/)*(?:[a-zA-Z0-9_\-]+\/)?([a-zA-Z0-9_\-]+)\.md(#[a-zA-Z0-9_\-]*)?"/g,
+            /href="(?:\.\/|\.\.\/)*(?:[a-zA-Z0-9_\-]+\/)?([a-zA-Z0-9_\-][a-zA-Z0-9_.\-]*)\.md(#[^"]*)?"/g,
             (_m, nome) => 'href="javascript:void(0)" data-pagina="' + nome + '" class="doc-md-link"'
         );
     }

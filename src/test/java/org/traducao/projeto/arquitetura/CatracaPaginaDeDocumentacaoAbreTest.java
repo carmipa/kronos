@@ -11,6 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -120,6 +122,51 @@ class CatracaPaginaDeDocumentacaoAbreTest {
             "pagina inexistente tem de responder 404 — 200 com corpo vazio faria a tela mostrar "
                 + "documento em branco como se fosse conteudo");
         assertFalse(resposta.getStatusCode() == HttpStatus.OK, "nunca 200 para inexistente");
+    }
+
+    /**
+     * O link de uma página para outra abre dentro do programa.
+     *
+     * <p>Medido em 21/12/2026: o padrão do {@code documentacao.js} não aceitava ponto no nome nem
+     * acento na âncora, e só 86 dos 277 links entre páginas abriam; os outros tiravam a pessoa da
+     * tela. É a mesma falta do ponto que o endpoint teve em 19/08, do lado do navegador. O padrão é
+     * lido do próprio arquivo servido, não copiado para cá.
+     */
+    @Test
+    @DisplayName("todo link entre paginas de docs/ abre dentro do programa")
+    void todoLinkEntrePaginasAbreNoPrograma() throws IOException {
+        String js = Files.readString(Path.of("src/main/resources/static/documentacao/documentacao.js"));
+        Matcher declaracao = Pattern.compile("/(href=\".*)/g,").matcher(js);
+        assertTrue(declaracao.find(), "nao achei o padrao dos links em documentacao.js: guarda cega");
+        Pattern linkDaTela = Pattern.compile(declaracao.group(1));
+        assertFalse(linkDaTela.matcher("href=\"https://exemplo.org/pagina.md\"").find(),
+            "link para fora do programa nao pode virar pagina da documentacao");
+
+        Pattern linkMarkdown = Pattern.compile("\\]\\(([^)\\s]+\\.md(?:#[^)]*)?)\\)");
+        int conferidos = 0;
+        List<String> quebrados = new ArrayList<>();
+        for (String pagina : paginas()) {
+            Matcher link = linkMarkdown.matcher(Files.readString(DOCS.resolve(pagina + ".md")));
+            while (link.find()) {
+                String alvo = link.group(1);
+                if (alvo.startsWith("http")) {
+                    continue;
+                }
+                conferidos++;
+                Matcher naTela = linkDaTela.matcher("href=\"" + alvo + "\"");
+                if (!naTela.find()) {
+                    quebrados.add("  " + pagina + " -> " + alvo + "  (a tela nao reconhece)");
+                } else if (!"README".equals(naTela.group(1))
+                    && controller.servirMarkdown(naTela.group(1)).getStatusCode() != HttpStatus.OK) {
+                    // O README mora na raiz do repositorio, fora da pasta que o programa serve.
+                    quebrados.add("  " + pagina + " -> " + alvo + "  (pagina nao existe)");
+                }
+            }
+        }
+
+        assertTrue(conferidos >= 100, "so " + conferidos + " links conferidos: guarda quase cega");
+        assertTrue(quebrados.isEmpty(), () -> "LINK DA DOCUMENTACAO QUE NAO ABRE NO PROGRAMA:"
+            + System.lineSeparator() + String.join(System.lineSeparator(), quebrados));
     }
 
     /** Os nomes de página (sem a extensão) que existem em {@code docs/}. */
