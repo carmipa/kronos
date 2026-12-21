@@ -45,9 +45,24 @@ final class ArquivosDaPasta {
                 .filter(arquivo -> TipoImagem.doArquivo(arquivo.getFileName().toString()).isPresent())
                 .sorted(Comparator.comparing(ArquivosDaPasta::chave).thenComparing(ArquivosDaPasta::tipo)).toList();
         } catch (IOException | UncheckedIOException e) {
-            throw new ConversaoOcrException(
-                CausaFalha.ARQUIVO_INVALIDO, MotivoDaFalha.aoLerPasta(entrada, e), e);
+            throw naoAbriu(entrada, e);
         }
+    }
+
+    /** Quantas pastas há dentro desta. Os arquivos delas não entram na lista, e a tela diz isso. */
+    static int pastasDentro(Path entrada) {
+        if (!Files.isDirectory(entrada)) {
+            return 0;
+        }
+        try (Stream<Path> caminhos = Files.list(entrada)) {
+            return (int) caminhos.filter(Files::isDirectory).count();
+        } catch (IOException | UncheckedIOException e) {
+            throw naoAbriu(entrada, e);
+        }
+    }
+
+    private static ConversaoOcrException naoAbriu(Path pasta, Exception e) {
+        return new ConversaoOcrException(CausaFalha.ARQUIVO_INVALIDO, MotivoDaFalha.aoLerPasta(pasta, e), e);
     }
 
     /** Nome da legenda sem a extensão, em minúsculas: o Windows não distingue maiúscula em nome de arquivo. */
