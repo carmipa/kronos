@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Cobre a blindagem de saída: existência, tamanho > 0 e correspondência de
- * formato (ASS/SRT/PGS) do arquivo recém-extraído.
+ * formato (ASS/SRT/PGS/VOBSUB) do arquivo recém-extraído.
  */
 class ValidadorSaidaExtracaoTest {
 
@@ -63,5 +63,48 @@ class ValidadorSaidaExtracaoTest {
         ExtratorException ex = assertThrows(ExtratorException.class,
             () -> ValidadorSaidaExtracao.validar(f, FormatoLegenda.ASS));
         assertTrue(ex.getMessage().contains("não corresponde"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a VobSub só vale com os dois arquivos certos, e a mensagem diz qual está errado.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o {@code .idx} se declara índice na primeira linha e tem ao menos uma imagem; o
+     * {@code .sub} começa com o bloco do DVD. O par bom é conferido antes de cada defeito.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a mensagem do defeito que passou.
+     */
+    @Test
+    void vobSubExigeOsDoisArquivosCertos() throws IOException {
+        Path idx = dir.resolve("a.b.idx");
+        Path sub = dir.resolve("a.b.sub");
+        String bom = "# VobSub index file, v7 (do not modify this line!)\npalette: 000000\ntimestamp: 00:00:01:000, "
+            + "filepos: 000000000\n";
+        byte[] bloco = {0, 0, 1, (byte) 0xBA};
+
+        String[] idxRuins = {"", "x" + bom, bom.replace("timestamp:", "tempo:"), "timestamp: 00:00:01:000\n"};
+        for (String ruim : idxRuins) {
+            Files.write(sub, bloco);
+            Files.writeString(idx, bom);
+            assertDoesNotThrow(() -> ValidadorSaidaExtracao.validar(idx, FormatoLegenda.VOBSUB));
+            Files.writeString(idx, ruim);
+            assertAcusa(idx, idx);
+        }
+        Files.writeString(idx, bom);
+        byte[][] subRuins = {{}, {0, 0, 1}, {0, 0, 1, (byte) 0xB9}, {1, 0, 1, (byte) 0xBA}, {'P', 'G', 0, 0}};
+        for (byte[] ruim : subRuins) {
+            Files.write(sub, ruim);
+            assertAcusa(idx, sub);
+        }
+        Files.delete(sub);
+        assertAcusa(idx, sub);
+        Files.write(sub, bloco);
+        Files.delete(idx);
+        assertAcusa(idx, idx);
+    }
+
+    private static void assertAcusa(Path idx, Path errado) {
+        ExtratorException ex = assertThrows(ExtratorException.class,
+            () -> ValidadorSaidaExtracao.validar(idx, FormatoLegenda.VOBSUB));
+        assertTrue(ex.getMessage().endsWith(errado.toString()), ex.getMessage());
     }
 }

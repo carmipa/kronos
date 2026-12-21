@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.traducao.projeto.legendasExtracao.domain.FaixaLegenda;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -39,6 +40,66 @@ class ExtratorSrtPgsLetreiroTest {
         var escolhida = new ExtratorPgsStrategy().selecionarMelhorFaixa(List.of(
             pgs(3, "Signs", "eng", true, false), pgs(4, "Full", "eng", false, false)));
         assertEquals(4, escolhida.orElseThrow().id(), "a PGS escolheu a faixa de letreiros");
+    }
+
+    private static FaixaLegenda imagem(ExtratorStrategy estrategia, int id, String nome, String idioma, boolean padrao) {
+        return estrategia instanceof ExtratorPgsStrategy ? pgs(id, nome, idioma, padrao, false)
+            : new FaixaLegenda(id, "subtitles", "VobSub", "S_VOBSUB", idioma, nome, padrao, false);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a legenda do DVD é escolhida pela mesma regra da do Blu-ray.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a reduzida só sai se não houver outra; havendo inglesa, só as inglesas disputam;
+     * sem inglesa, vence a padrão ou a portuguesa, e depois a primeira.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diz a estratégia e o id escolhido.
+     */
+    @Test
+    void asDuasDeImagemEscolhemIgual() {
+        for (ExtratorStrategy e : List.of(new ExtratorPgsStrategy(), new ExtratorVobSubStrategy())) {
+            assertEquals(2, escolhida(e, imagem(e, 1, "Signs", "eng", true), imagem(e, 2, "Full", "eng", false)));
+            assertEquals(1, escolhida(e, imagem(e, 1, "Signs", "eng", true)));
+            assertEquals(3, escolhida(e, imagem(e, 1, "", "por", true), imagem(e, 2, "", "jpn", false),
+                imagem(e, 3, "", "eng", false)));
+            assertEquals(3, escolhida(e, imagem(e, 1, "", "en", false), imagem(e, 2, "", "jpn", true),
+                imagem(e, 3, "", "en", true)));
+            assertEquals(2, escolhida(e, imagem(e, 1, "", "en", false), imagem(e, 2, "", "eng", false)));
+            assertEquals(2, escolhida(e, imagem(e, 1, "", "jpn", false), imagem(e, 2, "", "por", false)));
+            assertEquals(2, escolhida(e, imagem(e, 1, "", "jpn", false), imagem(e, 2, "", "spa", true)));
+            assertEquals(1, escolhida(e, imagem(e, 1, "", "jpn", false), imagem(e, 2, "", "spa", false)));
+        }
+    }
+
+    private static int escolhida(ExtratorStrategy estrategia, FaixaLegenda... faixas) {
+        return estrategia.selecionarMelhorFaixa(List.of(faixas)).orElseThrow().id();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a legenda do DVD é reconhecida pelo nome que cada programa dá, e a do Blu-ray e a da
+     * TV não passam por ela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: basta um dos dois campos; maiúscula não importa.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o codec trocado.
+     */
+    @Test
+    void reconheceVobSubSemConfundirComAsOutrasImagens() {
+        for (String[] codec : new String[][] {{"VobSub", "S_VOBSUB"}, {"VobSub", ""}, {"", "S_VOBSUB"},
+            {"dvd_subtitle", "DVD subtitles"}, {"DVD_SUBTITLE", ""}}) {
+            assertEquals(List.of(false, true), reconhecem(codec), String.join("|", codec));
+        }
+        for (String[] codec : new String[][] {{"DVBSUB", "S_DVBSUB"}, {"dvb_subtitle", "DVB subtitles"},
+            {"SubStationAlpha", "S_TEXT/ASS"}, {"SubRip/SRT", "S_TEXT/UTF8"}}) {
+            assertEquals(List.of(false, false), reconhecem(codec), String.join("|", codec));
+        }
+        assertEquals(List.of(true, false), reconhecem("HDMV PGS", "S_HDMV/PGS"));
+    }
+
+    private static List<Boolean> reconhecem(String... codec) {
+        FaixaLegenda faixa = new FaixaLegenda(1, "subtitles", codec[0], codec[1], "eng", "", false, false);
+        return Stream.of(new ExtratorPgsStrategy(), new ExtratorVobSubStrategy())
+            .map(e -> e.selecionarMelhorFaixa(List.of(faixa)).isPresent()).toList();
     }
 
     /**

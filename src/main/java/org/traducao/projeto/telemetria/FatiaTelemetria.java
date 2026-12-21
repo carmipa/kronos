@@ -87,6 +87,7 @@ public final class FatiaTelemetria {
         m.put("extração de legendas (ass)", "extracao");
         m.put("extracao de legendas (pgs)", "extracao");
         m.put("extracao de legendas (srt)", "extracao");
+        m.put("extracao de legendas (vobsub)", "extracao");
         m.put("leitura de legendas em imagem (ocr)", "extracao");
         m.put("remux (mkvmerge)", "extracao");
         m.put("analise de midia", "extracao");

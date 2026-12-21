@@ -152,8 +152,21 @@ public class FfmpegAdapter implements ExtratorVideoPort {
         };
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: grava a faixa pedida no arquivo de saída, sem converter.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a legenda de DVD ({@code .idx}) é recusada antes de chamar o programa, porque o
+     * ffmpeg não grava esse formato.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link ExtratorException}, ou {@link ExtracaoTimeoutException}
+     * quando o tempo acaba; parada do operador religa a interrupção antes de lançar.
+     */
     @Override
     public void extrairTrilha(Path videoPath, int streamIndex, Path caminhoSaida) {
+        if (caminhoSaida.toString().toLowerCase(java.util.Locale.ROOT).endsWith(".idx")) {
+            throw new ExtratorException("A legenda de DVD só sai de MKV. Junte este vídeo num MKV pelo MKVToolNix "
+                + "e extraia dele.");
+        }
         List<String> cmd = new java.util.ArrayList<>(List.of(
             ffmpegPath,
             "-y", "-v", "error",

@@ -27,25 +27,12 @@ public class ExtratorPgsStrategy implements ExtratorStrategy {
      */
     @Override
     public Optional<FaixaLegenda> selecionarMelhorFaixa(List<FaixaLegenda> faixasDisponiveis) {
-        List<FaixaLegenda> candidatas = FaixaDeLetreiro.queDisputam(faixasDisponiveis.stream()
+        return FaixaDeLetreiro.melhorImagem(faixasDisponiveis.stream()
                 .filter(f -> {
                     String c = f.codec().toUpperCase();
                     String cid = f.codecId().toUpperCase();
                     return c.contains("PGS") || cid.contains("PGS") || cid.contains("S_HDMV/PGS");
                 })
                 .toList());
-
-        // Para PGS, geralmente pega a primeira encontrada ou a marcada como default
-        for (FaixaLegenda f : candidatas) {
-            if (f.isDefault() || f.idioma().equalsIgnoreCase("por") || f.idioma().equalsIgnoreCase("eng")) {
-                return Optional.of(f);
-            }
-        }
-
-        if (!candidatas.isEmpty()) {
-            return Optional.of(candidatas.getFirst());
-        }
-
-        return Optional.empty();
     }
 }

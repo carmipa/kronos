@@ -29,7 +29,7 @@
 O **KRONOS CORE** é uma plataforma de automação para **tradução industrial de legendas de anime**, cobrindo o pipeline completo do fã-sub: da mídia crua ao MKV final remuxado. Ele combina:
 
 - 🔍 **Auditoria técnica de mídia** (ffprobe) com classificação de traduzibilidade das legendas (texto vs. bitmap)
-- ✂️ **Extração em lote** de faixas de legenda (ASS/SRT/PGS) de MKV/MP4/qualquer contêiner comum
+- ✂️ **Extração em lote** de faixas de legenda (ASS/SRT/PGS) de MKV/MP4/qualquer contêiner comum, e da legenda de DVD (VobSub) de MKV
 - 🔎 **Análise de Conteúdo de legendas** — 5 regras de auditoria contra anomalias de LLM, efeitos vazados e karaokê danificado, antes e depois da tradução
 - 🌐 **Tradução por LLM 100% local** (LM Studio) com cache persistente e lore por anime (**83 obras**, um arquivo SQL por obra)
 - 🩹 **Três fluxos de correção/revisão** (LLM, Google Translate, heurística de concordância PT-BR)
@@ -264,7 +264,7 @@ kronos/
 ├── src/main/java/org/traducao/projeto/
 │   │   ── Fatias funcionais (não importam umas às outras) ──
 │   ├── traducao/                ← NÚCLEO da Tradução Local
-│   ├── legendasExtracao/        ← Extração ASS/SRT/PGS
+│   ├── legendasExtracao/        ← Extração ASS/SRT/PGS/VobSub
 │   ├── analisadorMidia/         ← Auditoria ffprobe
 │   ├── auditorConteudoLegendas/ ← Análise de Conteúdo (anomalias de LLM/efeitos)
 │   ├── revisaoConcordancia/     ← Revisão de concordância de gênero PT-BR

@@ -31,7 +31,7 @@ import java.util.stream.Stream;
 
 /**
  * PROPÓSITO DE NEGÓCIO: Orquestra a extração de softsubs de vídeos — recebe um
- * arquivo ou pasta, o formato desejado (ASS/SRT/PGS) e a pasta de saída,
+ * arquivo ou pasta, o formato desejado (ASS/SRT/PGS/VOBSUB) e a pasta de saída,
  * localiza a faixa daquele formato e a extrai sem conversão, preservando
  * timestamps, estilos e conteúdo. Delega a leitura do contêiner aos adaptadores
  * ({@link ExtratorVideoPort}) e a escolha da faixa às strategies
@@ -45,8 +45,8 @@ import java.util.stream.Stream;
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: falhas por vídeo são isoladas — o item vira
  * {@code FALHA}/{@code TIMEOUT}/{@code FAIXA_NAO_ENCONTRADA} e o loop segue; o
- * parcial ({@code .part}) é removido. Só a ausência da pasta de entrada ou a
- * falta de strategy para o formato abortam a execução com {@link ExtratorException}.
+ * parcial é removido. Só a ausência da pasta de entrada ou a falta de strategy
+ * para o formato abortam a execução com {@link ExtratorException}.
  */
 @Service
 public class ExtrairLegendaUseCase {
@@ -309,12 +309,13 @@ public class ExtrairLegendaUseCase {
      * publica um resultado que não passou na validação de formato.
      *
      * <p>INVARIANTES DO DOMÍNIO: (1) se o destino final já existe, o vídeo é
-     * marcado {@code JA_EXISTE} e nada é gravado; (2) a extração ocorre primeiro
-     * num arquivo temporário {@code .part}; (3) só após validar existência,
-     * tamanho e formato o temporário é movido (atômico) para o nome final.
+     * marcado {@code JA_EXISTE} e nada é gravado; a VobSub só já existe com os
+     * dois arquivos; (2) a extração ocorre primeiro num arquivo temporário
+     * {@code .part}, ou na pasta de trabalho de {@link ParVobSub}; (3) só após
+     * validar existência, tamanho e formato o temporário ganha o nome final.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer erro/timeout durante a extração
-     * ou validação remove o parcial ({@code .part}) e registra o item como
+     * ou validação remove o temporário e registra o item como
      * {@code FALHA} ou {@code TIMEOUT} — o destino final nunca fica com lixo.
      *
      * @return se a legenda desta faixa está na pasta de saída, gravada agora ou antes
@@ -342,7 +343,9 @@ public class ExtrairLegendaUseCase {
             return false;
         }
 
-        if (Files.exists(caminhoFinal)) {
+        Optional<ParVobSub> par = formato == FormatoLegenda.VOBSUB
+            ? Optional.of(new ParVobSub(caminhoFinal)) : Optional.empty();
+        if (par.map(ParVobSub::completo).orElseGet(() -> Files.exists(caminhoFinal))) {
             relatorio.registrarJaExiste();
             relatorio.adicionarItem(ItemExtracao.jaExiste(nomeVideo, formato.name(), faixa.id(), arquivoSaida));
             System.out.printf("   [JÁ EXISTE] %s -> %s%n", nomeVideo, arquivoSaida);
@@ -362,26 +365,23 @@ public class ExtrairLegendaUseCase {
             return false;
         }
 
-        Path caminhoTemp = pastaSaida.resolve(arquivoSaida + ".part");
-        limparParcial(caminhoTemp);
-
         try {
-            adaptador.extrairTrilha(video, faixa.id(), caminhoTemp);
-            ValidadorSaidaExtracao.validar(caminhoTemp, formato);
-            moverParaFinal(caminhoTemp, caminhoFinal);
+            if (par.isPresent()) {
+                par.get().extrair(destino -> adaptador.extrairTrilha(video, faixa.id(), destino));
+            } else {
+                extrairUmArquivo(adaptador, video, faixa.id(), formato, caminhoFinal);
+            }
             relatorio.registrarExtraido();
             geradoPor.put(caminhoFinal, videoRelativo);
             relatorio.adicionarItem(ItemExtracao.sucesso(nomeVideo, formato.name(), faixa.id(), arquivoSaida));
             System.out.printf("   [OK] %s -> %s (%s)%n", nomeVideo, arquivoSaida, texto.descrever(faixa));
             return true;
         } catch (ExtracaoTimeoutException e) {
-            limparParcial(caminhoTemp);
             relatorio.registrarTimeout();
             relatorio.adicionarItem(ItemExtracao.timeout(nomeVideo, formato.name(), faixa.id()));
             System.out.printf("   [TIMEOUT] %s (Track %d)%n", nomeVideo, faixa.id());
             log.error("Timeout ao extrair {} (Track {}): {}", nomeVideo, faixa.id(), e.getMessage());
         } catch (ExtratorException e) {
-            limparParcial(caminhoTemp);
             if (Thread.currentThread().isInterrupted()) {
                 // Parada do operador no meio da extração: não é falha; o laço contabiliza.
                 throw e;
@@ -392,6 +392,27 @@ public class ExtrairLegendaUseCase {
             log.error("Falha ao extrair {} (Track {}): {}", nomeVideo, faixa.id(), e.getMessage());
         }
         return false;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: extrai a legenda que cabe num arquivo só (ASS, SRT e PGS) para o nome final.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o nome final só aparece depois de o conteúdo ser conferido.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: apaga o parcial e passa adiante a {@link ExtratorException}.
+     */
+    private void extrairUmArquivo(ExtratorVideoPort adaptador, Path video, int faixa,
+            FormatoLegenda formato, Path destino) {
+        Path parcial = destino.resolveSibling(destino.getFileName() + ".part");
+        limparParcial(parcial);
+        try {
+            adaptador.extrairTrilha(video, faixa, parcial);
+            ValidadorSaidaExtracao.validar(parcial, formato);
+            moverParaFinal(parcial, destino);
+        } catch (ExtratorException e) {
+            limparParcial(parcial);
+            throw e;
+        }
     }
 
     private void moverParaFinal(Path temp, Path destino) {

@@ -6,7 +6,7 @@
 
 ## Para que serve
 
-Extrai a faixa de legenda embutida de um vídeo para um arquivo independente (`.ass`, `.srt` ou `.sup`), no formato solicitado pelo operador, para que ela possa ser traduzida e depois remuxada de volta. Suporta lote (varredura recursiva de pasta) e dois motores conforme o contêiner do vídeo.
+Extrai a faixa de legenda embutida de um vídeo para um arquivo independente (`.ass`, `.srt`, `.sup` ou o par `.idx` + `.sub`), no formato solicitado pelo operador, para que ela possa ser traduzida e depois remuxada de volta. A legenda de Blu-ray (`.sup`) e a de DVD (`.idx` + `.sub`) são imagem: antes da tradução passam pela 1.5, "Ler Legenda em Imagem", e o quadro final lembra disso. Suporta lote (varredura recursiva de pasta) e dois motores conforme o contêiner do vídeo.
 
 ![Painel de Extração de Legendas](../src/main/resources/static/img/screenshots/extracao.webp)
 
@@ -17,12 +17,14 @@ Extrai a faixa de legenda embutida de um vídeo para um arquivo independente (`.
 | Classe | Papel |
 |--------|-------|
 | `ExtrairLegendaUseCase` (`application`) | Orquestra: varre vídeos, identifica faixas, seleciona a estratégia certa por formato, chama o adapter de extração |
-| `FormatoLegenda` (`domain`) — enum `ASS` / `PGS` / `SRT` | Formato solicitado; cada um mapeia para uma extensão de saída (`.ass`, `.sup`, `.srt`) |
-| `ExtratorAssStrategy`, `ExtratorPgsStrategy`, `ExtratorSrtStrategy` (`application/strategy`) | Uma estratégia por formato — cada uma filtra as faixas candidatas **estritamente pelo próprio codec**, sem fallback cruzado entre formatos |
+| `FormatoLegenda` (`domain`) — enum `ASS` / `PGS` / `SRT` / `VOBSUB` | Formato solicitado; cada um mapeia para uma extensão de saída (`.ass`, `.sup`, `.srt`, `.idx` com o `.sub` ao lado) |
+| `ExtratorAssStrategy`, `ExtratorPgsStrategy`, `ExtratorSrtStrategy`, `ExtratorVobSubStrategy` (`application/strategy`) | Uma estratégia por formato — cada uma filtra as faixas candidatas **estritamente pelo próprio codec**, sem fallback cruzado entre formatos |
 | `MkvToolNixAdapter` (`infrastructure/adapters`) | Para contêineres `.mkv`/`.webm` — usa `mkvmerge --identify` + `mkvextract` |
-| `FfmpegAdapter` (`infrastructure/adapters`) | Para os demais contêineres (`.mp4`, `.m4v`, `.mov`, `.avi`, `.ts`, `.m2ts`, `.flv`, `.wmv`) — usa `ffprobe` + `ffmpeg -map` |
-| `FaixaDeLetreiro` (`application/strategy`) | Regra única, usada pelas três estratégias: tira da disputa a faixa reduzida (letreiros, músicas, comentário) e, havendo inglesa completa, deixa só as inglesas |
-| `ConferenciaDeFalas` (`application`) | Compara as falas da legenda com o número que o vídeo declara para a faixa |
+| `FfmpegAdapter` (`infrastructure/adapters`) | Para os demais contêineres (`.mp4`, `.m4v`, `.mov`, `.avi`, `.ts`, `.m2ts`, `.flv`, `.wmv`) — usa `ffprobe` + `ffmpeg -map`. Não grava VobSub: o vídeo é recusado com o pedido de juntá-lo num MKV |
+| `ParVobSub` (`application`) | Os dois arquivos da legenda de DVD: chegam juntos à pasta de saída, ou nenhum chega |
+| `ValidadorSaidaExtracao` (`application`) | Confere a legenda recém-extraída antes de ela ganhar o nome final; na VobSub, os dois arquivos |
+| `FaixaDeLetreiro` (`application/strategy`) | Regra única, usada pelas quatro estratégias: tira da disputa a faixa reduzida (letreiros, músicas, comentário) e, havendo inglesa completa, deixa só as inglesas. A escolha final de PGS e VobSub também é uma só, e mora aqui |
+| `ConferenciaDeFalas` (`application`) | Compara as falas da legenda (na VobSub, as imagens) com o número que o vídeo declara para a faixa |
 | `FechamentoExtracaoRenderer` (`presentation/ui`) | O quadro final do lote, na tela e no terminal |
 | `TextoDaFaixa` (`application`) | As frases do console sobre as faixas: qual saiu, o que conferir nela e o que o vídeo tem quando falta o formato pedido |
 | `FormatoLegendaInvalidoException` (`domain/exceptions`) | Lançada quando o formato solicitado é vazio/inválido — o endpoint responde `400` em vez de silenciosamente assumir ASS |
@@ -35,7 +37,7 @@ Cada estratégia filtra as faixas do vídeo **apenas pelo codec compatível com 
 
 ```mermaid
 graph TD
-    A["Vídeo + Formato solicitado (ASS/SRT/PGS)"] --> B["Identifica todas as faixas<br/>(mkvmerge --identify / ffprobe)"]
+    A["Vídeo + Formato solicitado (ASS/SRT/PGS/VOBSUB)"] --> B["Identifica todas as faixas<br/>(mkvmerge --identify / ffprobe)"]
     B --> C{"Alguma faixa bate<br/>com o codec do formato pedido?"}
     C -->|Não| D["Marca 'sem legenda'<br/>para esse formato — NÃO tenta outro formato"]
     C -->|Sim, 1 faixa| E["Extrai essa faixa"]
@@ -44,7 +46,7 @@ graph TD
 
 ### Heurística quando há múltiplas faixas do mesmo formato
 
-Antes de tudo, nos três formatos, duas regras reduzem a disputa (`FaixaDeLetreiro`), sempre pelo que a faixa declara, nunca pelo tamanho ou pela posição:
+Antes de tudo, nos quatro formatos, duas regras reduzem a disputa (`FaixaDeLetreiro`), sempre pelo que a faixa declara, nunca pelo tamanho ou pela posição:
 
 1. **Sai a reduzida**: flag `forced`, comentário, ou nome com `sign`, `song`, `forced`, `letreiro` ou `s&s`. "Full Signs & Songs" é reduzida, porque o "full" fala dos letreiros; "Full Subtitles + Songs" e "Dialogue, Signs & Songs" são completas com as músicas junto. Se todas forem reduzidas, elas voltam à disputa.
 2. **Fica só a inglesa**, se houver: idioma `eng`, `en` ou `en-US`, ou o nome, quando a faixa não informa idioma. A tradução parte do inglês. Se o inglês só existe na reduzida, sai a completa em outra língua, porque a reduzida não tem o diálogo.
@@ -54,7 +56,7 @@ Entre as que sobram:
 | Formato | Critério de seleção |
 |---------|----------------------|
 | **ASS** | 1) Palavras-chave no nome da faixa (`dialogue`, `full`, `complete`, `legendado`, `gcs8`, `english`); 2) senão, a **última** candidata da lista |
-| **PGS / SRT** | Faixa marcada `default` ou idioma `por`/`eng`; senão, a **primeira** candidata |
+| **PGS / SRT / VobSub** | Faixa marcada `default` ou idioma `por`/`eng`; senão, a **primeira** candidata |
 
 > Essa heurística escolhe a faixa certa *dentro do formato correto* — mas não é uma verificação de conteúdo real. Se o relatório de [Análise de Mídia](etapa-1.1-analise-midia.md) mostrar múltiplas faixas ASS com títulos ambíguos, vale conferir manualmente qual foi extraída.
 
@@ -83,7 +85,7 @@ sequenceDiagram
     participant STR as ExtratorXxxStrategy
     participant AD as MkvToolNixAdapter / FfmpegAdapter
 
-    Op->>UI: Pasta de vídeos + formato (ASS/SRT/PGS)
+    Op->>UI: Pasta de vídeos + formato (ASS/SRT/PGS/VOBSUB)
     UI->>API: POST /api/extrair {entrada, saida, formato}
     API->>API: FormatoLegenda.fromString(formato) e pasta existente — 400 se inválido
     API-->>UI: 200 "Extração iniciada" (job assíncrono)
@@ -95,9 +97,9 @@ sequenceDiagram
         alt Faixa encontrada, mas o destino já existe
             UC->>UC: [JÁ EXISTE] — nada é gravado, nunca sobrescreve
         else Faixa encontrada
-            UC->>AD: extrairTrilha(video, trackId, arquivo .part)
-            AD-->>UC: .part gravado
-            UC->>UC: valida o .part (existe, não vazio, formato) e move atômico para o nome final
+            UC->>AD: extrairTrilha(video, trackId, arquivo temporário)
+            AD-->>UC: temporário gravado (.part; na VobSub, o par em _kronos_extraindo)
+            UC->>UC: valida (existe, não vazio, formato) e move para o nome final
         else Nenhuma faixa do formato
             UC->>UC: registrarSemLegenda()
         end
@@ -120,7 +122,7 @@ O banner final (`FechamentoExtracaoRenderer`, o mesmo na tela e no terminal) diz
 
 A sugestão de legenda queimada na imagem (hardsub) só aparece para vídeo sem faixa de legenda nenhuma.
 
-`[CONFIRA] ep_Track3.ass tem 2.534 falas e o vídeo declara 3.740` acusa a legenda que ficou curta, na que já estava na pasta e na que acabou de sair (`ConferenciaDeFalas`). É só um aviso: quem edita a legenda, ou a passa pela [1.3](etapa-1.3-troca-tipo-legenda.md), também a encurta. Vale para ASS e SRT de MKV que declara o número; sem ele, nada é dito.
+`[CONFIRA] ep_Track3.ass tem 2.534 falas e o vídeo declara 3.740` acusa a legenda que ficou curta, na que já estava na pasta e na que acabou de sair (`ConferenciaDeFalas`). É só um aviso: quem edita a legenda, ou a passa pela [1.3](etapa-1.3-troca-tipo-legenda.md), também a encurta. Vale para ASS, SRT e VobSub (contada em imagens) de MKV que declara o número; sem ele, nada é dito.
 
 `[CONFIRA] a pasta também tem ep_Track5.ass, de vídeo com o mesmo nome` aparece quando a pasta de saída já tinha outra faixa do mesmo vídeo, no mesmo formato. Acontece ao extrair de novo depois que a faixa escolhida mudou: a legenda antiga não é apagada, e a tradução pegaria as duas. Tire da pasta a que não serve.
 
@@ -133,6 +135,14 @@ A sugestão de legenda queimada na imagem (hardsub) só aparece para vídeo sem 
 ```
 
 Exemplo: `Episodio01_Track3.ass`. A pasta de saída padrão é `<pastaVideos>/legendas_extraidas_<formato>/` — uma pasta **plana** (não replica subpastas), criada **só quando há legenda para gravar**. Arquivo que já existe nunca é sobrescrito (`[JÁ EXISTE]`); a extração grava primeiro um `.part`, valida (existe, não vazio, formato certo) e só então o move, de forma atômica, para o nome final. Se a varredura recursiva encontrar dois vídeos com o **mesmo nome** em subpastas diferentes (ex.: `Season01/Episodio01.mkv` e `Season02/Episodio01.mkv`), o segundo **não é extraído**: o console marca `[COLISÃO]` e conta como falha (antes de 08/10/2026 ele aparecia como "Já existe (preservado)", que soava como reexecução inofensiva). Nomeie os episódios de forma única entre temporadas, ou extraia temporada por temporada em pastas de saída separadas.
+
+### A legenda de DVD são dois arquivos
+
+`Episodio01_Track4.idx` tem os tempos e as cores, e `Episodio01_Track4.sub`, os desenhos. Um sem o outro não serve, e a 1.5 lê os dois da mesma pasta. Por isso:
+
+- Os dois são gravados primeiro em `_kronos_extraindo`, dentro da pasta de saída, e conferidos ali. Depois vão para a pasta de saída, o `.sub` primeiro e o `.idx` por último. A pasta de trabalho some no fim, também em falha, tempo esgotado e parada; só fica se tiver outra coisa dentro.
+- `[JÁ EXISTE]` só quando os dois estão na pasta.
+- Se só um está lá, a legenda é extraída e comparada. Se ele for idêntico ao do vídeo, o par é completado: é o que sobra quando o programa cai no meio da entrega. Se for diferente, nada muda, e a mensagem diz qual arquivo tirar da pasta antes de extrair de novo.
 
 ---
 
@@ -152,9 +162,9 @@ Exemplo: `Episodio01_Track3.ass`. A pasta de saída padrão é `<pastaVideos>/le
 |-------|:-----------:|-------------------|
 | `entrada` | ✅ | Caminho de **pasta** existente (varrida recursivamente). Arquivo avulso ou pasta inexistente retorna `400` |
 | `saida` | ⚪ | Se omitido, usa `<entrada>/legendas_extraidas_<formato>/` |
-| `formato` | ✅ | `ASS`, `SRT` ou `PGS` (case-insensitive) — vazio/inválido retorna `400` |
+| `formato` | ✅ | `ASS`, `SRT`, `PGS` ou `VOBSUB` (case-insensitive) — vazio/inválido retorna `400` |
 
-**Formatos de vídeo suportados:** `.mkv`/`.webm` (via MKVToolNix) e `.mp4`/`.m4v`/`.mov`/`.avi`/`.ts`/`.m2ts`/`.flv`/`.wmv` (via ffmpeg).
+**Formatos de vídeo suportados:** `.mkv`/`.webm` (via MKVToolNix) e `.mp4`/`.m4v`/`.mov`/`.avi`/`.ts`/`.m2ts`/`.flv`/`.wmv` (via ffmpeg). VobSub só sai de `.mkv`.
 
 ---
 

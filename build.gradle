@@ -234,6 +234,9 @@ test {
      // 'kronos.ocr.referencia.dvd' aponta a pasta com a legenda real de um DVD e o texto conferido.
      // Mesmo motivo: fora do repositorio e so leitura.
      'kronos.ocr.referencia.dvd',
+     // 'kronos.extracao.dvd' aponta um MKV com legenda de DVD, para medir a extracao do par .idx/.sub.
+     // So leitura do video; a saida vai para pasta temporaria.
+     'kronos.extracao.dvd',
      'correcao-cache.reforco-terminologia-aplicar-habilitado'].each { chave ->
         if (System.getProperty(chave) != null) {
             systemProperty chave, System.getProperty(chave)

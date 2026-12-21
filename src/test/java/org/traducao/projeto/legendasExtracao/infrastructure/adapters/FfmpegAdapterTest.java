@@ -87,6 +87,30 @@ class FfmpegAdapterTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a legenda de DVD de um MP4 ou AVI é recusada dizendo o que fazer, e não com o erro
+     * em inglês do ffmpeg.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a recusa vem antes de chamar o programa, que aqui não existe; pedir ASS chega
+     * até ele e falha por isso.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra a mensagem.
+     */
+    @Test
+    void legendaDeDvdERecusadaAntesDoPrograma() {
+        ExtratorProperties semPrograma = new ExtratorProperties();
+        semPrograma.setFfmpegPath("ffmpeg-que-nao-existe");
+        FfmpegAdapter adaptador = new FfmpegAdapter(semPrograma, new ObjectMapper());
+        for (String nome : List.of("v_Track2.idx", "v_Track2.IDX")) {
+            assertEquals("A legenda de DVD só sai de MKV. Junte este vídeo num MKV pelo MKVToolNix e extraia dele.",
+                assertThrows(ExtratorException.class,
+                    () -> adaptador.extrairTrilha(Path.of("v.avi"), 2, Path.of(nome))).getMessage());
+        }
+        assertTrue(assertThrows(ExtratorException.class,
+            () -> adaptador.extrairTrilha(Path.of("v.avi"), 2, Path.of("v_Track2.ass.part"))).getMessage()
+            .startsWith("Falha ao invocar ffmpeg"));
+    }
+
+    /**
      * E3 da auditoria de 08/10/2026 (reproduzido na aplicacao): a extracao grava em "X_TrackN.ass.part"
      * e o ffmpeg, sem -f, respondia "Unable to choose an output format" -- toda extracao por ffmpeg
      * falhava. Usa o ffmpeg REAL: o defeito so existe no comportamento do binario. Sem ffmpeg, o

@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Cobre o dado VITAL da análise: a classificação do tipo de legenda (codec →
- * tipo) e o veredicto de traduzibilidade (texto = traduzível; bitmap = OCR;
+ * tipo) e o veredicto de traduzibilidade (texto = traduzível; imagem = ler antes;
  * nenhuma = RAW/hardsub). Decide se um episódio segue no pipeline de tradução.
  * A lógica vive em {@link ClassificadorLegendaService} (extraído do use case).
  */
@@ -32,21 +32,36 @@ class AnalisarMidiaClassificacaoTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: PGS e VobSub são legendas BITMAP (imagem), não
-     * hardsub — a terminologia importa para o operador não confundir uma faixa
-     * bitmap embutida (extraível via OCR) com conteúdo queimado no vídeo.
-     * INVARIANTES DO DOMÍNIO: o rótulo de PGS/VobSub cita "Bitmap" e NÃO "Hardsub".
-     * COMPORTAMENTO EM CASO DE FALHA: regressão de terminologia falha aqui.
+     * PROPÓSITO DE NEGÓCIO: o rótulo da legenda de imagem diz de onde ela vem e por quais etapas passa; a da TV,
+     * que a extração ainda não grava, não manda a pessoa a lugar nenhum.
+     * INVARIANTES DO DOMÍNIO: nenhuma das três é "Hardsub", que é a legenda queimada no vídeo.
+     * COMPORTAMENTO EM CASO DE FALHA: a asserção mostra o rótulo.
      */
     @Test
-    void pgsEVobSubSaoRotuladosComoBitmapNaoHardsub() {
-        String[] pgs = classificador.classificar("hdmv_pgs_subtitle", "HDMV_PGS_SUBTITLE");
-        assertTrue(pgs[0].contains("Bitmap"), pgs[0]);
-        assertFalse(pgs[0].toLowerCase().contains("hardsub"), "PGS não deve ser rotulado como Hardsub: " + pgs[0]);
+    void legendaDeImagemDizOCaminhoENaoEhHardsub() {
+        assertEquals("PGS (imagem do Blu-ray: extraia na 1.2 e leia na 1.5)",
+            classificador.classificar("hdmv_pgs_subtitle", "HDMV_PGS_SUBTITLE")[0]);
+        assertEquals("VobSub (imagem do DVD: extraia na 1.2 e leia na 1.5)",
+            classificador.classificar("dvd_subtitle", "DVD_SUBTITLE")[0]);
+        assertEquals("DVB Subtitle (imagem de TV: a 1.2 ainda nao extrai)",
+            classificador.classificar("dvb_subtitle", "DVB_SUBTITLE")[0]);
+    }
 
-        String[] vobsub = classificador.classificar("dvd_subtitle", "DVD_SUBTITLE");
-        assertTrue(vobsub[0].contains("Bitmap"), vobsub[0]);
-        assertFalse(vobsub[0].toLowerCase().contains("hardsub"), "VobSub não deve ser rotulado como Hardsub: " + vobsub[0]);
+    /**
+     * PROPÓSITO DE NEGÓCIO: "extraível" é o que a 1.2 grava, texto ou imagem.
+     * INVARIANTES DO DOMÍNIO: extraível não é traduzível: a imagem continua exigindo leitura.
+     * COMPORTAMENTO EM CASO DE FALHA: a asserção mostra o tipo.
+     */
+    @Test
+    void extraivelEOQueAExtracaoGrava() {
+        for (String tipo : List.of("ASS", "SSA", "SRT", "PGS", "VOBSUB")) {
+            assertTrue(classificador.extraivel(tipo), tipo);
+        }
+        for (String tipo : List.of("WEBVTT", "MOV_TEXT", "DVB", "HARDSUB", "DESCONHECIDO")) {
+            assertFalse(classificador.extraivel(tipo), tipo);
+        }
+        assertFalse(classificador.ehTexto("VOBSUB"));
+        assertTrue(classificador.ehBitmap("VOBSUB"));
     }
 
     @Test
@@ -77,10 +92,22 @@ class AnalisarMidiaClassificacaoTest {
         assertEquals("SIM (ASS)", classificador.verdictTraducao(List.of(leg("MOV_TEXT"), leg("ASS"))));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: vídeo só com legenda de imagem não é "SIM" nem beco sem saída: o veredito diz as duas
+     * etapas. Só a da TV continua sem caminho.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: havendo uma que se lê, o veredito é o dela.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção mostra o veredito.
+     */
     @Test
-    void veredictoDeBitmapNaoEhTraduzivel() {
-        assertTrue(classificador.verdictTraducao(List.of(leg("PGS"))).startsWith("NAO"));
-        assertTrue(classificador.verdictTraducao(List.of(leg("VOBSUB"))).startsWith("NAO"));
+    void veredictoDeImagemDizAsEtapas() {
+        assertEquals("PRECISA LER A IMAGEM (PGS): extraia na 1.2 e leia na 1.5 antes de traduzir",
+            classificador.verdictTraducao(List.of(leg("PGS"), leg("PGS"))));
+        assertEquals("PRECISA LER A IMAGEM (PGS, VOBSUB): extraia na 1.2 e leia na 1.5 antes de traduzir",
+            classificador.verdictTraducao(List.of(leg("DVB"), leg("PGS"), leg("VOBSUB"))));
+        assertEquals("NAO - imagem (DVB), a 1.2 ainda nao extrai este formato",
+            classificador.verdictTraducao(List.of(leg("DVB"))));
     }
 
     @Test

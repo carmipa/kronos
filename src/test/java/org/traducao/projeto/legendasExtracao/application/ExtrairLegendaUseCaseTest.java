@@ -338,6 +338,52 @@ class ExtrairLegendaUseCaseTest {
         assertEquals(1, tel.ultima.itensCorrigidos()); // extraídas
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a legenda que cabe num arquivo só não passa pelo caminho da de DVD, que são dois.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o programa recebe o nome final com {@code .part}, que é o sufixo que o ffmpeg
+     * espera ver para acertar o formato; a pasta termina só com a legenda.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o caminho pedido ao programa ou o que ficou na pasta.
+     */
+    @Test
+    void formatosDeUmArquivoContinuamSaindoPeloPart(@TempDir Path base) throws IOException {
+        java.util.Map<FormatoLegenda, String> conteudos = java.util.Map.of(FormatoLegenda.ASS, "[Script Info]\n",
+            FormatoLegenda.SRT, "00:00:01,000 --> 00:00:02,000\n", FormatoLegenda.PGS, "PG");
+        Path videos = prepararVideo(base);
+        for (var esperado : conteudos.entrySet()) {
+            List<Path> pedidos = new java.util.ArrayList<>();
+            ExtratorVideoPort adaptador = new ExtratorVideoPort() {
+                @Override public boolean suporta(Path v) { return true; }
+                @Override public void validarInfraestrutura() { }
+                @Override public List<FaixaLegenda> identificarFaixas(Path v) {
+                    return List.of(faixa(3, "ass subrip pgs", "eng", ""));
+                }
+                @Override public void extrairTrilha(Path v, int trackId, Path caminhoSaida) {
+                    pedidos.add(caminhoSaida);
+                    assertFalse(Files.exists(caminhoSaida), "sobra de queda passaria por saída do programa");
+                    try {
+                        Files.writeString(caminhoSaida, esperado.getValue());
+                    } catch (IOException e) {
+                        throw new ExtratorException("io", e);
+                    }
+                }
+            };
+            Path saida = Files.createDirectory(base.resolve(esperado.getKey().name()));
+            Path legenda = saida.resolve("Ep01_Track3." + esperado.getKey().getExtensaoSaida());
+            Files.writeString(Path.of(legenda + ".part"), "sobra de queda");
+            new ExtrairLegendaUseCase(List.of(adaptador),
+                List.of(new ExtratorAssStrategy(), new ExtratorSrtStrategy(), new ExtratorPgsStrategy()),
+                new TelemetriaSpy()).executar(videos, saida, esperado.getKey());
+
+            assertEquals(List.of(Path.of(legenda + ".part")), pedidos);
+            assertEquals(esperado.getValue(), Files.readString(legenda));
+            try (var naPasta = Files.list(saida)) {
+                assertEquals(List.of(legenda), naPasta.toList());
+            }
+        }
+    }
+
     @Test
     void semFaixaDoFormatoNaoCaiEmOutroFormato(@TempDir Path base) throws IOException {
         Path videos = prepararVideo(base);
