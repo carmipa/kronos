@@ -16,6 +16,7 @@ import org.traducao.projeto.qualidadeTraducao.domain.MarcadorPerdidoException;
 import org.traducao.projeto.legenda.application.VersoBilingue;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
+import org.traducao.projeto.legenda.domain.LegendaDeOcrPendente;
 import org.traducao.projeto.llm.domain.LlmPort;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheTraducaoService;
 import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
@@ -239,7 +240,7 @@ public class TraduzirKaraokeUseCase {
                 // Sem .ass/.ssa nao ha o que fazer — e a pasta de destino NAO e criada: ate 09/10/2026
                 // ela nascia vazia ao lado da traducao, e o console fechava com [SUCESSO]. No teste
                 // ponta a ponta daquele dia isso aconteceu com o Reconguista, que so tem legenda SRT.
-                logStream.publicarLog(CANAL_LOG, "Nenhum arquivo .ass/.ssa encontrado na pasta.");
+                logStream.publicarLog(CANAL_LOG, "Nenhum arquivo .ass/.ssa pronto para traduzir na pasta.");
                 long srts = contarSrt(pastaOrigem);
                 if (srts > 0) {
                     logStream.publicarLog(CANAL_LOG, "[AVISO] A pasta tem " + srts + " legenda(s) .srt. SRT nao tem "
@@ -1162,9 +1163,18 @@ public class TraduzirKaraokeUseCase {
             idiomaTraduzido.filter(s -> !s.isBlank()).orElse("pt-br"));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: as legendas da pasta que esta tela traduz. A legenda lida de imagens que ainda tem
+     * fala por revisar fica de fora, e o console diz o que fazer com ela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: ordem do nome; nenhum arquivo fica de fora sem uma linha no console. A
+     * {@code _PT-BR.parcial.ass}, tradução incompleta da tela 2.1, entra como as outras.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não abre lança {@link TraducaoKaraokeException}.
+     */
     private List<Path> listarLegendas(Path pasta) {
         try (Stream<Path> stream = Files.list(pasta)) {
-            return stream
+            List<Path> legendas = stream
                 .filter(Files::isRegularFile)
                 .filter(p -> {
                     String n = p.getFileName().toString().toLowerCase(Locale.ROOT);
@@ -1172,6 +1182,10 @@ public class TraduzirKaraokeUseCase {
                 })
                 .sorted(Comparator.comparing(p -> p.getFileName().toString()))
                 .toList();
+            legendas.stream().filter(LegendaDeOcrPendente::peloNome).forEach(p -> logStream.publicarLog(CANAL_LOG,
+                "[AVISO] " + p.getFileName() + " ficou de fora: ainda tem falas para revisar; revise e renomeie para "
+                    + LegendaDeOcrPendente.nomeDepoisDaRevisao(p) + "."));
+            return legendas.stream().filter(p -> !LegendaDeOcrPendente.peloNome(p)).toList();
         } catch (IOException e) {
             throw new TraducaoKaraokeException("Falha ao listar as legendas em " + pasta, e);
         }

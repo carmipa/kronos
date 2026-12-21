@@ -7,6 +7,7 @@ import org.traducao.projeto.legendasOcr.domain.LeituraImagemException;
 import org.traducao.projeto.legendasOcr.domain.ProblemaImagem;
 import org.traducao.projeto.legendasOcr.domain.TipoImagem;
 import org.traducao.projeto.legendasOcr.domain.ports.LeitorImagemLegendaPort;
+import org.traducao.projeto.legendasOcr.infrastructure.pgs.DecodificadorPgs.Desenho;
 import org.traducao.projeto.legendasOcr.infrastructure.pgs.DecodificadorPgs.Recorte;
 
 import java.io.BufferedInputStream;
@@ -38,6 +39,10 @@ import java.util.function.Consumer;
  *       e sem intervalo, é uma legenda só; mudança só de cor (o esmaecer) também. Fica a versão mais
  *       nítida.</li>
  *   <li>Início de época apaga os desenhos e as cores anteriores: tela nova não herda legenda velha.</li>
+ *   <li>Desenho que usa cor sem definição, ou letra toda preta, e por isso não mostra nada, sai com
+ *       problema. Só o que é todo transparente sai vazio.</li>
+ *   <li>O tempo das telas só anda para a frente. Tela que volta no tempo, como nos arquivos colados um
+ *       no outro, sai com problema.</li>
  * </ul>
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo cortado, vazio ou fora do formato lança
@@ -55,6 +60,7 @@ public class LeitorPgs implements LeitorImagemLegendaPort {
     private static final int RECORTADO = 0x80;
     private static final int PRIMEIRO_PEDACO = 0x80;
     private static final int ULTIMO_PEDACO = 0x40;
+    private static final int DESENHOS_POR_TELA = 2;
     private static final double PULSOS_POR_MS = 90.0;
     /**
      * Nenhuma tela de disco de vídeo passa disso. Protege a memória de medida corrompida e mantém o
@@ -87,7 +93,7 @@ public class LeitorPgs implements LeitorImagemLegendaPort {
                     throw quebrado(posicao);
                 }
                 try {
-                    leitura.segmento(tipo, instante, ByteBuffer.wrap(corpo));
+                    leitura.segmento(posicao, tipo, instante, ByteBuffer.wrap(corpo));
                 } catch (BufferUnderflowException e) {
                     throw quebrado(posicao);
                 }
@@ -115,7 +121,8 @@ public class LeitorPgs implements LeitorImagemLegendaPort {
     private record Pedido(int objeto, int x, int y, Recorte recorte) {
     }
 
-    private record Tela(long inicio, int largura, int altura, int paleta, List<Pedido> pedidos) {
+    private record Tela(long inicio, boolean voltouNoTempo, int largura, int altura, int paleta,
+                        List<Pedido> pedidos) {
     }
 
     /** O que faz duas telas mostrarem a mesma legenda: o mesmo desenho no mesmo lugar. */
@@ -144,20 +151,38 @@ public class LeitorPgs implements LeitorImagemLegendaPort {
         private final Pedido pedido;
         private long fim;
         private BitmapCinza bitmap;
+        private boolean desenhou;
         private ProblemaImagem problema;
 
-        private Aberta(Tela tela, Pedido pedido, long fim, BitmapCinza bitmap, ProblemaImagem problema) {
+        private Aberta(Tela tela, Pedido pedido, long fim, Desenho desenho, ProblemaImagem problema) {
             this.tela = tela;
             this.pedido = pedido;
             this.fim = fim;
-            this.bitmap = bitmap;
+            this.bitmap = desenho == null ? null : desenho.bitmap();
+            this.desenhou = desenho != null && desenho.desenhou();
             this.problema = problema;
         }
 
+        /** A mesma legenda numa tela seguinte: fica o desenho mais nítido e o primeiro problema. */
+        private void continuar(long novoFim, Desenho desenho, ProblemaImagem novoProblema) {
+            fim = novoFim;
+            desenhou |= desenho.desenhou();
+            if (problema == ProblemaImagem.NENHUM) {
+                problema = novoProblema;
+            }
+            if (desenho.bitmap().tinta() > bitmap.tinta()) {
+                bitmap = desenho.bitmap();
+            }
+        }
+
         private ImagemLegenda imagem() {
-            return new ImagemLegenda(
-                Math.round(tela.inicio() / PULSOS_POR_MS), Math.round(fim / PULSOS_POR_MS),
-                pedido.x(), pedido.y(), tela.largura(), tela.altura(), bitmap, problema);
+            long inicioMs = Math.round(tela.inicio() / PULSOS_POR_MS);
+            long fimMs = Math.round(fim / PULSOS_POR_MS);
+            boolean invisivel = bitmap != null && desenhou && bitmap.tinta() == 0;
+            boolean semDuracao = problema == ProblemaImagem.NENHUM && fimMs <= inicioMs;
+            return new ImagemLegenda(inicioMs, fimMs,
+                pedido.x(), pedido.y(), tela.largura(), tela.altura(), invisivel ? null : bitmap,
+                invisivel ? ProblemaImagem.PALETA_AUSENTE : semDuracao ? ProblemaImagem.TEMPO_INVALIDO : problema);
         }
     }
 
@@ -170,16 +195,17 @@ public class LeitorPgs implements LeitorImagemLegendaPort {
         private final Map<Integer, Pedacos> emPedacos = new HashMap<>();
         private final Map<Chave, Aberta> abertas = new LinkedHashMap<>();
         private Tela atual;
+        private long maiorInstante;
 
         private Leitura(Consumer<ImagemLegenda> destino) {
             this.destino = destino;
         }
 
-        private void segmento(int tipo, long instante, ByteBuffer corpo) {
+        private void segmento(long posicao, int tipo, long instante, ByteBuffer corpo) {
             switch (tipo) {
                 case PALETA -> paleta(corpo);
                 case OBJETO -> objeto(corpo);
-                case COMPOSICAO -> composicao(instante, corpo);
+                case COMPOSICAO -> composicao(posicao, instante, corpo);
                 default -> {
                     // Janela (0x17) e fim de tela (0x80) não trazem nada de que o texto precise.
                 }
@@ -223,7 +249,7 @@ public class LeitorPgs implements LeitorImagemLegendaPort {
             }
         }
 
-        private void composicao(long instante, ByteBuffer corpo) {
+        private void composicao(long posicao, long instante, ByteBuffer corpo) {
             int largura = corpo.getShort() & 0xFFFF;
             int altura = corpo.getShort() & 0xFFFF;
             corpo.get();
@@ -232,6 +258,10 @@ public class LeitorPgs implements LeitorImagemLegendaPort {
             corpo.get();
             int paleta = corpo.get() & 0xFF;
             int quantos = corpo.get() & 0xFF;
+            if (quantos > DESENHOS_POR_TELA) {
+                throw new LeituraImagemException("A legenda em imagem está corrompida no byte " + posicao
+                    + ": uma tela pede " + quantos + " desenhos, e o Blu-ray só aceita " + DESENHOS_POR_TELA);
+            }
             List<Pedido> pedidos = new ArrayList<>(quantos);
             for (int i = 0; i < quantos; i++) {
                 int id = corpo.getShort() & 0xFFFF;
@@ -250,7 +280,9 @@ public class LeitorPgs implements LeitorImagemLegendaPort {
                 objetos.clear();
                 emPedacos.clear();
             }
-            atual = pedidos.isEmpty() ? null : new Tela(instante, largura, altura, paleta, pedidos);
+            atual = pedidos.isEmpty() ? null
+                : new Tela(instante, instante < maiorInstante, largura, altura, paleta, pedidos);
+            maiorInstante = Math.max(maiorInstante, instante);
         }
 
         /**
@@ -265,7 +297,7 @@ public class LeitorPgs implements LeitorImagemLegendaPort {
             for (Pedido pedido : atual.pedidos()) {
                 Objeto objeto = objetos.get(pedido.objeto());
                 int[][] cores = paletas.get(atual.paleta());
-                BitmapCinza bitmap = null;
+                Desenho desenho = null;
                 ProblemaImagem problema = ProblemaImagem.NENHUM;
                 if (objeto == null) {
                     problema = ProblemaImagem.OBJETO_AUSENTE;
@@ -274,13 +306,13 @@ public class LeitorPgs implements LeitorImagemLegendaPort {
                 } else if (cores == null) {
                     problema = ProblemaImagem.PALETA_AUSENTE;
                 } else {
-                    bitmap = DecodificadorPgs.montar(
+                    desenho = DecodificadorPgs.montar(
                         objeto.largura(), objeto.altura(), objeto.dados(), pedido.recorte(), cores);
-                    if (bitmap == null) {
+                    if (desenho == null) {
                         problema = ProblemaImagem.DADOS_INVALIDOS;
                     } else if (problemaDaTela != null) {
                         problema = problemaDaTela;
-                    } else if (fim < atual.inicio()) {
+                    } else if (fim < atual.inicio() || atual.voltouNoTempo()) {
                         problema = ProblemaImagem.TEMPO_INVALIDO;
                     }
                 }
@@ -289,14 +321,10 @@ public class LeitorPgs implements LeitorImagemLegendaPort {
                 // Só continua a legenda que saiu agora mesmo, e só se as duas partes têm desenho:
                 // juntar defeituosas esconderia uma delas.
                 if (aberta != null && Math.abs(aberta.fim - atual.inicio()) < PULSOS_POR_MS
-                    && aberta.bitmap != null && bitmap != null && !vistas.contains(chave)) {
-                    aberta.fim = fim;
-                    aberta.problema = problema;
-                    if (bitmap.tinta() > aberta.bitmap.tinta()) {
-                        aberta.bitmap = bitmap;
-                    }
+                    && aberta.bitmap != null && desenho != null && !vistas.contains(chave)) {
+                    aberta.continuar(fim, desenho, problema);
                 } else {
-                    Aberta anterior = abertas.put(chave, new Aberta(atual, pedido, fim, bitmap, problema));
+                    Aberta anterior = abertas.put(chave, new Aberta(atual, pedido, fim, desenho, problema));
                     if (anterior != null) {
                         destino.accept(anterior.imagem());
                     }

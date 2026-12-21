@@ -2,9 +2,12 @@ package org.traducao.projeto.legendasOcr.infrastructure;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.nio.file.ExtendedOpenOption;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.legendasOcr.domain.CausaFalha;
@@ -22,8 +25,10 @@ import org.traducao.projeto.telemetria.OperacaoTelemetria;
 import org.traducao.projeto.telemetria.TelemetriaService;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +52,8 @@ class TelemetriaOcrAdapterTest {
 
     /** SHA-256 de "abc", do exemplo publicado no padrão FIPS 180-2. */
     private static final String SHA_DE_ABC = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    /** SHA-256 de arquivo sem nenhum byte, também publicado. */
+    private static final String SHA_DE_VAZIO = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
     @TempDir
     Path pastaComNomeReconhecivel;
@@ -102,6 +109,53 @@ class TelemetriaOcrAdapterTest {
         assertTrue(linha.has("leitura") && linha.get("leitura").isNull(), linha.toString());
         assertTrue(linha.get("sha256Entrada").isNull(), linha.toString());
         assertEquals("OCR_PRAZO_ESGOTADO", linha.get("causa").asText());
+    }
+
+    @Test
+    @DisplayName("no DVD a linha identifica também o .sub, que é onde estão os desenhos")
+    void impressaoDoDvd() throws IOException {
+        Path entrada = Files.writeString(pastaComNomeReconhecivel.resolve("disco.1.IDX"), "abc");
+        adapter.registrarArquivo(execucao(TipoImagem.VOBSUB, Desfecho.FALHOU), entrada);
+        Files.createFile(pastaComNomeReconhecivel.resolve("disco.1.sub"));
+        adapter.registrarArquivo(execucao(TipoImagem.VOBSUB, Desfecho.CONCLUIDA), entrada);
+        adapter.registrarArquivo(boa(), entrada);
+
+        List<JsonNode> linhas = linhas();
+        assertTrue(linhas.get(0).has("sha256Sub") && linhas.get(0).get("sha256Sub").isNull(), linhas.toString());
+        assertEquals(SHA_DE_VAZIO, linhas.get(1).get("sha256Sub").asText());
+        assertEquals(List.of(SHA_DE_ABC, SHA_DE_ABC, SHA_DE_ABC),
+            linhas.stream().map(linha -> linha.get("sha256Entrada").asText()).toList());
+        assertFalse(linhas.get(2).has("sha256Sub"), "Blu-ray é um arquivo só");
+    }
+
+    @Test
+    @DisplayName("arquivo que a rodada não abriu entra na medição sem ser lido")
+    void naoAlcancado() throws IOException {
+        Path entrada = Files.writeString(pastaComNomeReconhecivel.resolve("ep1.idx"), "abc");
+        Files.writeString(pastaComNomeReconhecivel.resolve("ep1.sub"), "abc");
+
+        adapter.registrarArquivo(execucao(TipoImagem.VOBSUB, Desfecho.NAO_ALCANCADA), entrada);
+
+        JsonNode linha = linhas().getFirst();
+        assertEquals("NAO_ALCANCADA", linha.get("desfecho").asText());
+        assertTrue(linha.get("sha256Entrada").isNull() && linha.get("sha256Sub").isNull(), linha.toString());
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    @DisplayName("arquivo preso por outro programa fica sem impressão, e a linha é gravada")
+    void arquivoPreso() throws IOException {
+        Path entrada = Files.writeString(pastaComNomeReconhecivel.resolve("ep1.sup"), "abc");
+
+        try (FileChannel trava = FileChannel.open(entrada, StandardOpenOption.READ, ExtendedOpenOption.NOSHARE_READ)) {
+            assertTrue(trava.isOpen());
+            adapter.registrarArquivo(boa(), entrada);
+        }
+
+        JsonNode linha = linhas().getFirst();
+        assertEquals("ep1.sup", linha.get("arquivo").asText());
+        assertTrue(linha.get("sha256Entrada").isNull(), linha.toString());
+        assertEquals("CONCLUIDA", linha.get("desfecho").asText());
     }
 
     @Test
@@ -174,6 +228,19 @@ class TelemetriaOcrAdapterTest {
         assertEquals(20_000, linhas.size());
         assertEquals("{\"n\":1002}", linhas.getFirst());
         assertTrue(linhas.getLast().contains("b.sup"), linhas.getLast());
+    }
+
+    private List<JsonNode> linhas() throws IOException {
+        List<JsonNode> linhas = new ArrayList<>();
+        for (String linha : Files.readAllLines(acervo)) {
+            linhas.add(new ObjectMapper().readTree(linha));
+        }
+        return linhas;
+    }
+
+    private static ExecucaoOcr execucao(TipoImagem tipo, Desfecho desfecho) {
+        return new ExecucaoOcr(tipo, "motor", "en-US", "obra_x", false, null, null,
+            new Tempos(null, null, null, null, 5), desfecho, null);
     }
 
     private static ExecucaoOcr boa() {

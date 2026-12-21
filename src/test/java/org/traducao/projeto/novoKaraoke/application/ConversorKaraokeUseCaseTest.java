@@ -570,6 +570,48 @@ class ConversorKaraokeUseCaseTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a legenda lida de imagens que ainda espera revisão fica fora da conversão das músicas,
+     * e quem opera fica sabendo.
+     * <p>INVARIANTES DO DOMÍNIO: a tradução incompleta da tela 2.1 tem o mesmo final de nome e entra como sempre.
+     * A legenda por revisar também não conta como episódio, que tiraria da conversão a abertura avulsa.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o painel recebido.
+     */
+    @Test
+    void legendaDeOcrPorRevisarFicaDeForaComAviso() throws Exception {
+        Path origem = Files.createDirectory(tempDir.resolve("origem"));
+        Path destino = tempDir.resolve("saida");
+        String legenda = cabecalho() + "Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,Fala comum.\n";
+        Files.writeString(origem.resolve("ep2.parcial.ass"), legenda, StandardCharsets.UTF_8);
+        List<String> painel = new java.util.ArrayList<>();
+        ConversorKaraokeUseCase conversor = novoConversor();
+        conversor.logStream = new LogStreamService() {
+            @Override
+            public void publicarLog(String canal, String mensagem) {
+                painel.add(mensagem);
+            }
+        };
+        String aviso = "[AVISO] ep2.parcial.ass ficou de fora: ainda tem falas para revisar; revise e renomeie para "
+            + "ep2.ass.";
+
+        assertTrue(conversor.aplicar(origem, destino).isEmpty());
+        assertEquals(1, painel.stream().filter(aviso::equals).count(), painel::toString);
+        assertTrue(painel.contains("Nenhum arquivo .ass pronto para converter na pasta de origem."), painel::toString);
+        assertTrue(painel.stream().noneMatch(l -> l.startsWith("[SUCESSO]")), painel::toString);
+
+        Files.writeString(origem.resolve("Show_NCOP01_PT-BR.ass"), legenda, StandardCharsets.UTF_8);
+        assertEquals(List.of("Show_NCOP01_PT-BR.ass"), processados(conversor, origem, destino));
+
+        Files.writeString(origem.resolve("ep3_PT-BR.parcial.ass"), legenda, StandardCharsets.UTF_8);
+        painel.clear();
+        assertEquals(List.of("ep3_PT-BR.parcial.ass"), processados(conversor, origem, destino));
+        assertEquals(List.of(aviso), painel.stream().filter(l -> l.contains("ficou de fora")).toList());
+    }
+
+    private static List<String> processados(ConversorKaraokeUseCase conversor, Path origem, Path destino) {
+        return conversor.simular(origem, destino).stream().map(r -> r.getArquivoOrigem()).toList();
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO (F4, 24/09/2026): o par bilíngue cujo ORIGINAL já vem quebrado em dois
      * versos pelo fansub sai em DUAS linhas — os versos originais unidos em cima, o português
      * embaixo. Antes só o caso de exatamente duas partes era reconhecido, e na tela do Unicorn E01

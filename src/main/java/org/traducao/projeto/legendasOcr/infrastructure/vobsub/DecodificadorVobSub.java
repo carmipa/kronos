@@ -17,6 +17,8 @@ import java.util.Arrays;
  *   <li>Muitos discos declaram a tela inteira como desenho. Sai só o pedaço com letra, com a posição
  *       dele.</li>
  *   <li>Legenda que aparece aos poucos sai com a versão mais visível.</li>
+ *   <li>Desenho que aparece na tela e sai sem tinta nenhuma (letra toda preta, ou opacidade que o disco
+ *       não disse) vem sem {@code bitmap}. Só o que é todo transparente sai em branco.</li>
  * </ul>
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: desenho incompleto ou comando desconhecido devolve {@code null};
@@ -31,7 +33,10 @@ final class DecodificadorVobSub {
     private DecodificadorVobSub() {
     }
 
-    /** {@code saiMs} nulo: o disco não disse quando sai. Os tempos contam a partir do pacote. */
+    /**
+     * {@code saiMs} nulo: o disco não disse quando sai. Os tempos contam a partir do pacote.
+     * {@code bitmap} nulo: com as cores que vieram não dá para ver o que está escrito.
+     */
     record Desenho(long entraMs, Long saiMs, int x, int y, int baixoDaArea, BitmapCinza bitmap) {
     }
 
@@ -66,6 +71,8 @@ final class DecodificadorVobSub {
         int[] campos = null;
         Cores atual = new Cores(null, new int[4]);
         Cores melhor = atual;
+        boolean disseOpacidade = false;
+        boolean trocaNoMeio = false;
         int anterior = -1;
         int bloco = comandos;
         while (bloco > anterior) {
@@ -82,6 +89,7 @@ final class DecodificadorVobSub {
                     }
                     case 0x04 -> {
                         atual = new Cores(atual.cor(), quatro(pacote, p));
+                        disseOpacidade = true;
                         p += 2;
                     }
                     case 0x05 -> {
@@ -94,7 +102,10 @@ final class DecodificadorVobSub {
                         p += 4;
                     }
                     // Troca de cor no meio da linha: o tamanho dela vem junto.
-                    case 0x07 -> p += Math.max(2, curto(pacote, p));
+                    case 0x07 -> {
+                        trocaNoMeio = true;
+                        p += Math.max(2, curto(pacote, p));
+                    }
                     default -> {
                         return null;
                     }
@@ -118,10 +129,10 @@ final class DecodificadorVobSub {
         if (pontos == null) {
             return null;
         }
-        pintar(pontos, melhor, luzes);
+        boolean escondeu = pintar(pontos, melhor, luzes, disseOpacidade && !trocaNoMeio);
         int[] letra = lugarDaLetra(pontos, largura, altura);
         return new Desenho(entra, sai, area[0] + letra[0], area[2] + letra[1], area[3] + 1,
-            recortar(pontos, largura, letra));
+            escondeu ? null : recortar(pontos, largura, letra));
     }
 
     /**
@@ -157,20 +168,32 @@ final class DecodificadorVobSub {
         return cores;
     }
 
-    private static void pintar(byte[] pontos, Cores cores, int[] luzes) {
+    /**
+     * PROPÓSITO DE NEGÓCIO: troca cada cor pelo tom, com a mais clara virando a letra.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: {@code tudoDito} quer dizer que o disco deu a opacidade do desenho inteiro.
+     * Sem isso não dá para afirmar que um desenho em branco é transparente.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: devolve {@code true} quando nada ficou visível e o desenho não é
+     * todo transparente.
+     */
+    private static boolean pintar(byte[] pontos, Cores cores, int[] luzes, boolean tudoDito) {
         boolean[] usada = new boolean[4];
         for (byte ponto : pontos) {
             usada[ponto] = true;
         }
         double[] luz = new double[4];
         double maior = 0;
+        boolean aparece = !tudoDito;
         for (int i = 0; i < 4; i++) {
+            aparece |= usada[i] && cores.opacidade()[i] > 0;
             luz[i] = usada[i] && cores.cor() != null ? luzes[cores.cor()[i]] * (cores.opacidade()[i] / 15.0) : 0;
             maior = Math.max(maior, luz[i]);
         }
         for (int i = 0; i < pontos.length; i++) {
             pontos[i] = (byte) (maior == 0 ? 255 : 255 - Math.round(255 * luz[pontos[i]] / maior));
         }
+        return maior == 0 && aparece;
     }
 
     /** Coluna, linha, largura e altura do pedaço com letra; sem letra nenhuma, o desenho todo. */

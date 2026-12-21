@@ -935,8 +935,13 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         Path parcial = escreverAss("ep.PARCIAL.ass", "Who are you?");
         var recusa = assertThrows(LegendaDeOcrIncompletaException.class,
             () -> montar(new FakeLlmPort()).processar(parcial, true, gerenciadorMontado.snapshotAtivo()));
-        assertTrue(recusa.getMessage().contains("Termine a revisão"), recusa.getMessage());
-        assertFalse(Files.exists(raiz.resolve("saida").resolve("ep.PARCIAL_PT-BR.ass")));
+        assertTrue(recusa.getMessage().contains("Revise as falas e renomeie o arquivo para ep.ass"),
+            recusa.getMessage());
+
+        Path deVideoComPtBrNoNome = escreverAss("ep_PT-BR_Track3.parcial.ass", "Who are you?");
+        assertThrows(LegendaDeOcrIncompletaException.class, () -> montar(new FakeLlmPort())
+            .processar(deVideoComPtBrNoNome, true, gerenciadorMontado.snapshotAtivo()));
+        nadaGravado();
 
         Path daTela = escreverAss("ep_PT-BR.parcial.ass", "Who are you?");
         assertThrows(EntradaJaTraduzidaException.class,
@@ -945,6 +950,38 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         Path parecido = escreverAss("ep.parcial.final.ass", "Who are you?");
         montar(new FakeLlmPort()).processar(parecido, false, gerenciadorMontado.snapshotAtivo());
         assertTrue(Files.exists(raiz.resolve("saida").resolve("ep.parcial.final_PT-BR.ass")));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: renomear a legenda lida de imagens sem escrever as falas que faltam não libera a
+     * tradução, que mandaria o aviso ao modelo e gravaria a resposta como fala.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a recusa vem antes do modelo e do cache; fala que só se parece com o aviso, com
+     * colchetes e a mesma frase, é traduzida.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o teste reprova se o modelo for chamado ou se algo for gravado.
+     */
+    @Test
+    @DisplayName("legenda de OCR renomeada sem revisar e recusada; colchetes parecidos continuam passando")
+    void legendaDeOcrRenomeadaSemRevisar() throws Exception {
+        FakeLlmPort llm = new FakeLlmPort();
+        LoggerCapturador console = new LoggerCapturador();
+        Path renomeada = escreverAss("ep.ass", "Who are you?", "{\\i1}[FALA NÃO LIDA]");
+        var recusa = assertThrows(LegendaDeOcrIncompletaException.class,
+            () -> montar(llm, console).processar(renomeada, true, gerenciadorMontado.snapshotAtivo()));
+        assertTrue(recusa.getMessage().contains("Troque cada [FALA NÃO LIDA]"), recusa.getMessage());
+        assertTrue(console.mensagens.contains("[ BLOQUEADO ] " + recusa.getMessage()), console.mensagens.toString());
+        assertEquals(0, llm.chamadas.get());
+        nadaGravado();
+
+        Path parecida = escreverAss("ep.ass", "Who are you?", "[FALA NAO LIDA] is on the sign");
+        montar(llm).processar(parecida, false, gerenciadorMontado.snapshotAtivo());
+        assertTrue(Files.exists(raiz.resolve("saida").resolve("ep_PT-BR.ass")));
+    }
+
+    private void nadaGravado() {
+        assertFalse(Files.exists(raiz.resolve("saida")), "nasceu legenda");
+        assertFalse(Files.exists(raiz.resolve("cache")), "nasceu cache");
     }
 
     /** Contra-caso: o MESMO sinal (duas linhas onde se esperava uma), mas uma das partes é inglês. */

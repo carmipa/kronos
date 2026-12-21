@@ -202,11 +202,39 @@ class LeitorVobSubTest {
     @Test
     @DisplayName("sem as cores nao da para saber o que e letra")
     void semCores() throws IOException {
-        ImagemLegenda imagem = ler(new Vob().tela().legenda(1000, desenho(0, 0, 90, BRANCO_COM_CONTORNO)))
-            .getFirst();
+        List<ImagemLegenda> imagens = ler(new Vob().tela()
+            .legenda(1000, desenho(0, 0, 90, BRANCO_COM_CONTORNO))
+            .legenda(3000, desenho(0, 0, 90, "030100" + "040000")));
 
-        assertEquals(ProblemaImagem.PALETA_AUSENTE, imagem.problema());
-        assertNull(imagem.bitmap());
+        assertEquals(List.of("1000-2024 PALETA_AUSENTE", "3000-4024 PALETA_AUSENTE"), resumo(imagens));
+        imagens.forEach(imagem -> assertNull(imagem.bitmap()));
+    }
+
+    @Test
+    @DisplayName("letra toda preta ou opacidade que o disco nao disse nao deixam a legenda sumir")
+    void desenhoQueNaoAparece() throws IOException {
+        byte[] trocaNoMeio = pacote(LINHA_COM_LETRA + LINHA_VAZIA, 8, area(0, 0), List.of(
+            "0000" + "030100" + "040000" + "%s" + "07" + "0006" + "0fffffff" + ENTRA + "ff", "005a" + "02" + "ff"));
+
+        List<ImagemLegenda> imagens = ler(new Vob().tela().cores()
+            .legenda(1000, desenho(0, 0, 90, "030000" + "04fff0"))
+            .legenda(3000, desenho(0, 0, 90, "030100"))
+            .legenda(5000, trocaNoMeio));
+
+        assertEquals(List.of("1000-2024 PALETA_AUSENTE", "3000-4024 PALETA_AUSENTE", "5000-6024 PALETA_AUSENTE"),
+            resumo(imagens));
+        imagens.forEach(imagem -> assertNull(imagem.bitmap()));
+    }
+
+    @Test
+    @DisplayName("desenho todo transparente continua vazio, mesmo com cor visivel que ele nao usa")
+    void desenhoTransparente() throws IOException {
+        List<ImagemLegenda> imagens = ler(new Vob().tela().cores()
+            .legenda(1000, desenho(0, 0, 90, "030100" + "040000"))
+            .legenda(3000, desenho(0, 0, 90, "031100" + "04f000")));
+
+        assertEquals(List.of("1000-2024 NENHUM", "3000-4024 NENHUM"), resumo(imagens));
+        imagens.forEach(imagem -> assertEquals(0, imagem.bitmap().tinta()));
     }
 
     @Test

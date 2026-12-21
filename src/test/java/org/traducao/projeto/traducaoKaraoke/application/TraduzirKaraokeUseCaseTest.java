@@ -318,6 +318,43 @@ class TraduzirKaraokeUseCaseTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a legenda lida de imagens que ainda espera revisão fica fora da tradução das músicas,
+     * e quem opera fica sabendo.
+     * <p>INVARIANTES DO DOMÍNIO: a tradução incompleta da tela 2.1 tem o mesmo final de nome e entra como sempre;
+     * pasta só com legenda por revisar não ganha pasta de destino nem fecha com SUCESSO.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o console recebido.
+     */
+    @Test
+    void legendaDeOcrPorRevisarFicaDeForaComAviso() throws IOException {
+        List<String> console = new java.util.ArrayList<>();
+        useCase.logStream = new LogStreamService() {
+            @Override
+            public void publicarLog(String canal, String mensagem) {
+                console.add(mensagem);
+            }
+        };
+        String aviso = "[AVISO] ep2.parcial.ass ficou de fora: ainda tem falas para revisar; revise e renomeie para "
+            + "ep2.ass.";
+        Files.delete(pastaEntrada.resolve(NOME_ARQUIVO));
+        escreverLegenda(pastaEntrada.resolve("ep2.parcial.ass"));
+
+        assertTrue(useCase.aplicar(pastaEntrada, CONTEXTO_08TH).isEmpty());
+
+        assertEquals(1, console.stream().filter(aviso::equals).count(), console::toString);
+        assertTrue(console.contains("Nenhum arquivo .ass/.ssa pronto para traduzir na pasta."), console::toString);
+        assertTrue(console.stream().noneMatch(l -> l.startsWith("[SUCESSO]")), console::toString);
+        assertFalse(Files.exists(TraduzirKaraokeUseCase.resolverPastaSaida(pastaEntrada)));
+
+        escreverLegenda(pastaEntrada.resolve("ep1.ass"));
+        escreverLegenda(pastaEntrada.resolve("ep3_PT-BR.parcial.ass"));
+        console.clear();
+
+        assertEquals(List.of("ep1.ass", "ep3_PT-BR.parcial.ass"), useCase.simular(pastaEntrada, CONTEXTO_08TH)
+            .stream().map(ResultadoTraducaoKaraoke::arquivo).toList());
+        assertEquals(List.of(aviso), console.stream().filter(l -> l.contains("ficou de fora")).toList());
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: a palavra inventada pelo modelo ({@code Açãoaria}, Break Blade 1, teste
      * ponta a ponta de 09/10/2026) vai ao manifesto e ao resumo do arquivo, e a letra continua
      * TRADUZIDA no arquivo gravado — recusar a devolveria ao inglês.

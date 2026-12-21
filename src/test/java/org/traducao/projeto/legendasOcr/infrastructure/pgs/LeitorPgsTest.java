@@ -148,6 +148,84 @@ class LeitorPgsTest {
     }
 
     @Test
+    @DisplayName("cor sem definicao ou letra toda preta nao deixa a legenda sumir; a transparente e a do fundo somem")
+    void desenhoQueNaoAparece() throws IOException {
+        for (int[] cor : new int[][] {{2, 255, 255}, {1, 0, 255}, {1, 0, 1}}) {
+            ImagemLegenda perdida = comCor(cor[0], cor[1], cor[2], DESENHO);
+            assertEquals(ProblemaImagem.PALETA_AUSENTE, perdida.problema(), Arrays.toString(cor));
+            assertNull(perdida.bitmap(), Arrays.toString(cor));
+        }
+
+        byte[] soFundo = bytes(0, 3, 0, 0, 0, 3, 0, 0);
+        for (ImagemLegenda vazia : List.of(comCor(1, 255, 0, DESENHO), comCor(1, 255, 255, soFundo))) {
+            assertEquals(ProblemaImagem.NENHUM, vazia.problema());
+            assertEquals(0, vazia.bitmap().tinta());
+        }
+    }
+
+    @Test
+    @DisplayName("letra escura e desenho com parte das cores sem definicao saem como sempre sairam")
+    void letraEscuraContinua() throws IOException {
+        ImagemLegenda escura = comCor(1, 16, 255, DESENHO);
+        assertEquals(ProblemaImagem.NENHUM, escura.problema());
+        assertEquals("239 239 239 / 255 239 255", tons(escura));
+
+        ImagemLegenda parte = comCor(1, 255, 255, bytes(1, 2, 1, 0, 0, 0, 1, 2, 0, 1, 0, 0));
+        assertEquals(ProblemaImagem.NENHUM, parte.problema());
+        assertEquals("0 255 0 / 255 255 255", tons(parte));
+    }
+
+    @Test
+    @DisplayName("cor sem definicao fora do pedaco que a tela mostra nao vira defeito")
+    void corSemDefinicaoForaDoRecorte() throws IOException {
+        byte[] cor2SoNaPrimeiraColuna = bytes(2, 0, 2, 0, 0, 2, 0, 2, 0, 0);
+        List<ImagemLegenda> imagens = ler(new Sup()
+            .tela(1000, EPOCA, pedidoRecortado(0, 10, 900, 1, 0, 2, 2), pedidoRecortado(0, 10, 50, 0, 0, 2, 2))
+            .paleta(255, 255).objeto(0, 3, 2, cor2SoNaPrimeiraColuna)
+            .tela(2000, NORMAL));
+
+        assertEquals(List.of(ProblemaImagem.NENHUM, ProblemaImagem.PALETA_AUSENTE),
+            imagens.stream().map(ImagemLegenda::problema).toList());
+    }
+
+    @Test
+    @DisplayName("no esmaecer basta uma versao visivel; sem nenhuma, a que nao se ve e avisada em qualquer ordem")
+    void esmaecerQueNaoAparece() throws IOException {
+        assertEquals("1000-3000 NENHUM", esmaecendo(new int[] {0, 255}, new int[] {255, 255}));
+        assertEquals("1000-3000 NENHUM", esmaecendo(new int[] {255, 255}, new int[] {0, 255}));
+        assertEquals("1000-3000 PALETA_AUSENTE", esmaecendo(new int[] {0, 255}, new int[] {255, 0}));
+        assertEquals("1000-3000 PALETA_AUSENTE", esmaecendo(new int[] {255, 0}, new int[] {0, 255}));
+        assertEquals("1000-3000 NENHUM", esmaecendo(new int[] {255, 0}, new int[] {128, 0}));
+    }
+
+    private String esmaecendo(int[] antes, int[] depois) throws IOException {
+        List<ImagemLegenda> imagens = ler(new Sup()
+            .tela(1000, EPOCA, pedido(0, 10, 900)).paleta(antes[0], antes[1]).objeto(0, 3, 2, DESENHO)
+            .tela(2000, NORMAL, pedido(0, 10, 900)).paleta(depois[0], depois[1])
+            .tela(3000, NORMAL));
+        assertEquals(1, imagens.size());
+        return tempoEProblema(imagens).getFirst();
+    }
+
+    private ImagemLegenda comCor(int cor, int luz, int opacidade, byte[] desenho) throws IOException {
+        return ler(new Sup()
+            .tela(1000, EPOCA, pedido(0, 10, 900))
+            .segmento(0x14, bytes(0, 0, cor, luz, 128, 128, opacidade)).objeto(0, 3, 2, desenho)
+            .tela(2000, NORMAL)).getFirst();
+    }
+
+    @Test
+    @DisplayName("tela que pede mais de dois desenhos e arquivo corrompido")
+    void desenhosDemais() {
+        byte[] umaTela = new Sup().tela(1000, EPOCA).bytes();
+
+        String motivo = assertThrows(LeituraImagemException.class, () -> ler(new Sup().tela(1000, EPOCA)
+            .tela(2000, EPOCA, pedido(0, 10, 900), pedido(1, 10, 50), pedido(2, 10, 500)))).getMessage();
+        assertEquals("A legenda em imagem está corrompida no byte " + umaTela.length
+            + ": uma tela pede 3 desenhos, e o Blu-ray só aceita 2", motivo);
+    }
+
+    @Test
     @DisplayName("lado maior que o de qualquer disco e recusado; o maior aceito cabe no OCR mesmo ampliado")
     void maiorLado() throws IOException {
         assertEquals(ProblemaImagem.NENHUM, comLargura(4096).problema());
@@ -193,6 +271,57 @@ class LeitorPgsTest {
         assertEquals(ProblemaImagem.TEMPO_INVALIDO, ler(new Sup()
             .tela(5000, EPOCA, pedido(0, 10, 900)).paleta(255, 255).objeto(0, 3, 2, DESENHO)
             .tela(2000, NORMAL)).getFirst().problema());
+    }
+
+    @Test
+    @DisplayName("legenda que sai na hora em que entra e avisada; a troca de cor no mesmo instante nao")
+    void semDuracao() throws IOException {
+        assertEquals(List.of("1000-1000 TEMPO_INVALIDO", "1000-2000 NENHUM"), tempoEProblema(ler(new Sup()
+            .tela(1000, EPOCA, pedido(0, 10, 900)).paleta(255, 255).objeto(0, 3, 2, DESENHO)
+            .tela(1000, NORMAL, pedido(1, 10, 900)).objeto(1, 3, 2, OUTRO)
+            .tela(2000, NORMAL))));
+        assertEquals(List.of("1000-3000 NENHUM"), tempoEProblema(ler(new Sup()
+            .tela(1000, EPOCA, pedido(0, 10, 900)).paleta(255, 51).objeto(0, 3, 2, DESENHO)
+            .tela(2000, NORMAL, pedido(0, 10, 900)).paleta(255, 128)
+            .tela(2000, NORMAL, pedido(0, 10, 900)).paleta(255, 255)
+            .tela(3000, NORMAL))));
+        assertEquals(List.of("1000-1000 TEMPO_INVALIDO", "3000-3001 NENHUM"), tempoEProblema(ler(new Sup()
+            .tela(1000, EPOCA, pedido(0, 10, 900)).paleta(255, 255).objeto(0, 3, 2, DESENHO)
+            .tela(1000.4, NORMAL)
+            .tela(3000, NORMAL, pedido(0, 10, 900))
+            .tela(3001, NORMAL))), "vale o tempo que vai para a legenda, em milesimos");
+    }
+
+    @Test
+    @DisplayName("o defeito de tempo de um pedaco do esmaecer nao se perde no pedaco seguinte")
+    void primeiroProblemaFica() throws IOException {
+        assertEquals(List.of("1000-6000 TEMPO_INVALIDO"), tempoEProblema(ler(new Sup()
+            .tela(1000, EPOCA, pedido(0, 10, 900)).paleta(255, 255).objeto(0, 3, 2, DESENHO)
+            .tela(5000, NORMAL, pedido(0, 10, 900))
+            .tela(3000, NORMAL, pedido(0, 10, 900))
+            .tela(5500, NORMAL, pedido(0, 10, 900))
+            .tela(6000, NORMAL))));
+        assertEquals(List.of("1000-3000 TEMPO_INVALIDO"), tempoEProblema(ler(new Sup()
+            .tela(1000, EPOCA, pedido(0, 10, 900)).paleta(255, 255).objeto(0, 3, 2, DESENHO)
+            .tela(5000, NORMAL, pedido(0, 10, 900))
+            .tela(3000, NORMAL))), "o segundo pedaco sai antes de entrar");
+    }
+
+    @Test
+    @DisplayName("dois arquivos colados: as legendas que voltam no tempo sao avisadas; as que ja passaram, nao")
+    void arquivosColados() throws IOException {
+        assertEquals(List.of("1000-5000 NENHUM", "2000-3000 TEMPO_INVALIDO", "3500-4000 TEMPO_INVALIDO",
+                "5000-6000 NENHUM", "6000-7000 NENHUM"),
+            tempoEProblema(ler(new Sup()
+                .tela(1000, EPOCA, pedido(0, 10, 900)).paleta(255, 255).objeto(0, 3, 2, DESENHO)
+                .tela(5000, NORMAL)
+                .tela(2000, EPOCA, pedido(0, 10, 900)).paleta(255, 255).objeto(0, 3, 2, DESENHO)
+                .tela(3000, NORMAL)
+                .tela(3500, NORMAL, pedido(0, 10, 900))
+                .tela(4000, NORMAL)
+                .tela(5000, NORMAL, pedido(0, 10, 900))
+                .tela(6000, NORMAL, pedido(1, 10, 900)).objeto(1, 3, 2, OUTRO)
+                .tela(7000, NORMAL))));
     }
 
     @Test
@@ -248,6 +377,10 @@ class LeitorPgsTest {
         return imagens;
     }
 
+    private static List<String> tempoEProblema(List<ImagemLegenda> imagens) {
+        return imagens.stream().map(i -> i.inicioMs() + "-" + i.fimMs() + " " + i.problema()).toList();
+    }
+
     private static List<String> resumo(List<ImagemLegenda> imagens) {
         return imagens.stream()
             .map(i -> i.inicioMs() + "-" + i.fimMs() + (i.noTopo() ? " topo" : " baixo")).sorted().toList();
@@ -287,8 +420,8 @@ class LeitorPgsTest {
         private final ByteArrayOutputStream saida = new ByteArrayOutputStream();
         private long instante;
 
-        private Sup tela(long ms, int estado, byte[]... pedidos) {
-            instante = ms * 90;
+        private Sup tela(double ms, int estado, byte[]... pedidos) {
+            instante = Math.round(ms * 90);
             ByteArrayOutputStream corpo = new ByteArrayOutputStream();
             corpo.writeBytes(LeitorPgsTest.bytes(1920 >> 8, 1920, 1080 >> 8, 1080, 0x10, 0, 0, estado, 0, 0,
                 pedidos.length));

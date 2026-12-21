@@ -244,7 +244,7 @@ public class LeitorVobSub implements LeitorImagemLegendaPort {
             ProblemaImagem problema = ProblemaImagem.NENHUM;
             if (desenho == null) {
                 problema = ProblemaImagem.DADOS_INVALIDOS;
-            } else if (indice.luzes == null) {
+            } else if (indice.luzes == null || desenho.bitmap() == null) {
                 problema = ProblemaImagem.PALETA_AUSENTE;
             } else if (sai == null) {
                 problema = ProblemaImagem.FIM_DESCONHECIDO;
