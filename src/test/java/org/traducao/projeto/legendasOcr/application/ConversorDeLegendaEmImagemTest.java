@@ -599,14 +599,19 @@ class ConversorDeLegendaEmImagemTest {
     }
 
     @Test
-    @DisplayName("nome que daria uma legenda com cara de parcial é recusado; parecido passa")
+    @DisplayName("nome que daria uma legenda com cara de parcial ou de traduzida é recusado; parecido passa")
     void nomeDeParcial() throws IOException {
         arquivo("a.PARCIAL.sup", fala(0, 1_000, 900, "Run now"));
         arquivo("b parcial.sup", fala(0, 1_000, 900, "Run now"));
+        arquivo("c_PT-BR.sup", fala(0, 1_000, 900, "Run now"));
+        arquivo("d_PT-BR_Track3.sup", fala(0, 1_000, 900, "Run now"));
 
         converter(false);
 
-        assertEquals(List.of("b parcial.ass"), naSaida());
+        assertEquals(List.of("b parcial.ass", "d_PT-BR_Track3.ass"), naSaida());
+        assertEquals(CausaFalha.ARQUIVO_INVALIDO, medidas.get(2).causa());
+        assertTrue(avisos.contains("Não converti c_PT-BR.sup: o nome termina em _PT-BR, que é o final da legenda já "
+            + "traduzida. Renomeie e converta de novo"), avisos.toString());
         assertEquals(CausaFalha.ARQUIVO_INVALIDO, medidas.getFirst().causa());
         assertTrue(avisos.contains("Não converti a.PARCIAL.sup: o nome termina em .parcial, que é o final da legenda "
             + "por revisar. Renomeie e converta de novo"), avisos.toString());

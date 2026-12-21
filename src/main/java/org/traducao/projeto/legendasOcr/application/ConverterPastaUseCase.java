@@ -84,9 +84,11 @@ public class ConverterPastaUseCase {
             aviso.accept("Arquivo " + (execucoes.size() + 1) + " de " + arquivos.size() + ": "
                 + arquivo.getFileName());
             String nome = nomeDaLegenda(arquivo);
-            if (nome.endsWith(".parcial")) {
+            if (nome.endsWith(".parcial") || nome.endsWith("_pt-br")) {
                 execucoes.add(recusar(arquivo, escolhas, CausaFalha.ARQUIVO_INVALIDO, aviso,
-                    "o nome termina em .parcial, que é o final da legenda por revisar. Renomeie e converta de novo"));
+                    nome.endsWith(".parcial")
+                        ? "o nome termina em .parcial, que é o final da legenda por revisar. Renomeie e converta de novo"
+                        : "o nome termina em _PT-BR, que é o final da legenda já traduzida. Renomeie e converta de novo"));
                 continue;
             }
             if (nomes.contains(nome)) {
