@@ -189,7 +189,7 @@ class TelemetriaOcrAdapterTest {
         assertEquals(4, operacao.arquivosProcessados());
         assertEquals(12, operacao.itensDetectados());
         assertEquals(30, operacao.itensCorrigidos());
-        assertEquals("obra obra_x: 1 prontos, 1 para revisar, 1 com falha, 1 não abertos", operacao.detalhe());
+        assertEquals("obra obra_x: 1 prontos, 1 para revisar, 1 com falha, 1 não convertidos", operacao.detalhe());
         assertFalse(relatorios.getFirst().contains(pastaComNomeReconhecivel.getFileName().toString()));
     }
 

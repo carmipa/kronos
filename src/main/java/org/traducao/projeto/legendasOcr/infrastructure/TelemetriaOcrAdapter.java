@@ -94,7 +94,7 @@ public class TelemetriaOcrAdapter implements TelemetriaOcrPort {
     public void registrarRodada(ResumoDaRodada resumo, Path pastaEntrada) {
         try {
             String conta = resumo.concluidos() + " prontos, " + resumo.comPendencia() + " para revisar, "
-                + resumo.falharam() + " com falha, " + resumo.naoAlcancados() + " não abertos";
+                + resumo.falharam() + " com falha, " + resumo.naoAlcancados() + " não convertidos";
             OperacaoTelemetria operacao = TelemetriaService.criarOperacao(TIPO_OPERACAO,
                 "obra " + resumo.contextoId() + ": " + conta, resumo.totalMs(), resumo.arquivos(),
                 resumo.falasComDuvida(), resumo.falasConsertadas());
