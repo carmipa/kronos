@@ -81,6 +81,41 @@ class LeitorVobSubTest {
         assertEquals("102,401 de 720x480", lugar(imagem));
     }
 
+    /**
+     * Caracteriza o limite escrito na documentação da 1.5, não um comportamento desejado: o DVD guarda
+     * uma área só por legenda, e o leitor recorta toda a tinta dela.
+     */
+    @Test
+    @DisplayName("letreiro no alto e fala embaixo no mesmo desenho do DVD saem como uma imagem so, no lugar do de cima")
+    void doisTextosNoMesmoDesenho() throws IOException {
+        String pares = LINHA_COM_LETRA + LINHA_VAZIA.repeat(179) + LINHA_COM_LETRA;
+        String impares = LINHA_VAZIA.repeat(180);
+        String area = "05%03x%03x%03x%03x".formatted(100, 104, 40, 400) + "06" + "0004"
+            + "%04x".formatted(4 + pares.length() / 2);
+
+        List<ImagemLegenda> imagens = ler(new Vob().tela().cores().legenda(1000,
+            pacote(pares + impares, 4 + (pares.length() + impares.length()) / 2, area,
+                simples(90, BRANCO_COM_CONTORNO))));
+
+        assertEquals(1, imagens.size());
+        ImagemLegenda imagem = imagens.getFirst();
+        assertEquals("102,40 de 720x480", lugar(imagem));
+        assertEquals(361, imagem.bitmap().altura(), "da linha do letreiro ate a da fala");
+        assertEquals("0 255 0", imagem.bitmap().tom(0, 0) + " " + imagem.bitmap().tom(0, 180) + " "
+            + imagem.bitmap().tom(0, 360));
+        assertTrue(imagem.noTopo(), "a fala de baixo vai junto para o alto");
+    }
+
+    @Test
+    @DisplayName("no meio da tela quem decide e a linha de cima do desenho: acima da metade vai para o alto")
+    void meioDaTela() throws IOException {
+        List<ImagemLegenda> imagens = ler(new Vob().tela().cores()
+            .legenda(1000, desenho(100, 239, 90, BRANCO_COM_CONTORNO))
+            .legenda(3000, desenho(100, 240, 90, BRANCO_COM_CONTORNO)));
+
+        assertEquals(List.of(true, false), imagens.stream().map(ImagemLegenda::noTopo).toList());
+    }
+
     @Test
     @DisplayName("a letra e a cor mais clara que aparece, escura ou nao; cor invisivel nao conta")
     void corDaLetra() throws IOException {

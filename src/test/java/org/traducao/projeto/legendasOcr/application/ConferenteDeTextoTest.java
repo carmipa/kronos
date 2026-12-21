@@ -179,6 +179,41 @@ class ConferenteDeTextoTest {
     }
 
     @Test
+    @DisplayName("segunda leitura diferente vira dúvida; diferença que o OCR faz sem errar, não")
+    void segundaLeitura() throws InterruptedException {
+        assertEquals(Set.of(Duvida.RELEITURA), uma(relida("Oh crap", "Oh crab")).duvidas(),
+            "palavra certa no dicionario, mas a imagem relida deu outra");
+        assertEquals(Set.of(), uma(relida("Oh crap", "Oh crap")).duvidas());
+        assertEquals(Set.of(), uma(semDesenho("Oh crap")).duvidas(), "sem segunda leitura nao ha o que comparar");
+
+        String[][] semDiferenca = {
+            {"It's going", "lt's going"}, {"It's going", "1t's going"}, {"Oh crap", "Ohcrap"},
+            {"Oh crap...", "Oh crap.."}, {"Oh crap", "Oh crap,"}, {"Oh crap", "Oh, crap…"},
+            {"Oh—crap", "Oh-crap"}, {"Oh crap", "oh crap"}, {"Sorry", "sorry"}, {"What", "what"},
+        };
+        for (String[] par : semDiferenca) {
+            assertEquals(Set.of(), uma(relida(par[0], par[1])).duvidas(), par[0] + " / " + par[1]);
+        }
+        assertEquals(Set.of(Duvida.RELEITURA), uma(relida("Here", "here")).duvidas(),
+            "H e h tem desenhos diferentes: a caixa diferente e outra leitura");
+
+        assertEquals(Set.of(), uma(relida("Oh crap", "")).duvidas(), "segunda leitura vazia nao acusa a primeira");
+        assertEquals(Set.of(), uma(relida("Oh crap", " \n")).duvidas());
+        assertEquals(Set.of(), uma(relida("Sorry, here", "here")).duvidas(), "a segunda so perdeu o comeco");
+        assertEquals(Set.of(Duvida.RELEITURA), uma(relida("Sorry, here", "Sorry")).duvidas(), "perder o fim conta");
+        assertEquals(Set.of(Duvida.RELEITURA), uma(relida("Oh - crap", "Oh crap")).duvidas(),
+            "travessao que some no meio conta");
+
+        String seta = "Jealousy Mode —+ Rescue";
+        assertEquals(Set.of(), uma(relida(seta, "Jealousy Mode → Rescue")).duvidas(), "bate com o texto consertado");
+        assertEquals(Set.of(), uma(relida(seta, seta)).duvidas(), "bate com o que o OCR leu antes do conserto");
+        assertEquals(Set.of(Duvida.RELEITURA), uma(relida(seta, "Jealousy Mode - Rescue")).duvidas());
+
+        TextoLido naoLida = new TextoLido(imagem(6), "", false, List.of(), "Oh crap");
+        assertEquals(Set.of(Duvida.NAO_LIDA), uma(naoLida).duvidas(), "fala nao lida tem so esse motivo");
+    }
+
+    @Test
     @DisplayName("nome fora do dicionário passa quando o arquivo repete, e sai na lista")
     void nomeRepetido() throws InterruptedException {
         List<TextoLido> tres = List.of(semDesenho("Zorglub"), semDesenho("Zorglub's here"), semDesenho("the Zorglub"));
@@ -354,6 +389,11 @@ class ConferenteDeTextoTest {
     private static TextoLido semDesenho(String texto) {
         return new TextoLido(
             new ImagemLegenda(0, 1, 0, 0, 1920, 1080, null, ProblemaImagem.PALETA_AUSENTE), texto, false);
+    }
+
+    /** A mesma imagem lida duas vezes, em tamanhos diferentes. */
+    private static TextoLido relida(String primeira, String segunda) {
+        return new TextoLido(semDesenho("").imagem(), primeira, false, List.of(), segunda);
     }
 
     private static TextoLido comFolgas(String texto, double... folgas) {

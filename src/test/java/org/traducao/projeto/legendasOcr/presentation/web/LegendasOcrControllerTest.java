@@ -80,7 +80,11 @@ class LegendasOcrControllerTest {
 
             @Override
             public List<Leitura> ler(List<BitmapCinza> desenhos) {
-                return textos.stream().map(texto -> new Leitura(texto, List.of())).toList();
+                if (textos.isEmpty()) {
+                    return List.of();
+                }
+                return IntStream.range(0, desenhos.size())
+                    .mapToObj(desenho -> new Leitura(textos.get(desenho % textos.size()), List.of())).toList();
             }
         }, OcrWindows.class);
         QuarkusMock.installMockForType(new DicionarioInglesHunspell() {

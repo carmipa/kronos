@@ -41,8 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>INVARIANTES DO DOMÍNIO: no Blu-ray os limites foram escritos antes da regra: até
  * {@value #SEM_AVISO_MAXIMO} falas erradas sem aviso, até 20% de falas com aviso e nenhum conserto que
- * afaste o texto do esperado. No DVD, {@value #SEM_AVISO_NO_DVD} é o que a regra alcança, seis delas só
- * de traço, espaço ou ponto; o número existe para não piorar. O disco escreve "Vár" e a lore ensina
+ * afaste o texto do esperado. No DVD, {@value #SEM_AVISO_NO_DVD} é o que a regra alcança depois que cada
+ * imagem passou a ser lida duas vezes (eram 9 antes); o número existe para não piorar. O disco escreve "Vár" e a lore ensina
  * "Var"; com a lore, as duas grafias valem. A regra foi acertada nestas duas faixas, então os números
  * daqui não são taxa geral: quem dá essa taxa é outra obra, medida depois de a regra parar de mudar.
  *
@@ -53,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MedicaoConferenciaOcrIT {
 
     private static final int SEM_AVISO_MAXIMO = 14;
-    private static final int SEM_AVISO_NO_DVD = 9;
+    private static final int SEM_AVISO_NO_DVD = 6;
     private static final double AVISOS_MAXIMO = 0.20;
     private static final String OBRA = "macross_delta_filme1";
     private static final String OBRA_DO_DVD = "gall_force_espacial";

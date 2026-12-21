@@ -89,6 +89,23 @@ class FormasDeLeituraTest {
     }
 
     @Test
+    @DisplayName("a conferência relê a mesma forma como numa tela de 650 linhas, menor que a da leitura")
+    void tamanhoDaConferencia() {
+        FormasDeLeitura formas = FormasDeLeitura.de(barras(0.21));
+        assertEquals(100, formas.emPe().altura());
+
+        assertEquals(formas.emPe(), formas.paraConferir(650), "na altura de conferencia o desenho vai como esta");
+        assertEquals(60, formas.paraConferir(1080).altura());
+        assertEquals(135, formas.paraConferir(480).altura());
+        assertEquals(formas.paraConferir(480), formas.paraConferir(0));
+        for (int tela : new int[] {480, 576, 720, 1080, 2160}) {
+            assertTrue(formas.paraConferir(tela).altura() < formas.paraLer(tela).altura(), "tela " + tela);
+        }
+        FormasDeLeitura reta = FormasDeLeitura.de(barras(0));
+        assertEquals(reta.reta(), reta.paraConferir(650), "a forma relida e a mesma que foi escolhida para ler");
+    }
+
+    @Test
     @DisplayName("desenho todo branco fica na forma reta")
     void branco() {
         byte[] pontos = new byte[400];

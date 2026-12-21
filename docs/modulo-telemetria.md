@@ -69,6 +69,7 @@ A [1.5 Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md) tem dois registro
 - **Teto de 20.000 linhas** em cada arquivo, com 1.000 de folga antes de tirar as mais antigas.
 - **No histórico geral** entra uma operação por pasta convertida (`Leitura de legendas em imagem (OCR)`) e uma quando a revisão de uma legenda termina (`Revisão de legendas em imagem (OCR)`), não a cada vez que se salva.
 - **Se o registro falhar**, o log ganha um aviso e a legenda sai do mesmo jeito.
+- **A contagem por motivo de dúvida ganhou a segunda leitura** em 21/12/2026 (coluna `duvidaReleitura`, linha de conversão com `schemaVersion` 2). Nas linhas de antes ela fica vazia, porque não foi medida; não é zero.
 
 As duas tabelas também vão para o dataset público, descrito mais abaixo.
 

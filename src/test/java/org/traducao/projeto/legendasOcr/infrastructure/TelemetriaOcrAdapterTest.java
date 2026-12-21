@@ -92,7 +92,7 @@ class TelemetriaOcrAdapterTest {
         JsonNode linha = new ObjectMapper().readTree(linhas.getFirst());
         assertEquals("ep1.sup", linha.get("arquivo").asText());
         assertEquals(SHA_DE_ABC, linha.get("sha256Entrada").asText());
-        assertEquals(1, linha.get("schemaVersion").asInt());
+        assertEquals(2, linha.get("schemaVersion").asInt(), "a versao 2 e a que mede a segunda leitura");
         assertEquals("PGS", linha.get("tipoImagem").asText());
         assertEquals("CONCLUIDA", linha.get("desfecho").asText());
         assertEquals(7, linha.at("/leitura/duvidas/PALAVRA").asInt());

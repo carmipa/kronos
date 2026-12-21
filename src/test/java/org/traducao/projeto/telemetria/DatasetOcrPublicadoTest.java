@@ -122,36 +122,59 @@ class DatasetOcrPublicadoTest {
 
         List<Map<String, String>> linhas = tabela("kronos-ocr.csv");
         linhas.forEach(linha -> assertFalse(linha.remove("registradoEm").isBlank()));
-        assertEquals("{schemaVersion=1, arquivo=" + NOME_COM_VIRGULA + ", sha256Entrada=" + SHA_DE_ABC
+        assertEquals("{schemaVersion=2, arquivo=" + NOME_COM_VIRGULA + ", sha256Entrada=" + SHA_DE_ABC
             + ", sha256Sub=, tipoImagem=PGS, motor=Windows.Media.Ocr, idioma=en-US, contextoId=obra_x"
             + ", topoComoMusica=true, desfecho=COM_PENDENCIA, causa=, imagens=101"
             + ", falas=90, vazias=11, noTopo=5, emItalico=6, falasComDuvida=8"
-            + ", duvidaNaoLida=1, duvidaPalavra=7, duvidaSimbolo=0, duvidaLetraSolta=2, duvidaTinta=3, duvidaTempo=4"
+            + ", duvidaNaoLida=1, duvidaPalavra=7, duvidaSimbolo=0, duvidaLetraSolta=2, duvidaTinta=3, duvidaReleitura=5"
+            + ", duvidaTempo=4"
             + ", falasConsertadas=60, consertoPonto=13, consertoSeta=14, consertoIOuL=15, consertoNomeDaObra=16"
             + ", consertoExclamacao=17, consertoReticencias=0, consertoEspaco=18"
             + ", tinta=NOS_DOIS_SENTIDOS, nomesAceitos=19, correcoesReaproveitadas=20"
             + ", leituraMs=21, ocrMs=22, conferenciaMs=23, escritaMs=24, totalMs=95}", linhas.get(0).toString());
-        assertEquals("{schemaVersion=1, arquivo=ep2.idx, sha256Entrada=" + SHA_DE_ABC + ", sha256Sub=" + SHA_DE_VAZIO
+        assertEquals("{schemaVersion=2, arquivo=ep2.idx, sha256Entrada=" + SHA_DE_ABC + ", sha256Sub=" + SHA_DE_VAZIO
             + ", tipoImagem=VOBSUB, motor=Windows.Media.Ocr, idioma=en-US, contextoId=sem_lore"
             + ", topoComoMusica=false, desfecho=CONCLUIDA, causa=, imagens=35"
             + ", falas=35, vazias=0, noTopo=0, emItalico=0, falasComDuvida=0"
-            + ", duvidaNaoLida=0, duvidaPalavra=0, duvidaSimbolo=0, duvidaLetraSolta=0, duvidaTinta=0, duvidaTempo=0"
+            + ", duvidaNaoLida=0, duvidaPalavra=0, duvidaSimbolo=0, duvidaLetraSolta=0, duvidaTinta=0, duvidaReleitura=0"
+            + ", duvidaTempo=0"
             + ", falasConsertadas=0, consertoPonto=0, consertoSeta=0, consertoIOuL=0, consertoNomeDaObra=0"
             + ", consertoExclamacao=0, consertoReticencias=0, consertoEspaco=0"
             + ", tinta=DESLIGADA, nomesAceitos=0, correcoesReaproveitadas=0"
             + ", leituraMs=0, ocrMs=2, conferenciaMs=3, escritaMs=4, totalMs=9}", linhas.get(1).toString());
         String semLeitura = ", falas=, vazias=, noTopo=, emItalico=, falasComDuvida=, duvidaNaoLida=, duvidaPalavra="
-            + ", duvidaSimbolo=, duvidaLetraSolta=, duvidaTinta=, duvidaTempo=, falasConsertadas=, consertoPonto="
+            + ", duvidaSimbolo=, duvidaLetraSolta=, duvidaTinta=, duvidaReleitura=, duvidaTempo=, falasConsertadas="
+            + ", consertoPonto="
             + ", consertoSeta=, consertoIOuL=, consertoNomeDaObra=, consertoExclamacao=, consertoReticencias="
             + ", consertoEspaco=, tinta=, nomesAceitos=, correcoesReaproveitadas=";
-        assertEquals("{schemaVersion=1, arquivo=ep3.sup, sha256Entrada=" + SHA_DE_VAZIO
+        assertEquals("{schemaVersion=2, arquivo=ep3.sup, sha256Entrada=" + SHA_DE_VAZIO
             + ", sha256Sub=, tipoImagem=PGS, motor=Windows.Media.Ocr, idioma=en-US, contextoId=obra_x"
             + ", topoComoMusica=false, desfecho=FALHOU, causa=OCR_PRAZO_ESGOTADO, imagens=12" + semLeitura
             + ", leituraMs=6, ocrMs=, conferenciaMs=, escritaMs=, totalMs=7}", linhas.get(2).toString());
-        assertEquals("{schemaVersion=1, arquivo=ep4.sup, sha256Entrada="
+        assertEquals("{schemaVersion=2, arquivo=ep4.sup, sha256Entrada="
             + ", sha256Sub=, tipoImagem=PGS, motor=Windows.Media.Ocr, idioma=en-US, contextoId=obra_x"
             + ", topoComoMusica=false, desfecho=NAO_ALCANCADA, causa=PARADA_PEDIDA, imagens=" + semLeitura
             + ", leituraMs=, ocrMs=, conferenciaMs=, escritaMs=, totalMs=}", linhas.get(3).toString());
+    }
+
+    @Test
+    @DisplayName("linha de antes da segunda leitura: o motivo novo fica vazio, o que ela já media continua zero")
+    void linhaDeAntesDaSegundaLeitura() throws IOException {
+        ObjectNode antiga = umaExecucao();
+        antiga.put("schemaVersion", 1);
+        ObjectNode duvidas = (ObjectNode) antiga.at("/leitura/duvidas");
+        duvidas.remove("RELEITURA");
+        duvidas.remove("TINTA");
+        Files.writeString(acervo, antiga + "\n");
+
+        publicador.acumularExecucoesOcr(metrics);
+        publicador.publicarCsv(metrics, json.createObjectNode());
+
+        Map<String, String> linha = tabela("kronos-ocr.csv").getFirst();
+        assertEquals("1", linha.get("schemaVersion"));
+        assertEquals("", linha.get("duvidaReleitura"), "a versao 1 nao relia a imagem: nao medido nao e zero");
+        assertEquals("0", linha.get("duvidaTinta"), "o mesmo motivo ausente, numa conta que a versao 1 ja fazia");
+        assertEquals("7", linha.get("duvidaPalavra"));
     }
 
     @Test
@@ -317,7 +340,8 @@ class DatasetOcrPublicadoTest {
     private static ExecucaoOcr boa() {
         return new ExecucaoOcr(TipoImagem.PGS, "Windows.Media.Ocr", "en-US", "obra_x", true, 101,
             new Leitura(90, 11, 5, 6, 8,
-                Map.of(Duvida.NAO_LIDA, 1, Duvida.PALAVRA, 7, Duvida.LETRA_SOLTA, 2, Duvida.TINTA, 3, Duvida.TEMPO, 4),
+                Map.of(Duvida.NAO_LIDA, 1, Duvida.PALAVRA, 7, Duvida.LETRA_SOLTA, 2, Duvida.TINTA, 3,
+                    Duvida.RELEITURA, 5, Duvida.TEMPO, 4),
                 60, Map.of(Conserto.PONTO, 13, Conserto.SETA, 14, Conserto.I_OU_L, 15, Conserto.NOME_DA_OBRA, 16,
                     Conserto.EXCLAMACAO, 17, Conserto.ESPACO, 18), ConferenciaDeTinta.NOS_DOIS_SENTIDOS, 19, 20),
             new Tempos(21L, 22L, 23L, 24L, 95), Desfecho.COM_PENDENCIA, null);

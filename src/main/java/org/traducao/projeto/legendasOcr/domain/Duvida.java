@@ -19,6 +19,11 @@ public enum Duvida {
     LETRA_SOLTA("tem uma letra sozinha que não é palavra"),
     /** O desenho tem mais ou menos pedaços de tinta do que o texto pede. */
     TINTA("o desenho não bate com o texto, confira pontuação e letra que falta ou sobra"),
+    /**
+     * A mesma imagem, lida de novo em outro tamanho, deu outro texto. O outro texto não vai junto: ele erra
+     * tanto quanto o primeiro, e mostrá-lo seria sugerir a palavra.
+     */
+    RELEITURA("lida de novo em outro tamanho, a imagem deu outro texto, confira letra por letra"),
     /** O arquivo não diz quando a legenda sai da tela, ou diz que sai antes de entrar. */
     TEMPO("o arquivo não diz direito quando a fala sai da tela, confira o tempo");
 

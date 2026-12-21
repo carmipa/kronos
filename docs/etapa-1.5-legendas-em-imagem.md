@@ -55,6 +55,12 @@ Uma palavra que se repete se decide **uma vez**:
 
 O KRONOS nunca sugere a palavra certa: ele mostra a dúvida, e quem decide é você.
 
+### Lida duas vezes
+
+Cada imagem é lida duas vezes, a segunda num tamanho menor. Quando os dois textos não batem, a fala fica em dúvida com o motivo **lida de novo em outro tamanho**. O segundo texto não aparece na tela e nunca entra na legenda: ele só diz que vale comparar a imagem com o texto letra por letra. Diferença só de espaço, de pontuação miúda, entre `I`, `l` e `1` ou entre maiúscula e minúscula de mesmo desenho (`o` e `O`) não vira dúvida, porque o leitor a faz mesmo quando acerta.
+
+Ler duas vezes custa tempo: num DVD de 1.213 imagens, no notebook de teste, o leitor levou 15 segundos em vez de 7. Nesse DVD, que não entrou no acerto desta regra, a segunda leitura pôs dúvida em 5 falas que nada mais apontava, e uma delas estava errada. Quando as duas leituras erram igual, ela não avisa: confira os nomes da obra mesmo sem dúvida.
+
 ### Nomes aceitos por se repetirem
 
 Palavra desconhecida que aparece muitas vezes costuma ser um nome, e o KRONOS a aceita sem perguntar. Só que um nome **lido errado sempre do mesmo jeito** também se repete. Abra essa lista uma vez por legenda: se um nome parecer estranho, **Ver as falas** mostra onde ele está, e ali mesmo dá para trocar em todas.
@@ -143,6 +149,7 @@ flowchart LR
 
 - **Só legenda em inglês**, e só no Windows: a leitura usa o leitor de texto do próprio Windows, com o idioma inglês instalado (Configurações > Hora e idioma > Idioma e região). Nada vai para a internet. Faltando isso, a tela diz o motivo e não oferece o botão de converter. É o caso do [contêiner](ref-docker.md), que é Linux: converta no KRONOS que roda direto no Windows.
 - **O hunspell com o dicionário de inglês (`en_US`) também é obrigatório** aqui: é ele que aponta a palavra lida errado. Como instalar os dois está em [Instalação](instalacao.md#pré-requisitos).
+- **A legenda sai em dois lugares só: embaixo ou no alto, sempre no centro.** Quem decide é a linha de cima do desenho: se ela começa acima da metade da tela, a fala vai para o alto. Um letreiro no meio ou no canto da tela muda de lugar. No DVD, um letreiro e uma fala que aparecem juntos vêm num desenho só e saem como uma fala só, no lugar do de cima; no Blu-ray eles vêm separados e saem como duas falas.
 - **As pastas de dentro não entram.** Se houver uma pasta por temporada, escolha uma de cada vez.
 - **O rascunho é do navegador.** Em outro navegador ou outra máquina ele não aparece: salve antes de trocar.
 - **"Não achei a imagem desta fala"**: a correção entra na legenda, mas não volta sozinha se o arquivo for convertido de novo.

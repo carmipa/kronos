@@ -3,6 +3,7 @@ package org.traducao.projeto.legendasOcr.domain;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -40,6 +41,18 @@ public final class AvisosDeLeitura {
         "(?U)(?<![\\w'’])(?<!\\w\\.)(?![aAI]\\b)(\\p{L})(?![\\w'’]|\\.\\w)(?!(?:-|\\.{2,3}|…)\\s*(?i:\\1))");
     private static final Pattern GERUNDIO_CORTADO = Pattern.compile("(\\p{L}+in)['’](?!\\p{L})");
 
+    /*
+     * O que a segunda leitura muda sem que nenhuma das duas tenha errado. Medido nas duas obras de ajuste:
+     * o OCR troca I, l e 1, que têm o mesmo traço; junta ou separa palavras; troca o tipo de travessão;
+     * perde ou acha ponto, vírgula e aspas pequenos; e escolhe ao acaso a caixa das letras que têm o mesmo
+     * desenho grandes e pequenas. Contar isso tirava de vista os avisos que importam.
+     */
+    private static final Pattern ESPACO = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern MESMO_TRACO = Pattern.compile("[Il1|/!]");
+    private static final Pattern TRAVESSAO = Pattern.compile("[—–-]+");
+    private static final Pattern PONTUACAO_MIUDA = Pattern.compile("[.,…'’\"•*:;]");
+    private static final Pattern MESMO_DESENHO = Pattern.compile("[CKOPSUVWXZ]");
+
     private final Vocabulario vocabulario;
     private final ConferenciaDeTinta tinta;
     private final Map<String, Integer> vezes = new HashMap<>();
@@ -71,9 +84,11 @@ public final class AvisosDeLeitura {
     /**
      * PROPÓSITO DE NEGÓCIO: os motivos para olhar esta fala.
      *
-     * <p>INVARIANTES DO DOMÍNIO: fala não lida tem só esse motivo.
+     * <p>INVARIANTES DO DOMÍNIO: fala não lida tem só esse motivo. A segunda leitura só põe a fala em dúvida
+     * quando discorda tanto do que o OCR leu quanto do texto consertado; ela nunca muda o texto.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: sem contagem de tinta, os outros motivos continuam valendo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem contagem de tinta, os outros motivos continuam valendo. Sem
+     * segunda leitura, ou com ela vazia, não há aviso por ela.
      */
     public Set<Duvida> de(TextoLido lido, String texto, OptionalInt pecas) {
         Set<Duvida> duvidas = EnumSet.noneOf(Duvida.class);
@@ -96,11 +111,40 @@ public final class AvisosDeLeitura {
         if (pecas.isPresent() && tinta.estranha(pecas.getAsInt() - ConferenciaDeTinta.pecasDoTexto(texto))) {
             duvidas.add(Duvida.TINTA);
         }
+        if (discordam(lido.texto(), lido.releitura()) && discordam(texto, lido.releitura())) {
+            duvidas.add(Duvida.RELEITURA);
+        }
         ProblemaImagem problema = lido.imagem().problema();
         if (problema == ProblemaImagem.FIM_DESCONHECIDO || problema == ProblemaImagem.TEMPO_INVALIDO) {
             duvidas.add(Duvida.TEMPO);
         }
         return duvidas;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a segunda leitura leu outra coisa na imagem.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: diferença que o OCR faz sem errar não conta (ver os padrões acima). Segunda
+     * leitura vazia não acusa a primeira, porque o tamanho menor às vezes não lê nada. Segunda leitura que é
+     * só o fim da primeira também não, porque o tamanho menor às vezes perde o começo da frase.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança.
+     */
+    static boolean discordam(String leitura, String releitura) {
+        String segunda = essencial(releitura);
+        if (segunda.isEmpty()) {
+            return false;
+        }
+        String primeira = essencial(leitura);
+        return !primeira.equals(segunda) && !primeira.endsWith(segunda);
+    }
+
+    private static String essencial(String texto) {
+        String semEspaco = ESPACO.matcher(texto).replaceAll("");
+        String traco = MESMO_TRACO.matcher(semEspaco).replaceAll("I");
+        String travessao = TRAVESSAO.matcher(traco).replaceAll("-");
+        String semPontuacao = PONTUACAO_MIUDA.matcher(travessao).replaceAll("");
+        return MESMO_DESENHO.matcher(semPontuacao).replaceAll(letra -> letra.group().toLowerCase(Locale.ROOT));
     }
 
     /** As palavras que põem a fala em dúvida: ninguém as conhece e o arquivo não as repete. */

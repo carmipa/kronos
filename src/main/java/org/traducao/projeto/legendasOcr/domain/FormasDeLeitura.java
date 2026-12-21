@@ -25,6 +25,12 @@ public record FormasDeLeitura(BitmapCinza reta, BitmapCinza emPe, boolean italic
      * muda, fora disso sobe.
      */
     static final double LINHAS_DE_LEITURA = 756;
+    /**
+     * A segunda leitura, que confere a primeira, usa a ponta de baixo da mesma faixa: o OCR erra quase o
+     * mesmo tanto, mas não nas mesmas falas. Medido nas duas obras de ajuste: cada leitura sozinha erra
+     * parecido, e onde as duas discordam está a maior parte dos erros que nenhum outro aviso pegava.
+     */
+    static final double LINHAS_DE_CONFERENCIA = 650;
     /** A menor tela é a do DVD. Altura abaixo disso é medida estragada, e não amplia mais. */
     private static final int MENOR_TELA = 480;
     /** Folga branca à direita da forma em pé. */
@@ -62,6 +68,19 @@ public record FormasDeLeitura(BitmapCinza reta, BitmapCinza emPe, boolean italic
      */
     public BitmapCinza paraLer(int alturaTela) {
         return escolhida().naEscala(LINHAS_DE_LEITURA / Math.max(alturaTela, MENOR_TELA));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o desenho da segunda leitura, que só serve para conferir a primeira: a mesma
+     * forma, um pouco menor. Onde as duas leituras discordam, uma delas errou.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a forma é a mesma de {@link #paraLer(int)}; muda só o tamanho, sempre menor
+     * que o da leitura. O texto que sai daqui nunca substitui o da leitura.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: altura de tela zerada ou absurda de pequena vale como DVD.
+     */
+    public BitmapCinza paraConferir(int alturaTela) {
+        return escolhida().naEscala(LINHAS_DE_CONFERENCIA / Math.max(alturaTela, MENOR_TELA));
     }
 
     private static BitmapCinza comMargem(BitmapCinza desenho) {

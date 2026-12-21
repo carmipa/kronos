@@ -56,7 +56,9 @@ public class TelemetriaOcrAdapter implements TelemetriaOcrPort {
     static final String TIPO_REVISAO = "Revisão de legendas em imagem (OCR)";
 
     private static final Logger log = LoggerFactory.getLogger(TelemetriaOcrAdapter.class);
-    private static final int VERSAO = 1;
+    /** Versão 2: a contagem por motivo passou a incluir {@code RELEITURA}. A da revisão não mudou. */
+    private static final int VERSAO_EXECUCAO = 2;
+    private static final int VERSAO_REVISAO = 1;
     private static final int LIMITE_LOCAL = 20_000;
     private static final int FOLGA_PODA = 1_000;
 
@@ -75,7 +77,7 @@ public class TelemetriaOcrAdapter implements TelemetriaOcrPort {
             // A rodada parada registra todos os arquivos que faltavam: calcular aqui faria a parada demorar.
             boolean aberto = execucao.desfecho() != Desfecho.NAO_ALCANCADA;
             ObjectNode linha = json.createObjectNode()
-                .put("schemaVersion", VERSAO)
+                .put("schemaVersion", VERSAO_EXECUCAO)
                 .put("registradoEm", Instant.now().toString())
                 .put("arquivo", nome)
                 .put("sha256Entrada", aberto ? impressao(entrada) : null);
@@ -115,7 +117,7 @@ public class TelemetriaOcrAdapter implements TelemetriaOcrPort {
     public void registrarRevisao(RevisaoDaLegenda revisao, Path entrada) {
         try {
             ObjectNode linha = json.createObjectNode()
-                .put("schemaVersion", VERSAO)
+                .put("schemaVersion", VERSAO_REVISAO)
                 .put("registradoEm", Instant.now().toString())
                 .put("sha256Entrada", impressao(entrada));
             linha.setAll((ObjectNode) json.valueToTree(revisao));

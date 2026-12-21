@@ -35,6 +35,12 @@ final class CamposOcrDataset {
     /** Coluna da tabela e endereço do campo na linha: uma linha por revisão salva. */
     static final Map<String, String> REVISOES = revisoes();
 
+    /**
+     * Motivo que nasceu depois das primeiras linhas, e a versão da linha a partir da qual ele é medido. Linha
+     * mais antiga não sabia dele: a célula fica vazia, não zero.
+     */
+    static final Map<String, Integer> MEDIDO_DESDE = Map.of(DUVIDAS + "/RELEITURA", 2);
+
     private CamposOcrDataset() {
     }
 
@@ -48,6 +54,7 @@ final class CamposOcrDataset {
         colunas.put("duvidaSimbolo", DUVIDAS + "/SIMBOLO");
         colunas.put("duvidaLetraSolta", DUVIDAS + "/LETRA_SOLTA");
         colunas.put("duvidaTinta", DUVIDAS + "/TINTA");
+        colunas.put("duvidaReleitura", DUVIDAS + "/RELEITURA");
         colunas.put("duvidaTempo", DUVIDAS + "/TEMPO");
         comOMesmoNome(colunas, "/leitura", "falasConsertadas");
         colunas.put("consertoPonto", CONSERTOS + "/PONTO");
@@ -117,11 +124,17 @@ final class CamposOcrDataset {
      * PROPÓSITO DE NEGÓCIO: o texto da célula.
      *
      * <p>INVARIANTES DO DOMÍNIO: a linha só traz os motivos que apareceram. O motivo que falta vale zero quando a
-     * contagem por motivo está lá; sem ela, o arquivo não chegou a ser medido e a célula fica vazia.
+     * contagem por motivo está lá; sem ela, o arquivo não chegou a ser medido e a célula fica vazia. Motivo que a
+     * versão da linha ainda não media também fica vazio ({@link #MEDIDO_DESDE}).
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: campo ausente ou nulo devolve texto vazio.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: campo ausente ou nulo devolve texto vazio. Linha sem versão conta como
+     * a mais antiga.
      */
     static String celula(JsonNode linha, String endereco) {
+        Integer desde = MEDIDO_DESDE.get(endereco);
+        if (desde != null && linha.path("schemaVersion").asInt(0) < desde) {
+            return "";
+        }
         JsonNode valor = linha.at(endereco);
         String pai = endereco.substring(0, endereco.lastIndexOf('/'));
         if (valor.isMissingNode() && (pai.equals(DUVIDAS) || pai.equals(CONSERTOS)) && linha.at(pai).isObject()) {

@@ -55,20 +55,41 @@ class LeitorDeTextoTest {
         assertSame(b, lidos.get(3).imagem());
         assertTrue(lidos.get(1).naoLida(), "imagem sem desenho precisa virar pendencia");
         assertFalse(lidos.get(2).naoLida(), "desenho em branco nao tem o que ler");
-        assertEquals(1, pedidos.size());
-        assertEquals(2, pedidos.getFirst().size(), "quebrada e branca nao vao ao OCR");
+        assertEquals(1, pedidos.size(), "as duas leituras vao no mesmo pedido ao OCR");
+        assertEquals(4, pedidos.getFirst().size(), "quebrada e branca nao vao ao OCR; as outras vao duas vezes");
+        assertEquals(List.of("", ""), List.of(lidos.get(1).releitura(), lidos.get(2).releitura()),
+            "sem desenho nao ha segunda leitura");
     }
 
     @Test
-    @DisplayName("o desenho vai ao OCR na forma escolhida e no tamanho da tela de cada imagem")
+    @DisplayName("o desenho vai ao OCR na forma escolhida e no tamanho da tela de cada imagem, e de novo menor")
     void tamanhoPelaTela() throws InterruptedException {
         BitmapCinza desenho = desenho(10);
         FormasDeLeitura formas = FormasDeLeitura.de(desenho);
 
         leitor(d -> "x").ler(List.of(imagem(desenho, 1080), imagem(desenho, 480)));
 
-        assertEquals(List.of(List.of(formas.paraLer(1080), formas.paraLer(480))), pedidos);
+        assertEquals(List.of(List.of(formas.paraLer(1080), formas.paraLer(480),
+            formas.paraConferir(1080), formas.paraConferir(480))), pedidos);
         assertNotEquals(pedidos.getFirst().get(0), pedidos.getFirst().get(1));
+    }
+
+    @Test
+    @DisplayName("cada imagem leva a sua segunda leitura, e ela não muda o texto lido")
+    void segundaLeitura() throws InterruptedException {
+        BitmapCinza desenho = desenho(10);
+        FormasDeLeitura formas = FormasDeLeitura.de(desenho);
+
+        List<TextoLido> lidos = leitor(d -> "largura " + d.largura())
+            .ler(List.of(imagem(desenho, 1080), imagem(desenho, 480)));
+
+        assertEquals(List.of("largura " + formas.paraLer(1080).largura(), "largura " + formas.paraLer(480).largura()),
+            lidos.stream().map(TextoLido::texto).toList());
+        assertEquals(List.of("largura " + formas.paraConferir(1080).largura(),
+            "largura " + formas.paraConferir(480).largura()), lidos.stream().map(TextoLido::releitura).toList());
+        assertEquals(List.of(List.of((double) lidos.get(0).texto().length()),
+            List.of((double) lidos.get(1).texto().length())), lidos.stream().map(TextoLido::folgas).toList(),
+            "as folgas sao as da primeira leitura");
     }
 
     @Test
@@ -109,6 +130,11 @@ class LeitorDeTextoTest {
         LeitorDeTexto comRespostaAMenos = new LeitorDeTexto(motor(desenhos -> List.of("so uma")));
         assertThrows(IllegalStateException.class,
             () -> comRespostaAMenos.ler(List.of(imagem(desenho(10)), imagem(desenho(20)))));
+
+        LeitorDeTexto semASegunda = new LeitorDeTexto(motor(desenhos -> desenhos.subList(0, desenhos.size() / 2)
+            .stream().map(d -> "x").toList()));
+        assertThrows(IllegalStateException.class, () -> semASegunda.ler(List.of(imagem(desenho(10)))),
+            "resposta so da primeira leitura nao pode virar segunda leitura vazia");
     }
 
     private LeitorDeTexto leitor(Function<BitmapCinza, String> resposta) {
