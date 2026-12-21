@@ -30,6 +30,7 @@ O **KRONOS CORE** é uma plataforma de automação para **tradução industrial 
 
 - 🔍 **Auditoria técnica de mídia** (ffprobe) com classificação de traduzibilidade das legendas (texto vs. bitmap)
 - ✂️ **Extração em lote** de faixas de legenda (ASS/SRT/PGS) de MKV/MP4/qualquer contêiner comum, e da legenda de DVD (VobSub) de MKV
+- 🖼️ **Leitura de legenda em imagem** (Blu-ray e DVD) com o leitor de texto do Windows — a tela mostra a imagem ao lado de cada fala em dúvida, e quem decide é você
 - 🔎 **Análise de Conteúdo de legendas** — 5 regras de auditoria contra anomalias de LLM, efeitos vazados e karaokê danificado, antes e depois da tradução
 - 🌐 **Tradução por LLM 100% local** (LM Studio) com cache persistente e lore por anime (**83 obras**, um arquivo SQL por obra)
 - 🩹 **Três fluxos de correção/revisão** (LLM, Google Translate, heurística de concordância PT-BR)
@@ -66,7 +67,7 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | Passo | Módulo | Descrição |
 |---|--------|-----------|
 | — 📐 | [**Arquitetura**](docs/arquitetura.md) | Visão geral, diagramas de componentes e fluxos de dados |
-| — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 1.201 classes**. Gerada do disco e conferida por catraca |
+| — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 1.306 classes**. Gerada do disco e conferida por catraca |
 | — 🚦 | [**Catracas & Fronteiras**](docs/catracas-e-fronteiras.md) | As **51** guardas executáveis que reprovam o build — como a regra sobrevive à troca de IA |
 | — 🚀 | [**Instalação & Configuração**](docs/instalacao.md) | Pré-requisitos, setup local e primeiros passos |
 | **1.1** 🔍 | [**Análise de Mídia**](docs/etapa-1.1-analise-midia.md) | Auditoria ffprobe e classificação de traduzibilidade das legendas (texto/bitmap) |
@@ -141,8 +142,8 @@ Detalhes em [Catracas e Fronteiras](docs/catracas-e-fronteiras.md).
 
 ```mermaid
 graph TD
-    SPA["🖥️ SPA — HTML/CSS/JS puro + SSE<br/>19 telas, sem framework"] --> CTRL["🎮 29 controllers REST<br/>endpoints sob /api"]
-    CTRL --> SLICES["🧩 21 fatias verticais<br/>uma etapa do pipeline cada"]
+    SPA["🖥️ SPA — HTML/CSS/JS puro + SSE<br/>20 telas, sem framework"] --> CTRL["🎮 30 controllers REST<br/>endpoints sob /api"]
+    CTRL --> SLICES["🧩 22 fatias verticais<br/>uma etapa do pipeline cada"]
     SLICES --> PEERS["🧱 5 peers importáveis<br/>legenda · cachetraducao · lore<br/>qualidadeTraducao · llm"]
     SLICES --> CORE["⚙️ core<br/>fila · I/O atômico · SSE · fronteira ASS"]
     PEERS --> CORE
@@ -164,9 +165,9 @@ graph TD
     class GUARD g
 ```
 
-> **100.853 linhas de Java em 585 classes** em `src/main`, cobertas por **5.289 testes** em 616
-> classes de teste (`--rerun-tasks`, 16/12/2026: 0 falhas, 75 pulados) — e o teste já pesa mais
-> que o código: 137.375 linhas em `src/test`. Os números acima são contados, não
+> **107.925 linhas de Java em 654 classes** em `src/main`, cobertas por **5.583 testes** em 652
+> classes de teste (21/12/2026: 0 falhas, 80 pulados) — e o teste já pesa mais
+> que o código: 146.357 linhas em `src/test`. Os números acima são contados, não
 > estimados; se algum divergir do código, é bug de documentação.
 
 > Diagrama completo com fluxo de dados e decisões de arquitetura em [docs/arquitetura.md](docs/arquitetura.md).
@@ -266,6 +267,7 @@ kronos/
 │   │   ── Fatias funcionais (não importam umas às outras) ──
 │   ├── traducao/                ← NÚCLEO da Tradução Local
 │   ├── legendasExtracao/        ← Extração ASS/SRT/PGS/VobSub
+│   ├── legendasOcr/             ← Lê a legenda em imagem (Blu-ray e DVD) e grava .ass
 │   ├── analisadorMidia/         ← Auditoria ffprobe
 │   ├── auditorConteudoLegendas/ ← Análise de Conteúdo (anomalias de LLM/efeitos)
 │   ├── revisaoConcordancia/     ← Revisão de concordância de gênero PT-BR
@@ -296,7 +298,7 @@ kronos/
 │
 ├── src/main/resources/static/   ← SPA (HTML/CSS/JS por painel) + img/screenshots
 ├── src/main/resources/application.yml  ← Configuração principal
-├── src/test/                    ← 5.289 testes em 616 classes, incluindo:
+├── src/test/                    ← 5.583 testes em 652 classes, incluindo:
 │   ├── **/arquitetura/          ←   catracas (Catraca*Test) — padrão perigoso não voltou
 │   ├── **/Fronteira*ArchTest    ←   11 fronteiras: quem pode importar quem
 │   └── **/medicao/              ←   harnesses de medição sobre o acervo (desligados por padrão)

@@ -10,6 +10,8 @@ Painel **"1.5 Ler Legenda em Imagem"** (grupo **Preparação**). A legenda de Bl
 
 Leitura de imagem erra: um `I` vira `l`, um nome sai com uma letra trocada. Por isso a tela tem duas partes: **converter**, que o KRONOS faz sozinho, e **conferir**, em que você olha só as falas em que ele ficou em dúvida, com a imagem ao lado do texto.
 
+![Painel Ler Legenda em Imagem](../src/main/resources/static/img/screenshots/legendas-em-imagem.webp)
+
 ---
 
 ## Como usar
@@ -139,7 +141,7 @@ flowchart LR
 
 ## Pontos de atenção
 
-- **Só legenda em inglês**, e só no Windows: a leitura usa o leitor de texto do próprio Windows, com o idioma inglês instalado (Configurações > Hora e idioma > Idioma e região). Nada vai para a internet. Faltando isso, a tela diz o motivo e não oferece o botão de converter.
+- **Só legenda em inglês**, e só no Windows: a leitura usa o leitor de texto do próprio Windows, com o idioma inglês instalado (Configurações > Hora e idioma > Idioma e região). Nada vai para a internet. Faltando isso, a tela diz o motivo e não oferece o botão de converter. É o caso do [contêiner](ref-docker.md), que é Linux: converta no KRONOS que roda direto no Windows.
 - **As pastas de dentro não entram.** Se houver uma pasta por temporada, escolha uma de cada vez.
 - **O rascunho é do navegador.** Em outro navegador ou outra máquina ele não aparece: salve antes de trocar.
 - **"Não achei a imagem desta fala"**: a correção entra na legenda, mas não volta sozinha se o arquivo for convertido de novo.

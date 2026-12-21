@@ -6,20 +6,20 @@
 
 ## Visão Geral
 
-O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Quarkus** (usando as extensões de compatibilidade Spring — `quarkus-spring-di`, `quarkus-spring-web`, `quarkus-spring-boot-properties`), organizada em **fatias verticais** (*vertical slices*) sob `org.traducao.projeto.*` — hoje são **21 fatias funcionais**, cada uma resolvendo uma etapa específica do pipeline de tradução de legendas de anime (a 21ª, `vitrine`, é a [vitrine pública](ref-docker.md#vitrine-pública-vps)).
+O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Quarkus** (usando as extensões de compatibilidade Spring — `quarkus-spring-di`, `quarkus-spring-web`, `quarkus-spring-boot-properties`), organizada em **fatias verticais** (*vertical slices*) sob `org.traducao.projeto.*` — hoje são **22 fatias funcionais**, cada uma resolvendo uma etapa específica do pipeline de tradução de legendas de anime (uma delas, `vitrine`, é a [vitrine pública](ref-docker.md#vitrine-pública-vps)).
 
-> **Os números desta página são contados, não estimados.** Medidos em **16/12/2026**:
+> **Os números desta página são contados, não estimados.** Medidos em **21/12/2026**:
 >
 > | o quê | quanto | como foi contado |
 > |---|---|---|
-> | fatias funcionais | **21** | 28 pacotes de topo sob `org.traducao.projeto`, menos 5 peers, `core` e `config` |
+> | fatias funcionais | **22** | 29 pacotes de topo sob `org.traducao.projeto`, menos 5 peers, `core` e `config` |
 > | peers | **5** | `legenda` · `cachetraducao` · `lore` · `qualidadeTraducao` · `llm` |
-> | classes / linhas em `src/main` | **585** / **100.853** | `find … -name '*.java'` |
-> | classes / linhas em `src/test` | **616** / **137.375** | idem — o teste já pesa mais que o código |
-> | rotas `/api` | **52** | 42 em **23** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
+> | classes / linhas em `src/main` | **654** / **107.925** | `find … -name '*.java'` |
+> | classes / linhas em `src/test` | **652** / **146.357** | idem — o teste já pesa mais que o código |
+> | rotas `/api` | **56** | 46 em **24** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
 > | lore | **85** arquivos SQL, um por obra: **84** do lado da tradução, **83** do lado da revisão; **82** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
 > | guardas executáveis | **51** | 40 `Catraca*Test` + 11 `Fronteira*`, somando 215 testes (contado em 21/12/2026) — mais as 7 classes de guarda da vitrine |
-> | suíte completa | **5.289** testes | `gradlew test --rerun-tasks`: 0 falhas, 75 pulados (medições condicionadas) |
+> | suíte completa | **5.583** testes | `gradlew test`: 0 falhas, 80 pulados (medições condicionadas) |
 >
 > Divergência entre um número aqui e o código é bug de documentação, não licença poética.
 > O primeiro número desta página (72 lores) vinha de contagem de classes Java; a lore virou
@@ -30,7 +30,7 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 A arquitetura passou por uma refatoração longa (FASES A–I) que substituiu o antigo monólito de controllers por **fatias isoladas** cujas fronteiras são **congeladas por testes de fitness ArchUnit**. Duas categorias:
 
 - **Fatias funcionais** — uma etapa do pipeline cada (ex.: `traducao`, `legendasExtracao`, `analisadorMidia`, `remuxer`, `revisaoLore`). Uma fatia funcional **não pode** depender de outra: o `FronteiraEntreFatiasArchTest` prova isso para **todas** as fatias, a cada build, com as exceções listadas uma a uma, e o `FronteiraTraducaoArchTest` prova que a Tradução Local tem **ZERO** arestas de saída para outra fatia, sem exceção.
-- **Peers** — bibliotecas internas *importáveis* por qualquer fatia, com a superfície pública **congelada por tipo exato**: `legenda` (modelo + I/O de `.ass`/`.srt`, 18 classes), `cachetraducao` (**dono único** do cache e dos registros da publicação, 10 classes), `lore` (lore em 85 arquivos SQL — 84 obras na tradução e 83 na revisão — + terminologia canônica, 24 classes), `qualidadeTraducao` (máscara de tags, validação anti-alucinação, 20 classes) e `llm` (contrato `LlmPort` neutro, 4 classes). Cada peer tem seu próprio `Fronteira<Peer>ArchTest`.
+- **Peers** — bibliotecas internas *importáveis* por qualquer fatia, com a superfície pública **congelada por tipo exato**: `legenda` (modelo + I/O de `.ass`/`.srt`, 19 classes), `cachetraducao` (**dono único** do cache e dos registros da publicação, 10 classes), `lore` (lore em 85 arquivos SQL — 84 obras na tradução e 83 na revisão — + terminologia canônica, 24 classes), `qualidadeTraducao` (máscara de tags, validação anti-alucinação, 20 classes) e `llm` (contrato `LlmPort` neutro, 4 classes). Cada peer tem seu próprio `Fronteira<Peer>ArchTest`.
 
 > **O peer `contexto` virou `lore`.** O guarda dele ainda se chama `FronteiraContextoArchTest` — o
 > nome é legado, o alvo é `org.traducao.projeto.lore`. E o peso saiu do Java: as 93 classes de
@@ -162,10 +162,10 @@ O código é dividido em **fatias funcionais** (uma etapa do pipeline cada) e **
 
 ```mermaid
 graph TB
-    subgraph FUNC["🧩 21 fatias funcionais — uma etapa do pipeline cada (NÃO importam umas às outras)"]
+    subgraph FUNC["🧩 22 fatias funcionais — uma etapa do pipeline cada (NÃO importam umas às outras)"]
         direction LR
         TRAD["🌐 traducao<br/><b>TIER GOLD</b>"]
-        PREP["🔍 analisadorMidia · legendasExtracao<br/>trocaTipoLegenda · auditorConteudoLegendas"]
+        PREP["🔍 analisadorMidia · legendasExtracao<br/>trocaTipoLegenda · auditorConteudoLegendas<br/>legendasOcr"]
         QUALF["📖 revisaoLore · revisaoConcordancia<br/>raspagemRevisao · raspagemCorrecao<br/>correcaoLegendas · traducaoCorrige"]
         KAR["🎤 traducaoKaraoke · novoKaraoke"]
         FIM["📦 remuxer · renomearArquivos"]
@@ -252,6 +252,7 @@ graph TB
         P_AN["🔍 Análise de Mídia"]
         P_EX["✂️ Extração de Legendas"]
         P_AC["🔎 Análise de Conteúdo"]
+        P_OC["🖼️ Ler Legenda em Imagem"]
         P_TR["🌐 Tradução Local"]
         P_SL["🌐 Tradução sem Lore"]
         P_CO["🩹 Correção de Cache"]
@@ -269,10 +270,11 @@ graph TB
         P_SB["ℹ️ Sobre"]
     end
 
-    subgraph API["🎮 52 rotas /api — 23 controllers Spring-style + 6 recursos JAX-RS"]
+    subgraph API["🎮 56 rotas /api — 24 controllers Spring-style + 6 recursos JAX-RS"]
         EP1["/analisar /extrair"]
         EP2["/traduzir /traduzir/publicar-do-cache<br/>/corrigir-* /revisar-*"]
         EP3["/correcao-legendas /remuxar /mapa"]
+        EP5["/legendas-ocr/examinar /converter<br/>/revisao/abrir /revisao/salvar"]
         EP4["/telemetria /contextos /metadata"]
         SSE["/logs/stream (SSE)"]
     end
@@ -281,6 +283,8 @@ graph TB
         UC_AN["AnalisarMidiaUseCase"]
         UC_EX["ExtrairLegendaUseCase"]
         UC_AC["AuditorConteudoUseCase"]
+        UC_OC["ExaminarPastaUseCase<br/>ConverterPastaUseCase"]
+        UC_OR["RevisarLegendaUseCase"]
         UC_TF["TrocaTipoLegendaUseCase / AchatarEstilosUseCase"]
         UC_TR["ProcessarEpisodioUseCase<br/>ProcessarArquivoUseCase"]
         UC_PC["GerarLegendaDoCacheUseCase"]
@@ -303,6 +307,8 @@ graph TB
         AD_FF["FfprobeAdapter"]
         AD_FG["FfmpegAdapter"]
         AD_MK["MkvToolNixAdapter<br/>(mkvmerge/mkvextract)"]
+        AD_OI["LeitorPgs / LeitorVobSub<br/>(imagens da 1.5)"]
+        AD_OW["OcrWindows (1.5)"]
         AD_LLM["LlmClientAdapter<br/>(OpenAI-compatible)"]
         AD_LR["RevisorLoreLlmAdapter<br/>(conexão própria da 3.2)"]
         AD_GT["GoogleTranslateScraper (2.3)"]
@@ -320,6 +326,7 @@ graph TB
         LM[("LM Studio<br/>127.0.0.1:1234")]
         MKVT[("MKVToolNix<br/>mkvmerge / mkvextract")]
         FFM[("ffmpeg / ffprobe")]
+        WOCR[("Leitor de texto do Windows<br/>Windows.Media.Ocr, inglês")]
         GT[("translate.googleapis.com")]
         JIKAN[("api.jikan.moe (MAL)")]
         TMDB[("api.themoviedb.org")]
@@ -329,7 +336,8 @@ graph TB
 
     subgraph FS["💾 Persistência em Disco"]
         CACHE[("cache/**/*.cache.json")]
-        LOGS[("logs/telemetria_traducao.json<br/>logs/telemetria_compartilhada.json")]
+        CORR[("cache/legendas-ocr/correcoes.json")]
+        LOGS[("logs/telemetria_traducao.json<br/>logs/telemetria_compartilhada.json<br/>logs/telemetria_ocr_*.jsonl")]
         REL[("relatorios/*.txt *.json")]
     end
 
@@ -338,6 +346,11 @@ graph TB
     UC_AN --> AD_FF --> FFM
     UC_EX --> AD_MK --> MKVT
     UC_EX --> AD_FG --> FFM
+    UC_OC --> AD_OI
+    UC_OC --> AD_OW --> WOCR
+    UC_OC --> CORR
+    UC_OR --> AD_OI
+    UC_OR --> CORR
     UC_TR --> AD_LLM --> LM
     UC_TR --> CACHE
     UC_TR -.-> AD_GF --> GT
@@ -361,7 +374,7 @@ graph TB
     UC_MD --> AD_JK --> JIKAN
     UC --> LOGS
     UC -.-> AD_RD --> REDIS
-    UC -->|"1.3, 1.4, 2.3, 3.1, 3.2, 4.1 e 4.2"| REL
+    UC -->|"1.3, 1.4, 1.5, 2.3, 3.1, 3.2, 4.1 e 4.2"| REL
     API --> SSE --> UI
 
     classDef ui fill:#1e293b,stroke:#3B82F6,color:#F9FAFB
@@ -369,11 +382,11 @@ graph TB
     classDef adapt fill:#1e293b,stroke:#F59E0B,color:#F9FAFB
     classDef ext fill:#0f172a,stroke:#10B981,color:#F9FAFB
     classDef fs fill:#0f172a,stroke:#6B7280,color:#F9FAFB
-    class HOME,P_AN,P_EX,P_AC,P_TR,P_SL,P_CO,P_RE,P_RL,P_RC,P_TF,P_TK,P_CU,P_RX,P_LN,P_MA,P_TE,P_DOC,P_SB ui
-    class UC_AN,UC_EX,UC_AC,UC_TF,UC_TR,UC_PC,UC_CC,UC_FP,UC_CG,UC_CO,UC_RE,UC_RL,UC_RC,UC_KS,UC_TK,UC_CU,UC_RX,UC_RN,UC_MD uc
-    class AD_FF,AD_FG,AD_MK,AD_LLM,AD_LR,AD_GT,AD_GR,AD_GF,AD_RD,AD_MX,AD_FE,AD_JK,AD_TM,AD_AL adapt
-    class LM,MKVT,FFM,GT,JIKAN,TMDB,ANILIST,REDIS ext
-    class CACHE,LOGS,REL fs
+    class HOME,P_AN,P_EX,P_AC,P_OC,P_TR,P_SL,P_CO,P_RE,P_RL,P_RC,P_TF,P_TK,P_CU,P_RX,P_LN,P_MA,P_TE,P_DOC,P_SB ui
+    class UC_AN,UC_EX,UC_AC,UC_OC,UC_OR,UC_TF,UC_TR,UC_PC,UC_CC,UC_FP,UC_CG,UC_CO,UC_RE,UC_RL,UC_RC,UC_KS,UC_TK,UC_CU,UC_RX,UC_RN,UC_MD uc
+    class AD_FF,AD_FG,AD_MK,AD_OI,AD_OW,AD_LLM,AD_LR,AD_GT,AD_GR,AD_GF,AD_RD,AD_MX,AD_FE,AD_JK,AD_TM,AD_AL adapt
+    class LM,MKVT,FFM,WOCR,GT,JIKAN,TMDB,ANILIST,REDIS ext
+    class CACHE,CORR,LOGS,REL fs
 ```
 
 ---
@@ -471,6 +484,7 @@ org.traducao.projeto/
 │  ── Fatias funcionais (uma etapa do pipeline; NÃO importam umas às outras) ──
 ├── traducao/               ← NÚCLEO da Tradução Local: orquestra ler → cache → traduzir → validar → publicar
 ├── legendasExtracao/       ← Extração de faixas de legenda (ASS/SRT/PGS/VobSub) via mkvextract/ffmpeg
+├── legendasOcr/            ← 1.5: lê a legenda em imagem (Blu-ray e DVD), aponta as falas em dúvida e grava o .ass
 ├── analisadorMidia/        ← Auditoria técnica (ffprobe): codecs, drift de sincronismo
 ├── auditorConteudoLegendas/← Análise de Conteúdo: anomalias de LLM, efeitos vazados, karaokê danificado
 ├── raspagemCorrecao/       ← Correção de cache via Google Translate (scraping)

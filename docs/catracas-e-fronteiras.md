@@ -82,8 +82,8 @@ do código.
 ## O inventário completo
 
 Contado em **21/12/2026** nas anotações `@Test` de cada classe: **51 guardas · 215 testes**
-(40 `Catraca*Test` com 143, 11 `Fronteira*` com 72). A suíte completa de 16/12/2026 rodou
-**5.289 testes, 0 falhas, 75 pulados** (os pulados são medições condicionadas: acervo ausente nesta
+(40 `Catraca*Test` com 143, 11 `Fronteira*` com 72). A suíte completa de 21/12/2026 rodou
+**5.583 testes, 0 falhas, 80 pulados** (os pulados são medições condicionadas: acervo ausente nesta
 máquina ou LM Studio sem modelo carregado).
 
 ### Fronteiras — congelam *quem pode importar quem* (11 guardas, 72 testes)

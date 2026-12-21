@@ -28,6 +28,9 @@ docker compose logs -f kronos
 
 A interface fica em <http://127.0.0.1:8099>.
 
+Uma tela não converte aqui dentro: a [1.5 Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md) usa o
+leitor de texto do Windows, e o contêiner é Linux.
+
 ## Decisões de desenho
 
 **Base Ubuntu, não UBI.** O projeto irmão `framework-net-java-quarkus` roda em
