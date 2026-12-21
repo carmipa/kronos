@@ -969,7 +969,8 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         Path renomeada = escreverAss("ep.ass", "Who are you?", "{\\i1}[FALA NÃO LIDA]");
         var recusa = assertThrows(LegendaDeOcrIncompletaException.class,
             () -> montar(llm, console).processar(renomeada, true, gerenciadorMontado.snapshotAtivo()));
-        assertTrue(recusa.getMessage().contains("Troque cada [FALA NÃO LIDA]"), recusa.getMessage());
+        assertEquals("Legenda lida de imagens ainda com fala por escrever: " + renomeada
+            + ". Troque cada [FALA NÃO LIDA] pela fala que aparece no vídeo antes de traduzir.", recusa.getMessage());
         assertTrue(console.mensagens.contains("[ BLOQUEADO ] " + recusa.getMessage()), console.mensagens.toString());
         assertEquals(0, llm.chamadas.get());
         nadaGravado();
