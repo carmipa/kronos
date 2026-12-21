@@ -21,6 +21,8 @@ public enum CausaFalha {
     SEM_FALA,
     SOMA_NAO_FECHA,
     GRAVACAO,
+    /** Já havia na pasta uma legenda que alguém editou, e ela ficou como estava. */
+    LEGENDA_EDITADA,
     PARADA_PEDIDA,
     INESPERADA
 }

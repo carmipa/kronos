@@ -9,6 +9,7 @@ import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Desfecho;
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr.Leitura;
 import org.traducao.projeto.legendasOcr.domain.ResumoDaRodada;
 import org.traducao.projeto.legendasOcr.domain.TipoImagem;
+import org.traducao.projeto.legendasOcr.domain.ports.GravadorLegendaPort;
 import org.traducao.projeto.legendasOcr.domain.ports.TelemetriaOcrPort;
 
 import java.io.IOException;
@@ -31,7 +32,7 @@ import java.util.stream.Stream;
  * fim quantas saíram prontas, quantas esperam revisão e quantas não saíram.
  *
  * <p>INVARIANTES DO DOMÍNIO: um arquivo que falha não para os outros. O que falta na máquina para a rodada
- * toda, sim: não adianta repetir o mesmo erro em cada episódio. Dois arquivos que dariam a mesma legenda
+ * toda, como o OCR ou uma pasta em que dê para gravar, sim: não adianta repetir o mesmo erro em cada episódio. Dois arquivos que dariam a mesma legenda
  * não disputam o nome; o segundo é recusado. Todo arquivo encontrado aparece na conta. Olha só os arquivos
  * da própria pasta, sem entrar nas pastas de dentro.
  *
@@ -46,10 +47,13 @@ public class ConverterPastaUseCase {
         CausaFalha.DICIONARIO_INDISPONIVEL, CausaFalha.OBRA_DESCONHECIDA);
 
     private final ConversorDeLegendaEmImagem conversor;
+    private final GravadorLegendaPort gravador;
     private final TelemetriaOcrPort telemetria;
 
-    public ConverterPastaUseCase(ConversorDeLegendaEmImagem conversor, TelemetriaOcrPort telemetria) {
+    public ConverterPastaUseCase(ConversorDeLegendaEmImagem conversor, GravadorLegendaPort gravador,
+                                 TelemetriaOcrPort telemetria) {
         this.conversor = conversor;
+        this.gravador = gravador;
         this.telemetria = telemetria;
     }
 
@@ -63,6 +67,7 @@ public class ConverterPastaUseCase {
     public ResumoDaRodada converter(Path entrada, Escolhas escolhas, Consumer<String> aviso) {
         long comeco = System.nanoTime();
         List<Path> arquivos = arquivos(entrada);
+        GravadorLegendaPort.Rodada rodada = gravador.novaRodada();
         List<ExecucaoOcr> execucoes = new ArrayList<>();
         Set<String> nomes = new HashSet<>();
         CausaFalha parou = null;
@@ -83,9 +88,9 @@ public class ConverterPastaUseCase {
                     arquivo, escolhas, Desfecho.FALHOU, CausaFalha.NOME_REPETIDO));
                 continue;
             }
-            ExecucaoOcr execucao = conversor.converter(arquivo, escolhas, aviso);
+            ExecucaoOcr execucao = conversor.converter(arquivo, escolhas, rodada, aviso);
             execucoes.add(execucao);
-            parou = VALEM_PARA_TODOS.contains(execucao.causa()) ? execucao.causa() : null;
+            parou = valeParaTodos(execucao) ? execucao.causa() : null;
         }
         ResumoDaRodada resumo = somar(execucoes, escolhas.idObra(), (System.nanoTime() - comeco) / 1_000_000);
         // O envio ao Redis desiste quando o sinal está ligado: apaga, registra e liga de novo.
@@ -95,6 +100,12 @@ public class ConverterPastaUseCase {
             Thread.currentThread().interrupt();
         }
         return resumo;
+    }
+
+    /** Gravação que falhou antes da primeira imagem é a da pasta de saída, e a pasta é a mesma para todos. */
+    private static boolean valeParaTodos(ExecucaoOcr execucao) {
+        return VALEM_PARA_TODOS.contains(execucao.causa())
+            || execucao.causa() == CausaFalha.GRAVACAO && execucao.imagens() == null;
     }
 
     private static List<Path> arquivos(Path entrada) {

@@ -154,9 +154,9 @@ class MedicaoConversaoOcrIT {
         OcrWindows motor = new OcrWindows();
         ConversorDeLegendaEmImagem conversor = new ConversorDeLegendaEmImagem(
             List.of(new LeitorPgs(), new LeitorVobSub()), motor, new LeitorEmLotes(new LeitorDeTexto(motor)),
-            new ConferenteDeTexto(new DicionarioInglesHunspell(), new NomesDaObraLore(lore)),
-            new GravadorAss(new EscritorLegendaAss(), new LeitorLegendaAss()), telemetria);
-        ResumoDaRodada resumo = new ConverterPastaUseCase(conversor, telemetria)
+            new ConferenteDeTexto(new DicionarioInglesHunspell(), new NomesDaObraLore(lore)), telemetria);
+        ResumoDaRodada resumo = new ConverterPastaUseCase(conversor,
+            new GravadorAss(new EscritorLegendaAss(), new LeitorLegendaAss()), telemetria)
             .converter(entrada, new Escolhas(saida, obra, topoEhMusica), linha -> { });
         assertEquals(1, resumo.arquivos());
         return resumo;
