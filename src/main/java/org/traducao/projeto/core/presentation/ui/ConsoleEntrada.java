@@ -137,7 +137,7 @@ public final class ConsoleEntrada {
         );
         if (entrada == null) return Optional.empty();
 
-        imprimir(AnsiCores.colorir("Formatos suportados: ASS, PGS, SRT", AnsiCores.DIM));
+        imprimir(AnsiCores.colorir("Formatos suportados: ASS, SRT, PGS, VOBSUB", AnsiCores.DIM));
         String formato = lerOpcional(
             AnsiCores.colorir(">>> Qual formato extrair? [Enter = ASS]: ", AnsiCores.MAGENTA)
         );

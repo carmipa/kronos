@@ -16,7 +16,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FechamentoExtracaoRendererTest {
 
     private static RelatorioExtracao lote(int videos, Consumer<RelatorioExtracao> desfechos) {
-        RelatorioExtracao rel = new RelatorioExtracao(FormatoLegenda.ASS);
+        return lote(FormatoLegenda.ASS, videos, desfechos);
+    }
+
+    private static RelatorioExtracao lote(FormatoLegenda formato, int videos, Consumer<RelatorioExtracao> desfechos) {
+        RelatorioExtracao rel = new RelatorioExtracao(formato);
         IntStream.range(0, videos).forEach(i -> rel.registrarDetectado());
         desfechos.accept(rel);
         return rel;
@@ -153,6 +157,32 @@ class FechamentoExtracaoRendererTest {
             r.registrarFaixaParaConferir();
         }));
         assertTrue(jaExistiaRuim.contains("[JÁ EXTRAÍDAS]") && jaExistiaRuim.contains("a conferir          : 1"), jaExistiaRuim);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quem extraiu a legenda de imagem precisa saber que ela ainda não vai para a tradução.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: uma linha por lote, extraída agora ou já na pasta; sem legenda na pasta não há o
+     * que ler. Legenda de texto nunca recebe a linha.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o fechamento.
+     */
+    @Test
+    void legendaDeImagemMandaPassarPelaLeitura() {
+        String linha = "  💡 Esta legenda é imagem, não texto: antes de traduzir, passe pela 1.5, \"Ler Legenda em Imagem\".";
+        for (FormatoLegenda formato : FormatoLegenda.values()) {
+            boolean imagem = formato == FormatoLegenda.PGS || formato == FormatoLegenda.VOBSUB;
+            String extraidas = tela(lote(formato, 3, r -> vezes(3, r::registrarExtraido)));
+            assertEquals(imagem ? 1 : 0, extraidas.lines().filter(linha::equals).count(), extraidas);
+            assertTrue(extraidas.contains("[SUCESSO]"), extraidas);
+            String jaEstavam = tela(lote(formato, 2, r -> vezes(2, r::registrarJaExiste)));
+            assertEquals(imagem ? 1 : 0, jaEstavam.lines().filter(linha::equals).count(), jaEstavam);
+            String nenhuma = tela(lote(formato, 2, r -> {
+                r.registrarFalha();
+                r.registrarSemLegenda();
+            }));
+            assertFalse(nenhuma.contains("1.5"), nenhuma);
+        }
     }
 
     @Test

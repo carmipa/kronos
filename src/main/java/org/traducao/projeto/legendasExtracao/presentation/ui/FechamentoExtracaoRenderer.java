@@ -1,6 +1,7 @@
 package org.traducao.projeto.legendasExtracao.presentation.ui;
 
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
+import org.traducao.projeto.legendasExtracao.domain.FormatoLegenda;
 import org.traducao.projeto.legendasExtracao.domain.RelatorioExtracao;
 
 import java.nio.file.Path;
@@ -82,7 +83,21 @@ public final class FechamentoExtracaoRenderer {
         }
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: o que fazer agora: ler a legenda que saiu como imagem, trocar o formato ou procurar
+     * legenda queimada no vídeo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a leitura de imagem é lembrada uma vez por lote, e só quando há legenda na pasta.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem nada a dizer, não acrescenta linha; nunca lança.
+     */
     private void dicas(RelatorioExtracao rel) {
+        FormatoLegenda formato = rel.getFormatoAlvo();
+        if ((formato == FormatoLegenda.PGS || formato == FormatoLegenda.VOBSUB)
+                && rel.getLegendasExtraidas() + rel.getArquivosJaExistentes() > 0) {
+            linha(AnsiCores.CYAN, "  💡 Esta legenda é imagem, não texto: antes de traduzir, passe pela 1.5, "
+                + "\"Ler Legenda em Imagem\".");
+        }
         int semNenhuma = rel.getSemFaixaNenhuma();
         int textoNaoGravado = rel.getSemFaixaComTextoNaoSuportado();
         if (semNenhuma > 0) {
