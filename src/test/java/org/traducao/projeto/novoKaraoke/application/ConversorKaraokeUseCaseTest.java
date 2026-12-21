@@ -5,6 +5,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
+import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
 import org.traducao.projeto.core.texto.SaidaCapturada;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
@@ -305,6 +306,7 @@ class ConversorKaraokeUseCaseTest {
     void semDicionarioDisponivelCaiNoFallbackDoDiacritico() throws Exception {
         ConversorKaraokeUseCase conversor = new ConversorKaraokeUseCase();
         conversor.detectorKaraoke = new DetectorEfeitoKaraokeService();
+        conversor.leitorLegenda = new LeitorLegendaAss();
         conversor.logStream = new LogStreamSilencioso();
         conversor.telemetriaKaraoke = new TelemetriaKaraokeSilenciosa();
         conversor.corretorOrtografico = new CorretorOrtograficoLegenda() {
@@ -605,6 +607,38 @@ class ConversorKaraokeUseCaseTest {
         painel.clear();
         assertEquals(List.of("ep3_PT-BR.parcial.ass"), processados(conversor, origem, destino));
         assertEquals(List.of(aviso), painel.stream().filter(l -> l.contains("ficou de fora")).toList());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a legenda lida de imagens que alguém só renomeou não vira outra legenda com a marca
+     * dentro; as outras da pasta seguem.
+     * <p>INVARIANTES DO DOMÍNIO: vale a marca inteira. Texto entre colchetes parecido com ela é fala comum.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o painel recebido.
+     */
+    @Test
+    void legendaDeOcrRenomeadaSemRevisarFicaDeFora() throws Exception {
+        Path origem = Files.createDirectory(tempDir.resolve("origem"));
+        Path destino = tempDir.resolve("saida");
+        String fala = "Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,";
+        Files.writeString(origem.resolve("ep1.ass"), cabecalho() + fala + "{\\i1}[FALA NÃO LIDA]\n",
+            StandardCharsets.UTF_8);
+        Files.writeString(origem.resolve("ep2.ass"), cabecalho() + fala + "[FALA NÃO OUVIDA]\n",
+            StandardCharsets.UTF_8);
+        Files.writeString(origem.resolve("ep3.ass"), "sem as partes de uma legenda", StandardCharsets.UTF_8);
+        List<String> painel = new java.util.ArrayList<>();
+        ConversorKaraokeUseCase conversor = novoConversor();
+        conversor.logStream = new LogStreamService() {
+            @Override
+            public void publicarLog(String canal, String mensagem) {
+                painel.add(mensagem);
+            }
+        };
+
+        assertEquals(List.of("ep2.ass", "ep3.ass"), processados(conversor, origem, destino));
+
+        assertEquals(List.of("[AVISO] ep1.ass ficou de fora: ainda tem fala por escrever. Troque cada [FALA NÃO LIDA] "
+            + "pela fala que aparece no vídeo e rode de novo."),
+            painel.stream().filter(l -> l.contains("ficou de fora")).toList());
     }
 
     private static List<String> processados(ConversorKaraokeUseCase conversor, Path origem, Path destino) {
@@ -929,6 +963,7 @@ class ConversorKaraokeUseCaseTest {
     private static ConversorKaraokeUseCase novoConversor() {
         ConversorKaraokeUseCase conversor = new ConversorKaraokeUseCase();
         conversor.detectorKaraoke = new DetectorEfeitoKaraokeService();
+        conversor.leitorLegenda = new LeitorLegendaAss();
         conversor.logStream = new LogStreamSilencioso();
         conversor.telemetriaKaraoke = new TelemetriaKaraokeSilenciosa();
         conversor.corretorOrtografico = new CorretorOrtograficoDeTeste();

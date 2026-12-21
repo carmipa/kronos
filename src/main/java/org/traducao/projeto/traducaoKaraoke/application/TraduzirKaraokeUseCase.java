@@ -14,6 +14,7 @@ import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
 import org.traducao.projeto.qualidadeTraducao.domain.MarcadorPerdidoException;
 import org.traducao.projeto.legenda.application.VersoBilingue;
+import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.legenda.domain.LegendaDeOcrPendente;
@@ -1165,12 +1166,13 @@ public class TraduzirKaraokeUseCase {
 
     /**
      * PROPÓSITO DE NEGÓCIO: as legendas da pasta que esta tela traduz. A legenda lida de imagens que ainda tem
-     * fala por revisar fica de fora, e o console diz o que fazer com ela.
+     * fala por revisar, ou que foi renomeada com fala por escrever, fica de fora, e o console diz o que fazer.
      *
      * <p>INVARIANTES DO DOMÍNIO: ordem do nome; nenhum arquivo fica de fora sem uma linha no console. A
      * {@code _PT-BR.parcial.ass}, tradução incompleta da tela 2.1, entra como as outras.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não abre lança {@link TraducaoKaraokeException}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não abre lança {@link TraducaoKaraokeException}. Legenda que
+     * não abre continua na lista, e o erro dela sai quando chegar a sua vez.
      */
     private List<Path> listarLegendas(Path pasta) {
         try (Stream<Path> stream = Files.list(pasta)) {
@@ -1185,10 +1187,34 @@ public class TraduzirKaraokeUseCase {
             legendas.stream().filter(LegendaDeOcrPendente::peloNome).forEach(p -> logStream.publicarLog(CANAL_LOG,
                 "[AVISO] " + p.getFileName() + " ficou de fora: ainda tem falas para revisar; revise e renomeie para "
                     + LegendaDeOcrPendente.nomeDepoisDaRevisao(p) + "."));
-            return legendas.stream().filter(p -> !LegendaDeOcrPendente.peloNome(p)).toList();
+            return legendas.stream().filter(p -> !LegendaDeOcrPendente.peloNome(p)).filter(this::semFalaPorEscrever)
+                .toList();
         } catch (IOException e) {
             throw new TraducaoKaraokeException("Falha ao listar as legendas em " + pasta, e);
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: pega a legenda lida de imagens que foi renomeada sem ser revisada, antes de o modelo
+     * trabalhar nela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a marca é a de {@link LegendaDeOcrPendente}; a legenda que a tem sai com aviso.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: legenda que não abre passa, para o erro dela aparecer na sua vez.
+     */
+    private boolean semFalaPorEscrever(Path arquivo) {
+        try {
+            if (!LegendaDeOcrPendente.temFalaNaoLida(leitor.ler(arquivo))) {
+                return true;
+            }
+        } catch (ArquivoLegendaException e) {
+            log.warn("{} não abre como legenda; segue na lista", arquivo.getFileName(), e);
+            return true;
+        }
+        logStream.publicarLog(CANAL_LOG, "[AVISO] " + arquivo.getFileName() + " ficou de fora: ainda tem fala por "
+            + "escrever. Troque cada " + LegendaDeOcrPendente.FALA_NAO_LIDA + " pela fala que aparece no vídeo e rode "
+            + "de novo.");
+        return false;
     }
 
     /**

@@ -355,6 +355,45 @@ class TraduzirKaraokeUseCaseTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a legenda lida de imagens que alguém só renomeou não vai ao modelo com a marca dentro;
+     * as outras da pasta seguem.
+     * <p>INVARIANTES DO DOMÍNIO: vale a marca inteira, também no {@code .ssa}; texto parecido entre colchetes é
+     * fala comum. Pasta só com ela não consulta o modelo nem ganha pasta de destino.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o console recebido.
+     */
+    @Test
+    void legendaDeOcrRenomeadaSemRevisarFicaDeFora() throws IOException {
+        List<String> console = new java.util.ArrayList<>();
+        useCase.logStream = new LogStreamService() {
+            @Override
+            public void publicarLog(String canal, String mensagem) {
+                console.add(mensagem);
+            }
+        };
+        Path legenda = pastaEntrada.resolve(NOME_ARQUIVO);
+        String texto = Files.readString(legenda, StandardCharsets.UTF_8);
+        int fala = texto.lastIndexOf("Dialogue: ");
+        String linha = texto.substring(fala, texto.lastIndexOf(",,") + 2);
+        Files.delete(legenda);
+        Files.writeString(pastaEntrada.resolve("ep1.ssa"), texto + linha + "[FALA NÃO LIDA]\n", StandardCharsets.UTF_8);
+
+        assertTrue(useCase.aplicar(pastaEntrada, CONTEXTO_08TH).isEmpty());
+
+        assertEquals(List.of("[AVISO] ep1.ssa ficou de fora: ainda tem fala por escrever. Troque cada [FALA NÃO LIDA] "
+            + "pela fala que aparece no vídeo e rode de novo."),
+            console.stream().filter(l -> l.startsWith("[AVISO]")).toList(), console::toString);
+        assertTrue(console.stream().noneMatch(l -> l.contains("Servidor LLM ativo")), console::toString);
+        assertFalse(Files.exists(TraduzirKaraokeUseCase.resolverPastaSaida(pastaEntrada)));
+
+        Files.writeString(pastaEntrada.resolve("ep2.ass"), texto + linha + "[FALA NÃO OUVIDA]\n", StandardCharsets.UTF_8);
+        Files.writeString(pastaEntrada.resolve("ep3.ass"), "sem as partes de uma legenda", StandardCharsets.UTF_8);
+        console.clear();
+        assertEquals(List.of("ep2.ass"), useCase.simular(pastaEntrada, CONTEXTO_08TH)
+            .stream().map(ResultadoTraducaoKaraoke::arquivo).toList());
+        assertEquals(1, console.stream().filter(l -> l.startsWith("[ERRO] ep3.ass")).count(), console::toString);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: a palavra inventada pelo modelo ({@code Açãoaria}, Break Blade 1, teste
      * ponta a ponta de 09/10/2026) vai ao manifesto e ao resumo do arquivo, e a letra continua
      * TRADUZIDA no arquivo gravado — recusar a devolveria ao inglês.

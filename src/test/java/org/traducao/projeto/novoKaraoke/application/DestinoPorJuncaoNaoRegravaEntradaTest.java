@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
+import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.novoKaraoke.domain.NovoKaraokeException;
 
 import java.nio.charset.StandardCharsets;
@@ -50,6 +51,7 @@ class DestinoPorJuncaoNaoRegravaEntradaTest {
 
         ConversorKaraokeUseCase conversor = new ConversorKaraokeUseCase();
         conversor.detectorKaraoke = new DetectorEfeitoKaraokeService();
+        conversor.leitorLegenda = new LeitorLegendaAss();
         conversor.logStream = new LogStreamService() {
             @Override
             public void publicarLog(String canal, String mensagem) {

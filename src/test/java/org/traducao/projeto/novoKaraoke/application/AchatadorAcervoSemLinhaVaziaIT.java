@@ -7,6 +7,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
+import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.medicao.AlcanceDaMedicao;
 import org.traducao.projeto.novoKaraoke.domain.MedicaoEstiloKaraoke;
 import org.traducao.projeto.novoKaraoke.domain.ports.TelemetriaKaraokePort;
@@ -75,6 +76,7 @@ class AchatadorAcervoSemLinhaVaziaIT {
 
         ConversorKaraokeUseCase conversor = new ConversorKaraokeUseCase();
         conversor.detectorKaraoke = new DetectorEfeitoKaraokeService();
+        conversor.leitorLegenda = new LeitorLegendaAss();
         conversor.corretorOrtografico = new CorretorOrtograficoLegenda();
         conversor.logStream = new LogInerte();
         conversor.telemetriaKaraoke = new TelemetriaInerte();

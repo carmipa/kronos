@@ -15,7 +15,9 @@ import org.traducao.projeto.novoKaraoke.infrastructure.NovoKaraokePersistencia;
 import org.traducao.projeto.telemetria.TelemetriaService;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.legenda.application.VersoBilingue;
+import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legenda.domain.LegendaDeOcrPendente;
+import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
@@ -119,6 +121,9 @@ public class ConversorKaraokeUseCase {
      */
     @Inject
     CorretorOrtograficoLegenda corretorOrtografico;
+
+    @Inject
+    LeitorLegendaAss leitorLegenda;
 
     @Inject
     LogStreamService logStream;
@@ -249,13 +254,14 @@ public class ConversorKaraokeUseCase {
 
     /**
      * PROPÓSITO DE NEGÓCIO: as legendas da pasta que esta tela converte. A legenda lida de imagens que ainda tem
-     * fala por revisar fica de fora, e o console diz o que fazer com ela.
+     * fala por revisar, ou que foi renomeada com fala por escrever, fica de fora, e o console diz o que fazer.
      *
      * <p>INVARIANTES DO DOMÍNIO: ordem do nome; nenhum arquivo fica de fora sem aviso no console. Abertura e
      * encerramento avulsos só entram quando a pasta não tem episódio. A {@code _PT-BR.parcial.ass}, tradução
      * incompleta da tela 2.1, entra como as outras.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não abre lança {@link NovoKaraokeException}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não abre lança {@link NovoKaraokeException}. Legenda que não
+     * abre continua na lista, e o erro dela sai quando chegar a sua vez.
      */
     private List<Path> listarLegendas(Path pasta) {
         try (Stream<Path> stream = Files.list(pasta)) {
@@ -266,7 +272,8 @@ public class ConversorKaraokeUseCase {
             legendas.stream().filter(LegendaDeOcrPendente::peloNome).forEach(p -> logStream.publicarLog(CANAL_LOG,
                 "[AVISO] " + p.getFileName() + " ficou de fora: ainda tem falas para revisar; revise e renomeie para "
                     + LegendaDeOcrPendente.nomeDepoisDaRevisao(p) + "."));
-            List<Path> arquivos = legendas.stream().filter(p -> !LegendaDeOcrPendente.peloNome(p)).toList();
+            List<Path> arquivos = legendas.stream().filter(p -> !LegendaDeOcrPendente.peloNome(p))
+                .filter(this::semFalaPorEscrever).toList();
             List<Path> principais = arquivos.stream()
                 .filter(p -> !ehArquivoAuxiliar(p))
                 .toList();
@@ -280,6 +287,29 @@ public class ConversorKaraokeUseCase {
         } catch (IOException e) {
             throw new NovoKaraokeException("Falha ao listar a pasta de origem: " + pasta, e);
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: pega a legenda lida de imagens que foi renomeada sem ser revisada, antes de ela virar
+     * outra legenda.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a marca é a de {@link LegendaDeOcrPendente}; a legenda que a tem sai com aviso.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: legenda que não abre passa, para o erro dela aparecer na sua vez.
+     */
+    private boolean semFalaPorEscrever(Path arquivo) {
+        try {
+            if (!LegendaDeOcrPendente.temFalaNaoLida(leitorLegenda.ler(arquivo))) {
+                return true;
+            }
+        } catch (ArquivoLegendaException e) {
+            log.warn("{} não abre como legenda; segue na lista", arquivo.getFileName(), e);
+            return true;
+        }
+        logStream.publicarLog(CANAL_LOG, "[AVISO] " + arquivo.getFileName() + " ficou de fora: ainda tem fala por "
+            + "escrever. Troque cada " + LegendaDeOcrPendente.FALA_NAO_LIDA + " pela fala que aparece no vídeo e rode "
+            + "de novo.");
+        return false;
     }
 
     private static boolean ehArquivoAuxiliar(Path arquivo) {

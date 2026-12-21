@@ -7,6 +7,7 @@ import org.traducao.projeto.core.presentation.web.LogStreamService;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
 import org.traducao.projeto.core.texto.dicionarioOrtografia.VeredictoPalavra;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
+import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.novoKaraoke.domain.ResultadoConversaoKaraoke;
 import org.traducao.projeto.novoKaraoke.domain.ports.TelemetriaKaraokePort;
 
@@ -40,6 +41,7 @@ class AchatadorAuditoria41Test {
     private ConversorKaraokeUseCase conversor() {
         ConversorKaraokeUseCase c = new ConversorKaraokeUseCase();
         c.detectorKaraoke = new DetectorEfeitoKaraokeService();
+        c.leitorLegenda = new LeitorLegendaAss();
         c.logStream = new LogStreamService() {
             @Override
             public void publicarLog(String canal, String mensagem) {
