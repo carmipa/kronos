@@ -308,6 +308,10 @@ class FronteiraTraducaoArchTest {
      *       estava a DESCOBERTA, porque o arquivo não declarava nada.
      *       <p>É {@code domain} puro, sem I/O e sem estado; a fatia consome pela superfície
      *       pública do peer, sem tocar em {@code legenda.infrastructure}.</li>
+     *   <li>Legenda lida de imagens (21/12/2026): {@code LegendaDeOcrPendente}, que diz se uma
+     *       legenda feita por OCR ainda tem fala por revisar. A 2.1 recusa essa legenda antes de
+     *       chamar o modelo, e a 4.1 e a 4.2 perguntam a mesma coisa. Copiar a regra do nome para
+     *       cá deixaria uma tela traduzir o que a outra recusa. É {@code domain} puro, sem I/O.</li>
      * </ul>
      */
     private static final Set<String> LEGENDA_TIPOS_CONGELADOS = Set.of(
@@ -316,6 +320,7 @@ class FronteiraTraducaoArchTest {
         RAIZ + ".legenda.domain.DocumentoLegenda",
         RAIZ + ".legenda.domain.EventoLegenda",
         RAIZ + ".legenda.domain.ExcecaoLegenda",
+        RAIZ + ".legenda.domain.LegendaDeOcrPendente",
         RAIZ + ".legenda.domain.ArquivoLegendaException",
         RAIZ + ".legenda.infrastructure.LeitorLegendaAss",
         RAIZ + ".legenda.infrastructure.LeitorLegendaSrt",

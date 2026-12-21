@@ -1,6 +1,7 @@
 package org.traducao.projeto.correcaoLegendas.application;
 
 import org.traducao.projeto.core.io.MotivoDaFalha;
+import org.traducao.projeto.legenda.domain.LegendaDeOcrPendente;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -32,7 +33,6 @@ import java.util.stream.Stream;
 final class PareadorDeLegendas {
 
     private static final Pattern MARCA_INGLESA = Pattern.compile("(?i)_(?:eng|en)(?=_|$)");
-    private static final String INCOMPLETA = ".parcial.ass";
     private static final String PASTA_DE_COPIA = "backup_";
 
     private final Path pastaOriginal;
@@ -146,7 +146,7 @@ final class PareadorDeLegendas {
         for (String marca : List.of("_pt-br", "_ptbr")) {
             for (String esperado : List.of(base + marca, MARCA_INGLESA.matcher(base).replaceAll(marca))) {
                 achadas.addAll(traduzidasPorNome.getOrDefault(esperado + ".ass", List.of()));
-                achadas.addAll(traduzidasPorNome.getOrDefault(esperado + INCOMPLETA, List.of()));
+                achadas.addAll(traduzidasPorNome.getOrDefault(esperado + LegendaDeOcrPendente.FINAL_PARCIAL, List.of()));
             }
         }
         Set<Path> pastasComFinal = achadas.stream().filter(t -> !ehIncompleta(t)).map(Path::getParent).collect(Collectors.toSet());
@@ -215,7 +215,7 @@ final class PareadorDeLegendas {
      * <p>COMPORTAMENTO EM CASO DE FALHA: nome sem a marca é legenda inteira.
      */
     private static boolean ehIncompleta(Path legenda) {
-        return nome(legenda).toLowerCase().endsWith(INCOMPLETA);
+        return nome(legenda).toLowerCase().endsWith(LegendaDeOcrPendente.FINAL_PARCIAL);
     }
 
     /**

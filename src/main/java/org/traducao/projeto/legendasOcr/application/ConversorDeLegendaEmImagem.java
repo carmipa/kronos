@@ -216,7 +216,8 @@ public class ConversorDeLegendaEmImagem {
 
         private static Saida de(Path entrada, TipoImagem tipo, Path pasta, Rodada rodada) {
             String nome = tipo.semExtensao(entrada.getFileName().toString());
-            return new Saida(pasta.resolve(nome + ".ass"), pasta.resolve(nome + ".parcial.ass"), rodada);
+            return new Saida(pasta.resolve(nome + ".ass"),
+                pasta.resolve(nome + LegendaDeOcrPendente.FINAL_PARCIAL), rodada);
         }
 
         private void exigirSemEdicao() {

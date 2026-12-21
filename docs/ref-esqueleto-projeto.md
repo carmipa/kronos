@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **22** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **629** |
-| classes em `src/test` | **636** |
+| classes em `src/main` | **631** |
+| classes em `src/test` | **639** |
 
 ---
 
@@ -35,13 +35,13 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 ```mermaid
 graph TB
-    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (28)<br/>legendasOcr (43)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
+    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (28)<br/>legendasOcr (44)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (89)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (9)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (22)<br/>mapaProjeto (6)<br/>apiDadosAnime (9)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
-    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (18)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (20)"]:::peer
+    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (19)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (20)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (42)"]:::base
     G0 --> PEERS
     G1 --> PEERS
@@ -144,7 +144,7 @@ legendasExtracao/
     └── ExtratorCLI.java
 ```
 
-#### `legendasOcr` — 43 classes
+#### `legendasOcr` — 44 classes
 
 ```text
 legendasOcr/
@@ -194,6 +194,7 @@ legendasOcr/
     │   └── LeitorVobSub.java
     ├── windows/
     │   └── OcrWindows.java
+    ├── AssinaturaDaLegenda.java
     ├── DicionarioInglesHunspell.java
     ├── GravadorAss.java
     ├── NomesDaObraLore.java
@@ -880,7 +881,7 @@ cachetraducao/
     └── TextosDoRegistro.java
 ```
 
-#### `legenda` — 18 classes
+#### `legenda` — 19 classes
 
 ```text
 legenda/
@@ -895,6 +896,7 @@ legenda/
 │   ├── DocumentoLegenda.java
 │   ├── EventoLegenda.java
 │   ├── ExcecaoLegenda.java
+│   ├── LegendaDeOcrPendente.java
 │   ├── PadraoEstiloMusical.java
 │   ├── PareamentoCamadasMusicais.java
 │   └── PoliticaEstiloMusical.java
@@ -1062,7 +1064,7 @@ core/
 
 ---
 
-## Testes — 636 classes
+## Testes — 639 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1301,7 +1303,7 @@ correcaoLegendas/
     └── CaminhoDaTelaNaCorrecaoTest.java
 ```
 
-#### `legenda` — 18 classes
+#### `legenda` — 19 classes
 
 ```text
 legenda/
@@ -1318,6 +1320,7 @@ legenda/
 │   ├── CarimboCabecalhoLegendaTest.java
 │   ├── EventoLegendaTest.java
 │   ├── HierarquiaExcecaoLegendaTest.java
+│   ├── LegendaDeOcrPendenteTest.java
 │   ├── PadraoEstiloMusicalTest.java
 │   ├── PareamentoCamadasMusicaisTest.java
 │   └── PoliticaEstiloMusicalTest.java
@@ -1354,7 +1357,7 @@ legendasExtracao/
     └── ExtratorCLITest.java
 ```
 
-#### `legendasOcr` — 17 classes
+#### `legendasOcr` — 19 classes
 
 ```text
 legendasOcr/
@@ -1362,7 +1365,8 @@ legendasOcr/
 │   ├── ConferenteDeTextoTest.java
 │   ├── ConversorDeLegendaEmImagemTest.java
 │   ├── LeitorDeTextoTest.java
-│   └── LeitorEmLotesTest.java
+│   ├── LeitorEmLotesTest.java
+│   └── MedicaoConversaoOcrIT.java
 ├── domain/
 │   ├── BitmapCinzaTest.java
 │   ├── ConferenciaDeTintaTest.java
@@ -1370,17 +1374,18 @@ legendasOcr/
 │   ├── FormasDeLeituraTest.java
 │   ├── PecasDeTintaTest.java
 │   └── VocabularioTest.java
-└── infrastructure/
-    ├── pgs/
-    │   └── LeitorPgsTest.java
-    ├── vobsub/
-    │   └── LeitorVobSubTest.java
-    ├── windows/
-    │   └── OcrWindowsTest.java
-    ├── DicionarioInglesHunspellTest.java
-    ├── GravadorAssTest.java
-    ├── NomesDaObraLoreTest.java
-    └── TelemetriaOcrAdapterTest.java
+├── infrastructure/
+│   ├── pgs/
+│   │   └── LeitorPgsTest.java
+│   ├── vobsub/
+│   │   └── LeitorVobSubTest.java
+│   ├── windows/
+│   │   └── OcrWindowsTest.java
+│   ├── DicionarioInglesHunspellTest.java
+│   ├── GravadorAssTest.java
+│   ├── NomesDaObraLoreTest.java
+│   └── TelemetriaOcrAdapterTest.java
+└── PastaProibida.java
 ```
 
 #### `llm` — 1 classes
