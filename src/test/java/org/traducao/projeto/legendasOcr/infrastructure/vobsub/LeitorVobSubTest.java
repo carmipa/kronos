@@ -210,6 +210,33 @@ class LeitorVobSubTest {
     }
 
     @Test
+    @DisplayName("letra toda preta ou opacidade que o disco nao disse nao deixam a legenda sumir")
+    void desenhoQueNaoAparece() throws IOException {
+        byte[] trocaNoMeio = pacote(LINHA_COM_LETRA + LINHA_VAZIA, 8, area(0, 0), List.of(
+            "0000" + "030100" + "040000" + "%s" + "07" + "0006" + "0fffffff" + ENTRA + "ff", "005a" + "02" + "ff"));
+
+        List<ImagemLegenda> imagens = ler(new Vob().tela().cores()
+            .legenda(1000, desenho(0, 0, 90, "030000" + "04fff0"))
+            .legenda(3000, desenho(0, 0, 90, "030100"))
+            .legenda(5000, trocaNoMeio));
+
+        assertEquals(List.of("1000-2024 PALETA_AUSENTE", "3000-4024 PALETA_AUSENTE", "5000-6024 PALETA_AUSENTE"),
+            resumo(imagens));
+        imagens.forEach(imagem -> assertNull(imagem.bitmap()));
+    }
+
+    @Test
+    @DisplayName("desenho todo transparente continua vazio, mesmo com cor visivel que ele nao usa")
+    void desenhoTransparente() throws IOException {
+        List<ImagemLegenda> imagens = ler(new Vob().tela().cores()
+            .legenda(1000, desenho(0, 0, 90, "030100" + "040000"))
+            .legenda(3000, desenho(0, 0, 90, "031100" + "04f000")));
+
+        assertEquals(List.of("1000-2024 NENHUM", "3000-4024 NENHUM"), resumo(imagens));
+        imagens.forEach(imagem -> assertEquals(0, imagem.bitmap().tinta()));
+    }
+
+    @Test
     @DisplayName("tela sem tamanho declarado: a legenda mais baixa diz se o disco tem 480 ou 576 linhas")
     void telaSemTamanho() throws IOException {
         byte[] noAlto = desenho(0, 10, 90, BRANCO_COM_CONTORNO);
