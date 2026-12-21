@@ -34,6 +34,31 @@ final class Palavras {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: diz se uma palavra vira a outra trocando, pondo ou tirando uma letra só, que
+     * é como o OCR erra um nome.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o "s" do plural não conta como erro. Palavras iguais não estão a uma
+     * letra uma da outra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança.
+     */
+    static boolean aUmaLetra(String uma, String outra) {
+        if (uma.equals(outra) || uma.equals(outra + "s") || outra.equals(uma + "s")) {
+            return false;
+        }
+        int menor = Math.min(uma.length(), outra.length());
+        int comeco = 0;
+        while (comeco < menor && uma.charAt(comeco) == outra.charAt(comeco)) {
+            comeco++;
+        }
+        int fim = 0;
+        while (fim < menor - comeco && uma.charAt(uma.length() - 1 - fim) == outra.charAt(outra.length() - 1 - fim)) {
+            fim++;
+        }
+        return Math.max(uma.length(), outra.length()) - comeco - fim <= 1;
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: deixa "Walküre's" valer quando a obra só ensina "Walküre".
      *
      * <p>INVARIANTES DO DOMÍNIO: raiz de uma letra só não vale, e volta a palavra inteira. O

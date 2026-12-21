@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -34,6 +35,8 @@ import java.util.stream.Stream;
  *   <li>Só o Windows PowerShell 5.1 enxerga esse OCR; o PowerShell 7 não serve.</li>
  *   <li>Um processo por lote: o que custa é abrir o programa, não a imagem.</li>
  *   <li>Cada imagem precisa trazer o seu arquivo de resposta. Resposta vazia existe; ausente é falha.</li>
+ *   <li>Cada linha da resposta é o texto, uma tabulação e a largura de cada espaço. Se as contas não
+ *       fecham, a leitura sai sem as larguras; o texto continua valendo.</li>
  *   <li>O caminho da pasta entra no script codificado, para nome de usuário com aspas não virar
  *       comando.</li>
  *   <li>Os desenhos ficam em pasta temporária própria, apagada no fim, dê certo ou não.</li>
@@ -82,7 +85,13 @@ public class OcrWindows implements MotorOcrPort {
                 $imagem = Esperar ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($fluxo)) ([Windows.Graphics.Imaging.BitmapDecoder])
                 $pontos = Esperar ($imagem.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
                 $lido = Esperar ($motor.RecognizeAsync($pontos)) ([Windows.Media.Ocr.OcrResult])
-                $texto = ($lido.Lines | ForEach-Object { $_.Text }) -join "`n"
+                $texto = ($lido.Lines | ForEach-Object {
+                    $caixas = @($_.Words | ForEach-Object { $_.BoundingRect })
+                    $folgas = for ($i = 1; $i -lt $caixas.Count; $i++) {
+                        ($caixas[$i].X - $caixas[$i - 1].X - $caixas[$i - 1].Width).ToString([Globalization.CultureInfo]::InvariantCulture)
+                    }
+                    $_.Text + "`t" + ($folgas -join ' ')
+                }) -join "`n"
                 [IO.File]::WriteAllText([IO.Path]::ChangeExtension($png.FullName, '.txt'), $texto, $semBom)
                 $fluxo.Dispose()
             }
@@ -145,13 +154,13 @@ public class OcrWindows implements MotorOcrPort {
     /**
      * PROPÓSITO DE NEGÓCIO: lê os desenhos de um lote. Lote vazio só confere se o OCR responde.
      *
-     * <p>INVARIANTES DO DOMÍNIO: um texto por desenho, na mesma ordem.
+     * <p>INVARIANTES DO DOMÍNIO: uma leitura por desenho, na mesma ordem.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@link MotorOcrException}; parar a execução mata o programa,
      * apaga a pasta e propaga {@link InterruptedException}.
      */
     @Override
-    public List<String> ler(List<BitmapCinza> desenhos) throws InterruptedException {
+    public List<Leitura> ler(List<BitmapCinza> desenhos) throws InterruptedException {
         if (powershell == null) {
             throw new MotorOcrException(Causa.INDISPONIVEL,
                 "O OCR usado aqui faz parte do Windows, e esta máquina não tem o Windows PowerShell 5.1");
@@ -168,9 +177,9 @@ public class OcrWindows implements MotorOcrPort {
             ProcessoExternoUtil.Resultado resultado = programa.rodar(
                 comando(pasta), PRAZO_PARA_ABRIR.plus(PRAZO_POR_IMAGEM.multipliedBy(desenhos.size())), pasta);
             conferirSaida(resultado);
-            List<String> textos = respostas(pasta, desenhos.size());
+            List<Leitura> leituras = respostas(pasta, desenhos.size());
             jaRespondeu = true;
-            return textos;
+            return leituras;
         } catch (TimeoutException e) {
             throw new MotorOcrException(Causa.PRAZO_ESGOTADO,
                 "O OCR do Windows não terminou " + desenhos.size() + " imagens no prazo", e);
@@ -198,17 +207,32 @@ public class OcrWindows implements MotorOcrPort {
         }
     }
 
-    private static List<String> respostas(Path pasta, int quantas) throws IOException {
-        List<String> textos = new ArrayList<>(quantas);
+    private static List<Leitura> respostas(Path pasta, int quantas) throws IOException {
+        List<Leitura> leituras = new ArrayList<>(quantas);
         for (int i = 0; i < quantas; i++) {
             Path resposta = pasta.resolve(nomeDaImagem(i) + ".txt");
             if (!Files.isRegularFile(resposta)) {
                 throw new MotorOcrException(Causa.RESPOSTA_INCOMPLETA,
                     "O OCR do Windows não respondeu a imagem " + (i + 1) + " de " + quantas);
             }
-            textos.add(Files.readString(resposta, StandardCharsets.UTF_8));
+            leituras.add(leitura(Files.readString(resposta, StandardCharsets.UTF_8)));
         }
-        return textos;
+        return leituras;
+    }
+
+    private static Leitura leitura(String resposta) {
+        List<String> linhas = new ArrayList<>();
+        List<Double> folgas = new ArrayList<>();
+        for (String linha : resposta.split("\n", -1)) {
+            int corte = linha.lastIndexOf('\t');
+            linhas.add(corte < 0 ? linha : linha.substring(0, corte));
+            if (corte >= 0 && corte < linha.length() - 1) {
+                Arrays.stream(linha.substring(corte + 1).split(" ")).map(Double::valueOf).forEach(folgas::add);
+            }
+        }
+        String texto = String.join("\n", linhas);
+        boolean fecha = texto.chars().filter(letra -> letra == ' ').count() == folgas.size();
+        return new Leitura(texto, fecha ? List.copyOf(folgas) : List.of());
     }
 
     private List<String> comando(Path pasta) {

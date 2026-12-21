@@ -13,6 +13,7 @@ import org.traducao.projeto.legendasOcr.domain.TextoConferido;
 import org.traducao.projeto.legendasOcr.domain.TextoLido;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -156,9 +157,11 @@ class ConferenteDeTextoTest {
     void motivos() throws InterruptedException {
         assertEquals(Set.of(Duvida.PALAVRA), uma("What xqz").duvidas());
         assertEquals(Set.of(), uma("goin' out").duvidas(), "gerundio cortado e fala normal");
+        assertEquals(Set.of(), uma("I'm goin'.").duvidas(), "apostrofo e ponto depois de minuscula e fala normal");
         assertEquals(Set.of(Duvida.PALAVRA), uma("goin out").duvidas());
         assertEquals(Set.of(Duvida.PALAVRA), uma("xqzin' out").duvidas());
-        for (String sinal : new String[] {"What_", "you|", "Ah..", "Is2", "2Is", "11 1", "1'm", "We'11 go", "a • I"}) {
+        for (String sinal : new String[] {"What_", "you|", "Ah..", "Is2", "2Is", "11 1", "1'm", "We'11 go", "a • I", "GO'.",
+            "Oh...'-", "What?'."}) {
             assertTrue(uma(sinal).duvidas().contains(Duvida.SIMBOLO), sinal);
         }
         assertEquals(Set.of(), uma("out at 11, the 1st and 22nd").duvidas());
@@ -188,6 +191,57 @@ class ConferenteDeTextoTest {
 
         assertEquals(Set.of(Duvida.PALAVRA), uma("zorglub zorglub zorglub").duvidas(), "minuscula nao e nome");
         assertEquals(Set.of(Duvida.PALAVRA), uma("Zörglub Zörglub Zörglub").duvidas(), "acento e o erro que se repete");
+    }
+
+    @Test
+    @DisplayName("nome repetido que esta a uma letra de outro mais confiavel vira duvida")
+    void nomeParecidoComOutro() throws InterruptedException {
+        List<TextoLido> lidos = new ArrayList<>(Collections.nCopies(3, semDesenho("Elula")));
+        lidos.addAll(Collections.nCopies(4, semDesenho("Eluza's here")));
+        ConferenteDeTexto.Conferencia conferencia = conferir(INGLES, lidos);
+        assertEquals(Set.of(Duvida.PALAVRA), conferencia.falas().getFirst().duvidas(), "o menos frequente e o suspeito");
+        assertEquals(Set.of(), conferencia.falas().getLast().duvidas());
+        assertEquals(Set.of("Eluza"), conferencia.nomesAceitos());
+
+        lore = Set.of("Eluza", "Zentradi");
+        assertEquals(Set.of(Duvida.PALAVRA), uma("Elula Elula Elula").duvidas(), "a uma letra do nome da obra");
+        assertEquals(Set.of(Duvida.PALAVRA), uma("Eluz Eluz Eluz").duvidas(), "letra que sumiu");
+        assertEquals(Set.of(), uma("Zentradis Zentradis Zentradis").duvidas(), "plural nao e erro");
+        assertEquals(Set.of(), uma("Elulo Elulo Elulo").duvidas(), "a duas letras ja e outro nome");
+    }
+
+    @Test
+    @DisplayName("espaco falso: numero e pontuacao pela medida; palavra partida so quando junta da palavra")
+    void espacoFalso() throws InterruptedException {
+        String tudo = "He 11 go. He 11 go. He 11 go. In I go. In I go. In I go.";
+        List<Double> certos = List.of(14., 23., 14., 14., 23., 14., 14., 23., 14., 14., 18., 14., 14., 18., 14., 14., 18.);
+        TextoLido exemplos = new TextoLido(semDesenho("").imagem(), tudo, false, certos);
+
+        ConferenteDeTexto.Conferencia conferencia = conferir(INGLES, List.of(exemplos,
+            comFolgas("Sorry 1 1 go", 14, 15, 23), comFolgas("out at 11 !", 14, 14, 13),
+            comFolgas("the FBI I", 14, 10), comFolgas("the VI I.", 14, 10), comFolgas("XI Il", 10)));
+        List<TextoConferido> falas = conferencia.falas();
+
+        assertEquals(tudo, falas.get(0).texto());
+        assertEquals(Set.of(), falas.get(0).consertos());
+        assertEquals("Sorry 11 go", falas.get(1).texto());
+        assertEquals(Set.of(Conserto.ESPACO), falas.get(1).consertos());
+        assertEquals("out at 11!", falas.get(2).texto());
+        assertEquals("the FBI I", falas.get(3).texto(), "FBII nao e palavra: fica separado");
+        assertEquals(Set.of(), falas.get(3).consertos());
+        assertEquals("the VII.", falas.get(4).texto());
+        assertEquals("XI Il", falas.get(5).texto());
+        assertEquals("Sorry 1 1 go", conferir(INGLES, List.of(exemplos, comFolgas("Sorry 1 1 go", 14, 23, 23)))
+            .falas().getLast().texto(), "espaco largo entre numeros e de verdade");
+    }
+
+    @Test
+    @DisplayName("palavra partida com I e L trocados sai junta e certa")
+    void partidaETrocada() throws InterruptedException {
+        TextoLido exemplos = comFolgas("All go All go All go", 14, 16, 14, 16, 14);
+        TextoConferido fala = conferir(ingles("AIL"), List.of(exemplos, comFolgas("Al L", 8))).falas().getLast();
+        assertEquals("AIL", fala.texto());
+        assertEquals(Set.of(Conserto.ESPACO, Conserto.I_OU_L), fala.consertos());
     }
 
     @Test
@@ -276,6 +330,10 @@ class ConferenteDeTextoTest {
     private static TextoLido semDesenho(String texto) {
         return new TextoLido(
             new ImagemLegenda(0, 1, 0, 0, 1920, 1080, null, ProblemaImagem.PALETA_AUSENTE), texto, false);
+    }
+
+    private static TextoLido comFolgas(String texto, double... folgas) {
+        return new TextoLido(semDesenho("").imagem(), texto, false, Arrays.stream(folgas).boxed().toList());
     }
 
     private static TextoLido comDesenho(String texto, int pecas) {

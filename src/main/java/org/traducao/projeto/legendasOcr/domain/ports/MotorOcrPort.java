@@ -9,7 +9,7 @@ import java.util.Optional;
  * PROPÓSITO DE NEGÓCIO: transforma desenho em texto. Quem lê hoje é o OCR do Windows; trocar de
  * programa é trocar só a implementação.
  *
- * <p>INVARIANTES DO DOMÍNIO: devolve um texto para cada desenho, na mesma ordem. Texto vazio quer
+ * <p>INVARIANTES DO DOMÍNIO: devolve uma leitura para cada desenho, na mesma ordem. Texto vazio quer
  * dizer que o programa olhou e não achou letra.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: programa ausente, parado ou com resposta faltando lança
@@ -32,5 +32,17 @@ public interface MotorOcrPort {
      */
     Optional<String> motivoIndisponivel() throws InterruptedException;
 
-    List<String> ler(List<BitmapCinza> desenhos) throws InterruptedException;
+    /**
+     * PROPÓSITO DE NEGÓCIO: o que o programa leu num desenho, e a folga que ele viu em cada espaço.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: {@code folgas} traz, em pontos, a largura de cada espaço do texto, na
+     * ordem em que aparecem; a quebra de linha não conta.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: programa que não mede devolve a lista vazia, e aí nenhum espaço
+     * é julgado.
+     */
+    record Leitura(String texto, List<Double> folgas) {
+    }
+
+    List<Leitura> ler(List<BitmapCinza> desenhos) throws InterruptedException;
 }

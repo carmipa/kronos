@@ -58,14 +58,15 @@ public class LeitorDeTexto {
         if (desenhos.isEmpty()) {
             return List.of(lidos);
         }
-        List<String> textos = motor.ler(desenhos);
-        if (textos.size() != desenhos.size()) {
+        List<MotorOcrPort.Leitura> leituras = motor.ler(desenhos);
+        if (leituras.size() != desenhos.size()) {
             throw new IllegalStateException(
-                "O motor devolveu " + textos.size() + " textos para " + desenhos.size() + " desenhos");
+                "O motor devolveu " + leituras.size() + " leituras para " + desenhos.size() + " desenhos");
         }
-        for (int k = 0; k < textos.size(); k++) {
+        for (int k = 0; k < leituras.size(); k++) {
             int i = comLetra.get(k);
-            lidos[i] = new TextoLido(lote.get(i), textos.get(k), formas.get(k).italico());
+            MotorOcrPort.Leitura leitura = leituras.get(k);
+            lidos[i] = new TextoLido(lote.get(i), leitura.texto(), formas.get(k).italico(), leitura.folgas());
         }
         return List.of(lidos);
     }

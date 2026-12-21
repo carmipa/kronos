@@ -47,6 +47,8 @@ class LeitorDeTextoTest {
         List<TextoLido> lidos = leitor(d -> "tom " + d.tom(20, 20)).ler(List.of(a, quebrada, branca, b));
 
         assertEquals(List.of("tom 10", "", "", "tom 20"), lidos.stream().map(TextoLido::texto).toList());
+        assertEquals(List.of(List.of(6.0), List.of(), List.of(), List.of(6.0)),
+            lidos.stream().map(TextoLido::folgas).toList(), "a largura dos espacos anda junto com o texto");
         assertSame(a, lidos.get(0).imagem());
         assertSame(quebrada, lidos.get(1).imagem());
         assertSame(branca, lidos.get(2).imagem());
@@ -131,9 +133,10 @@ class LeitorDeTextoTest {
             }
 
             @Override
-            public List<String> ler(List<BitmapCinza> desenhos) {
+            public List<Leitura> ler(List<BitmapCinza> desenhos) {
                 pedidos.add(desenhos);
-                return resposta.apply(desenhos);
+                return resposta.apply(desenhos).stream()
+                    .map(texto -> new Leitura(texto, List.of((double) texto.length()))).toList();
             }
         };
     }

@@ -20,5 +20,7 @@ public enum Conserto {
     /** Exclamação lida como L. */
     EXCLAMACAO,
     /** Reticências lidas com dois pontos. */
-    RETICENCIAS
+    RETICENCIAS,
+    /** Folga da própria letra lida como espaço: "OX-1 1", "WI LL". */
+    ESPACO
 }

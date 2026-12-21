@@ -2,6 +2,7 @@ package org.traducao.projeto.legendasOcr.domain;
 
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +77,26 @@ public final class ConsertosSeguros {
         novo = anotar(novo, trocarIeL(novo, vocabulario), Conserto.I_OU_L, feitos);
         return anotar(novo, Palavras.PALAVRA.matcher(novo).replaceAll(achada -> Matcher.quoteReplacement(
             vocabulario.nomeDaObra(achada.group()).orElse(achada.group()))), Conserto.NOME_DA_OBRA, feitos);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: os mesmos consertos, juntando antes a palavra que saiu partida.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: {@code junto} só vence se toda palavra que ele tem a mais for conhecida.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: palavra nova desconhecida deixa a fala separada, como veio.
+     */
+    public static String peloTexto(String separado, String junto, Vocabulario vocabulario,
+                                   Collection<Conserto> feitos) {
+        Set<Conserto> feitosNoJunto = EnumSet.of(Conserto.ESPACO);
+        String comJuncao = peloTexto(junto, vocabulario, feitosNoJunto);
+        List<String> antes = Palavras.de(separado);
+        if (!junto.equals(separado) && Palavras.de(comJuncao).stream()
+            .allMatch(palavra -> antes.contains(palavra) || vocabulario.conhece(palavra))) {
+            feitos.addAll(feitosNoJunto);
+            return comJuncao;
+        }
+        return peloTexto(separado, vocabulario, feitos);
     }
 
     /**

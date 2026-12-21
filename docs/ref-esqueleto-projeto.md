@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **22** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **614** |
-| classes em `src/test` | **631** |
+| classes em `src/main` | **615** |
+| classes em `src/test` | **632** |
 
 ---
 
@@ -35,7 +35,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 ```mermaid
 graph TB
-    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (28)<br/>legendasOcr (29)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
+    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (28)<br/>legendasOcr (30)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (88)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
@@ -144,7 +144,7 @@ legendasExtracao/
     └── ExtratorCLI.java
 ```
 
-#### `legendasOcr` — 29 classes
+#### `legendasOcr` — 30 classes
 
 ```text
 legendasOcr/
@@ -164,6 +164,7 @@ legendasOcr/
 │   ├── ConsertosSeguros.java
 │   ├── DicionarioIndisponivelException.java
 │   ├── Duvida.java
+│   ├── EspacosFalsos.java
 │   ├── FormasDeLeitura.java
 │   ├── ImagemLegenda.java
 │   ├── LeituraImagemException.java
@@ -1047,7 +1048,7 @@ core/
 
 ---
 
-## Testes — 631 classes
+## Testes — 632 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1339,7 +1340,7 @@ legendasExtracao/
     └── ExtratorCLITest.java
 ```
 
-#### `legendasOcr` — 12 classes
+#### `legendasOcr` — 13 classes
 
 ```text
 legendasOcr/
@@ -1349,6 +1350,7 @@ legendasOcr/
 ├── domain/
 │   ├── BitmapCinzaTest.java
 │   ├── ConferenciaDeTintaTest.java
+│   ├── EspacosFalsosTest.java
 │   ├── FormasDeLeituraTest.java
 │   ├── PecasDeTintaTest.java
 │   └── VocabularioTest.java

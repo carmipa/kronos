@@ -5,6 +5,7 @@ import org.traducao.projeto.legendasOcr.domain.AvisosDeLeitura;
 import org.traducao.projeto.legendasOcr.domain.ConferenciaDeTinta;
 import org.traducao.projeto.legendasOcr.domain.Conserto;
 import org.traducao.projeto.legendasOcr.domain.ConsertosSeguros;
+import org.traducao.projeto.legendasOcr.domain.EspacosFalsos;
 import org.traducao.projeto.legendasOcr.domain.TextoConferido;
 import org.traducao.projeto.legendasOcr.domain.TextoLido;
 import org.traducao.projeto.legendasOcr.domain.Vocabulario;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * PROPÓSITO DE NEGÓCIO: confere a leitura de um arquivo inteiro. Conserta o que tem uma correção só e
@@ -62,16 +64,22 @@ public class ConferenteDeTexto {
      */
     public Conferencia conferir(List<TextoLido> lidos, String idObra) throws InterruptedException {
         Vocabulario vocabulario = new Vocabulario(nomesDaObra.termos(idObra));
-        List<String> textos = new ArrayList<>(lidos.stream().map(TextoLido::texto).toList());
-        perguntar(vocabulario, textos, AvisosDeLeitura::palavras);
-        perguntar(vocabulario, textos, texto -> ConsertosSeguros.hipoteses(texto, vocabulario));
+        EspacosFalsos espacos = new EspacosFalsos(lidos);
+        List<String> textos = new ArrayList<>(lidos.stream().map(espacos::semFolga).toList());
+        List<String> juntos = lidos.stream().map(espacos::comLetrasJuntas).toList();
+        List<String> todos = Stream.concat(textos.stream(), juntos.stream()).distinct().toList();
+        perguntar(vocabulario, todos, AvisosDeLeitura::palavras);
+        perguntar(vocabulario, todos, texto -> ConsertosSeguros.hipoteses(texto, vocabulario));
 
         List<Set<Conserto>> consertos = new ArrayList<>();
         List<OptionalInt> pecas = new ArrayList<>();
         List<Integer> diferencas = new ArrayList<>();
         for (int i = 0; i < textos.size(); i++) {
             Set<Conserto> feitos = EnumSet.noneOf(Conserto.class);
-            String texto = ConsertosSeguros.peloTexto(textos.get(i), vocabulario, feitos);
+            if (!textos.get(i).equals(lidos.get(i).texto())) {
+                feitos.add(Conserto.ESPACO);
+            }
+            String texto = ConsertosSeguros.peloTexto(textos.get(i), juntos.get(i), vocabulario, feitos);
             OptionalInt doDesenho = texto.isBlank() ? OptionalInt.empty() : lidos.get(i).imagem().pecas();
             doDesenho.ifPresent(n -> diferencas.add(n - ConferenciaDeTinta.pecasDoTexto(texto)));
             textos.set(i, texto);

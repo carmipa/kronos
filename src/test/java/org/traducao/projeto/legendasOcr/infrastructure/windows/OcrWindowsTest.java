@@ -7,6 +7,7 @@ import org.traducao.projeto.core.util.ProcessoExternoUtil.Resultado;
 import org.traducao.projeto.legendasOcr.domain.BitmapCinza;
 import org.traducao.projeto.legendasOcr.domain.MotorOcrException;
 import org.traducao.projeto.legendasOcr.domain.MotorOcrException.Causa;
+import org.traducao.projeto.legendasOcr.domain.ports.MotorOcrPort.Leitura;
 
 import javax.imageio.ImageIO;
 import java.awt.Color;
@@ -54,17 +55,31 @@ class OcrWindowsTest {
     @Test
     @DisplayName("cada desenho chega inteiro ao programa e a resposta volta na mesma ordem")
     void idaEVolta() throws InterruptedException {
-        List<String> textos = ocr(pasta -> {
+        List<Leitura> leituras = ocr(pasta -> {
             assertEquals(List.of(7, 200), tons(pasta.resolve("000001.png")));
             assertEquals(List.of(0, 127), tons(pasta.resolve("000002.png")));
-            Files.writeString(pasta.resolve("000002.txt"), "segunda\nlinha é");
+            Files.writeString(pasta.resolve("000002.txt"), "a segunda\t14.5\nlinha é boa\t9 -1.25");
             Files.writeString(pasta.resolve("000001.txt"), "");
             return saida(0);
         }).ler(List.of(A, B));
 
-        assertEquals(List.of("", "segunda\nlinha é"), textos, "vazio respondido e resposta, nao falha");
+        assertEquals(List.of(new Leitura("", List.of()), new Leitura("a segunda\nlinha é boa", List.of(14.5, 9.0, -1.25))),
+            leituras, "vazio respondido e resposta, nao falha");
         assertFalse(Files.exists(pastaUsada), "a pasta com os desenhos ficou para tras");
         assertEquals(Duration.ofSeconds(62), prazoUsado);
+    }
+
+    @Test
+    @DisplayName("largura que nao fecha com os espacos e descartada, e o texto continua valendo")
+    void folgasQueNaoFecham() throws InterruptedException {
+        List<Leitura> leituras = ocr(pasta -> {
+            Files.writeString(pasta.resolve("000001.txt"), "tem dois espacos\t14");
+            Files.writeString(pasta.resolve("000002.txt"), "sem largura nenhuma");
+            return saida(0);
+        }).ler(List.of(A, B));
+
+        assertEquals(List.of(new Leitura("tem dois espacos", List.of()), new Leitura("sem largura nenhuma", List.of())),
+            leituras);
     }
 
     @Test
@@ -157,8 +172,12 @@ class OcrWindowsTest {
         Optional<String> motivo = ocr.motivoIndisponivel();
         Assumptions.assumeTrue(motivo.isEmpty(), "NAO VERIFICADO: " + motivo.orElse(""));
 
-        assertEquals(List.of("The green ship", "Two red doors"),
-            ocr.ler(List.of(escrito("The green ship"), escrito("Two red doors"))));
+        List<Leitura> leituras = ocr.ler(List.of(escrito("The green ship"), escrito("Two red doors")));
+        assertEquals(List.of("The green ship", "Two red doors"), leituras.stream().map(Leitura::texto).toList());
+        for (Leitura leitura : leituras) {
+            assertEquals(2, leitura.folgas().size());
+            assertTrue(leitura.folgas().stream().allMatch(folga -> folga > 5 && folga < 25), leitura.toString());
+        }
     }
 
     private Causa causa(Mentira mentira) {

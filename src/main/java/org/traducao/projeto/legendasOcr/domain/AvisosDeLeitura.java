@@ -15,7 +15,9 @@ import java.util.regex.Pattern;
  * olhe só essas.
  *
  * <p>INVARIANTES DO DOMÍNIO: julga o texto já consertado. Nome próprio que o arquivo repete é aceito sem
- * estar no dicionário, e fica na lista de {@link #nomesAceitos()} para quem quiser conferir.
+ * estar no dicionário, e fica na lista de {@link #nomesAceitos()} para quem quiser conferir. Repetir não
+ * basta quando ele está a uma letra de um nome da obra ou de palavra mais frequente: o OCR erra o mesmo
+ * nome sempre igual, e "Elula" no lugar de "Eluza" passava quatro vezes.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: palavra que não foi perguntada ao dicionário lança
  * {@link IllegalStateException}, que vem do {@link Vocabulario}.
@@ -26,7 +28,7 @@ public final class AvisosDeLeitura {
     private static final int REPETE = 3;
 
     private static final Pattern SINAL =
-        Pattern.compile("[\\\\_|{}~^<>•/+=*#@\\[\\]]|(?<!\\.)\\.\\.(?!\\.)");
+        Pattern.compile("[\\\\_|{}~^<>•/+=*#@\\[\\]]|(?<!\\.)\\.\\.(?!\\.)|(?<=[\\p{Lu}.!?…])['’][.-]");
     private static final Pattern ORDINAL = Pattern.compile("\\d+(?:st|nd|rd|th)\\b");
     private static final Pattern NUMERO_COLADO =
         Pattern.compile("\\d\\p{L}|\\p{L}\\d|\\d \\d|1['’]\\p{L}|\\p{L}['’]1");
@@ -105,10 +107,15 @@ public final class AvisosDeLeitura {
         return Set.copyOf(nomesAceitos);
     }
 
+    private boolean pareceOutro(String raiz) {
+        return vocabulario.quaseNomeDaObra(raiz) || vezes.entrySet().stream().anyMatch(
+            outra -> outra.getValue() > vezes.get(raiz) && Palavras.aUmaLetra(raiz, outra.getKey()));
+    }
+
     private boolean nomeRepetido(String palavra) {
         String raiz = Palavras.raiz(palavra);
         boolean nome = Character.isUpperCase(raiz.charAt(0)) && raiz.chars().allMatch(letra -> letra < 128)
-            && vezes.getOrDefault(raiz, 0) >= REPETE;
+            && vezes.getOrDefault(raiz, 0) >= REPETE && !pareceOutro(raiz);
         if (nome) {
             nomesAceitos.add(raiz);
         }

@@ -231,6 +231,9 @@ test {
      // 'kronos.ocr.referencia' aponta a pasta com a faixa real e os desenhos conferidos do leitor de
      // legenda em imagem. Fica fora do repositorio, que e publico. So leitura.
      'kronos.ocr.referencia',
+     // 'kronos.ocr.referencia.dvd' aponta a pasta com a legenda real de um DVD e o texto conferido.
+     // Mesmo motivo: fora do repositorio e so leitura.
+     'kronos.ocr.referencia.dvd',
      'correcao-cache.reforco-terminologia-aplicar-habilitado'].each { chave ->
         if (System.getProperty(chave) != null) {
             systemProperty chave, System.getProperty(chave)

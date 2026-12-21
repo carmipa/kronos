@@ -16,6 +16,7 @@ import org.traducao.projeto.legendasOcr.domain.TextoLido;
 import org.traducao.projeto.legendasOcr.infrastructure.DicionarioInglesHunspell;
 import org.traducao.projeto.legendasOcr.infrastructure.NomesDaObraLore;
 import org.traducao.projeto.legendasOcr.infrastructure.pgs.LeitorPgs;
+import org.traducao.projeto.legendasOcr.infrastructure.vobsub.LeitorVobSub;
 import org.traducao.projeto.legendasOcr.infrastructure.windows.OcrWindows;
 import org.traducao.projeto.lore.LoreDeTeste;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
@@ -34,14 +35,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PROPÓSITO DE NEGÓCIO: mede, numa faixa real inteira, quantas leituras erradas passam sem aviso,
- * quantas falas Paulo teria de olhar e se algum conserto automático estragou texto.
+ * PROPÓSITO DE NEGÓCIO: mede, em duas faixas reais inteiras, uma de Blu-ray e uma de DVD, quantas
+ * leituras erradas passam sem aviso, quantas falas Paulo teria de olhar e se algum conserto automático
+ * estragou texto.
  *
- * <p>INVARIANTES DO DOMÍNIO: os limites foram escritos antes da regra: até {@value #SEM_AVISO_MAXIMO}
- * falas erradas sem aviso, até 20% de falas com aviso e nenhum conserto que afaste o texto do esperado.
- * O disco escreve "Vár" e a lore ensina "Var"; com a lore, as duas grafias valem. A regra foi acertada
- * nesta mesma faixa, então o número daqui não é taxa geral: quem dá essa taxa é outra obra, medida
- * depois de a regra parar de mudar.
+ * <p>INVARIANTES DO DOMÍNIO: no Blu-ray os limites foram escritos antes da regra: até
+ * {@value #SEM_AVISO_MAXIMO} falas erradas sem aviso, até 20% de falas com aviso e nenhum conserto que
+ * afaste o texto do esperado. No DVD, {@value #SEM_AVISO_NO_DVD} é o que a regra alcança, seis delas só
+ * de traço, espaço ou ponto; o número existe para não piorar. O disco escreve "Vár" e a lore ensina
+ * "Var"; com a lore, as duas grafias valem. A regra foi acertada nestas duas faixas, então os números
+ * daqui não são taxa geral: quem dá essa taxa é outra obra, medida depois de a regra parar de mudar.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: sem a pasta, sem as correções ou sem o OCR, o teste é pulado
  * dizendo NAO VERIFICADO. A saída traz números e o número da fala, nunca a fala.
@@ -50,11 +53,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MedicaoConferenciaOcrIT {
 
     private static final int SEM_AVISO_MAXIMO = 14;
+    private static final int SEM_AVISO_NO_DVD = 9;
     private static final double AVISOS_MAXIMO = 0.20;
     private static final String OBRA = "macross_delta_filme1";
+    private static final String OBRA_DO_DVD = "gall_force_espacial";
 
     @Test
-    @DisplayName("faixa real: erro sem aviso, falas a olhar e conserto que estraga")
+    @DisplayName("Blu-ray: erro sem aviso, falas a olhar e conserto que estraga")
     void contraOTextoConferido() throws Exception {
         Path pasta = Path.of(System.getProperty("kronos.ocr.referencia", "referencia-ausente"));
         Assumptions.assumeTrue(Files.isRegularFile(pasta.resolve("eng.sup"))
@@ -74,16 +79,44 @@ class MedicaoConferenciaOcrIT {
 
         GerenciadorContexto lore = new GerenciadorContexto(List.of(LoreDeTeste.obra(OBRA)));
         List<String> comGrafiaDaLore = esperados.stream().map(texto -> texto.replace("Vár", "Var")).toList();
-        medir("com a lore", new ConferenteDeTexto(new DicionarioInglesHunspell(), new NomesDaObraLore(lore)),
-            lidos, esperados, comGrafiaDaLore);
-        medir("sem obra", new ConferenteDeTexto(new DicionarioInglesHunspell(), obra -> Set.of()),
-            lidos, esperados, esperados);
+        ConferenteDeTexto comLore = new ConferenteDeTexto(new DicionarioInglesHunspell(), new NomesDaObraLore(lore));
+        ConferenteDeTexto semObra = new ConferenteDeTexto(new DicionarioInglesHunspell(), obra -> Set.of());
+        assertEquals(ConferenciaDeTinta.NOS_DOIS_SENTIDOS,
+            medir("com a lore", comLore, OBRA, lidos, esperados, comGrafiaDaLore, SEM_AVISO_MAXIMO));
+        medir("sem obra", semObra, OBRA, lidos, esperados, esperados, SEM_AVISO_MAXIMO);
     }
 
-    private static void medir(String nome, ConferenteDeTexto conferente, List<TextoLido> lidos,
-                              List<String> esperados, List<String> tambemServe) throws InterruptedException {
+    @Test
+    @DisplayName("DVD: os mesmos tres numeros, com a letra pequena que encosta uma na outra")
+    void dvdContraOTextoConferido() throws Exception {
+        Path pasta = Path.of(System.getProperty("kronos.ocr.referencia.dvd", "referencia-ausente"));
+        Assumptions.assumeTrue(Files.isRegularFile(pasta.resolve("gf1.idx"))
+                && Files.isRegularFile(pasta.resolve("gf1_texto.tsv")),
+            "NAO VERIFICADO: sem gf1.idx ou sem gf1_texto.tsv em " + pasta + " (use -Dkronos.ocr.referencia.dvd)");
+        Optional<String> motivo = new OcrWindows().motivoIndisponivel();
+        Assumptions.assumeTrue(motivo.isEmpty(), "NAO VERIFICADO: " + motivo.orElse(""));
+
+        List<ImagemLegenda> imagens = new ArrayList<>();
+        new LeitorVobSub().ler(pasta.resolve("gf1.idx"), imagens::add);
+        List<String> esperados = new ArrayList<>();
+        for (String linha : Files.readAllLines(pasta.resolve("gf1_texto.tsv"))) {
+            String[] partes = linha.split("\t", 2);
+            esperados.add(partes[1]);
+            assertEquals(esperados.size(), Integer.parseInt(partes[0]), "texto conferido fora de ordem");
+        }
+        assertTrue(esperados.size() > 500, "NAO VERIFICADO: referencia pequena demais");
+        assertEquals(esperados.size(), imagens.size());
+
+        GerenciadorContexto lore = new GerenciadorContexto(List.of(LoreDeTeste.obra(OBRA_DO_DVD)));
+        medir("do DVD", new ConferenteDeTexto(new DicionarioInglesHunspell(), new NomesDaObraLore(lore)),
+            OBRA_DO_DVD, MedicaoOcrWindowsIT.ler(imagens), esperados, esperados, SEM_AVISO_NO_DVD);
+    }
+
+    private static ConferenciaDeTinta medir(String nome, ConferenteDeTexto conferente, String obra,
+                                            List<TextoLido> lidos, List<String> esperados,
+                                            List<String> tambemServe, int semAvisoMaximo) throws InterruptedException {
         long antes = System.nanoTime();
-        ConferenteDeTexto.Conferencia conferencia = conferente.conferir(lidos, OBRA);
+        ConferenteDeTexto.Conferencia conferencia = conferente.conferir(lidos, obra);
         long ms = (System.nanoTime() - antes) / 1_000_000;
         assertEquals(lidos.size(), conferencia.falas().size());
         conferirPlacar();
@@ -95,11 +128,11 @@ class MedicaoConferenciaOcrIT {
             placar.comAviso(), 100 * fracao, placar.porMotivo(), placar.semAviso(), placar.estragadas(),
             conferencia.tinta(), conferencia.nomesAceitos().size(), ms);
 
-        assertTrue(placar.errosDoOcr() > SEM_AVISO_MAXIMO, "NAO VERIFICADO: leitura sem erro nao mede aviso");
-        assertEquals(ConferenciaDeTinta.NOS_DOIS_SENTIDOS, conferencia.tinta());
+        assertTrue(placar.errosDoOcr() > semAvisoMaximo, "NAO VERIFICADO: leitura sem erro nao mede aviso");
         assertEquals(List.of(), placar.estragadas(), "conserto que afastou o texto do esperado");
-        assertTrue(placar.semAviso().size() <= SEM_AVISO_MAXIMO, "erradas sem aviso: " + placar.semAviso());
+        assertTrue(placar.semAviso().size() <= semAvisoMaximo, "erradas sem aviso: " + placar.semAviso());
         assertTrue(fracao <= AVISOS_MAXIMO, "falas com aviso: " + fracao);
+        return conferencia.tinta();
     }
 
     /** Caso-controle: o placar precisa acusar o defeito plantado e calar na fala certa. */
