@@ -63,6 +63,17 @@ public class TelemetriaDatasetService {
      * {@code CatracaTelemetriaKaraokeCompletaTest} congela a igualdade dos dois nomes.
      */
     static final String NOME_ARQUIVO_KARAOKE_LOCAL = "telemetria_karaoke_execucoes.jsonl";
+    /** Acervo da leitura de legendas em imagem: append-only, uma linha por arquivo convertido. */
+    static final String NOME_ARQUIVO_OCR = "kronos-ocr-execucoes.jsonl";
+    /** Acervo da revisão dessas legendas: append-only, uma linha por revisão salva. */
+    static final String NOME_ARQUIVO_OCR_REVISOES = "kronos-ocr-revisoes.jsonl";
+    /**
+     * Os acervos locais que a fatia {@code legendasOcr} escreve, com os nomes declarados em
+     * {@code TelemetriaOcrAdapter}. São cópia pelo mesmo motivo do karaokê, e quem congela a igualdade é
+     * {@code CatracaTelemetriaOcrCompletaTest}.
+     */
+    static final String NOME_ARQUIVO_OCR_LOCAL = "telemetria_ocr_execucoes.jsonl";
+    static final String NOME_ARQUIVO_OCR_REVISOES_LOCAL = "telemetria_ocr_revisoes.jsonl";
     private static final Duration TIMEOUT_GIT = Duration.ofSeconds(30);
     private static final Duration TIMEOUT_REDE = Duration.ofMinutes(2);
 
@@ -208,7 +219,7 @@ public class TelemetriaDatasetService {
      * </ul>
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: acervo de execuções ausente gera os CSVs derivados do
-     * JSON e pula os dois derivados do JSONL — publicar tabela vazia é melhor que abortar a
+     * JSON e deixa só com o cabeçalho os derivados do JSONL — publicar tabela vazia é melhor que abortar a
      * publicação inteira. Linha ilegível do acervo é pulada. Devolve o total de linhas de dados
      * escritas em todos os CSVs.
      */
@@ -248,8 +259,19 @@ public class TelemetriaDatasetService {
         linhas += gravarCsv(pastaCsv.resolve("kronos-karaoke-avisos.csv"),
             TelemetriaDatasetCsv.deLinhas(COLUNAS_KARAOKE_AVISOS, karaokeAvisos));
 
+        linhas += gravarTabelaSemAvisos(pastaMetrics.resolve(NOME_ARQUIVO_OCR), TABELA_OCR,
+            pastaCsv.resolve("kronos-ocr.csv"));
+        linhas += gravarTabelaSemAvisos(pastaMetrics.resolve(NOME_ARQUIVO_OCR_REVISOES), TABELA_OCR_REVISOES,
+            pastaCsv.resolve("kronos-ocr-revisoes.csv"));
+
         log.info("CSVs do dataset publicados em {}: {} linha(s) de dados.", pastaCsv, linhas);
         return linhas;
+    }
+
+    private int gravarTabelaSemAvisos(Path acervo, FormatoTabela formato, Path destino) throws IOException {
+        List<List<String>> linhas = new ArrayList<>();
+        lerAcervoParaCsv(acervo, formato, linhas, new ArrayList<>());
+        return gravarCsv(destino, TelemetriaDatasetCsv.deLinhas(formato.colunas(), linhas));
     }
 
     /** Grava o CSV e devolve quantas linhas de DADOS ele tem (total menos o cabeçalho). */
@@ -290,7 +312,7 @@ public class TelemetriaDatasetService {
                 for (String coluna : formato.colunas()) {
                     exec.add("quantidadeAvisos".equals(coluna)
                         ? String.valueOf(quantidade)
-                        : valorSimples(no, coluna));
+                        : formato.celula(no, coluna));
                 }
                 execucoes.add(exec);
 
@@ -311,15 +333,19 @@ public class TelemetriaDatasetService {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: o que muda entre o acervo do diálogo e o do karaokê — e SÓ isso.
+     * PROPÓSITO DE NEGÓCIO: o que muda de um acervo para o outro — e SÓ isso.
      *
-     * <p>Existe para os dois acervos passarem pelo mesmo desdobramento em tabela. A alternativa
+     * <p>Existe para todos os acervos passarem pelo mesmo desdobramento em tabela. A alternativa
      * era um segundo método com o mesmo laço e outros nomes de campo, e a segunda implementação
      * da mesma regra diverge da primeira na primeira mudança de schema.
      *
      * <p>INVARIANTES DO DOMÍNIO: {@code campoUnidade} é a chave da linha (episódio × arquivo);
      * {@code campoAgrupador} é a coluna que dá contexto ao aviso (obra × contexto de lore);
-     * {@code campoLista} é o array que vira tidy data.
+     * {@code campoLista} é o array que vira tidy data. {@code campos}, quando preenchido, diz onde está cada
+     * coluna, e a linha publicada só leva o que está nele; vazio, a coluna tem o nome do campo e a linha sai
+     * inteira. {@code unidadePodeFaltar} deixa passar a linha sem {@code campoUnidade}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica; são só os dados.
      */
     private record FormatoTabela(
         List<String> colunas,
@@ -327,16 +353,35 @@ public class TelemetriaDatasetService {
         String campoUnidade,
         String campoAgrupador,
         String campoLista,
-        List<String> camposLivres
-    ) {}
+        List<String> camposLivres,
+        Map<String, String> campos,
+        boolean unidadePodeFaltar
+    ) {
+
+        static FormatoTabela semAvisos(Map<String, String> campos, String campoUnidade, boolean unidadePodeFaltar) {
+            return new FormatoTabela(List.copyOf(campos.keySet()), List.of(), campoUnidade, "", "", List.of(),
+                campos, unidadePodeFaltar);
+        }
+
+        String celula(JsonNode no, String coluna) {
+            return campos.isEmpty() ? valorSimples(no, coluna) : CamposOcrDataset.celula(no, campos.get(coluna));
+        }
+    }
 
     private static final FormatoTabela TABELA_EXECUCOES = new FormatoTabela(
         COLUNAS_EXECUCOES, COLUNAS_AVISOS, "nomeEpisodio", "animeNome", "errosOcorridos",
-        List.of());
+        List.of(), Map.of(), false);
 
     private static final FormatoTabela TABELA_KARAOKE = new FormatoTabela(
         COLUNAS_KARAOKE, COLUNAS_KARAOKE_AVISOS, "arquivo", "contextoNome", "avisos",
-        List.of("motivoFalha", "motivoExecucao"));
+        List.of("motivoFalha", "motivoExecucao"), Map.of(), false);
+
+    private static final FormatoTabela TABELA_OCR =
+        FormatoTabela.semAvisos(CamposOcrDataset.EXECUCOES, "arquivo", false);
+
+    /** A revisão não guarda o nome do arquivo; a impressão digital faz as vezes dele, e pode ter faltado. */
+    private static final FormatoTabela TABELA_OCR_REVISOES =
+        FormatoTabela.semAvisos(CamposOcrDataset.REVISOES, "sha256Entrada", true);
 
     private static String valorSimples(JsonNode no, String campo) {
         JsonNode v = no.get(campo);
@@ -415,8 +460,42 @@ public class TelemetriaDatasetService {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: faz crescer o acervo público da leitura de legendas em imagem.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a chave é {@code registradoEm + arquivo}, e da linha só saem os campos de
+     * {@link CamposOcrDataset}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o de {@link #acumularAcervo}.
+     */
+    // Visibilidade de PACOTE pela mesma razao de acumularExecucoesKaraoke.
+    int acumularExecucoesOcr(Path pastaMetrics) throws IOException {
+        return acumularAcervo(
+            pastaMetrics.resolve(NOME_ARQUIVO_OCR),
+            DiretorioBaseKronos.resolver("logs", NOME_ARQUIVO_OCR_LOCAL),
+            TABELA_OCR,
+            "leitura de legendas em imagem");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: faz crescer o acervo público das revisões das legendas lidas de imagens.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a chave é {@code registradoEm + sha256Entrada}. A revisão de arquivo que não deu
+     * para identificar vem sem impressão digital e também entra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o de {@link #acumularAcervo}.
+     */
+    // Visibilidade de PACOTE pela mesma razao de acumularExecucoesKaraoke.
+    int acumularRevisoesOcr(Path pastaMetrics) throws IOException {
+        return acumularAcervo(
+            pastaMetrics.resolve(NOME_ARQUIVO_OCR_REVISOES),
+            DiretorioBaseKronos.resolver("logs", NOME_ARQUIVO_OCR_REVISOES_LOCAL),
+            TABELA_OCR_REVISOES,
+            "revisão de legendas em imagem");
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: funde o histórico local com o acervo já publicado, de modo que a base
-     * só cresça — o motor comum dos dois acervos (diálogo e karaokê).
+     * só cresça — o motor comum de todos os acervos.
      *
      * <p>INVARIANTES DO DOMÍNIO: nada é removido; deduplica por {@code registradoEm + campoChave};
      * ordem cronológica estável para o diff do commit mostrar só o que entrou.
@@ -434,7 +513,7 @@ public class TelemetriaDatasetService {
         int novas = porExecucao.size() - antes;
 
         if (limpas[0] > 0) {
-            log.info("Acervo de {}: {} linha(s) tiveram texto livre sanitizado na publicação.",
+            log.info("Acervo de {}: {} linha(s) tiveram texto sanitizado ou campo retirado na publicação.",
                 rotulo, limpas[0]);
         }
         // A sanitização entra na decisão de reescrever: sem isso, uma publicação sem execução
@@ -456,7 +535,7 @@ public class TelemetriaDatasetService {
      * PROPÓSITO DE NEGÓCIO: indexa um arquivo JSONL de execuções pela chave natural da execução,
      * de modo que fundir dois arquivos seja um {@code putIfAbsent} sem risco de duplicar.
      *
-     * <p>INVARIANTES DO DOMÍNIO: a chave é {@code registradoEm + '|' + nomeEpisodio} — o carimbo
+     * <p>INVARIANTES DO DOMÍNIO: a chave é {@code registradoEm + '|' + campoUnidade} — o carimbo
      * primeiro para que a ordenação por chave já seja cronológica. Uma execução já presente NÃO
      * é sobrescrita: o acervo é lido antes do histórico local, então o que já foi publicado
      * vence.
@@ -479,13 +558,19 @@ public class TelemetriaDatasetService {
             }
             try {
                 JsonNode no = mapper.readTree(linha);
+                boolean soDeclarados = !formato.campos().isEmpty();
+                if (soDeclarados) {
+                    no = CamposOcrDataset.soDeclarados(no, formato.campos().values());
+                }
                 String unidade = texto(no, formato.campoUnidade());
                 String quando = texto(no, "registradoEm");
-                if (unidade == null || quando == null) {
+                if (quando == null || unidade == null && !formato.unidadePodeFaltar()) {
                     continue;
                 }
-                String publicavel = sanitizarTextoLivre(no, formato);
-                if (publicavel != null) {
+                String publicavel = soDeclarados
+                    ? mapper.writeValueAsString(no)
+                    : sanitizarTextoLivre(no, formato);
+                if (publicavel != null && !publicavel.equals(linha)) {
                     linha = publicavel;
                     limpas[0]++;
                 }
@@ -606,15 +691,18 @@ public class TelemetriaDatasetService {
 
         int execucoesNovas = acumularExecucoes(pastaMetrics);
         int karaokeNovas = acumularExecucoesKaraoke(pastaMetrics);
+        int ocrNovas = acumularExecucoesOcr(pastaMetrics);
+        int ocrRevisoesNovas = acumularRevisoesOcr(pastaMetrics);
         int operacoesPorFatia = publicarDatasetsPorFatia(pastaMetrics);
         int linhasCsv = publicarCsv(pastaMetrics, dataset);
 
         git(repo, TIMEOUT_GIT, "add", "README.md", "LICENSE", "metrics");
         String mensagemCommit = String.format(Locale.ROOT,
             "dataset: snapshot com %d episódios e %d operações (+%d execução(ões) no acervo, "
-                + "+%d arquivo(s) de karaokê, %d operação(ões) por fatia, %d linha(s) em CSV)",
+                + "+%d arquivo(s) de karaokê, +%d arquivo(s) e +%d revisão(ões) de legenda em imagem (OCR), "
+                + "%d operação(ões) por fatia, %d linha(s) em CSV)",
             resumo.totalEpisodios(), resumo.operacoes() != null ? resumo.operacoes().size() : 0,
-            execucoesNovas, karaokeNovas, operacoesPorFatia, linhasCsv);
+            execucoesNovas, karaokeNovas, ocrNovas, ocrRevisoesNovas, operacoesPorFatia, linhasCsv);
         ProcessoExternoUtil.Resultado commit = git(repo, TIMEOUT_GIT, "commit", "-m", mensagemCommit);
         boolean semMudancas = commit.codigoSaida() != 0
             && saida(commit).toLowerCase(Locale.ROOT).contains("nothing to commit");
@@ -932,6 +1020,8 @@ public class TelemetriaDatasetService {
             ├── kronos-telemetria-dataset.json     # snapshot (latest state per episode)
             ├── kronos-telemetria-execucoes.jsonl  # append-only archive, one line per run
             ├── kronos-karaoke-execucoes.jsonl     # append-only, one line per karaoke subtitle file
+            ├── kronos-ocr-execucoes.jsonl         # append-only, one line per image subtitle file converted
+            ├── kronos-ocr-revisoes.jsonl          # append-only, one line per saved review of those subtitles
             ├── fatias/                            # per-module consolidated metrics
             └── csv/                               # same data, tabular
                 ├── kronos-resumo.csv
@@ -941,7 +1031,9 @@ public class TelemetriaDatasetService {
                 ├── kronos-execucoes.csv
                 ├── kronos-avisos.csv
                 ├── kronos-karaoke.csv
-                └── kronos-karaoke-avisos.csv
+                ├── kronos-karaoke-avisos.csv
+                ├── kronos-ocr.csv
+                └── kronos-ocr-revisoes.csv
         ```
 
         ### CSV Files
@@ -980,6 +1072,22 @@ public class TelemetriaDatasetService {
           fields existed, so `statusExecucao`, `estadoDicionario`, `acentosRepostos` and
           `entradasCacheDescartadas` come back empty **because nothing measured them** — not
           because the value was zero. Filter on this column instead of guessing.
+        - `kronos-ocr.csv` is the **image subtitle reader**: Blu-ray (PGS) and DVD (VobSub) subtitles, which
+          are drawings, turned into text by OCR. One row per file. `desfecho` is `CONCLUIDA` (finished),
+          `COM_PENDENCIA` (finished, with lines waiting for a person), `FALHOU` (failed) or `NAO_ALCANCADA`
+          (not converted: the run stopped first, or someone had already edited that subtitle). `causa` is the
+          reason code when no subtitle came out.
+        - In `kronos-ocr.csv`, **empty is not zero**. Empty means nobody measured it: a file that failed
+          before being read has no `falas`, and `sha256Sub` exists only for DVD, where the drawings are in the
+          `.sub` file. `0` means it was measured and there was none.
+        - `falasComDuvida` and `falasConsertadas` count **lines**. The `duvida…` and `conserto…` columns count
+          **reasons**, and one line can have more than one, so they do not add up to the number of lines.
+        - `kronos-ocr-revisoes.csv` has one row per **saved review** of those lines: how many had their text
+          changed (`textoMudado`), were confirmed as they were (`confirmadasSemMudar`) or were not speech at
+          all (`naoEramFala`). A review has no file name; `sha256Entrada` links it to the conversion, and is
+          empty when the file could not be read.
+        - Neither OCR table, nor its JSONL, carries any subtitle text: only numbers, fixed codes, the file
+          name and SHA-256 fingerprints.
 
         Opening in Excel: import as UTF-8 / comma-separated instead of double-clicking, otherwise
         accented characters and comma-bearing titles are misread.
@@ -1049,9 +1157,9 @@ public class TelemetriaDatasetService {
 
         These are short diagnostic excerpts from fansub subtitle files, published for research into machine-translation failure modes. They are not a translated corpus and no complete subtitle file is redistributed. If you hold rights over a quoted line and want it removed, open an issue.
 
-        The aggregate metrics (`kronos-telemetria-dataset.json` and the other CSVs) contain **no** subtitle text: warnings there are reduced to `quantidadeAvisos`.
+        The aggregate metrics (`kronos-telemetria-dataset.json` and the other CSVs) contain **no** subtitle text: warnings there are reduced to `quantidadeAvisos`. The OCR archives (`kronos-ocr-execucoes.jsonl` and `kronos-ocr-revisoes.jsonl`) contain none either.
 
-        The only other public identifiers are release/work names, local LLM model ids and generic hardware metadata useful for benchmark interpretation.
+        The only other public identifiers are release/work names, local LLM model ids, SHA-256 fingerprints of the image subtitle files and generic hardware metadata useful for benchmark interpretation.
 
         ### Generation
 
@@ -1080,6 +1188,8 @@ public class TelemetriaDatasetService {
             ├── kronos-telemetria-dataset.json     # foto (último estado por episódio)
             ├── kronos-telemetria-execucoes.jsonl  # acervo append-only, uma linha por execução
             ├── kronos-karaoke-execucoes.jsonl     # append-only, uma linha por arquivo de karaokê
+            ├── kronos-ocr-execucoes.jsonl         # append-only, uma linha por legenda em imagem convertida
+            ├── kronos-ocr-revisoes.jsonl          # append-only, uma linha por revisão salva dessas legendas
             ├── fatias/                            # consolidado por módulo
             └── csv/                               # os mesmos dados, em tabela
                 ├── kronos-resumo.csv
@@ -1089,7 +1199,9 @@ public class TelemetriaDatasetService {
                 ├── kronos-execucoes.csv
                 ├── kronos-avisos.csv
                 ├── kronos-karaoke.csv
-                └── kronos-karaoke-avisos.csv
+                ├── kronos-karaoke-avisos.csv
+                ├── kronos-ocr.csv
+                └── kronos-ocr-revisoes.csv
         ```
 
         ### Arquivos CSV
@@ -1117,6 +1229,22 @@ public class TelemetriaDatasetService {
           dessa data contava sempre como `traduzidas`, mesmo com a letra vinda do cache. As linhas
           antigas não foram reescritas: não compare as duas colunas através dessa data. A soma das
           duas significa a mesma coisa dos dois lados.
+        - `kronos-ocr.csv` é a **leitura de legendas em imagem**: legenda de Blu-ray (PGS) e de DVD (VobSub), que
+          é desenho, virada texto por OCR. Uma linha por arquivo. `desfecho` é `CONCLUIDA`, `COM_PENDENCIA`
+          (terminou, com falas esperando uma pessoa), `FALHOU` ou `NAO_ALCANCADA` (não convertido: a rodada
+          parou antes, ou alguém já tinha editado aquela legenda). `causa` é o código do motivo quando não
+          saiu legenda.
+        - Em `kronos-ocr.csv`, **vazio não é zero**. Vazio quer dizer que ninguém mediu: arquivo que falhou
+          antes de ser lido não tem `falas`, e `sha256Sub` só existe no DVD, em que os desenhos ficam no
+          arquivo `.sub`. `0` quer dizer que foi medido e não havia nenhum.
+        - `falasComDuvida` e `falasConsertadas` contam **falas**. As colunas `duvida…` e `conserto…` contam
+          **motivos**, e uma fala pode ter mais de um: a soma delas não dá o número de falas.
+        - `kronos-ocr-revisoes.csv` tem uma linha por **revisão salva** dessas falas: quantas tiveram o texto
+          mudado (`textoMudado`), foram confirmadas como estavam (`confirmadasSemMudar`) ou nem eram fala
+          (`naoEramFala`). A revisão não traz nome de arquivo; `sha256Entrada` a liga à conversão, e fica vazio
+          quando não deu para ler o arquivo.
+        - Nenhuma das duas tabelas de OCR, nem o JSONL delas, traz texto de legenda: só número, código fixo,
+          nome do arquivo e impressão digital SHA-256.
 
         Abrindo no Excel: importe como UTF-8 / separado por vírgula em vez de dar duplo clique,
         senão acento e título com vírgula saem errados.
@@ -1186,9 +1314,9 @@ public class TelemetriaDatasetService {
 
         São trechos curtos de diagnóstico, vindos de legendas de fansub, publicados para pesquisa de modos de falha em tradução automática. Não constituem corpus traduzido e nenhum arquivo de legenda completo é redistribuído. Se você detém direitos sobre uma fala citada e quer removê-la, abra uma issue.
 
-        As métricas agregadas (`kronos-telemetria-dataset.json` e os demais CSVs) **não** contêm texto de legenda: ali os avisos viram apenas `quantidadeAvisos`.
+        As métricas agregadas (`kronos-telemetria-dataset.json` e os demais CSVs) **não** contêm texto de legenda: ali os avisos viram apenas `quantidadeAvisos`. Os acervos de OCR (`kronos-ocr-execucoes.jsonl` e `kronos-ocr-revisoes.jsonl`) também não.
 
-        Fora isso, os únicos identificadores públicos são nomes de obras/releases, ids de modelos LLM locais e metadados genéricos de hardware úteis para interpretar benchmarks.
+        Fora isso, os únicos identificadores públicos são nomes de obras/releases, ids de modelos LLM locais, impressões digitais SHA-256 dos arquivos de legenda em imagem e metadados genéricos de hardware úteis para interpretar benchmarks.
 
         ### Geração
 

@@ -49,7 +49,7 @@ public class TelemetriaOcrAdapter implements TelemetriaOcrPort {
     public static final String NOME_ARQUIVO = "telemetria_ocr_execucoes.jsonl";
 
     /** Uma linha por revisão salva. */
-    static final String NOME_ARQUIVO_REVISOES = "telemetria_ocr_revisoes.jsonl";
+    public static final String NOME_ARQUIVO_REVISOES = "telemetria_ocr_revisoes.jsonl";
 
     /** Os dois precisam existir em {@code FatiaTelemetria}, senão a operação cai em "outros". */
     static final String TIPO_OPERACAO = "Leitura de legendas em imagem (OCR)";

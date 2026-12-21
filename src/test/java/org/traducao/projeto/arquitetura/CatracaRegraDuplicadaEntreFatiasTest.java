@@ -160,7 +160,16 @@ class CatracaRegraDuplicadaEntreFatiasTest {
      * ficou no comentario: GuardaVitrineHttpTest e PaginasDeErroNavegadorHttpTest leem a pagina
      * REAL gerada e reprovam se o Request ID do cabecalho nao estiver dentro dela.
      */
-    private static final int DUPLICADAS_CONHECIDAS = 17;
+    /*
+     * 17 -> 19 em 21/12/2026. Entraram os NOMES dos dois acervos da leitura de legendas em imagem,
+     * "telemetria_ocr_execucoes.jsonl" e "telemetria_ocr_revisoes.jsonl", que passaram a existir em
+     * {@code telemetria.TelemetriaDatasetService} alem de
+     * {@code legendasOcr.infrastructure.TelemetriaOcrAdapter}.
+     *
+     * SUBIU pelo mesmo motivo do karaoke, declarado acima: o publicador le {@code logs/} e nao depende de
+     * fatia. Quem congela a igualdade dos nomes e {@code CatracaTelemetriaOcrCompletaTest.mesmosNomesDeArquivo}.
+     */
+    private static final int DUPLICADAS_CONHECIDAS = 19;
 
     @Test
     @DisplayName("nenhuma REGRA nova e duplicada entre fatias sem declaracao")
