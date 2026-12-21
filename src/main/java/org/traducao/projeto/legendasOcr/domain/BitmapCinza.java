@@ -60,6 +60,60 @@ public final class BitmapCinza {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: o mesmo desenho maior ou menor, para a letra chegar ao OCR no tamanho que
+     * ele lê melhor.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: cada ponto novo é a média dos vizinhos, com mais peso para o mais
+     * perto. Ao reduzir, todo ponto do original entra em alguma média, para traço fino não sumir.
+     * Branco continua branco. Nenhuma medida fica menor que 1.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fator que não seja um número positivo lança
+     * {@link IllegalArgumentException}.
+     */
+    public BitmapCinza naEscala(double fator) {
+        if (!(fator > 0) || Double.isInfinite(fator)) {
+            throw new IllegalArgumentException("Escala " + fator);
+        }
+        int novaLargura = (int) Math.max(1, Math.round(largura * fator));
+        int novaAltura = (int) Math.max(1, Math.round(altura * fator));
+        byte[] virado = esticarEVirar(pontos, largura, altura, novaLargura);
+        return new BitmapCinza(novaLargura, novaAltura, esticarEVirar(virado, altura, novaLargura, novaAltura));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: muda o comprimento das linhas e troca linha por coluna. Chamado duas vezes,
+     * muda as duas medidas e devolve o desenho de pé outra vez.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: os pesos de cada ponto novo somam 1.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança para medidas positivas.
+     */
+    private static byte[] esticarEVirar(byte[] origem, int largura, int altura, int nova) {
+        byte[] saida = new byte[nova * altura];
+        double passo = (double) largura / nova;
+        double alcance = Math.max(passo, 1);
+        for (int x = 0; x < nova; x++) {
+            double centro = (x + 0.5) * passo;
+            int de = (int) Math.max(0, centro - alcance + 0.5);
+            int ate = (int) Math.min(largura, centro + alcance + 0.5);
+            double[] pesos = new double[ate - de];
+            double total = 0;
+            for (int i = 0; i < pesos.length; i++) {
+                pesos[i] = Math.max(0, 1 - Math.abs(de + i + 0.5 - centro) / alcance);
+                total += pesos[i];
+            }
+            for (int y = 0; y < altura; y++) {
+                double tom = 0;
+                for (int i = 0; i < pesos.length; i++) {
+                    tom += pesos[i] * (origem[y * largura + de + i] & 0xFF);
+                }
+                saida[x * altura + y] = (byte) Math.round(tom / total);
+            }
+        }
+        return saida;
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: identidade do desenho. É a ela que fica presa a correção feita à mão,
      * para sobreviver a uma nova leitura.
      *

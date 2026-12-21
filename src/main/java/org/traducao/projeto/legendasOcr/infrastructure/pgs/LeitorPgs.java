@@ -55,8 +55,11 @@ public class LeitorPgs implements LeitorImagemLegendaPort {
     private static final int PRIMEIRO_PEDACO = 0x80;
     private static final int ULTIMO_PEDACO = 0x40;
     private static final double PULSOS_POR_MS = 90.0;
-    /** Maior que qualquer tela de vídeo; protege a memória de medida corrompida. */
-    private static final int LADO_MAXIMO = 8192;
+    /**
+     * Nenhuma tela de disco de vídeo passa disso. Protege a memória de medida corrompida e mantém o
+     * desenho, já com margem e ampliado, abaixo dos 10.000 pontos de lado que o OCR do Windows aceita.
+     */
+    static final int LADO_MAXIMO = 4096;
 
     @Override
     public void ler(Path arquivo, Consumer<ImagemLegenda> destino) {

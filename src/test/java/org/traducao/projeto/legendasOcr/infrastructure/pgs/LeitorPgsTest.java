@@ -3,6 +3,8 @@ package org.traducao.projeto.legendasOcr.infrastructure.pgs;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.legendasOcr.domain.BitmapCinza;
+import org.traducao.projeto.legendasOcr.domain.FormasDeLeitura;
 import org.traducao.projeto.legendasOcr.domain.ImagemLegenda;
 import org.traducao.projeto.legendasOcr.domain.LeituraImagemException;
 import org.traducao.projeto.legendasOcr.domain.ProblemaImagem;
@@ -143,6 +145,26 @@ class LeitorPgsTest {
         assertEquals(ProblemaImagem.DADOS_INVALIDOS, ler(new Sup()
             .tela(1000, EPOCA, pedido(0, 10, 900)).paleta(255, 255).objeto(0, 65535, 65535, DESENHO)
             .tela(2000, NORMAL)).getFirst().problema());
+    }
+
+    @Test
+    @DisplayName("lado maior que o de qualquer disco e recusado; o maior aceito cabe no OCR mesmo ampliado")
+    void maiorLado() throws IOException {
+        assertEquals(ProblemaImagem.NENHUM, comLargura(4096).problema());
+        assertEquals(ProblemaImagem.DADOS_INVALIDOS, comLargura(4097).problema());
+
+        int lado = LeitorPgs.LADO_MAXIMO;
+        BitmapCinza paraLer = FormasDeLeitura.de(new BitmapCinza(lado, lado, new byte[lado * lado])).paraLer(0);
+        assertTrue(Math.max(paraLer.largura(), paraLer.altura()) <= 10_000,
+            "o OCR do Windows recusa " + paraLer.largura() + "x" + paraLer.altura());
+    }
+
+    /** Uma linha só, toda escrita: 00, marca de corrida longa com cor, tamanho, cor, fim de linha. */
+    private ImagemLegenda comLargura(int largura) throws IOException {
+        return ler(new Sup()
+            .tela(1000, EPOCA, pedido(0, 10, 900)).paleta(255, 255)
+            .objeto(0, largura, 1, bytes(0, 0xC0 | largura >> 8, largura, 1, 0, 0))
+            .tela(2000, NORMAL)).getFirst();
     }
 
     @Test

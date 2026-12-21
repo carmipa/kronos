@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **22** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **592** |
-| classes em `src/test` | **618** |
+| classes em `src/main` | **598** |
+| classes em `src/test` | **623** |
 
 ---
 
@@ -35,7 +35,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 ```mermaid
 graph TB
-    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (28)<br/>legendasOcr (7)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
+    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (28)<br/>legendasOcr (13)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (88)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
@@ -144,21 +144,29 @@ legendasExtracao/
     └── ExtratorCLI.java
 ```
 
-#### `legendasOcr` — 7 classes
+#### `legendasOcr` — 13 classes
 
 ```text
 legendasOcr/
+├── application/
+│   └── LeitorDeTexto.java
 ├── domain/
 │   ├── ports/
-│   │   └── LeitorImagemLegendaPort.java
+│   │   ├── LeitorImagemLegendaPort.java
+│   │   └── MotorOcrPort.java
 │   ├── BitmapCinza.java
+│   ├── FormasDeLeitura.java
 │   ├── ImagemLegenda.java
 │   ├── LeituraImagemException.java
-│   └── ProblemaImagem.java
+│   ├── MotorOcrException.java
+│   ├── ProblemaImagem.java
+│   └── TextoLido.java
 └── infrastructure/
-    └── pgs/
-        ├── DecodificadorPgs.java
-        └── LeitorPgs.java
+    ├── pgs/
+    │   ├── DecodificadorPgs.java
+    │   └── LeitorPgs.java
+    └── windows/
+        └── OcrWindows.java
 ```
 
 #### `trocaTipoLegenda` — 26 classes
@@ -1022,7 +1030,7 @@ core/
 
 ---
 
-## Testes — 618 classes
+## Testes — 623 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1314,13 +1322,20 @@ legendasExtracao/
     └── ExtratorCLITest.java
 ```
 
-#### `legendasOcr` — 1 classes
+#### `legendasOcr` — 5 classes
 
 ```text
 legendasOcr/
+├── application/
+│   └── LeitorDeTextoTest.java
+├── domain/
+│   ├── BitmapCinzaTest.java
+│   └── FormasDeLeituraTest.java
 └── infrastructure/
-    └── pgs/
-        └── LeitorPgsTest.java
+    ├── pgs/
+    │   └── LeitorPgsTest.java
+    └── windows/
+        └── OcrWindowsTest.java
 ```
 
 #### `llm` — 1 classes
@@ -1408,7 +1423,7 @@ mcp/
 └── KronosMcpToolsTest.java
 ```
 
-#### `medicao` — 42 classes
+#### `medicao` — 43 classes
 
 ```text
 medicao/
@@ -1440,6 +1455,7 @@ medicao/
 ├── MedicaoLoreQuebraIT.java
 ├── MedicaoMusicaDivergenteDoEspelhoIT.java
 ├── MedicaoNomeCompostoSemPrimeiroNomeIT.java
+├── MedicaoOcrWindowsIT.java
 ├── MedicaoOriginalRepetidoIT.java
 ├── MedicaoPalavraInventadaKaraokeIT.java
 ├── MedicaoPalavraQuebradaEidiomaVazadoIT.java
