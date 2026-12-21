@@ -18,7 +18,7 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 > | classes / linhas em `src/test` | **616** / **137.375** | idem — o teste já pesa mais que o código |
 > | rotas `/api` | **52** | 42 em **23** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
 > | lore | **85** arquivos SQL, um por obra: **84** do lado da tradução, **83** do lado da revisão; **82** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
-> | guardas executáveis | **50** | 39 `Catraca*Test` + 11 `Fronteira*`, somando 210 testes — mais as 7 classes de guarda da vitrine |
+> | guardas executáveis | **51** | 40 `Catraca*Test` + 11 `Fronteira*`, somando 215 testes (contado em 21/12/2026) — mais as 7 classes de guarda da vitrine |
 > | suíte completa | **5.289** testes | `gradlew test --rerun-tasks`: 0 falhas, 75 pulados (medições condicionadas) |
 >
 > Divergência entre um número aqui e o código é bug de documentação, não licença poética.
@@ -187,7 +187,7 @@ graph TB
         CFG["config<br/>bootstrap de modo"]
     end
 
-    GUARD["🚦 50 guardas executáveis<br/>11 Fronteira* + 39 Catraca*Test<br/>+ guardas da vitrine<br/><i>reprovam o BUILD ao cruzar a fronteira</i>"]
+    GUARD["🚦 51 guardas executáveis<br/>11 Fronteira* + 40 Catraca*Test<br/>+ guardas da vitrine<br/><i>reprovam o BUILD ao cruzar a fronteira</i>"]
 
     FUNC -->|"importa — arestas congeladas por tipo exato"| PEERS
     FUNC --> BASE
