@@ -59,6 +59,7 @@ public record ExecucaoOcr(
         /** Saiu a legenda {@code .parcial.ass}, com falas esperando revisão. */
         COM_PENDENCIA,
         FALHOU,
+        /** Não convertido sem ter falhado: a rodada parou antes dele, ou já havia legenda editada na pasta. */
         NAO_ALCANCADA
     }
 }

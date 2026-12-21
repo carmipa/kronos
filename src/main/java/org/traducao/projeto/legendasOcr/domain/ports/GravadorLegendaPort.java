@@ -6,19 +6,40 @@ import java.nio.file.Path;
 import java.util.Optional;
 
 /**
- * PROPÓSITO DE NEGÓCIO: põe a legenda montada no disco.
+ * PROPÓSITO DE NEGÓCIO: põe a legenda montada no disco sem nunca trocar uma que alguém editou.
  *
- * <p>INVARIANTES DO DOMÍNIO: o arquivo só aparece com o nome final depois de relido do disco e
- * comparado com o que foi montado. O que já existia com esse nome vai antes para {@code backups/}. As duas
- * operações devolvem onde ficou essa cópia, ou vazio quando não havia o que guardar.
+ * <p>INVARIANTES DO DOMÍNIO: o arquivo só aparece com o nome final depois de relido do disco e comparado com
+ * o que foi montado. Só é trocado o arquivo que o próprio programa gravou e ninguém mexeu, e ele vai antes
+ * para {@code backups/}.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@code ConversaoOcrException}, e o arquivo que já existia
  * continua como estava.
  */
 public interface GravadorLegendaPort {
 
-    Optional<Path> gravar(DocumentoLegenda documento, Path destino);
+    /** Todas as cópias de uma rodada ficam numa pasta só, criada na primeira cópia. */
+    Rodada novaRodada();
 
-    /** Tira da pasta uma legenda de rodada anterior. Sem arquivo, nada faz. */
-    Optional<Path> retirar(Path legenda);
+    /**
+     * PROPÓSITO DE NEGÓCIO: as gravações de uma rodada, seja de um arquivo ou de uma pasta inteira.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: ver {@link GravadorLegendaPort}. {@link #gravar} e {@link #retirar} devolvem
+     * onde ficou a cópia do que havia, ou vazio quando não havia o que guardar.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo editado lança com a causa {@code LEGENDA_EDITADA}; o que o
+     * disco recusa, com a causa {@code GRAVACAO}.
+     */
+    interface Rodada {
+
+        Optional<Path> gravar(DocumentoLegenda documento, Path destino);
+
+        /** Tira da pasta uma legenda de rodada anterior. Sem arquivo, nada faz. */
+        Optional<Path> retirar(Path legenda);
+
+        /** Existe e não é o que o programa gravou. Na dúvida, como no arquivo que não abre, é {@code true}. */
+        boolean foiMudada(Path legenda);
+
+        /** Cria a pasta, se faltar, e prova que dá para gravar nela. */
+        void exigirPasta(Path pasta);
+    }
 }

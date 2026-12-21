@@ -20,8 +20,10 @@ public final class LegendaDeOcrPendente {
     /** Escrita no lugar da fala que o OCR não conseguiu ler. */
     public static final String FALA_NAO_LIDA = "[FALA NÃO LIDA]";
 
-    private static final String FINAL = ".parcial.ass";
-    private static final String FINAL_DA_TRADUCAO = "_pt-br.parcial.ass";
+    /** Final do nome de legenda que não está pronta: a lida de imagens por revisar e a tradução incompleta da 2.1. */
+    public static final String FINAL_PARCIAL = ".parcial.ass";
+
+    private static final String FINAL_DA_TRADUCAO = "_pt-br" + FINAL_PARCIAL;
 
     private LegendaDeOcrPendente() {
     }
@@ -39,7 +41,7 @@ public final class LegendaDeOcrPendente {
             return false;
         }
         String nome = nomeDoArquivo.toString().toLowerCase(Locale.ROOT);
-        return nome.endsWith(FINAL) && !nome.endsWith(FINAL_DA_TRADUCAO);
+        return nome.endsWith(FINAL_PARCIAL) && !nome.endsWith(FINAL_DA_TRADUCAO);
     }
 
     /**
@@ -52,8 +54,8 @@ public final class LegendaDeOcrPendente {
      */
     public static String nomeDepoisDaRevisao(Path arquivo) {
         String nome = String.valueOf(arquivo.getFileName());
-        return nome.toLowerCase(Locale.ROOT).endsWith(FINAL)
-            ? nome.substring(0, nome.length() - FINAL.length()) + ".ass" : nome;
+        return nome.toLowerCase(Locale.ROOT).endsWith(FINAL_PARCIAL)
+            ? nome.substring(0, nome.length() - FINAL_PARCIAL.length()) + ".ass" : nome;
     }
 
     /**
