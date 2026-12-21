@@ -202,11 +202,12 @@ class LeitorVobSubTest {
     @Test
     @DisplayName("sem as cores nao da para saber o que e letra")
     void semCores() throws IOException {
-        ImagemLegenda imagem = ler(new Vob().tela().legenda(1000, desenho(0, 0, 90, BRANCO_COM_CONTORNO)))
-            .getFirst();
+        List<ImagemLegenda> imagens = ler(new Vob().tela()
+            .legenda(1000, desenho(0, 0, 90, BRANCO_COM_CONTORNO))
+            .legenda(3000, desenho(0, 0, 90, "030100" + "040000")));
 
-        assertEquals(ProblemaImagem.PALETA_AUSENTE, imagem.problema());
-        assertNull(imagem.bitmap());
+        assertEquals(List.of("1000-2024 PALETA_AUSENTE", "3000-4024 PALETA_AUSENTE"), resumo(imagens));
+        imagens.forEach(imagem -> assertNull(imagem.bitmap()));
     }
 
     @Test

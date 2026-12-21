@@ -285,6 +285,11 @@ class LeitorPgsTest {
             .tela(2000, NORMAL, pedido(0, 10, 900)).paleta(255, 128)
             .tela(2000, NORMAL, pedido(0, 10, 900)).paleta(255, 255)
             .tela(3000, NORMAL))));
+        assertEquals(List.of("1000-1000 TEMPO_INVALIDO", "3000-3001 NENHUM"), tempoEProblema(ler(new Sup()
+            .tela(1000, EPOCA, pedido(0, 10, 900)).paleta(255, 255).objeto(0, 3, 2, DESENHO)
+            .tela(1000.4, NORMAL)
+            .tela(3000, NORMAL, pedido(0, 10, 900))
+            .tela(3001, NORMAL))), "vale o tempo que vai para a legenda, em milesimos");
     }
 
     @Test
@@ -305,12 +310,15 @@ class LeitorPgsTest {
     @Test
     @DisplayName("dois arquivos colados: as legendas que voltam no tempo sao avisadas; as que ja passaram, nao")
     void arquivosColados() throws IOException {
-        assertEquals(List.of("1000-5000 NENHUM", "2000-3000 TEMPO_INVALIDO", "5000-6000 NENHUM", "6000-7000 NENHUM"),
+        assertEquals(List.of("1000-5000 NENHUM", "2000-3000 TEMPO_INVALIDO", "3500-4000 TEMPO_INVALIDO",
+                "5000-6000 NENHUM", "6000-7000 NENHUM"),
             tempoEProblema(ler(new Sup()
                 .tela(1000, EPOCA, pedido(0, 10, 900)).paleta(255, 255).objeto(0, 3, 2, DESENHO)
                 .tela(5000, NORMAL)
                 .tela(2000, EPOCA, pedido(0, 10, 900)).paleta(255, 255).objeto(0, 3, 2, DESENHO)
                 .tela(3000, NORMAL)
+                .tela(3500, NORMAL, pedido(0, 10, 900))
+                .tela(4000, NORMAL)
                 .tela(5000, NORMAL, pedido(0, 10, 900))
                 .tela(6000, NORMAL, pedido(1, 10, 900)).objeto(1, 3, 2, OUTRO)
                 .tela(7000, NORMAL))));
@@ -412,8 +420,8 @@ class LeitorPgsTest {
         private final ByteArrayOutputStream saida = new ByteArrayOutputStream();
         private long instante;
 
-        private Sup tela(long ms, int estado, byte[]... pedidos) {
-            instante = ms * 90;
+        private Sup tela(double ms, int estado, byte[]... pedidos) {
+            instante = Math.round(ms * 90);
             ByteArrayOutputStream corpo = new ByteArrayOutputStream();
             corpo.writeBytes(LeitorPgsTest.bytes(1920 >> 8, 1920, 1080 >> 8, 1080, 0x10, 0, 0, estado, 0, 0,
                 pedidos.length));

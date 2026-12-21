@@ -123,7 +123,8 @@ class TelemetriaOcrAdapterTest {
         List<JsonNode> linhas = linhas();
         assertTrue(linhas.get(0).has("sha256Sub") && linhas.get(0).get("sha256Sub").isNull(), linhas.toString());
         assertEquals(SHA_DE_VAZIO, linhas.get(1).get("sha256Sub").asText());
-        assertEquals(SHA_DE_ABC, linhas.get(1).get("sha256Entrada").asText());
+        assertEquals(List.of(SHA_DE_ABC, SHA_DE_ABC, SHA_DE_ABC),
+            linhas.stream().map(linha -> linha.get("sha256Entrada").asText()).toList());
         assertFalse(linhas.get(2).has("sha256Sub"), "Blu-ray é um arquivo só");
     }
 
