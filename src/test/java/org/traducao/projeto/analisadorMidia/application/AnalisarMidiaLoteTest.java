@@ -107,7 +107,8 @@ class AnalisarMidiaLoteTest {
      * PROPÓSITO DE NEGÓCIO: a tela separa a legenda que a extração grava da que ela ainda não lê, e o total
      * de faixas é a soma das faixas; antes vinha sempre uma a mais.
      *
-     * <p>INVARIANTES DO DOMÍNIO: SRT e a do MP4 são texto traduzível; só a do MP4 não é extraível. Imagem não é nem uma nem outra.
+     * <p>INVARIANTES DO DOMÍNIO: SRT e a do MP4 são texto traduzível; só a do MP4 não é extraível. A imagem do
+     * Blu-ray é extraível e não é texto.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção mostra as marcas e o texto do relatório.
      */
@@ -128,7 +129,7 @@ class AnalisarMidiaLoteTest {
         AuditoriaResultado r = useCase(quatroFaixas).executar(pasta, null).resultados().getFirst();
 
         assertEquals(List.of("MOV_TEXT extraivel=false traduzivel=true", "SRT extraivel=true traduzivel=true",
-                "PGS extraivel=false traduzivel=false"),
+                "PGS extraivel=true traduzivel=false"),
             r.legendas().stream().map(l -> l.tipoCurto() + " extraivel=" + l.extraivel()
                 + " traduzivel=" + l.traduzivel()).toList());
         assertTrue(r.logsAuditoria().contains("  Total de Faixas: 4"), String.join("\n", r.logsAuditoria()));
