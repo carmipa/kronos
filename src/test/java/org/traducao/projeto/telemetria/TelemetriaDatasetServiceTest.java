@@ -165,7 +165,7 @@ class TelemetriaDatasetServiceTest {
     void contadoresDoReancoramentoChegamAoDatasetEAoCsv() {
         LlmTelemetria traducao = new LlmTelemetria(
             "ep01.ass", "aya", 100, 90, 10, 1000L, List.of(), "Kabaneri", "Temporada 1",
-            "2026-12-21T10:00:00Z", "kabaneri", "PARCIAL", 0, 0, 2, null);
+            "2026-12-21T10:00:00Z", "kabaneri", "PARCIAL", 0, 0, 2, null, 3, null);
         TelemetriaResumo resumo = new TelemetriaResumo(
             1, 0, 100, 1000L, 10, List.of(), List.of(traducao), List.of(),
             new RevisaoLoreTelemetriaResumo(0, 0, 0, 0, null), 0, 0, 0.0, 1, 0L, 0L, 0,
@@ -183,6 +183,11 @@ class TelemetriaDatasetServiceTest {
         List<String> valores = List.of(linhas[1].split(",", -1));
         assertEquals("2", valores.get(cabecalho.indexOf("falasMolduraReancorada")));
         assertEquals("", valores.get(cabecalho.indexOf("falasTagMeioReordenada")));
+        assertEquals(3, item.get("falasNumeralCurtoLiberado").asInt());
+        assertTrue(item.has("falasLetreiroCurtoBloqueado") && item.get("falasLetreiroCurtoBloqueado").isNull(),
+            "abstenção não medida sai null, não some e não vira 0: " + item);
+        assertEquals("3", valores.get(cabecalho.indexOf("falasNumeralCurtoLiberado")));
+        assertEquals("", valores.get(cabecalho.indexOf("falasLetreiroCurtoBloqueado")));
     }
 
     @Test

@@ -80,7 +80,7 @@ class MontadorTelemetriaTraducaoTest {
             llmComModelo("current"), resolvedorComTemporada("T1"), portaComModelo("qwen2.5-14b-instruct-q4"));
 
         TelemetriaTraducao t = comPorta.montar(Path.of("A", "ep.ass"), 1, 1, 0, 1L,
-            List.of(), "A", "Lore", StatusArquivoTraducao.CONCLUIDO, List.of(), 0, 0, 0, 0);
+            List.of(), "A", "Lore", StatusArquivoTraducao.CONCLUIDO, List.of(), 0, 0, 0, 0, 0, 0);
 
         assertEquals("qwen2.5-14b-instruct-q4", t.modeloLlm(),
             "o modelo tem de ser o que a porta resolveu, nunca o 'current' da configuracao");
@@ -98,7 +98,7 @@ class MontadorTelemetriaTraducaoTest {
             llmComModelo("modelo-do-yml"), resolvedorComTemporada("T1"), portaComModelo(null));
 
         TelemetriaTraducao t = semPorta.montar(Path.of("A", "ep.ass"), 1, 1, 0, 1L,
-            List.of(), "A", "Lore", StatusArquivoTraducao.CONCLUIDO, List.of(), 0, 0, 0, 0);
+            List.of(), "A", "Lore", StatusArquivoTraducao.CONCLUIDO, List.of(), 0, 0, 0, 0, 0, 0);
 
         assertEquals("modelo-do-yml", t.modeloLlm());
     }
@@ -127,11 +127,13 @@ class MontadorTelemetriaTraducaoTest {
         TelemetriaTraducao t = montador.montar(
             Path.of("MeuAnime", "legendas_originais", "ep03.ass"),
             10, 4, 6, 1234L, List.of("aviso A"), "MeuAnime", "MinhaLore",
-            StatusArquivoTraducao.CONCLUIDO, List.of(), 0, 0, 3, 5);
+            StatusArquivoTraducao.CONCLUIDO, List.of(), 0, 0, 3, 5, 4, 7);
 
         assertEquals("ep03.ass", t.nomeEpisodio());
         assertEquals(3, t.falasMolduraReancorada());
         assertEquals(5, t.falasTagMeioReordenada());
+        assertEquals(4, t.falasNumeralCurtoLiberado());
+        assertEquals(7, t.falasLetreiroCurtoBloqueado());
         assertEquals("modelo-montador", t.modeloLlm());
         assertEquals(10, t.totalLinhas());
         assertEquals(4, t.falasTraduzidas());
@@ -161,10 +163,12 @@ class MontadorTelemetriaTraducaoTest {
 
         TelemetriaTraducao t = montador.montar(
             Path.of("ep.ass"), 1, 1, 0, 1L, avisosOriginais, "Anime", "Lore",
-            StatusArquivoTraducao.PARCIAL, List.of(), 0, 0, null, null);
+            StatusArquivoTraducao.PARCIAL, List.of(), 0, 0, null, null, null, null);
 
         assertNull(t.falasMolduraReancorada(), "não medido segue null, nunca vira 0");
         assertNull(t.falasTagMeioReordenada(), "não medido segue null, nunca vira 0");
+        assertNull(t.falasNumeralCurtoLiberado(), "não medido segue null, nunca vira 0");
+        assertNull(t.falasLetreiroCurtoBloqueado(), "não medido segue null, nunca vira 0");
         avisosOriginais.add("aviso 2 posterior");
         assertEquals(List.of("aviso 1"), t.errosOcorridos(),
             "mutação posterior da lista original não pode alterar a telemetria");

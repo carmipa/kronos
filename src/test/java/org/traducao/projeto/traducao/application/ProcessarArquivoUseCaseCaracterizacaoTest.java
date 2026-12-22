@@ -3049,6 +3049,50 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
             "fala recusada no portão final não conta como corrigida pelo pipeline");
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: o cartão de título do Kabaneri (21/12/2026) de ponta a ponta. "One",
+     * sozinho numa linha cheia de tags, era barrado antes do modelo como sobra de efeito, e o
+     * episódio saía "Episódio One". Agora o numeral chega ao modelo, a palavra curta comum com as
+     * mesmas tags continua preservada, e a telemetria conta as duas decisões (o que a regra fez E
+     * o que ela recusou).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o arquivo gravado e relido (A6) traz o numeral traduzido dentro
+     * do bloco original e o "Hm" intacto; o arquivo sem cartão mede {@code 0} nos dois contadores,
+     * nunca {@code null}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: numeral em inglês no arquivo, "Hm" enviado ao modelo,
+     * contador ausente ou trocado, reprova.
+     */
+    @Test
+    @DisplayName("Numeral do cartão de título chega ao modelo e a telemetria conta liberado e barrado")
+    void numeralDoCartaoDeTituloChegaAoArquivoEATelemetria() throws Exception {
+        String tags = "{\\fnSerifeDeTeste\\fad(1000,1000)\\fs42\\1a&H00&\\1c&HD3D2CC&\\blur0.2\\fscx150\\fscy150\\pos(1700,507)}";
+        Path entrada = escreverAss("cartao.ass", tags + "One", tags + "Hm", tags + "OK", "Hello there");
+        FakeLlmPort llm = FakeLlmPort.comResposta("One", "[[TAG0]]Um");
+        montar(llm).processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        String conteudo = Files.readString(raiz.resolve("saida").resolve("cartao_PT-BR.ass"), StandardCharsets.UTF_8);
+        assertTrue(conteudo.contains("," + tags + "Um" + System.lineSeparator())
+                || conteudo.contains("," + tags + "Um\n") || conteudo.contains("," + tags + "Um\r\n"),
+            "o numeral sai traduzido, dentro do bloco do cartão: " + conteudo);
+        assertFalse(conteudo.contains(tags + "One"), "nada de \"Episódio One\": " + conteudo);
+        assertTrue(conteudo.contains("," + tags + "Hm") && conteudo.contains("," + tags + "OK"),
+            "a palavra curta comum continua preservada: " + conteudo);
+
+        TelemetriaTraducao tel = telemetriaCaptor.ultima;
+        assertEquals("cartao.ass", tel.nomeEpisodio());
+        assertEquals(1, tel.falasNumeralCurtoLiberado(), "o que a exceção liberou fica contado");
+        assertEquals(2, tel.falasLetreiroCurtoBloqueado(),
+            "e o que a porta continuou barrando também (valores distintos: troca entre os dois reprova)");
+
+        Path controle = escreverAss("sem-cartao.ass", "Hello there", "How are you");
+        montar(new FakeLlmPort()).processar(controle, false, gerenciadorMontado.snapshotAtivo());
+        TelemetriaTraducao telControle = telemetriaCaptor.ultima;
+        assertEquals("sem-cartao.ass", telControle.nomeEpisodio());
+        assertEquals(0, telControle.falasNumeralCurtoLiberado(), "medido zero, não null");
+        assertEquals(0, telControle.falasLetreiroCurtoBloqueado(), "medido zero, não null");
+    }
+
     @Test
     void retraducaoLiberadaIgnoraOCacheSemApagarOArquivoAtivo() throws Exception {
         Path entrada = escreverAss("ep.ass", "Hello there", "How are you");

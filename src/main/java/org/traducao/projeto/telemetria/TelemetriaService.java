@@ -270,7 +270,8 @@ public class TelemetriaService {
             List.copyOf(amostra), traducao.animeNome(), traducao.temporada(), traducao.registradoEm(),
             traducao.loreNome(), traducao.statusFinal(),
             traducao.falasItalicoRemovido(), traducao.falasItalicoPreservado(),
-            traducao.falasMolduraReancorada(), traducao.falasTagMeioReordenada());
+            traducao.falasMolduraReancorada(), traducao.falasTagMeioReordenada(),
+            traducao.falasNumeralCurtoLiberado(), traducao.falasLetreiroCurtoBloqueado());
     }
 
     public synchronized void registrarOperacao(OperacaoTelemetria operacao) {
@@ -616,7 +617,8 @@ public class TelemetriaService {
             r.falasDoCache(), r.tempoTotalMs(), r.errosOcorridos(), r.animeNome(),
             r.temporada(), r.registradoEm(), r.loreNome(), r.statusFinal(),
             r.falasItalicoRemovido(), r.falasItalicoPreservado(),
-            r.falasMolduraReancorada(), r.falasTagMeioReordenada());
+            r.falasMolduraReancorada(), r.falasTagMeioReordenada(),
+            r.falasNumeralCurtoLiberado(), r.falasLetreiroCurtoBloqueado());
     }
 
     // Duplicação consciente da normalização proprietária da Tradução Local

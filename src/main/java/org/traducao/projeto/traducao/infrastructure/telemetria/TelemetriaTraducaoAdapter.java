@@ -66,7 +66,10 @@ public class TelemetriaTraducaoAdapter implements TelemetriaTraducaoPort {
     // 1.3 (21/12/2026): entraram falasMolduraReancorada (o pipeline devolveu a moldura de
     // formatacao a borda) e falasTagMeioReordenada (tag do meio em outra ordem, onde o
     // re-ancoramento nao alcanca). Mesma regra: registro 1.2 le esses campos como null.
-    private static final String SCHEMA_VERSION = "1.3";
+    // 1.4 (21/12/2026): entraram falasNumeralCurtoLiberado (numeral ingles de tres letras que a
+    // regra do texto curto de letreiro barraria) e falasLetreiroCurtoBloqueado (o que ela ainda
+    // barra). Mesma regra: registro 1.3 le esses campos como null.
+    private static final String SCHEMA_VERSION = "1.4";
     private static final String NOME_ARQUIVO = "telemetria_traducao.json";
     /** Histórico append-only: uma linha JSON por EXECUÇÃO (o canônico guarda só a última). */
     static final String NOME_ARQUIVO_HISTORICO = "telemetria_execucoes.jsonl";

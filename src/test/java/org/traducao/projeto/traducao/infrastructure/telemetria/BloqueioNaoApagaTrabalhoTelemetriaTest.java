@@ -67,14 +67,14 @@ class BloqueioNaoApagaTrabalhoTelemetriaTest {
     private static TelemetriaTraducao trabalho(String episodio, String quando, String status) {
         return new TelemetriaTraducao(
             episodio, "modelo-teste", 300, 285, 0, 60000L,
-            List.of(), "AnimeTeste", "S01", quando, "Lore Teste", status, List.of(), null, null, null, null);
+            List.of(), "AnimeTeste", "S01", quando, "Lore Teste", status, List.of(), null, null, null, null, null, null);
     }
 
     /** Bloqueio real: o portão recusa antes de qualquer trabalho, então tudo vem zerado. */
     private static TelemetriaTraducao bloqueio(String episodio, String quando) {
         return new TelemetriaTraducao(
             episodio, "modelo-teste", 0, 0, 0, 0L,
-            List.of(), "AnimeTeste", "S01", quando, "Lore Teste", "BLOQUEADO", List.of(), null, null, null, null);
+            List.of(), "AnimeTeste", "S01", quando, "Lore Teste", "BLOQUEADO", List.of(), null, null, null, null, null, null);
     }
 
     private String foto() throws Exception {
@@ -148,7 +148,7 @@ class BloqueioNaoApagaTrabalhoTelemetriaTest {
         adapter.registrarTraducao(new TelemetriaTraducao(
             "ZZ_S01E16.ass", "modelo-teste", 0, 0, 0, 0L,
             List.of("LLM caiu"), "AnimeTeste", "S01", "2026-08-08T12:00:00Z", "Lore Teste", "FALHOU",
-            List.of(), null, null, null, null));
+            List.of(), null, null, null, null, null, null));
         assertTrue(foto().contains("CONCLUIDO") && !foto().contains("FALHOU"),
             "a falha zerada nao pode zerar o episodio no painel: " + foto());
 

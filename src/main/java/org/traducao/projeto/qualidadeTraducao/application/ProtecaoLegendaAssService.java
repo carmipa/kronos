@@ -185,6 +185,54 @@ public class ProtecaoLegendaAssService {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a mesma decisão de {@link #deveBloquearLinhaAntesDoLlm}, dizendo
+     * também POR QUÊ. Existe para a telemetria contar o que a regra do texto curto barrou e o que
+     * a exceção do numeral deixou passar — sem o motivo, as duas contagens precisariam repetir as
+     * condições da regra, e uma segunda cópia do critério diverge da primeira.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: {@code decidirLinhaAntesDoLlm(...).bloqueia()} é exatamente
+     * {@code deveBloquearLinhaAntesDoLlm(...)} — as duas saem do mesmo núcleo.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto {@code null} devolve {@link DecisaoAntesDoLlm#LIBERA};
+     * texto sem parte visível devolve {@link DecisaoAntesDoLlm#BLOQUEIA_SEM_TEXTO_VISIVEL}.
+     */
+    public DecisaoAntesDoLlm decidirLinhaAntesDoLlm(String estilo, String texto, long repeticoesTextoVisivel) {
+        return decidirAntesDoLlm(estilo, texto, repeticoesTextoVisivel);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o motivo da decisão pré-LLM sobre uma linha de typesetting.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: {@link #bloqueia()} é a única leitura de "fica fora do modelo";
+     * {@link #LIBERA_NUMERAL_CURTO} é liberação, e só existe para ser contada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: enum sem estado; não falha.
+     */
+    public enum DecisaoAntesDoLlm {
+        /** Não é typesetting de alto risco: segue para as demais regras. */
+        LIBERA(false),
+        /** Numeral inglês de três letras que a regra do texto curto barraria (21/12/2026). */
+        LIBERA_NUMERAL_CURTO(false),
+        /** Nada visível: linha puramente decorativa. */
+        BLOQUEIA_SEM_TEXTO_VISIVEL(true),
+        /** Até três caracteres visíveis sob tags pesadas: pedaço de letreiro fatiado. */
+        BLOQUEIA_TEXTO_CURTO(true),
+        /** Clip vetorial longo com texto curto, repetido ou em estilo técnico. */
+        BLOQUEIA_CLIP_LONGO(true);
+
+        private final boolean bloqueia;
+
+        DecisaoAntesDoLlm(boolean bloqueia) {
+            this.bloqueia = bloqueia;
+        }
+
+        /** Verdadeiro quando a linha fica fora do modelo. */
+        public boolean bloqueia() {
+            return bloqueia;
+        }
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: expõe o texto que o espectador realmente lê, sem tags de
      * override nem quebras/espaços rígidos do ASS.
      * <p>INVARIANTES DO DOMÍNIO: a limpeza é apenas para inspeção e comparação; o texto
@@ -265,39 +313,73 @@ public class ProtecaoLegendaAssService {
     /**
      * PROPÓSITO DE NEGÓCIO: núcleo do bloqueio pré-LLM de typesetting de alto risco,
      * compartilhado pelo contrato público de instância.
-     * <p>INVARIANTES DO DOMÍNIO: sem tags pesadas ou sem alta densidade a linha segue
-     * para tradução; texto visível de até 3 caracteres sob tags pesadas é sempre
-     * bloqueado; acima disso exige clip longo somado a repetição ou estilo técnico.
+     * <p>INVARIANTES DO DOMÍNIO: é {@code decidirAntesDoLlm(...).bloqueia()} — uma fonte só.
      * <p>COMPORTAMENTO EM CASO DE FALHA: texto {@code null} retorna {@code false};
      * texto sem parte visível retorna {@code true}.
      */
     static boolean deveBloquearAntesDoLlm(String estilo, String texto, long repeticoesTextoVisivel) {
+        return decidirAntesDoLlm(estilo, texto, repeticoesTextoVisivel).bloqueia();
+    }
+
+    /**
+     * Numerais cardinais ingleses de três letras. LISTA FECHADA: são os únicos números por
+     * extenso que a regra do texto curto alcança (os demais têm quatro letras ou mais).
+     */
+    private static final java.util.Set<String> NUMERAIS_INGLESES_CURTOS = java.util.Set.of("one", "two", "six", "ten");
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: núcleo da decisão pré-LLM, com o motivo. Sem tags pesadas ou sem alta
+     * densidade a linha segue para tradução; texto visível de até 3 caracteres sob tags pesadas é
+     * pedaço de letreiro fatiado (uma letra, uma sílaba animada) e fica de fora; acima disso exige
+     * clip longo somado a repetição ou estilo técnico.
+     *
+     * <h2>A exceção do numeral (21/12/2026)</h2>
+     * No cartão de título do Kabaneri cada palavra é um evento: "Episode" e o número. "Three",
+     * "Four", "Five"… passavam (mais de três letras) e saíram "Três", "Quatro", "Cinco" — 8 de 8
+     * corretos na série. "One", "Two", "Six" e "Ten" caíam nesta regra e ficaram em inglês na tela
+     * ("Episódio One"), sem rastro, porque o bloqueio só ia para o log de depuração. Numeral por
+     * extenso é unidade de sentido completa, não fragmento: com a exceção ele segue o MESMO caminho
+     * que "Three" já segue — inclusive a regra do clip longo logo abaixo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a exceção só alcança a forma exata (sem distinção de caixa) dos
+     * quatro numerais; letra solta, sílaba e interjeição curta continuam barradas.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto {@code null} devolve {@code LIBERA} (não intervir);
+     * texto sem parte visível devolve {@code BLOQUEIA_SEM_TEXTO_VISIVEL}.
+     */
+    static DecisaoAntesDoLlm decidirAntesDoLlm(String estilo, String texto, long repeticoesTextoVisivel) {
         if (texto == null) {
-            return false;
+            return DecisaoAntesDoLlm.LIBERA;
         }
         String visivel = extrairTextoVisivelAss(texto);
         if (visivel.isEmpty()) {
-            return true;
+            return DecisaoAntesDoLlm.BLOQUEIA_SEM_TEXTO_VISIVEL;
         }
 
         boolean temTagsPesadas = PADRAO_TAG_ASS_PESADA.matcher(texto).find();
         if (!temTagsPesadas) {
-            return false;
+            return DecisaoAntesDoLlm.LIBERA;
         }
 
         boolean altaDensidadeTags = texto.length() > 40
             && Math.max(1, visivel.length()) * 3 < texto.length();
         if (!altaDensidadeTags) {
-            return false;
+            return DecisaoAntesDoLlm.LIBERA;
         }
 
+        boolean numeralCurto = false;
         if (visivel.length() <= 3) {
-            return true;
+            if (!NUMERAIS_INGLESES_CURTOS.contains(visivel.toLowerCase(java.util.Locale.ROOT))) {
+                return DecisaoAntesDoLlm.BLOQUEIA_TEXTO_CURTO;
+            }
+            numeralCurto = true;
         }
 
         boolean clipLongo = PADRAO_CLIP_LONGO.matcher(texto).find();
         boolean estiloTecnico = estilo != null && PADRAO_ESTILO_TECNICO.matcher(estilo).find();
-        return clipLongo && visivel.length() <= 30 && (repeticoesTextoVisivel >= 2 || estiloTecnico);
+        if (clipLongo && visivel.length() <= 30 && (repeticoesTextoVisivel >= 2 || estiloTecnico)) {
+            return DecisaoAntesDoLlm.BLOQUEIA_CLIP_LONGO;
+        }
+        return numeralCurto ? DecisaoAntesDoLlm.LIBERA_NUMERAL_CURTO : DecisaoAntesDoLlm.LIBERA;
     }
 
     /**

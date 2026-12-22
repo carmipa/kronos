@@ -55,7 +55,7 @@ class TelemetriaTraducaoAdapterTest {
 
     private static TelemetriaTraducao registro(String nome, String modelo, int totalLinhas, String registradoEm) {
         return new TelemetriaTraducao(nome, modelo, totalLinhas, totalLinhas, 0, 100L,
-            List.of(), "Anime", "Temporada Única", registradoEm, "lore", "CONCLUIDO", List.of(), null, null, null, null);
+            List.of(), "Anime", "Temporada Única", registradoEm, "lore", "CONCLUIDO", List.of(), null, null, null, null, null, null);
     }
 
     private TelemetriaTraducaoDocumento lerArquivo() throws IOException {
@@ -74,7 +74,7 @@ class TelemetriaTraducaoAdapterTest {
         assertEquals(1, doc.registros().size(), "Um único episódio consolidado");
         assertEquals("modeloB", doc.registros().get(0).modeloLlm());
         assertEquals(20, doc.registros().get(0).totalLinhas());
-        assertEquals("1.3", doc.schemaVersion());
+        assertEquals("1.4", doc.schemaVersion());
     }
 
     @Test
@@ -86,7 +86,7 @@ class TelemetriaTraducaoAdapterTest {
             "2026-01-05T00:00:00Z", "lore", "PARCIAL",
             List.of(new org.traducao.projeto.traducao.domain.ResumoPendencia("DIALOGO", "MARCADORES_CORROMPIDOS", 7),
                     new org.traducao.projeto.traducao.domain.ResumoPendencia("DIALOGO", "ECO", 3)),
-            null, null, null, null));
+            null, null, null, null, null, null));
 
         var pendencias = lerArquivo().registros().get(0).pendenciasPorCausa();
         assertEquals(2, pendencias.size());

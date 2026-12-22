@@ -27,7 +27,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | peers | **5** |
 | infra transversal | **2** |
 | classes em `src/main` | **656** |
-| classes em `src/test` | **654** |
+| classes em `src/test` | **655** |
 
 ---
 
@@ -1092,7 +1092,7 @@ core/
 
 ---
 
-## Testes — 654 classes
+## Testes — 655 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1583,7 +1583,7 @@ novoKaraoke/
     └── DestinoPadraoKaraokeSimplesTest.java
 ```
 
-#### `qualidadeTraducao` — 47 classes
+#### `qualidadeTraducao` — 48 classes
 
 ```text
 qualidadeTraducao/
@@ -1615,6 +1615,7 @@ qualidadeTraducao/
 │   ├── MedicaoTermoDeLorePerdidoIT.java
 │   ├── MensagemDaRecusaCitaAPalavraTest.java
 │   ├── NormalizadorAcentosComunsTest.java
+│   ├── NumeralCurtoDoCartaoDeTituloTest.java
 │   ├── OracaoNaoEhRotuloDeFalanteTest.java
 │   ├── PalavraEstrangeiraQueOOriginalSustentaTest.java
 │   ├── QuebraAssNaoEscondeTermoDeLoreTest.java

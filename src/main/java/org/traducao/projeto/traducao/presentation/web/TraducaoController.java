@@ -439,7 +439,7 @@ public class TraducaoController {
             anime, "Temporada Única", java.time.Instant.now().toString(),
             // null, e nao 0: este caminho e a FALHA ANTES DE PROCESSAR. O episodio nao foi
             // varrido, entao "nao medi" nao pode sair com a cara de "medi e nao havia italico".
-            lore, status.name(), java.util.List.of(), null, null, null, null));
+            lore, status.name(), java.util.List.of(), null, null, null, null, null, null));
     }
 
     /**

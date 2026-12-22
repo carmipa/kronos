@@ -31,6 +31,13 @@ import java.util.List;
  *       título do Kabaneri) — sem ele, a correção do sistema passaria por obra do modelo. O
  *       segundo é o que PREVÊ: fala com tag no meio que voltou com os marcadores em outra ordem,
  *       onde o re-ancoramento não alcança e a formatação pode ter caído na palavra errada.</li>
+ *   <li>{@code falasNumeralCurtoLiberado}/{@code falasLetreiroCurtoBloqueado}, mesma regra de
+ *       {@code Integer}. A regra do texto curto de letreiro deixa fora do modelo até três
+ *       caracteres sob tags pesadas — pedaço de letreiro fatiado. O primeiro conta os numerais
+ *       ingleses de três letras ("One", "Two", "Six", "Ten") que a exceção de 21/12/2026 mandou ao
+ *       modelo; o segundo é o que PREVÊ: o que a regra continua barrando, onde pode haver palavra
+ *       inteira que ficou no idioma de origem — "Episódio One" passou meses invisível por falta
+ *       deste número.</li>
  *   <li>{@code errosOcorridos} e {@code pendenciasPorCausa} são cópias defensivas imutáveis:
  *       o estado gravado nunca diverge do momento do registro por mutação externa da lista.</li>
  * </ul>
@@ -56,7 +63,9 @@ public record TelemetriaTraducao(
     Integer falasItalicoRemovido,
     Integer falasItalicoPreservado,
     Integer falasMolduraReancorada,
-    Integer falasTagMeioReordenada
+    Integer falasTagMeioReordenada,
+    Integer falasNumeralCurtoLiberado,
+    Integer falasLetreiroCurtoBloqueado
 ) {
     /**
      * PROPÓSITO DE NEGÓCIO: blinda o registro contra aliasing — congela as listas no

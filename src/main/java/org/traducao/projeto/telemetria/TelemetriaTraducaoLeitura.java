@@ -42,7 +42,9 @@ public class TelemetriaTraducaoLeitura {
         Integer falasItalicoRemovido,
         Integer falasItalicoPreservado,
         Integer falasMolduraReancorada,
-        Integer falasTagMeioReordenada
+        Integer falasTagMeioReordenada,
+        Integer falasNumeralCurtoLiberado,
+        Integer falasLetreiroCurtoBloqueado
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)

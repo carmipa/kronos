@@ -164,7 +164,8 @@ public class TelemetriaDatasetService {
         "episodio", "anime", "temporada", "modeloLlm", "totalLinhas", "falasTraduzidas",
         "falasDoCache", "tempoTotalMs", "quantidadeAvisos", "registradoEm",
         "falasItalicoRemovido", "falasItalicoPreservado",
-        "falasMolduraReancorada", "falasTagMeioReordenada");
+        "falasMolduraReancorada", "falasTagMeioReordenada",
+        "falasNumeralCurtoLiberado", "falasLetreiroCurtoBloqueado");
 
     static final List<String> COLUNAS_OPERACOES = List.of(
         "tipo", "tempoTotalMs", "arquivosProcessados", "itensDetectados", "itensCorrigidos",
@@ -871,6 +872,8 @@ public class TelemetriaDatasetService {
                 item.put("falasItalicoPreservado", t.falasItalicoPreservado());
                 item.put("falasMolduraReancorada", t.falasMolduraReancorada());
                 item.put("falasTagMeioReordenada", t.falasTagMeioReordenada());
+                item.put("falasNumeralCurtoLiberado", t.falasNumeralCurtoLiberado());
+                item.put("falasLetreiroCurtoBloqueado", t.falasLetreiroCurtoBloqueado());
             }
         }
 
@@ -1145,6 +1148,8 @@ public class TelemetriaDatasetService {
         | `falasItalicoPreservado` | Lines the rule ABSTAINED from: italic inherited from the `Style:` header |
         | `falasMolduraReancorada` | Lines where the PIPELINE moved the formatting frame back to the line edge after the model moved it (null = not measured) |
         | `falasTagMeioReordenada` | Lines with a mid-line tag that came back in another order, which the re-anchoring does not reach (null = not measured) |
+        | `falasNumeralCurtoLiberado` | Heavily typeset lines whose visible text is a three-letter English cardinal (one, two, six, ten), sent to translation as an exception to the short-sign rule (null = not measured) |
+        | `falasLetreiroCurtoBloqueado` | Heavily typeset lines with up to 3 visible characters that the short-sign rule still keeps in the source language (null = not measured) |
         | `quantidadeAvisos` | Count of quality warnings, without warning text |
         | `registradoEm` | UTC ISO-8601 timestamp |
 
@@ -1304,6 +1309,8 @@ public class TelemetriaDatasetService {
         | `falasItalicoPreservado` | Falas de que a regra SE ABSTEVE: o itálico vem do `Style:` do cabeçalho |
         | `falasMolduraReancorada` | Falas em que o PIPELINE devolveu à borda a moldura de formatação que o modelo moveu (null = não medido) |
         | `falasTagMeioReordenada` | Falas com tag no meio que voltaram em outra ordem, onde o re-ancoramento não alcança (null = não medido) |
+        | `falasNumeralCurtoLiberado` | Falas de letreiro pesado cujo texto visível é numeral inglês de três letras (one, two, six, ten), mandadas à tradução como exceção à regra do texto curto (null = não medido) |
+        | `falasLetreiroCurtoBloqueado` | Falas de letreiro pesado com até 3 caracteres visíveis que a regra do texto curto ainda mantém no idioma de origem (null = não medido) |
         | `quantidadeAvisos` | Contagem de avisos de qualidade, sem texto dos avisos |
         | `registradoEm` | Timestamp UTC em ISO-8601 |
 

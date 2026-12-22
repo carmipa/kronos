@@ -851,6 +851,25 @@ public class ProcessarArquivoUseCase {
             seletorEventos.isTraduzivel(evento, frequenciaTextoLimpo, instantesPorTexto, protecaoCamadas);
         List<EventoLegenda> eventosTraduziveis = documento.eventos().stream().filter(traduzivel).toList();
         log.info("{} fala(s) traduzível(eis) encontrada(s) em {}", eventosTraduziveis.size(), arquivoEntrada.getFileName());
+        // Contadores da regra do texto curto de letreiro (21/12/2026), numa passada SÓ: o predicado
+        // `traduzivel` é reaplicado em vários pontos abaixo, e contar dentro dele contaria a mesma
+        // fala várias vezes. O que a exceção do numeral liberou é o que ela FEZ; o que a regra
+        // continua barrando é o que PREVÊ — foi por falta dele que "Episódio One" ficou invisível.
+        int falasNumeralCurtoLiberado = 0;
+        int falasLetreiroCurtoBloqueado = 0;
+        for (EventoLegenda evento : documento.eventos()) {
+            SeletorEventosTraduziveis.Elegibilidade elegibilidade =
+                seletorEventos.avaliar(evento, frequenciaTextoLimpo, instantesPorTexto, protecaoCamadas);
+            if (elegibilidade == SeletorEventosTraduziveis.Elegibilidade.TRADUZIVEL_NUMERAL_CURTO) {
+                falasNumeralCurtoLiberado++;
+            } else if (elegibilidade == SeletorEventosTraduziveis.Elegibilidade.LETREIRO_TEXTO_CURTO) {
+                falasLetreiroCurtoBloqueado++;
+            }
+        }
+        if (falasNumeralCurtoLiberado + falasLetreiroCurtoBloqueado > 0) {
+            log.info("[ LETREIRO-CURTO ] {} numeral(is) curto(s) liberado(s) ao modelo, {} pedaço(s) de letreiro barrado(s) em {}",
+                falasNumeralCurtoLiberado, falasLetreiroCurtoBloqueado, arquivoEntrada.getFileName());
+        }
 
         RevisoesDoCache revisoes = RevisoesDoCache.casar(
             carga.falasDoArquivo(), documento.eventos(), traduzivel, propriedades.idiomaTraduzido());
@@ -1816,7 +1835,8 @@ public class ProcessarArquivoUseCase {
             arquivoEntrada, eventosTraduziveis.size(), traducoesNovasValidas,
             falasDoCache, tempoTotalMs, avisos, animeNome, loreNome, status,
             pendenciasPorCausa, falasItalicoRemovido, falasItalicoPreservado,
-            falasMolduraReancorada, falasTagMeioReordenada));
+            falasMolduraReancorada, falasTagMeioReordenada,
+            falasNumeralCurtoLiberado, falasLetreiroCurtoBloqueado));
 
         if (status == StatusArquivoTraducao.PARCIAL) {
             if (permitirRetraducao) {

@@ -13,6 +13,8 @@ import java.util.List;
  * {@code 0} = medido e deu zero. Converter um no outro faria o painel afirmar uma medição que
  * não aconteceu. {@code falasMolduraReancorada} é o que o PIPELINE corrigiu (moldura de
  * formatação devolvida à borda); {@code falasTagMeioReordenada} é o que ele não alcança.
+ * {@code falasNumeralCurtoLiberado} conta o numeral de três letras que foi ao modelo pela exceção
+ * da regra do texto curto de letreiro; {@code falasLetreiroCurtoBloqueado}, o que a regra ainda barra.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: record sem validação própria; campos ausentes no JSON
  * chegam como {@code null} e assim seguem até o CSV (célula vazia), nunca como zero.
@@ -33,7 +35,9 @@ public record LlmTelemetria(
     Integer falasItalicoRemovido,
     Integer falasItalicoPreservado,
     Integer falasMolduraReancorada,
-    Integer falasTagMeioReordenada
+    Integer falasTagMeioReordenada,
+    Integer falasNumeralCurtoLiberado,
+    Integer falasLetreiroCurtoBloqueado
 ) {
     /**
      * Compat: construtor antigo (sem lore/status) para chamadas legadas — assume
@@ -45,6 +49,6 @@ public record LlmTelemetria(
         Integer falasDoCache, Long tempoTotalMs, List<String> errosOcorridos, String animeNome,
         String temporada, String registradoEm) {
         this(nomeEpisodio, modeloLlm, totalLinhas, falasTraduzidas, falasDoCache, tempoTotalMs,
-            errosOcorridos, animeNome, temporada, registradoEm, null, null, null, null, null, null);
+            errosOcorridos, animeNome, temporada, registradoEm, null, null, null, null, null, null, null, null);
     }
 }

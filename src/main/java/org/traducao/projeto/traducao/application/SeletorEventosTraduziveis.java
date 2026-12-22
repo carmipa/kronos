@@ -11,6 +11,7 @@ import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.legenda.domain.PoliticaEstiloMusical;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
+import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService.DecisaoAntesDoLlm;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -205,11 +206,64 @@ public class SeletorEventosTraduziveis {
      */
     public boolean isTraduzivel(EventoLegenda evento, Map<String, Long> frequenciaTextoLimpo,
             Map<String, Long> instantesDistintos, ProtecaoCamadas protecao) {
+        return avaliar(evento, frequenciaTextoLimpo, instantesDistintos, protecao).traduzivel();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o motivo pelo qual uma fala vai ou não vai ao modelo. Existe para a
+     * telemetria contar o que cada regra barrou sem repetir a ordem das regras numa segunda
+     * cópia — que divergiria desta na primeira mudança.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só {@link #TRADUZIVEL} e {@link #TRADUZIVEL_NUMERAL_CURTO} são
+     * traduzíveis; o segundo é a fala que a regra do texto curto de letreiro barraria e a exceção
+     * do numeral deixou passar.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: enum sem estado; não falha.
+     */
+    public enum Elegibilidade {
+        TRADUZIVEL(true),
+        TRADUZIVEL_NUMERAL_CURTO(true),
+        FORA_DO_DIALOGO(false),
+        CAMADA_PROTEGIDA(false),
+        CAMADA_MUSICAL(false),
+        ESTILO_IGNORADO(false),
+        KARAOKE_CRU(false),
+        DESENHO_VETORIAL(false),
+        SEM_TEXTO_VISIVEL(false),
+        LETREIRO_TEXTO_CURTO(false),
+        TYPESETTING_ALTO_RISCO(false),
+        LETREIRO_ANIMADO(false),
+        SEM_TEXTO_TRADUZIVEL(false);
+
+        private final boolean traduzivel;
+
+        Elegibilidade(boolean traduzivel) {
+            this.traduzivel = traduzivel;
+        }
+
+        /** Verdadeiro quando a fala vai ao modelo. */
+        public boolean traduzivel() {
+            return traduzivel;
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mesma decisão de {@link #isTraduzivel(EventoLegenda, Map, Map,
+     * ProtecaoCamadas)}, com o motivo — a fonte única das duas.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: as regras rodam na mesma ordem de sempre e a primeira que barra
+     * dá o motivo; {@code avaliar(...).traduzivel()} é exatamente a decisão de {@code isTraduzivel}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: método puro, sem I/O nem exceção; na dúvida pende para o
+     * lado seguro do typesetting, como {@code isTraduzivel}.
+     */
+    public Elegibilidade avaliar(EventoLegenda evento, Map<String, Long> frequenciaTextoLimpo,
+            Map<String, Long> instantesDistintos, ProtecaoCamadas protecao) {
         if (!evento.isDialogo() || !evento.temTexto()) {
-            return false;
+            return Elegibilidade.FORA_DO_DIALOGO;
         }
         if (protecao != null && protecao.protege(evento.indice())) {
-            return false;
+            return Elegibilidade.CAMADA_PROTEGIDA;
         }
         String texto = evento.texto();
         // REGRA DE ESCOPO (Paulo, 2026-07-25): a Tradução Local traduz FALA. Música e karaokê —
@@ -227,10 +281,10 @@ public class SeletorEventosTraduziveis {
         // que a fronteira \b do padrão de nome não pega. Errar para o lado de NÃO traduzir música
         // custa uma linha no idioma original; errar para o outro lado é o que produziu a salada.
         if (detectorKaraoke.podeSerCamadaMusical(evento.estilo(), texto)) {
-            return false;
+            return Elegibilidade.CAMADA_MUSICAL;
         }
         if (politicaEstiloMusical.estiloIgnorado(evento.estilo())) {
-            return false;
+            return Elegibilidade.ESTILO_IGNORADO;
         }
 
         // Blindagem contra karaokê cru (\k, \kf, \ko). Só as tags de timing:
@@ -239,23 +293,26 @@ public class SeletorEventosTraduziveis {
         // — o caso karaokê pós-template é coberto pela heurística de letreiro
         // animado logo abaixo (que exige repetição).
         if (detectorKaraoke.devePreservarKaraokeOriginal(evento.estilo(), texto)) {
-            return false;
+            return Elegibilidade.KARAOKE_CRU;
         }
 
         // 1. Blindagem Contra Lixo Vetorial Absoluto (modo de desenho \p1, \p2, ... do Aegisub)
         if (protecaoAss.temDesenhoVetorial(texto)) {
-            return false;
+            return Elegibilidade.DESENHO_VETORIAL;
         }
 
         String textoLimpo = protecaoAss.textoVisivel(texto);
         if (textoLimpo.isEmpty()) {
-            return false;
+            return Elegibilidade.SEM_TEXTO_VISIVEL;
         }
         long repeticoes = frequenciaTextoLimpo.getOrDefault(textoLimpo, 1L);
-        if (protecaoAss.deveBloquearLinhaAntesDoLlm(evento.estilo(), texto, repeticoes)) {
-            log.debug("Bloqueando evento de typesetting de alto risco antes do LLM. Repetido {}x. Estilo: {} Texto: {}",
-                repeticoes, evento.estilo(), textoLimpo);
-            return false;
+        DecisaoAntesDoLlm decisao = protecaoAss.decidirLinhaAntesDoLlm(evento.estilo(), texto, repeticoes);
+        if (decisao.bloqueia()) {
+            log.debug("Bloqueando evento de typesetting de alto risco antes do LLM ({}). Repetido {}x. Estilo: {} Texto: {}",
+                decisao, repeticoes, evento.estilo(), textoLimpo);
+            return decisao == DecisaoAntesDoLlm.BLOQUEIA_TEXTO_CURTO
+                ? Elegibilidade.LETREIRO_TEXTO_CURTO
+                : Elegibilidade.TYPESETTING_ALTO_RISCO;
         }
 
         // 2. Blindagem Contra Typesetting Dinâmico (letreiros/títulos animados quadro a quadro):
@@ -270,10 +327,15 @@ public class SeletorEventosTraduziveis {
             if (instantes >= LIMIAR_REPETICAO_LETREIRO) {
                 log.debug("Bloqueando evento suspeito de letreiro animado (em {} instantes). Estilo: {} Texto: {}",
                     instantes, evento.estilo(), textoLimpo);
-                return false;
+                return Elegibilidade.LETREIRO_ANIMADO;
             }
         }
 
-        return mascarador.contemTextoTraduzivel(texto);
+        if (!mascarador.contemTextoTraduzivel(texto)) {
+            return Elegibilidade.SEM_TEXTO_TRADUZIVEL;
+        }
+        return decisao == DecisaoAntesDoLlm.LIBERA_NUMERAL_CURTO
+            ? Elegibilidade.TRADUZIVEL_NUMERAL_CURTO
+            : Elegibilidade.TRADUZIVEL;
     }
 }
