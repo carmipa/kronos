@@ -15,6 +15,7 @@ INSERT INTO termo_protegido VALUES ('kabaneri', 'Ikoma');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Iwato');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Kabane');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Kabaneri');
+INSERT INTO termo_protegido VALUES ('kabaneri', 'Kabaneri of the Iron Fortress');  -- [22/12] cartão do meio do episódio: o título oficial era recusado por "the" sobrando e deixava os 12 episódios .parcial
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Kageyuki');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Kajika');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Karikatashu');
@@ -37,6 +38,7 @@ INSERT INTO termo_protegido VALUES ('kabaneri', 'Mumei');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Narukami');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Rokkon');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Shitori');
+INSERT INTO termo_protegido VALUES ('kabaneri', 'Sir Kageyuki');  -- [22/12] especial 3: "Sir Kageyuki!" voltava igual do modelo e era recusada como cópia do inglês
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Shogun');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Souei');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Sukari');
