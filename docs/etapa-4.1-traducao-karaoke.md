@@ -345,6 +345,18 @@ O portão deste tiro é **mais estrito** que o dos outros caminhos — `validarF
 `validarPar`. Sem o segundo, a invenção ("Relatório recebido…", 4 → 41 caracteres) e o eco
 ("rely" → "rely") passariam; as duas mutações foram vistas reprovando. Vetos: `\k`, `\N`, desenho.
 
+**Desde 22/12/2026 o verso que só tem a quebra `\N` também ganha o segundo tiro.** Linha sem
+nenhuma tag, mas com dois versos (`Paint the morning sky\Nwith the colors we know.`), não entra no
+`TextoSemTags` (que exige tag na borda) e cai no mascarador, que transforma o `\N` em marcador. O
+modelo o perdia ou escrevia a quebra literal, e o segundo tiro acima veta `\N` — a letra ficava em
+inglês. No Ten Little Gall Force, **5 das 8** linhas da música ficaram assim; no Rhea, 26 das 38 têm
+essa forma, e cada episódio de The Revolution, 6. Agora,
+quando o texto tem só `\N` (sem `{`, sem `\n` nem `\h`) e 2 versos ou mais (`VersosDaLetra.soQuebraDeVerso`),
+ele vai ao modelo limpo, os versos voltam pela quebra (`VersosDaLetra.unirResposta` e
+`comQuebraNoLugarDaBarra`) e passam pelo mesmo portão estrito (`validarFala` + `validarPar`). O eco do
+inglês nos dois versos continua reprovado, e a linha com `\N` **e** cor no meio continua fora do
+recorte.
+
 ### 6. A linha fatiada dentro do romaji não empilha
 
 O fansub partiu "that your eyes…" em **cinco eventos** dentro de **um** romaji de 5,4 s (o efeito

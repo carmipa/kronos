@@ -170,6 +170,63 @@ class TradutorDeLetraSemMarcadorTest {
         assertTrue(avisos.isEmpty(), () -> "" + avisos);
     }
 
+    // Verso SEM tag nenhuma, so com a quebra \N no meio: o mascarador troca a quebra por [[TAG0]] e o
+    // modelo a perde. Medido na 4.1 do Gall Force em 22/12/2026: 5 de 8 versos de uma musica ficaram
+    // em ingles com a traducao certa descartada. As frases daqui sao inventadas, com a mesma forma.
+    private static final String DOIS_VERSOS = "Paint the morning sky\\Nwith the colors we know.";
+
+    @Test
+    @DisplayName("verso so com quebra \\N: marcador perdido com traducao certa ganha o segundo tiro e volta com os dois versos")
+    void versoSoComQuebraGanhaSegundoTiro() {
+        LlmDoGuiltyCrown llm = new LlmDoGuiltyCrown(List.of("Pinte o céu da manhã com as cores que conhecemos."),
+            Map.of(DOIS_VERSOS, List.of("Pinte o céu da manhã", "com as cores que conhecemos.")));
+        List<String> avisos = new ArrayList<>();
+
+        String saida = tradutor(llm).traduzirViaLlm(DOIS_VERSOS, avisos, new AtomicInteger(), "prompt");
+
+        assertEquals("Pinte o céu da manhã\\Ncom as cores que conhecemos.", saida,
+            () -> "a traducao certa tinha de chegar a legenda, com a quebra do original. Avisos: " + avisos);
+        assertEquals(2, llm.recebidas.size(), "um tiro mascarado e UM segundo tiro limpo, nada mais");
+        assertTrue(avisos.size() == 1 && avisos.getFirst().startsWith("Refeita sem marcador (Marcador perdido"),
+            () -> "o manifesto tem de dizer que a linha foi REFEITA, com o motivo da recusa: " + avisos);
+    }
+
+    @Test
+    @DisplayName("verso so com quebra \\N: o modelo escreve a quebra literal em vez do marcador, e o segundo tiro a aceita")
+    void quebraLiteralNaRespostaEAceitaNoSegundoTiro() {
+        String resposta = "Pinte o céu da manhã\\Ncom as cores que conhecemos.";
+        LlmDoGuiltyCrown llm = new LlmDoGuiltyCrown(List.of(resposta), Map.of(DOIS_VERSOS, List.of(resposta)));
+        List<String> avisos = new ArrayList<>();
+
+        String saida = tradutor(llm).traduzirViaLlm(DOIS_VERSOS, avisos, new AtomicInteger(), "prompt");
+
+        assertEquals(resposta, saida, () -> "Avisos: " + avisos);
+    }
+
+    @Test
+    @DisplayName("contra-caso do verso com quebra: o eco do ingles no segundo tiro e reprovado e a letra fica")
+    void ecoDoVersoComQuebraEReprovado() {
+        LlmDoGuiltyCrown llm = new LlmDoGuiltyCrown(List.of("Pinte o céu da manhã com as cores que conhecemos."),
+            Map.of(DOIS_VERSOS, List.of("Paint the morning sky", "with the colors we know.")));
+        List<String> avisos = new ArrayList<>();
+
+        assertNull(tradutor(llm).traduzirViaLlm(DOIS_VERSOS, avisos, new AtomicInteger(), "prompt"),
+            () -> "o ingles devolvido nao pode virar legenda. Avisos: " + avisos);
+        assertTrue(avisos.stream().anyMatch(a -> a.startsWith("Marcador perdido")), () -> "recusa 1: " + avisos);
+        assertTrue(avisos.stream().anyMatch(a -> a.startsWith("Segundo tiro reprovado")), () -> "recusa 2: " + avisos);
+    }
+
+    @Test
+    @DisplayName("verso com quebra E cor no meio continua fora do recorte: sem segundo tiro")
+    void quebraComTagNoMeioNaoGanhaSegundoTiro() {
+        String comCor = "Paint the {\\c&H0000FF&}morning sky\\Nwith the colors we know.";
+        LlmDoGuiltyCrown llm = new LlmDoGuiltyCrown(List.of("Pinte o céu da manhã com as cores que conhecemos."), Map.of());
+        List<String> avisos = new ArrayList<>();
+
+        assertNull(tradutor(llm).traduzirViaLlm(comCor, avisos, new AtomicInteger(), "prompt"));
+        assertEquals(1, llm.recebidas.size(), "a cor no meio de dois versos nao tem posicao confiavel na traducao");
+    }
+
     @Test
     @DisplayName("fora do recorte (\\k no meio): marcador perdido continua mantendo a linha, sem segundo tiro")
     void foraDoRecorteNaoGanhaSegundoTiro() {

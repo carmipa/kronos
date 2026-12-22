@@ -248,40 +248,9 @@ public class TradutorDeLetraKaraoke {
      */
     String traduzirTextoPuro(TextoSemTags semTags, List<String> avisos,
                                      AtomicInteger sequencialLote, String promptSistemaCongelado) {
-        TraducaoLote resposta;
-        try {
-            resposta = llmPort.traduzir(
-                new Lote(sequencialLote.incrementAndGet(), List.of(semTags.textoLimpo())),
-                TEMPERATURA_DETERMINISTICA,
-                promptSistemaCongelado);
-        } catch (RuntimeException e) {
-            resposta = falhaDeComunicacao(e);
-        }
-        if (!respostaUtil(resposta, avisos, semTags.textoLimpo(), "")) {
-            return null;
-        }
-        String traduzido = unirVersos(semMarcadorInventado(resposta.linhasTraduzidas()),
-            VersosDaLetra.contar(semTags.textoLimpo()), avisos, semTags.textoLimpo());
+        String traduzido = pedirLetraLimpa(semTags.textoLimpo(), avisos, "", sequencialLote, promptSistemaCongelado);
         if (traduzido == null) {
             return null;
-        }
-        String comQuebra = VersosDaLetra.comQuebraNoLugarDaBarra(semTags.textoLimpo(), traduzido);
-        if (!comQuebra.equals(traduzido)) {
-            avisos.add("A resposta separou os versos com uma barra, trocada pela quebra de verso: "
-                + semTags.textoLimpo() + " => " + comQuebra);
-            logStream.publicarLog(CANAL_LOG, "   [QUEBRA] a resposta separou os versos com uma barra, trocada pela "
-                + "quebra de verso: " + TextoEmUmaLinha.semControles(comQuebra));
-            traduzido = comQuebra;
-        }
-        if (VersosDaLetra.suspeitaDeVersoPerdido(semTags.textoLimpo(), traduzido)) {
-            String porVerso = versoAVerso(semTags.textoLimpo(), sequencialLote, promptSistemaCongelado);
-            if (porVerso != null) {
-                avisos.add("Verso perdido na resposta (\"" + traduzido + "\"); refeita verso a verso: "
-                    + semTags.textoLimpo() + " => " + porVerso);
-                logStream.publicarLog(CANAL_LOG, "   [VERSO A VERSO] a resposta juntou os versos e encurtou; refeita: "
-                    + TextoEmUmaLinha.semControles(porVerso));
-                traduzido = porVerso;
-            }
         }
         try {
             validarContraOriginal(semTags.textoLimpo(), traduzido);
@@ -295,6 +264,123 @@ public class TradutorDeLetraKaraoke {
             return null;
         }
         return semTags.recompor(traduzido);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: pede ao modelo a tradução de uma letra que viaja SEM tag e sem marcador,
+     * com os versos separados por {@code \N}, e devolve a resposta com todos os versos. É o pedaço
+     * comum à letra de tags só na borda ({@link #traduzirTextoPuro}) e ao segundo tiro da letra cuja
+     * única marcação é a quebra de verso ({@link #versosSemMarcador}): uma só implementação da regra de
+     * verso, para as duas não divergirem.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a resposta só é aceita com o mesmo número de versos do que foi
+     * enviado, ou fundida numa linha só ({@link VersosDaLetra#unirResposta}); a barra no lugar da
+     * quebra volta a ser quebra; a resposta que juntou os versos E encurtou é refeita verso a verso.
+     * Cada troca fica escrita em {@code avisos} e no painel. O portão contra o original NÃO roda aqui:
+     * cada chamador aplica o seu.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: resposta inútil ou com contagem de versos que não bate devolve
+     * {@code null}, com a causa em {@code avisos}; servidor indisponível propaga
+     * {@link ServidorLlmIndisponivelException}. Nunca devolve letra meio montada.
+     */
+    private String pedirLetraLimpa(String letra, List<String> avisos, String etapa,
+                                   AtomicInteger sequencialLote, String promptSistemaCongelado) {
+        TraducaoLote resposta;
+        try {
+            resposta = llmPort.traduzir(
+                new Lote(sequencialLote.incrementAndGet(), List.of(letra)),
+                TEMPERATURA_DETERMINISTICA,
+                promptSistemaCongelado);
+        } catch (RuntimeException e) {
+            resposta = falhaDeComunicacao(e);
+        }
+        if (!respostaUtil(resposta, avisos, letra, etapa)) {
+            return null;
+        }
+        String traduzido = unirVersos(semMarcadorInventado(resposta.linhasTraduzidas()),
+            VersosDaLetra.contar(letra), avisos, letra);
+        if (traduzido == null) {
+            return null;
+        }
+        String comQuebra = VersosDaLetra.comQuebraNoLugarDaBarra(letra, traduzido);
+        if (!comQuebra.equals(traduzido)) {
+            avisos.add("A resposta separou os versos com uma barra, trocada pela quebra de verso: "
+                + letra + " => " + comQuebra);
+            logStream.publicarLog(CANAL_LOG, "   [QUEBRA] a resposta separou os versos com uma barra, trocada pela "
+                + "quebra de verso: " + TextoEmUmaLinha.semControles(comQuebra));
+            traduzido = comQuebra;
+        }
+        if (VersosDaLetra.suspeitaDeVersoPerdido(letra, traduzido)) {
+            String porVerso = versoAVerso(letra, sequencialLote, promptSistemaCongelado);
+            if (porVerso != null) {
+                avisos.add("Verso perdido na resposta (\"" + traduzido + "\"); refeita verso a verso: "
+                    + letra + " => " + porVerso);
+                logStream.publicarLog(CANAL_LOG, "   [VERSO A VERSO] a resposta juntou os versos e encurtou; refeita: "
+                    + TextoEmUmaLinha.semControles(porVerso));
+                traduzido = porVerso;
+            }
+        }
+        return traduzido;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: dá o segundo tiro à letra cuja ÚNICA marcação é a quebra de verso
+     * {@code \N} — sem cor, sem animação, sem tag nenhuma. O mascarador troca essa quebra por
+     * {@code [[TAG0]]}, o modelo a perde ou a escreve por extenso, e a tradução certa era descartada.
+     *
+     * <h2>O prejuízo que originou</h2>
+     * 4.1 do Ten Little Gall Force em 22/12/2026: 8 versos de encerramento a traduzir, <b>5 mantidos
+     * em inglês</b>, todos com "Marcador perdido" e todos com a tradução correta recusada no console.
+     * O segundo tiro de {@link TagsNoMeioDaLetra} não os salvava, porque veta {@code \N} — com razão,
+     * para ele: a cor no meio de dois versos não tem posição confiável na tradução. Aqui não há cor a
+     * recolocar, só a quebra, e ela volta pela regra de verso que a letra de tags na borda já usa. Na
+     * mesma pasta, Rhea tinha 26 versos dessa forma e cada episódio de The Revolution, 6.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só roda depois de o mascarador falhar e só para a letra de
+     * {@link VersosDaLetra#soQuebraDeVerso}. O portão é o mesmo, mais estrito, do outro segundo tiro:
+     * {@code validarFala} e {@code validarPar} contra a letra original — o eco do inglês e a resposta
+     * desproporcional ficam de fora. O desfecho fica escrito: salva, "refeita sem marcador" com o
+     * motivo da recusa anterior; perdida, os avisos das duas tentativas.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: operador que pediu parar, resposta inútil, contagem de versos
+     * que não bate ou reprovação no portão devolvem {@code null} — a linha fica no original, como antes
+     * deste caminho existir. Servidor indisponível propaga. Nunca devolve linha meio montada.
+     */
+    private String versosSemMarcador(String letra, List<String> recusaDoMascarador, List<String> avisos,
+                                     AtomicInteger sequencialLote, String promptSistemaCongelado) {
+        if (Thread.currentThread().isInterrupted()) {
+            avisos.addAll(recusaDoMascarador);
+            avisos.add("Tradução interrompida pelo operador antes do segundo tiro; letra mantida: " + letra);
+            return null;
+        }
+        logStream.publicarLog(CANAL_LOG, "   [SEM MARCADOR] refazendo a letra sem marcador; os versos voltam "
+            + "pela quebra: " + TextoEmUmaLinha.semControles(letra));
+        List<String> segundoTiro = new ArrayList<>();
+        String traduzido = pedirLetraLimpa(letra, segundoTiro, " no segundo tiro", sequencialLote,
+            promptSistemaCongelado);
+        if (traduzido == null) {
+            avisos.addAll(recusaDoMascarador);
+            avisos.addAll(segundoTiro);
+            return null;
+        }
+        try {
+            validarContraOriginal(letra, traduzido);
+            validador.validarPar(letra, traduzido);
+        } catch (AlucinacaoDetectadaException e) {
+            telemetriaService.registrarAlucinacaoPrevenida();
+            avisos.addAll(recusaDoMascarador);
+            avisos.add("Segundo tiro reprovado (" + e.getMessage() + "); letra mantida: " + letra);
+            logStream.publicarLog(CANAL_LOG,
+                "   [AVISO] segundo tiro reprovado — letra mantida sem tradução: "
+                    + TextoEmUmaLinha.semControles(e.getMessage()));
+            return null;
+        }
+        String motivo = recusaDoMascarador.isEmpty() ? "mascarador falhou" : recusaDoMascarador.getFirst();
+        avisos.add("Refeita sem marcador (" + motivo + "); traduzida: " + letra + " => " + traduzido);
+        avisos.addAll(segundoTiro);
+        logStream.publicarLog(CANAL_LOG, "   [SEM MARCADOR] traduzida: "
+            + TextoEmUmaLinha.semControles(letra) + "  =>  " + TextoEmUmaLinha.semControles(traduzido));
+        return traduzido;
     }
 
     /**
@@ -367,13 +453,17 @@ public class TradutorDeLetraKaraoke {
      *       vão ao manifesto, e nenhum deles diz que o modelo não respondeu.</li>
      * </ul>
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: linha fora do recorte (sem tag, {@code \k}, {@code \N},
-     * desenho), falha de comunicação, resposta com linhas a mais ou reprovação em qualquer dos
-     * dois portões devolvem {@code null} — a linha fica no original, como antes deste caminho
-     * existir. Nunca lança e nunca devolve linha meio montada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha fora do recorte (sem tag, {@code \k}, {@code \N}
+     * junto com tag, desenho), falha de comunicação, resposta com linhas a mais ou reprovação em
+     * qualquer dos dois portões devolvem {@code null} — a linha fica no original, como antes deste
+     * caminho existir. A letra cuja única marcação é o {@code \N} vai ao {@link #versosSemMarcador}.
+     * Nunca devolve linha meio montada; servidor indisponível propaga.
      */
     String traduzirSemMarcador(String original, List<String> recusaDoMascarador, List<String> avisos,
                                AtomicInteger sequencialLote, String promptSistemaCongelado) {
+        if (VersosDaLetra.soQuebraDeVerso(original)) {
+            return versosSemMarcador(original, recusaDoMascarador, avisos, sequencialLote, promptSistemaCongelado);
+        }
         Optional<TagsNoMeioDaLetra> moldura = TagsNoMeioDaLetra.decompor(original);
         if (moldura.isEmpty()) {
             avisos.addAll(recusaDoMascarador);

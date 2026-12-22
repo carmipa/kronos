@@ -42,6 +42,8 @@ public final class VersosDaLetra {
     private static final String QUEBRA = "\\N";
     private static final Pattern TAGS = Pattern.compile("\\{[^}]*\\}");
     private static final Pattern BARRA_SOLTA_NO_FIM = Pattern.compile("\\s*\\\\+\\s*$");
+    /** Quebra suave e espaço rígido: marcações do ASS que não são a quebra de verso. */
+    private static final Pattern OUTRA_MARCACAO = Pattern.compile("\\\\[nh]");
     /** Um bloco de tags inteiro, para a barra de dentro dele não contar, ou a barra entre espaços com as tags coladas nela. */
     private static final Pattern BLOCO_OU_BARRA =
         Pattern.compile("\\{[^}]*\\}| +((?:\\{[^}]*\\})*)/((?:\\{[^}]*\\})*) +");
@@ -85,6 +87,26 @@ public final class VersosDaLetra {
             }
         }
         return versos;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a letra tem como ÚNICA marcação a quebra de verso — é a letra que
+     * pode ir ao modelo limpa, com o {@code \N} no texto, sem marcador nenhum para perder.
+     *
+     * <h2>O prejuízo que originou</h2>
+     * 4.1 do Ten Little Gall Force em 22/12/2026: 5 de 8 versos com essa forma ficaram em inglês com
+     * a tradução certa recusada por "Marcador perdido" — o mascarador troca a quebra por
+     * {@code [[TAG0]]} e o modelo a perde.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: exige 2+ versos com texto e NENHUMA outra marcação — nem bloco
+     * {@code {...}} (cor, posição, animação, timing de sílaba, desenho), nem quebra suave {@code \n},
+     * nem espaço rígido {@code \h}. Qualquer chave aberta já tira a letra do recorte.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nulo devolve {@code false}; nunca lança.
+     */
+    public static boolean soQuebraDeVerso(String texto) {
+        return texto != null && texto.indexOf('{') < 0 && !OUTRA_MARCACAO.matcher(texto).find()
+            && contar(texto) >= 2;
     }
 
     /**
