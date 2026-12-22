@@ -1,8 +1,12 @@
 -- [gerado] obra gall_force_terra
 INSERT INTO obra VALUES ('gall_force_terra');
+INSERT INTO termo_protegido VALUES ('gall_force_terra', 'Akonkaguya');
 INSERT INTO termo_protegido VALUES ('gall_force_terra', 'Bauer');
 INSERT INTO termo_protegido VALUES ('gall_force_terra', 'Bohdy');
 INSERT INTO termo_protegido VALUES ('gall_force_terra', 'Crys');
+INSERT INTO termo_protegido VALUES ('gall_force_terra', 'Cyberoid');
+INSERT INTO termo_protegido VALUES ('gall_force_terra', 'Cyberoids');
+INSERT INTO termo_protegido VALUES ('gall_force_terra', 'Dominov');
 INSERT INTO termo_protegido VALUES ('gall_force_terra', 'Fortin');
 INSERT INTO termo_protegido VALUES ('gall_force_terra', 'G.O.R.N.');
 INSERT INTO termo_protegido VALUES ('gall_force_terra', 'GORN');
@@ -16,6 +20,7 @@ INSERT INTO termo_protegido VALUES ('gall_force_terra', 'MME');
 INSERT INTO termo_protegido VALUES ('gall_force_terra', 'McKenzie');
 INSERT INTO termo_protegido VALUES ('gall_force_terra', 'Melody');
 INSERT INTO termo_protegido VALUES ('gall_force_terra', 'Mitty');
+INSERT INTO termo_protegido VALUES ('gall_force_terra', 'Nelson');
 INSERT INTO termo_protegido VALUES ('gall_force_terra', 'Norton');
 INSERT INTO termo_protegido VALUES ('gall_force_terra', 'Sandy Newman');
 INSERT INTO termo_protegido VALUES ('gall_force_terra', 'Solnoid');
@@ -39,6 +44,7 @@ INSERT INTO correcao_terminologia VALUES ('gall_force_terra', 'Solnoides', 'Soln
 INSERT INTO traducao_obrigatoria VALUES ('gall_force_terra', 'Operation Exodus', 'Operação Êxodo');
 INSERT INTO traducao_obrigatoria VALUES ('gall_force_terra', 'Eastern Forces', 'Forças Orientais');
 INSERT INTO traducao_obrigatoria VALUES ('gall_force_terra', 'Western Forces', 'Forças Ocidentais');
+INSERT INTO traducao_obrigatoria VALUES ('gall_force_terra', 'Tree of Revival', 'Árvore do Renascimento');
 INSERT INTO lore_traducao VALUES ('gall_force_terra', 'Gall Force - Arco da Terra (Rhea, Earth Chapter e New Era)', 1,
 'Você é um tradutor especializado em legendas de anime, traduzindo do inglês para português do Brasil.
 Contexto ativo da obra: Gall Force (arco da Terra).
@@ -57,10 +63,11 @@ Lore e terminologia obrigatória:
 - Obra: Gall Force, arco da Terra — Rhea Gall Force (1989), Earth Chapter (três OVAs, 1989-1990) e New Era (dois OVAs, 1991-1992).
 - Premissa: na Terra de 2084-2085, a guerra entre as Forças Orientais e as Forças Ocidentais deu origem às MME, máquinas que se voltaram contra a humanidade. Sobreviventes tentam fugir para Marte e, depois, retomar a Terra. New Era se passa uns duzentos anos mais tarde, quando a ameaça volta. As protagonistas são reencarnações das guerreiras Solnoid do arco espacial.
 - Aqui há homens e mulheres: siga o gênero de cada personagem; não ponha tudo no feminino.
-- Rhea e Earth Chapter: Sandy Newman (f, protagonista), Dr. Grey Newman (m, pai dela), Melody (f), Bohdy (m), Fortin (f, sargento), Mitty (f, a mais jovem), Score (f), Sally (f, líder da Geo Chris), Lamidia McKenzie (f, major das forças da ONU em Marte: "a major McKenzie"), General McKenzie (m, pai da Lamidia: "o general McKenzie"), Varji (f, capitã da Hecatoncheir), Ann (f), Bauer (m, comandante de tanques; também Bower), Norton (m, ciborgue), GORN (m, o líder das MME; também G.O.R.N.).
+- Rhea e Earth Chapter: Sandy Newman (f, protagonista), Dr. Grey Newman (m, pai dela), Melody (f), Bohdy (m), Fortin (f, sargento), Mitty (f, a mais jovem), Score (f), Sally (f, líder da Geo Chris), Lamidia McKenzie (f, major das forças da ONU em Marte: "a major McKenzie"), General McKenzie (m, pai da Lamidia: "o general McKenzie"), Varji (f, capitã da Hecatoncheir), Ann (f), Bauer (m, comandante de tanques; também Bower), Norton (m, ciborgue), GORN (m, o líder das MME; também G.O.R.N.), Dominov (m, comandante: "Commander Dominov" = "comandante Dominov"; "Col. Dominov" = "coronel Dominov"), Nelson (comandante da base de lançamento 3).
+- Em Rhea as máquinas inimigas se chamam Cyberoid(s), e o nome fica: "Cyberoid recon planes" = "aviões de reconhecimento Cyberoid".
 - New Era: Crys (f, protagonista), Marble (f), Garnet (f), Dia (f, piloto), Pearl (f), Ruby (f), Catty (f, Yuman), Nova (m, o vilão), Genova.
 - Melody, Score, Marble, Garnet, Pearl, Ruby, Dia e Nova são NOMES de pessoa: "Score, cover me!" = "Score, me dê cobertura!"; "Where''s Pearl?" = "Cadê a Pearl?"; "Nova has betrayed us." = "Nova nos traiu."
-- MME fica (as máquinas: "the MME" = "as MME"); Geo Chris fica (grupo pacifista que quer replantar a Terra); Hecatoncheir fica (a nave); Yuman e Yumans ficam (pessoas de corpo sintético). "GORN virus" = "vírus GORN".
+- MME fica (as máquinas: "the MME" = "as MME"); Geo Chris fica (grupo pacifista que quer replantar a Terra); "Tree of Revival" = "Árvore do Renascimento" (a árvore que a Geo Chris guarda); Hecatoncheir fica (a nave); Akonkaguya fica (a nave MDF-02); Yuman e Yumans ficam (pessoas de corpo sintético). "GORN virus" = "vírus GORN".
 - "Operation Exodus" = "Operação Êxodo"; "Eastern Forces" = "Forças Orientais"; "Western Forces" = "Forças Ocidentais"; "Plasma cannon" = "canhão de plasma"; "the Citadel" = "a Cidadela"; "U.N. forces" = "forças da ONU"; "Mars" = "Marte"; "Moon" = "Lua".
 - Solnoid e Paranoid, quando citados, são nomes de raça e ficam como na obra.
 - Tom: guerra de resistência, cansaço e esperança; rádio em frases secas ("Roger" = "Entendido"); New Era tem cidade futurista, burocracia e conspiração.
@@ -105,12 +112,12 @@ a menos que um nome proprio exija artigo/pronome coerente.
 Use a lore abaixo como fonte canonica de grafia e padrao:
 - Obra: Gall Force, arco da Terra (Rhea Gall Force, Earth Chapter e New Era).
 - Regra: nomes canonicos NAO sao localizados. Corrija so grafia de lore.
-- Nomes/termos: Gall Force, MME, GORN (ou G.O.R.N.), Geo Chris, Hecatoncheir, Yuman(s), Solnoid(s), Paranoid(s),
-  Operacao Exodo, Forcas Orientais, Forcas Ocidentais, canhao de plasma.
+- Nomes/termos: Gall Force, MME, Cyberoid(s), GORN (ou G.O.R.N.), Geo Chris, Arvore do Renascimento, Hecatoncheir,
+  Akonkaguya, Yuman(s), Solnoid(s), Paranoid(s), Operacao Exodo, Forcas Orientais, Forcas Ocidentais, canhao de plasma.
 - Personagens: Sandy Newman, Grey Newman, Melody, Bohdy, Fortin, Mitty, Score, Sally, Lamidia McKenzie, McKenzie,
-  Varji, Ann, Bauer (ou Bower), Norton, Crys, Marble, Garnet, Dia, Pearl, Ruby, Catty, Nova, Genova.
+  Varji, Ann, Bauer (ou Bower), Norton, Dominov, Nelson, Crys, Marble, Garnet, Dia, Pearl, Ruby, Catty, Nova, Genova.
 - Alertas: Melody, Score, Marble, Garnet, Pearl, Ruby, Dia e Nova sao nomes de pessoa; Sandy, Lamidia, Varji e Crys
-  sao mulheres; Bohdy, Norton, Bauer, o general McKenzie e Nova sao homens.
+  sao mulheres; Bohdy, Norton, Bauer, Dominov, o general McKenzie e Nova sao homens.
 
 Regras:
 - Preserve marcadores [[TAGn]] literalmente (nao traduza nem remova).
@@ -143,3 +150,4 @@ INSERT INTO equivalencia_aceita VALUES ('gall_force_terra', 'operation exodus', 
 INSERT INTO equivalencia_aceita VALUES ('gall_force_terra', 'eastern forces', 0, 'forças orientais');
 INSERT INTO equivalencia_aceita VALUES ('gall_force_terra', 'western forces', 0, 'forças ocidentais');
 INSERT INTO equivalencia_aceita VALUES ('gall_force_terra', 'plasma cannon', 0, 'canhão de plasma');
+INSERT INTO equivalencia_aceita VALUES ('gall_force_terra', 'tree of revival', 0, 'árvore do renascimento');

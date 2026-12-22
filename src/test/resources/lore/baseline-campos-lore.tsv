@@ -2,7 +2,7 @@
 # Formato: <obraId>\t<APELIDO_PASTA|PAR_INCONFUNDIVEL|APARECE_NA_LISTA>\t<item>\t<detalhe>
 # Gerado por BaselineCamposDeLoreIT a partir dos provedores REAIS do CDI.
 # Conjuntos são catraca de um lado só; APARECE_NA_LISTA é igualdade.
-#!total=154
+#!total=160
 break_blade_1	APARECE_NA_LISTA	true	-
 break_blade_2	APARECE_NA_LISTA	true	-
 break_blade_3	APARECE_NA_LISTA	true	-
@@ -157,3 +157,9 @@ sem_lore	APARECE_NA_LISTA	false	-
 sem_lore_fr	APARECE_NA_LISTA	false	-
 sidonia	APARECE_NA_LISTA	true	-
 sidonia_movie	APARECE_NA_LISTA	true	-
+kabaneri	APARECE_NA_LISTA	true	-
+kabaneri	APELIDO_PASTA	Kabaneri Unato	-
+kabaneri	APELIDO_PASTA	Kabaneri of the Iron Fortress	-
+kabaneri	APELIDO_PASTA	Kotetsujo no Kabaneri	-
+kabaneri	APELIDO_PASTA	Koutetsujou no Kabaneri	-
+kabaneri	APELIDO_PASTA	The Battle of Unato	-

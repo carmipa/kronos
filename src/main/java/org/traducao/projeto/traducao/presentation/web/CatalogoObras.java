@@ -136,8 +136,9 @@ public class CatalogoObras {
         // megazone_23: um contexto só para os três OVAs (Part I, Part II e III), mesma lore.
         // patlabor_early_days: um contexto só para os sete OVAs (Early Days), mesma lore.
         // interstella_5555: o filme musical do Daft Punk; under_the_dog: o OVA de 2016.
+        // kabaneri: a série, os dois resumos e o filme The Battle of Unato num contexto só, mesma lore.
         "eight_six", "guilty_crown", "megazone_23", "patlabor_early_days",
-        "interstella_5555", "under_the_dog"
+        "interstella_5555", "under_the_dog", "kabaneri"
     );
 
     private static final Map<String, Integer> ORDEM_POR_ID = new HashMap<>();

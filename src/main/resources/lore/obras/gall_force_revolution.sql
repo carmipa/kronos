@@ -3,10 +3,13 @@ INSERT INTO obra VALUES ('gall_force_revolution');
 INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Catty');
 INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Catty Nebulart');
 INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Conch');
+INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Elsa');
 INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Eluza');
 INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Elza');
 INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Gall Force');
+INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Luffy');
 INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Lufy');
+INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Lumy');
 INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Nebulart');
 INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Patty');
 INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Pfizer');
@@ -18,8 +21,9 @@ INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Rumy');
 INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Solnoid');
 INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Solnoids');
 INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Star Leaf');
-INSERT INTO correcao_terminologia VALUES ('gall_force_revolution', 'Folha Estelar', 'Star Leaf');
-INSERT INTO correcao_terminologia VALUES ('gall_force_revolution', 'Folha da Estrela', 'Star Leaf');
+INSERT INTO termo_protegido VALUES ('gall_force_revolution', 'Starleaf');
+INSERT INTO correcao_terminologia VALUES ('gall_force_revolution', 'Folha Estelar', 'Starleaf');
+INSERT INTO correcao_terminologia VALUES ('gall_force_revolution', 'Folha da Estrela', 'Starleaf');
 INSERT INTO correcao_terminologia VALUES ('gall_force_revolution', 'Forca Gall', 'Gall Force');
 INSERT INTO correcao_terminologia VALUES ('gall_force_revolution', 'Força Gall', 'Gall Force');
 INSERT INTO correcao_terminologia VALUES ('gall_force_revolution', 'Solnoide', 'Solnoid');
@@ -45,8 +49,8 @@ Lore e terminologia obrigatória:
 - Obra: Gall Force: The Revolution (quatro OVAs, 1996-1997). É uma releitura com continuidade própria: não há Paranoids; as Solnoids lutam entre si numa guerra civil sem fim entre a Força Leste e a Força Oeste.
 - As Solnoids são uma raça só de MULHERES: quem fala, quem escuta, o grupo e as patentes vão no feminino ("We''re ready" = "Estamos prontas"; "Captain" = "Capitã"; "Commander" = "Comandante", "a comandante"; "the enemy" = "o inimigo").
 - "East Force" = "Força Leste"; "West Force" = "Força Oeste"; "Solnoid Elite Guard" = "Guarda de Elite Solnoid"; "anti-matter gun" = "canhão de antimatéria". Solnoid fica como nome da raça.
-- Força Leste, nave Star Leaf: Eluza (f, capitã; também Elza), Rabby (f), Patty (f), Rumy (f; também Rummy).
-- Força Oeste: Lufy (f, piloto ás). O apelido dela, "Death God" ou "God of Death", é "Deusa da Morte"; se a legenda trouxer "Shinigami", fica "Shinigami".
+- Força Leste, nave Starleaf (também Star Leaf): Elsa (f, capitã; também Eluza ou Elza), Rabby (f), Patty (f), Lumy (f; também Rumy ou Rummy).
+- Força Oeste: Luffy (f, piloto ás; também Lufy). O apelido dela, "Death", é "Morte", com maiúscula, como nome: "a fighter called "Death"" = "uma piloto chamada "Morte""; "Death God" ou "God of Death" = "Deusa da Morte"; se a legenda trouxer "Shinigami", fica "Shinigami". Fora do apelido, "death" é a palavra comum: "a glorious death" = "uma morte gloriosa".
 - Conch fica: é a organização pacifista. Dela fazem parte Catty Nebulart (f, androide) e Pony (f).
 - Comandante Pfizer (f) e Shoot (f), da Guarda de Elite Solnoid, são as antagonistas. Shoot é NOME dela: "Shoot, report!" = "Shoot, relatório!"; como ordem de tiro, "Shoot!" = "Atire!".
 - Pony e Catty são nomes de mulher: "Pony, check the computer!" = "Pony, verifique o computador!".
@@ -94,11 +98,12 @@ a menos que um nome proprio exija artigo/pronome coerente.
 Use a lore abaixo como fonte canonica de grafia e padrao:
 - Obra: Gall Force: The Revolution (quatro OVAs, continuidade propria).
 - Regra: nomes canonicos NAO sao localizados. Corrija so grafia de lore.
-- Nomes/termos: Gall Force, Solnoid(s), Star Leaf, Conch, Retrogues, Shinigami, Forca Leste, Forca Oeste, Guarda de
-  Elite Solnoid.
-- Personagens: Eluza (ou Elza), Rabby, Patty, Rumy (ou Rummy), Lufy, Catty Nebulart, Pony, Pfizer, Shoot.
-- Alertas: toda Solnoid e mulher; Pony e Catty sao nomes de mulher; Shoot, quando e a pessoa, fica Shoot; mantenha a
-  grafia do nome que a legenda inglesa usa.
+- Nomes/termos: Gall Force, Solnoid(s), Starleaf (ou Star Leaf), Conch, Retrogues, Shinigami, Forca Leste, Forca Oeste,
+  Guarda de Elite Solnoid.
+- Personagens: Elsa (ou Eluza, Elza), Rabby, Patty, Lumy (ou Rumy, Rummy), Luffy (ou Lufy), Catty Nebulart, Pony,
+  Pfizer, Shoot.
+- Alertas: toda Solnoid e mulher; Pony e Catty sao nomes de mulher; Shoot, quando e a pessoa, fica Shoot; o apelido
+  "Death" da Luffy e "Morte"; mantenha a grafia do nome que a legenda inglesa usa.
 
 Regras:
 - Preserve marcadores [[TAGn]] literalmente (nao traduza nem remova).
@@ -133,3 +138,4 @@ INSERT INTO equivalencia_aceita VALUES ('gall_force_revolution', 'solnoid elite 
 INSERT INTO equivalencia_aceita VALUES ('gall_force_revolution', 'elite guard', 0, 'guarda de elite');
 INSERT INTO equivalencia_aceita VALUES ('gall_force_revolution', 'commander pfizer', 0, 'comandante pfizer');
 INSERT INTO equivalencia_aceita VALUES ('gall_force_revolution', 'captain eluza', 0, 'capitã eluza');
+INSERT INTO equivalencia_aceita VALUES ('gall_force_revolution', 'captain elsa', 0, 'capitã elsa');

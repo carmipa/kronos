@@ -17,7 +17,7 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 > | classes / linhas em `src/main` | **654** / **107.925** | `find … -name '*.java'` |
 > | classes / linhas em `src/test` | **652** / **146.357** | idem — o teste já pesa mais que o código |
 > | rotas `/api` | **56** | 46 em **24** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
-> | lore | **85** arquivos SQL, um por obra: **84** do lado da tradução, **83** do lado da revisão; **82** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
+> | lore | **86** arquivos SQL, um por obra: **85** do lado da tradução, **84** do lado da revisão; **83** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
 > | guardas executáveis | **51** | 40 `Catraca*Test` + 11 `Fronteira*`, somando 215 testes (contado em 21/12/2026) — mais as 7 classes de guarda da vitrine |
 > | suíte completa | **5.583** testes | `gradlew test`: 0 falhas, 80 pulados (medições condicionadas) |
 >
@@ -176,7 +176,7 @@ graph TB
         direction LR
         LEG["legenda<br/>modelo + I/O .ass/.srt"]
         CACHE["cachetraducao<br/>DONO ÚNICO do cache"]
-        CTX["lore<br/>85 arquivos SQL · SQLite em memória"]
+        CTX["lore<br/>86 arquivos SQL · SQLite em memória"]
         QUAL["qualidadeTraducao<br/>máscara de tags + validação"]
         LLM["llm<br/>contrato LlmPort neutro"]
     end
@@ -511,7 +511,7 @@ org.traducao.projeto/
 ├── legenda/                ← Modelo puro (DocumentoLegenda/EventoLegenda) + Leitor/Escritor .ass/.srt
 ├── cachetraducao/          ← DONO ÚNICO do cache: CacheTraducaoService, EntradaCache, AutoriaDaFala, ProvenienciaCache;
 │                             e do registro da publicação ao lado dele: RegistrosDaPublicacao, TextosDoRegistro
-├── lore/                   ← 85 arquivos SQL (resources/lore/) num SQLite em memória (CatalogoLoreSqlite)
+├── lore/                   ← 86 arquivos SQL (resources/lore/) num SQLite em memória (CatalogoLoreSqlite)
 │                             + terminologia canonica (ex-peer "contexto")
 ├── qualidadeTraducao/      ← MascaradorTags, ValidadorTraducaoService (anti-alucinação), ProtecaoLegendaAssService
 ├── llm/                    ← Contrato neutro do LLM: LlmPort, Lote, TraducaoLote, StatusLlm

@@ -352,6 +352,30 @@ class CatalogoIdentidadeObraTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: as pastas reais dos dois lançamentos de Kabaneri (Tenrai-Sensei e SCY), a de
+     * trabalho e a do filme levam ao único contexto da obra, que cobre série, resumos e The Battle of Unato.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: "Iron Fortress" sozinho não é Kabaneri: o nome em inglês da fortaleza
+     * aparece em outras obras de mecha, e a pasta que só o diz não pode escolher este contexto.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a mensagem traz a pasta e as obras que a reconheceram.
+     */
+    @Test
+    @DisplayName("Kabaneri: as pastas da série, dos lançamentos e do filme levam ao contexto kabaneri")
+    void kabaneriPeloTitulo() {
+        Map<String, Set<String>> esperado = new LinkedHashMap<>();
+        esperado.put("Kabaneri of the Iron Fortress [BD][1080p][HEVC 10bit x265][Dual Audio][Tenrai-Sensei]",
+            Set.of("kabaneri"));
+        esperado.put("[SCY] Kabaneri of the Iron Fortress (BD 1080p Hi10 FLAC) [Dual-Audio]", Set.of("kabaneri"));
+        esperado.put("Kabaneri of the Iron Fortress", Set.of("kabaneri"));
+        esperado.put("Koutetsujou no Kabaneri - Unato Kessen", Set.of("kabaneri"));
+        esperado.put("Kabaneri of the Iron Fortress - The Battle of Unato (2019)", Set.of("kabaneri"));
+        esperado.put("Iron Fortress", Set.of());
+        esperado.forEach((pasta, obras) ->
+            assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: fase de migração — pasta que nenhuma obra alcança fica
      * INDETERMINADA e a tradução SEGUE com aviso. Falhar fechado aqui pararia toda obra cujo
      * nome de pasta o catálogo ainda não cobre.
