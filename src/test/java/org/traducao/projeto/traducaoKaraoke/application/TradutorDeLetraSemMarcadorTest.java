@@ -216,6 +216,77 @@ class TradutorDeLetraSemMarcadorTest {
         assertTrue(avisos.stream().anyMatch(a -> a.startsWith("Segundo tiro reprovado")), () -> "recusa 2: " + avisos);
     }
 
+    // Rhea (Gall Force), 22/12/2026: o modelo devolveu o marcador da quebra no FIM da frase, e a legenda ganhou
+    // uma linha vazia debaixo da letra. O marcador estava la, entao nada recusava. Frases inventadas, mesma forma.
+    private static final String INTEIRA = "Pinte o céu da manhã com as cores que conhecemos.";
+
+    @Test
+    @DisplayName("marcador da quebra levado para o fim: a quebra sem texto sai, com aviso, sem segundo tiro")
+    void quebraNoFimSaiComAviso() {
+        LlmDoGuiltyCrown llm = new LlmDoGuiltyCrown(List.of(INTEIRA + " [[TAG0]]"), Map.of());
+        List<String> avisos = new ArrayList<>();
+
+        String saida = tradutor(llm).traduzirViaLlm(DOIS_VERSOS, avisos, new AtomicInteger(), "prompt");
+
+        assertEquals(INTEIRA, saida, () -> "a letra nao pode levar uma linha vazia para a tela. Avisos: " + avisos);
+        assertEquals(1, llm.recebidas.size(), "a letra inteira nao precisa de segundo tiro");
+        assertTrue(avisos.size() == 1 && avisos.getFirst().startsWith("A resposta deixou uma quebra de verso sem texto"),
+            () -> "o manifesto tem de dizer que a letra mudou, e por que: " + avisos);
+    }
+
+    @Test
+    @DisplayName("marcador da quebra levado para o comeco: a quebra sem texto sai do mesmo jeito")
+    void quebraNoComecoSai() {
+        LlmDoGuiltyCrown llm = new LlmDoGuiltyCrown(List.of("[[TAG0]]" + INTEIRA), Map.of());
+        List<String> avisos = new ArrayList<>();
+
+        assertEquals(INTEIRA, tradutor(llm).traduzirViaLlm(DOIS_VERSOS, avisos, new AtomicInteger(), "prompt"),
+            () -> "Avisos: " + avisos);
+        assertEquals(1, llm.recebidas.size());
+    }
+
+    @Test
+    @DisplayName("quebra sobrando numa resposta que perdeu um verso: vai ao segundo tiro, com o motivo no aviso")
+    void quebraSobrandoComVersoPerdidoGanhaSegundoTiro() {
+        LlmDoGuiltyCrown llm = new LlmDoGuiltyCrown(List.of("Pinte o céu. [[TAG0]]"),
+            Map.of(DOIS_VERSOS, List.of("Pinte o céu da manhã", "com as cores que conhecemos.")));
+        List<String> avisos = new ArrayList<>();
+
+        String saida = tradutor(llm).traduzirViaLlm(DOIS_VERSOS, avisos, new AtomicInteger(), "prompt");
+
+        assertEquals("Pinte o céu da manhã\\Ncom as cores que conhecemos.", saida, () -> "Avisos: " + avisos);
+        assertEquals(2, llm.recebidas.size(), "um tiro mascarado e UM segundo tiro limpo");
+        assertTrue(avisos.size() == 1 && avisos.getFirst().startsWith("Refeita sem marcador (Verso vazio na resposta"),
+            () -> "a causa da primeira recusa tem de sobreviver no aviso: " + avisos);
+    }
+
+    @Test
+    @DisplayName("contra-caso: o marcador no lugar certo continua sem aviso e sem segundo tiro")
+    void marcadorNoLugarCertoNaoMuda() {
+        LlmDoGuiltyCrown llm = new LlmDoGuiltyCrown(List.of("Pinte o céu da manhã[[TAG0]]com as cores que conhecemos."),
+            Map.of());
+        List<String> avisos = new ArrayList<>();
+
+        assertEquals("Pinte o céu da manhã\\Ncom as cores que conhecemos.",
+            tradutor(llm).traduzirViaLlm(DOIS_VERSOS, avisos, new AtomicInteger(), "prompt"));
+        assertEquals(1, llm.recebidas.size());
+        assertTrue(avisos.isEmpty(), () -> "" + avisos);
+    }
+
+    @Test
+    @DisplayName("letra com tag so na borda: a quebra sem texto da resposta limpa tambem sai, e a moldura volta")
+    void quebraSobrandoNaLetraLimpaSai() {
+        String comMoldura = "{\\an8}" + DOIS_VERSOS;
+        LlmDoGuiltyCrown llm = new LlmDoGuiltyCrown(List.of(), Map.of(DOIS_VERSOS, List.of(INTEIRA + "\\N")));
+        List<String> avisos = new ArrayList<>();
+
+        assertEquals("{\\an8}" + INTEIRA, tradutor(llm).traduzirViaLlm(comMoldura, avisos, new AtomicInteger(), "prompt"),
+            () -> "Avisos: " + avisos);
+        assertEquals(List.of(DOIS_VERSOS), llm.recebidas, "a letra viaja sem a moldura e sem marcador");
+        assertTrue(avisos.size() == 1 && avisos.getFirst().startsWith("A resposta deixou uma quebra de verso sem texto"),
+            () -> "" + avisos);
+    }
+
     @Test
     @DisplayName("verso com quebra E cor no meio continua fora do recorte: sem segundo tiro")
     void quebraComTagNoMeioNaoGanhaSegundoTiro() {

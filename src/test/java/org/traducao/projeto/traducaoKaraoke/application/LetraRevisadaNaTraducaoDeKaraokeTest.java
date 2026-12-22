@@ -721,6 +721,51 @@ class LetraRevisadaNaTraducaoDeKaraokeTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a letra gravada com uma quebra de verso que não separa texto nenhum (Rhea, Gall Force,
+     * 22/12/2026) perde a quebra sem chamar o modelo; a que, sem ela, fica curta volta ao modelo; a revisada por
+     * uma pessoa fica como ela escreveu.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o aviso da letra sem registro de autoria diz a causa certa (a quebra, não a
+     * barra); rodar de novo não muda, não pede nada ao modelo e não avisa mais.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: mostra o cache, os pedidos ao modelo e os avisos.
+     */
+    @Test
+    void quebraSemTextoGravadaSaiSemModeloEACurtaVoltaAoModelo() throws IOException {
+        karaoke.modelo.respostas.put("God, what a judgement\\NIs my punishment", "Deus, que julgamento\\NÉ minha punição");
+        karaoke.legenda(camadas(DOIS_VERSOS, PUNICAO, ADEUS));
+        karaoke.cache(entrada(0, DOIS_VERSOS, "{\\an8}Faça uma pequena pausa, estamos correndo pelas luzes da cidade \\N"),
+            doPrograma(1, PUNICAO, "{\\an8}Deus. \\N"),
+            revisada(2, ADEUS, "{\\an8}Diga adeus, amigo, até a próxima \\N"));
+
+        List<String> avisos = karaoke.aplicar(LORE).getFirst().avisos();
+
+        assertEquals(List.of("God, what a judgement\\NIs my punishment"), karaoke.modelo.pedidos,
+            "só a letra que ficou curta volta ao modelo");
+        List<String> consertado = List.of(
+            assinada(0, DOIS_VERSOS, "{\\an8}Faça uma pequena pausa, estamos correndo pelas luzes da cidade"),
+            assinada(1, PUNICAO, "{\\an8}Deus, que julgamento\\NÉ minha punição"),
+            daPessoa(2, ADEUS, "{\\an8}Diga adeus, amigo, até a próxima \\N"));
+        assertEquals(consertado, karaoke.cacheNoDisco());
+        assertEquals("{\\an8}Faça uma pequena pausa, estamos correndo pelas luzes da cidade", traduzidaNaLegenda(0));
+        assertNaTela("   [CACHE] quebra de verso sem texto retirada da letra \"{\\an8}Faça uma pequena pausa, estamos "
+            + "correndo pelas luzes da cidade \\N\"");
+        assertForaDaTela("retirada da letra \"{\\an8}Diga adeus");
+
+        List<String> daQuebra = avisos.stream().filter(a -> a.contains("Faça uma pequena pausa")).toList();
+        assertEquals(1, daQuebra.size(), avisos.toString());
+        assertTrue(daQuebra.getFirst().contains("tinha uma quebra de verso que não separava texto nenhum, e a quebra "
+            + "saiu"), daQuebra.getFirst());
+        assertFalse(daQuebra.getFirst().contains("barra"), daQuebra.getFirst());
+
+        List<String> depois = karaoke.aplicar(LORE).getFirst().avisos();
+        assertEquals(consertado, karaoke.cacheNoDisco());
+        assertEquals(List.of(), karaoke.modelo.pedidos);
+        assertFalse(depois.stream().anyMatch(a -> a.contains("não separava texto")), depois.toString());
+        assertForaDaTela("quebra de verso sem texto retirada");
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: parar no meio não reescreve calado a letra sem registro que tinha a barra: ela fica
      * como estava, também quando é curta, e quem a conserta, com o aviso, é a execução que termina.
      *

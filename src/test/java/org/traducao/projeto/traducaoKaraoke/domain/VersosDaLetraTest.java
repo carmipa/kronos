@@ -197,4 +197,85 @@ class VersosDaLetraTest {
         assertTrue(VersosDaLetra.suspeitaDeVersoPerdido(PUNICAO,
             VersosDaLetra.comQuebraNoLugarDaBarra(PUNICAO, "Deus, que julgamento.")), "falta mesmo um verso");
     }
+
+    private static final String RIO = "The river I cross" + N + "Carries my old boat";
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a barra colada entre o fim de um verso e a maiúscula do seguinte também está no
+     * lugar da quebra (Rhea, Gall Force, 22/12/2026). As frases daqui são inventadas.
+     * <p>INVARIANTES DO DOMÍNIO: vira quebra a barra colada com minúscula ou pontuação antes e maiúscula depois;
+     * fica a barra de palavra dupla ("irmão/irmã", "e/ou"), a de sigla ("TV/Rádio") e a de número ("1/2").
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diz qual dos casos saiu do lado errado.
+     */
+    @Test
+    @DisplayName("barra colada antes da maiuscula do verso seguinte vira \\N; contra-casos com o mesmo sinal ficam")
+    void barraColadaEntreVersosViraQuebra() {
+        assertAll(
+            () -> assertEquals("O rio que atravesso" + N + "Leva meu barco velho",
+                VersosDaLetra.comQuebraNoLugarDaBarra(RIO, "O rio que atravesso/Leva meu barco velho")),
+            () -> assertEquals("O rio que atravesso," + N + "Leva meu barco velho",
+                VersosDaLetra.comQuebraNoLugarDaBarra(RIO, "O rio que atravesso,/Leva meu barco velho"), "pontuação antes"),
+            () -> assertEquals("{\\an8}O rio que atravesso{\\i1}" + N + "{\\i0}Leva meu barco velho",
+                VersosDaLetra.comQuebraNoLugarDaBarra("{\\an8}" + RIO,
+                    "{\\an8}O rio que atravesso{\\i1}/{\\i0}Leva meu barco velho"), "as tags ficam no verso delas"),
+            () -> assertEquals("Que julgamento" + N + "Minha punição",
+                VersosDaLetra.comQuebraNoLugarDaBarra(PUNICAO, "Que julgamento /Minha punição"), "espaço de um lado só"));
+        String[][] casos = {
+            {"palavra dupla", "Meu irmão/irmã leva o barco"},
+            {"conjunção dupla", "O rio e/ou a chuva correm"},
+            {"sigla antes da barra", "A TV/Rádio leva o barco"},
+            {"número", "Metade 1/2 dos sonhos"},
+            {"minúscula depois, com espaço de um lado", "O rio que atravesso /leva o barco"}};
+        assertAll(Stream.of(casos).map(caso ->
+            () -> assertEquals(caso[1], VersosDaLetra.comQuebraNoLugarDaBarra(RIO, caso[1]), caso[0])));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a quebra que não separa texto nenhum sai da tradução; sem isso a legenda ganhava uma
+     * linha vazia debaixo da letra (Rhea, Gall Force, 22/12/2026: a letra terminava numa quebra sem nada depois).
+     * <p>INVARIANTES DO DOMÍNIO: saem só a quebra sobrando e os espaços dela; versos com texto e tags ficam; o
+     * original que já tem verso vazio, a tradução sem quebra e o nulo voltam como vieram.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diz qual caso saiu diferente.
+     */
+    @Test
+    @DisplayName("verso vazio que o original nao tem sai; contra-casos ficam como vieram")
+    void versoVazioSai() {
+        assertAll(
+            () -> assertEquals("O rio que atravesso leva meu barco velho.",
+                VersosDaLetra.semVersoVazio(RIO, "O rio que atravesso leva meu barco velho. " + N), "no fim"),
+            () -> assertEquals("O rio que atravesso leva meu barco velho.",
+                VersosDaLetra.semVersoVazio(RIO, N + " O rio que atravesso leva meu barco velho."), "no começo"),
+            () -> assertEquals("{\\an8}O rio que atravesso leva o barco.{\\i0}",
+                VersosDaLetra.semVersoVazio("{\\an8}" + RIO, "{\\an8}" + N + "O rio que atravesso leva o barco. "
+                    + N + "{\\i0}"), "as tags do verso vazio ficam coladas ao texto"),
+            () -> assertEquals("Um" + N + "Dois",
+                VersosDaLetra.semVersoVazio("One" + N + "Two" + N + "Three", "Um" + N + N + "Dois"), "no meio"));
+        String[][] casos = {
+            {"tradução com os versos certos", RIO, "O rio que atravesso" + N + "Leva meu barco velho"},
+            {"tradução sem quebra", RIO, "O rio que atravesso leva meu barco velho."},
+            {"original que já tem verso vazio", "The river I cross" + N + N + "Carries", "O rio" + N + N + "Leva"},
+            {"original sem quebra", "The river I cross", "O rio que atravesso " + N},
+            {"sem tradução", RIO, null},
+            {"sem original", null, "O rio " + N}};
+        assertAll(Stream.of(casos).map(caso ->
+            () -> assertEquals(caso[2], VersosDaLetra.semVersoVazio(caso[1], caso[2]), caso[0])));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a letra gravada com verso vazio não é reaproveitada calada; consertada e inteira,
+     * deixa de ser suspeita, e consertada e curta continua.
+     * <p>INVARIANTES DO DOMÍNIO: verso vazio a mais é suspeita mesmo com {@code \N} na tradução; a tradução com
+     * {@code \N} entre versos com texto continua nunca sendo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diz de que lado a conferência errou.
+     */
+    @Test
+    @DisplayName("verso vazio e suspeita; consertada inteira nao e, consertada curta continua")
+    void versoVazioNaSuspeita() {
+        String inteira = "O rio que atravesso leva meu barco velho. " + N;
+        assertTrue(VersosDaLetra.suspeitaDeVersoPerdido(RIO, inteira), "a quebra sobrando marca a letra");
+        assertFalse(VersosDaLetra.suspeitaDeVersoPerdido(RIO, VersosDaLetra.semVersoVazio(RIO, inteira)));
+        assertTrue(VersosDaLetra.suspeitaDeVersoPerdido(RIO, VersosDaLetra.semVersoVazio(RIO, "O rio. " + N)),
+            "sem a quebra, falta mesmo um verso");
+        assertFalse(VersosDaLetra.suspeitaDeVersoPerdido(RIO, "O rio que atravesso" + N + "Leva meu barco velho"));
+    }
 }

@@ -220,12 +220,18 @@ final class LetrasRevisadas {
     /**
      * PROPÓSITO DE NEGÓCIO: o motivo da troca, para o aviso dizer o que aconteceu com aquela letra.
      *
-     * <p>INVARIANTES DO DOMÍNIO: a barra só vira quebra quando os versos são os mesmos; o verso de duas línguas só é
+     * <p>INVARIANTES DO DOMÍNIO: a quebra sem texto que sai é dita antes da barra, porque o cache conserta as duas
+     * nessa ordem; a barra só vira quebra quando os versos são os mesmos; o verso de duas línguas só é
      * refeito quando a tradução antiga não serve para ele; o resto veio de outra camada.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: só formata.
      */
     private static String porQueMudou(EntradaCache antiga, String nova) {
+        String semVazio = VersosDaLetra.semVersoVazio(antiga.original(), antiga.traduzido());
+        if (!semVazio.equals(antiga.traduzido())
+            && nova.equals(VersosDaLetra.comQuebraNoLugarDaBarra(antiga.original(), semVazio))) {
+            return "tinha uma quebra de verso que não separava texto nenhum, e a quebra saiu";
+        }
         if (nova.equals(VersosDaLetra.comQuebraNoLugarDaBarra(antiga.original(), antiga.traduzido()))) {
             return "tinha uma barra no lugar da quebra de verso, e a barra virou quebra";
         }

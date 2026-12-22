@@ -30,8 +30,11 @@ import java.util.regex.Pattern;
  *       idioma original, que é o lado que não destrói nada.</li>
  *   <li>A barra invertida solta no fim de um verso é o resto do {@code \N} que o modelo tentou
  *       escrever. Nunca é texto legítimo de legenda e é removida.</li>
- *   <li>A barra entre espaços que separa exatamente os versos do original está no lugar do {@code \N}, e
- *       volta a ser ele. Qualquer outra barra é texto da letra e fica.</li>
+ *   <li>A barra que separa exatamente os versos do original está no lugar do {@code \N}, e volta a ser
+ *       ele: entre espaços, ou colada entre o fim de um verso e a maiúscula que abre o seguinte. Qualquer
+ *       outra barra é texto da letra e fica.</li>
+ *   <li>A tradução não tem verso vazio que o original não tenha: a quebra que não separa texto nenhum
+ *       sobrou da quebra de verso levada para a borda, e sai.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
@@ -44,9 +47,14 @@ public final class VersosDaLetra {
     private static final Pattern BARRA_SOLTA_NO_FIM = Pattern.compile("\\s*\\\\+\\s*$");
     /** Quebra suave e espaço rígido: marcações do ASS que não são a quebra de verso. */
     private static final Pattern OUTRA_MARCACAO = Pattern.compile("\\\\[nh]");
-    /** Um bloco de tags inteiro, para a barra de dentro dele não contar, ou a barra entre espaços com as tags coladas nela. */
-    private static final Pattern BLOCO_OU_BARRA =
-        Pattern.compile("\\{[^}]*\\}| +((?:\\{[^}]*\\})*)/((?:\\{[^}]*\\})*) +");
+    /**
+     * Um bloco de tags inteiro, para a barra de dentro dele não contar; a barra entre espaços com as tags coladas
+     * nela (grupos 1 e 2); ou a barra entre o fim de um verso e a maiúscula do seguinte (grupos 3 e 4), que é a
+     * forma de "O rio que atravesso/Leva meu barco velho". Minúscula depois da barra ("irmão/irmã", "e/ou") e
+     * maiúscula antes dela ("TV/Rádio") não são verso.
+     */
+    private static final Pattern BLOCO_OU_BARRA = Pattern.compile("\\{[^}]*\\}| +((?:\\{[^}]*\\})*)/((?:\\{[^}]*\\})*) +"
+        + "|(?<=[\\p{Ll}\\p{P}]) *((?:\\{[^}]*\\})*)/((?:\\{[^}]*\\})*) *(?=\\p{Lu})");
 
     /**
      * Fração mínima do tamanho do original que uma tradução SEM quebra precisa ter para não ser
@@ -159,16 +167,20 @@ public final class VersosDaLetra {
      * PROPÓSITO DE NEGÓCIO: diz se uma tradução JÁ GRAVADA no cache tem a marca do defeito do
      * verso perdido, para ser retraduzida em vez de reaproveitada para sempre.
      *
-     * <p>INVARIANTES DO DOMÍNIO: exige as DUAS marcas juntas — original com 2+ versos E tradução
-     * sem quebra que termina em barra solta ou tem menos de {@link #FRACAO_MINIMA_SEM_QUEBRA} do
-     * tamanho visível do original. Tradução com {@code \N} nunca é suspeita. Suspeita não apaga
-     * nada: o chamador só deixa de reaproveitar e manda ao LLM de novo.
+     * <p>INVARIANTES DO DOMÍNIO: exige o original com 2+ versos E uma destas marcas na tradução: verso
+     * vazio que o original não tem ({@link #semVersoVazio}); ou nenhuma quebra e, além disso, barra solta
+     * no fim ou menos de {@link #FRACAO_MINIMA_SEM_QUEBRA} do tamanho visível do original. Tradução com
+     * {@code \N} entre versos com texto nunca é suspeita. Suspeita não apaga nada: o chamador só deixa de
+     * reaproveitar e manda ao LLM de novo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer nulo devolve {@code false}.
      */
     public static boolean suspeitaDeVersoPerdido(String original, String traduzido) {
         if (original == null || traduzido == null || contar(original) < 2) {
             return false;
+        }
+        if (temVersoVazioAMais(original, traduzido)) {
+            return true;
         }
         String visivelTraduzido = TAGS.matcher(traduzido).replaceAll("").strip();
         if (visivelTraduzido.contains(QUEBRA)) {
@@ -182,15 +194,88 @@ public final class VersosDaLetra {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: tira da tradução a quebra de verso que não separa texto nenhum — o modelo levou
+     * o marcador da quebra para a borda da frase, e a legenda ganhava uma linha vazia debaixo da letra.
+     *
+     * <h2>O prejuízo que originou</h2>
+     * 4.1 do Rhea (Gall Force) em 22/12/2026: uma letra de dois versos voltou como uma frase só terminada numa
+     * quebra {@code \N} sem nada depois. O marcador estava lá, então nenhuma conferência recusou.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só muda quando o original tem quebra e nenhum verso vazio e a tradução tem
+     * verso vazio. Os versos com texto ficam, na mesma ordem e separados pela quebra; as tags do verso vazio
+     * ficam coladas ao texto vizinho; saem só a quebra sobrando e os espaços em volta dela. Sem verso com
+     * texto entre as quebras, a tradução vira a letra fundida numa linha, que é forma aceita
+     * ({@link #unirResposta}); quem confere se ela ficou curta é {@link #suspeitaDeVersoPerdido}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem original, sem tradução ou fora da regra, devolve a tradução como
+     * veio. Nunca lança.
+     */
+    public static String semVersoVazio(String original, String traduzido) {
+        if (original == null || traduzido == null || !temVersoVazioAMais(original, traduzido)) {
+            return traduzido;
+        }
+        StringBuilder texto = new StringBuilder();
+        boolean temVerso = false;
+        for (String parte : traduzido.split(Pattern.quote(QUEBRA), -1)) {
+            if (TAGS.matcher(parte).replaceAll("").isBlank()) {
+                String semEspaco = texto.toString().stripTrailing();
+                texto.setLength(0);
+                texto.append(semEspaco).append(parte.strip());
+            } else if (temVerso) {
+                texto.append(QUEBRA).append(parte);
+            } else {
+                texto.append(parte.stripLeading());
+                temVerso = true;
+            }
+        }
+        return texto.toString().strip();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz se a tradução tem verso vazio que o original não tem.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o original precisa ter quebra e nenhum verso vazio; a tradução precisa ter
+     * quebra e pelo menos um verso sem texto depois de tirar as tags.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer nulo devolve {@code false}.
+     */
+    private static boolean temVersoVazioAMais(String original, String traduzido) {
+        if (original == null || traduzido == null) {
+            return false;
+        }
+        String visivelOriginal = TAGS.matcher(original).replaceAll("");
+        String visivelTraduzido = TAGS.matcher(traduzido).replaceAll("");
+        return visivelOriginal.contains(QUEBRA) && visivelTraduzido.contains(QUEBRA)
+            && versosVazios(visivelOriginal) == 0 && versosVazios(visivelTraduzido) > 0;
+    }
+
+    /** Quantos trechos entre quebras de um texto já sem tags estão em branco. */
+    private static int versosVazios(String visivel) {
+        int vazios = 0;
+        for (String parte : visivel.split(Pattern.quote(QUEBRA), -1)) {
+            if (parte.isBlank()) {
+                vazios++;
+            }
+        }
+        return vazios;
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: devolve a quebra de verso à letra em que o modelo a trocou por uma barra. Em
      * "Deus, que julgamento. / Esta é minha punição?" (Unicorn, episódios 13 a 21) a legenda desenhava a
      * barra e punha os dois versos numa linha só.
      *
      * <p>INVARIANTES DO DOMÍNIO: só muda quando o original tem 2+ versos e nenhuma barra, a tradução não tem
-     * {@code \N} e as barras entre espaços separam exatamente o mesmo número de versos, todos com texto. Medido em
+     * {@code \N} e as barras separam exatamente o mesmo número de versos, todos com texto. Conta como separador a
+     * barra entre espaços e, desde 22/12/2026, a barra colada entre o fim de um verso (minúscula ou pontuação) e a
+     * maiúscula que abre o seguinte, como no Rhea (Gall Force). Medido em
      * 16/12/2026 em 152.150 traduções dos caches: 9 atendem, todas dessa letra; "Fortaleza Móvel Neo Zeon /
-     * Axis" (original de um verso) e "irmão/irmã" (sem espaços) ficam como estão. As palavras e as tags não
-     * mudam; saem só a barra, os espaços em volta dela e a barra invertida solta no fim.
+     * Axis" (original de um verso) e "irmão/irmã" (minúscula depois da barra) ficam como estão. Medido de novo
+     * em 22/12/2026 em 149.025 pares distintos dos caches: a forma colada não mudou nenhum par a mais (a do Rhea
+     * já estava revisada à mão); na cópia do cache do Rhea anterior à revisão, muda exatamente essa letra. As
+     * palavras e as tags não mudam; saem só a barra, os espaços em volta dela e a barra invertida solta no fim.
+     * Limite conhecido: numa letra sem outra barra, palavra dupla com maiúscula depois da barra ("Rock/Pop") no
+     * lugar exato de uma quebra seria lida como separador; não apareceu nos 149.025 pares.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem original ou sem tradução, ou fora da regra, devolve a tradução como
      * veio. Nunca lança.
@@ -205,9 +290,11 @@ public final class VersosDaLetra {
         StringBuilder texto = new StringBuilder();
         int barras = 0;
         while (achado.find()) {
-            boolean bloco = achado.group(1) == null;
-            achado.appendReplacement(texto, Matcher.quoteReplacement(
-                bloco ? achado.group() : achado.group(1) + QUEBRA + achado.group(2)));
+            boolean entreEspacos = achado.group(1) != null;
+            String antes = entreEspacos ? achado.group(1) : achado.group(3);
+            String depois = entreEspacos ? achado.group(2) : achado.group(4);
+            boolean bloco = antes == null;
+            achado.appendReplacement(texto, Matcher.quoteReplacement(bloco ? achado.group() : antes + QUEBRA + depois));
             barras += bloco ? 0 : 1;
         }
         String comQuebra = achado.appendTail(texto).toString();

@@ -144,13 +144,16 @@ public class TradutorDeLetraKaraoke {
      * <p>INVARIANTES DO DOMÍNIO: o {@code sequencialLote} é o contador LOCAL da execução (ver
      * {@link #executar}), incrementado atomicamente para numerar o lote; nunca é campo de
      * instância, evitando estado compartilhado entre execuções concorrentes deste bean
-     * singleton. A saída passa por desmascaramento e validação antes de ser aceita.
+     * singleton. A saída passa por desmascaramento, pela retirada da quebra de verso sem texto
+     * ({@link VersosDaLetra#semVersoVazio}, com aviso) e pela validação, nessa ordem — a validação
+     * julga o texto que vai para a tela.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: falha de comunicação, resposta inválida ou
      * {@link AlucinacaoDetectadaException} devolve {@code null} (mantém a linha original) e
      * registra um aviso — nunca propaga para derrubar o arquivo. No caminho do mascarador,
-     * marcador perdido e linhas a mais não devolvem {@code null} de imediato: passam antes pelo
-     * segundo tiro de {@link #traduzirSemMarcador}, e só a falha dele mantém a linha.
+     * marcador perdido, linhas a mais e verso vazio que, tirado, deixa a letra curta não devolvem
+     * {@code null} de imediato: passam antes pelo segundo tiro de {@link #traduzirSemMarcador}, e só
+     * a falha dele mantém a linha.
      */
     String traduzirViaLlm(String original, List<String> avisos, AtomicInteger sequencialLote,
                                   String promptSistemaCongelado) {
@@ -206,8 +209,22 @@ public class TradutorDeLetraKaraoke {
             return traduzirSemMarcador(original, recusaDoMascarador, avisos, sequencialLote, promptSistemaCongelado);
         }
         try {
-            String traduzido = mascarador.desmascarar(unida, mascarado.tags());
+            String desmascarada = mascarador.desmascarar(unida, mascarado.tags());
+            // Rhea (Gall Force), 22/12/2026: o modelo levou o marcador da quebra para o fim da frase e a
+            // legenda ganhou uma linha vazia. O marcador estava la, entao nada recusava.
+            String traduzido = VersosDaLetra.semVersoVazio(original, desmascarada);
+            boolean tinhaVersoVazio = !traduzido.equals(desmascarada);
+            if (tinhaVersoVazio && VersosDaLetra.suspeitaDeVersoPerdido(original, traduzido)) {
+                recusaDoMascarador.add("Verso vazio na resposta, e sem ele a letra ficou curta (\"" + desmascarada
+                    + "\"); linha mantida: " + original);
+                logStream.publicarLog(CANAL_LOG, "   [VERSO VAZIO] a resposta deixou uma quebra sem texto e, sem ela, "
+                    + "ficou curta: \"" + TextoEmUmaLinha.semControles(traduzido) + "\"");
+                return traduzirSemMarcador(original, recusaDoMascarador, avisos, sequencialLote, promptSistemaCongelado);
+            }
             validarContraOriginal(original, traduzido);
+            if (tinhaVersoVazio) {
+                avisarVersoVazio(original, traduzido, avisos);
+            }
             return traduzido;
         } catch (MarcadorPerdidoException e) {
             // NAO e alucinacao, e o console nao pode dizer que e (08/08/2026): o modelo traduziu
@@ -274,7 +291,8 @@ public class TradutorDeLetraKaraoke {
      * verso, para as duas não divergirem.
      *
      * <p>INVARIANTES DO DOMÍNIO: a resposta só é aceita com o mesmo número de versos do que foi
-     * enviado, ou fundida numa linha só ({@link VersosDaLetra#unirResposta}); a barra no lugar da
+     * enviado, ou fundida numa linha só ({@link VersosDaLetra#unirResposta}); a quebra de verso que
+     * não separa texto nenhum sai ({@link VersosDaLetra#semVersoVazio}); a barra no lugar da
      * quebra volta a ser quebra; a resposta que juntou os versos E encurtou é refeita verso a verso.
      * Cada troca fica escrita em {@code avisos} e no painel. O portão contra o original NÃO roda aqui:
      * cada chamador aplica o seu.
@@ -301,6 +319,11 @@ public class TradutorDeLetraKaraoke {
             VersosDaLetra.contar(letra), avisos, letra);
         if (traduzido == null) {
             return null;
+        }
+        String semVazio = VersosDaLetra.semVersoVazio(letra, traduzido);
+        if (!semVazio.equals(traduzido)) {
+            avisarVersoVazio(letra, semVazio, avisos);
+            traduzido = semVazio;
         }
         String comQuebra = VersosDaLetra.comQuebraNoLugarDaBarra(letra, traduzido);
         if (!comQuebra.equals(traduzido)) {
@@ -582,6 +605,21 @@ public class TradutorDeLetraKaraoke {
         logStream.publicarLog(CANAL_LOG, "   [AVISO] LLM não traduziu" + etapa + " ("
             + TextoEmUmaLinha.semControles(causa) + ") — " + desfecho + ": " + TextoEmUmaLinha.semControles(letra));
         return false;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: deixa escrito, no manifesto e no painel, que a quebra de verso sem texto da resposta
+     * saiu — a letra na tela não é a que o modelo mandou, e quem lê o manifesto precisa saber que mudou e por quê.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só é chamado depois de {@link VersosDaLetra#semVersoVazio} ter mudado a resposta;
+     * o aviso traz a letra enviada e a tradução que vai para a tela.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só registra. Nunca lança.
+     */
+    private void avisarVersoVazio(String letra, String consertada, List<String> avisos) {
+        avisos.add("A resposta deixou uma quebra de verso sem texto, que saiu: " + letra + " => " + consertada);
+        logStream.publicarLog(CANAL_LOG, "   [VERSO VAZIO] a resposta deixou uma quebra de verso sem texto; ela saiu: "
+            + TextoEmUmaLinha.semControles(consertada));
     }
 
     /** Exceção lançada pela porta vira falha sem classificação — o contrato a trata como indisponibilidade. */

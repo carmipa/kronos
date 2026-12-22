@@ -182,7 +182,7 @@ public class CacheDoArquivo {
                     + revisadas + " Cópia dele: " + paraTela(copiaDaGeracao.get()));
             return Map.of();
         }
-        return semVersoPerdido(comQuebraNoLugarDaBarra(carga.mapaSemRevisoes()), suspeitas);
+        return semVersoPerdido(comVersosConsertados(carga.mapaSemRevisoes()), suspeitas);
     }
 
     /**
@@ -198,18 +198,27 @@ public class CacheDoArquivo {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: usa com a quebra de verso a letra que ficou gravada com uma barra no lugar dela,
-     * sem gastar o modelo: com a mesma pergunta ele tende a devolver a mesma barra.
+     * PROPÓSITO DE NEGÓCIO: usa consertada a letra que ficou gravada com a quebra de verso no lugar errado — uma
+     * barra no lugar dela, ou uma quebra sobrando que não separa texto nenhum (Rhea, Gall Force, 22/12/2026) —,
+     * sem gastar o modelo: com a mesma pergunta e temperatura zero ele tende a devolver o mesmo defeito.
      *
-     * <p>INVARIANTES DO DOMÍNIO: a regra é de {@link VersosDaLetra#comQuebraNoLugarDaBarra}; o mapa recebido não
-     * muda, e cada letra consertada é mostrada como estava, porque o cache é editável à mão. Aqui nada é
-     * gravado: a letra chega ao arquivo pela gravação de sempre, com a cópia da versão anterior.
+     * <p>INVARIANTES DO DOMÍNIO: as regras são de {@link VersosDaLetra#semVersoVazio} e de
+     * {@link VersosDaLetra#comQuebraNoLugarDaBarra}, nessa ordem; o mapa recebido não muda, e cada letra
+     * consertada é mostrada como estava, com o motivo, porque o cache é editável à mão. Aqui nada é gravado: a
+     * letra chega ao arquivo pela gravação de sempre, com a cópia da versão anterior. A letra que, consertada,
+     * fica curta continua suspeita de verso perdido e volta ao modelo pelo filtro seguinte.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem letra a consertar, devolve um mapa igual, sem avisar.
      */
-    private Map<String, String> comQuebraNoLugarDaBarra(Map<String, String> mapa) {
+    private Map<String, String> comVersosConsertados(Map<String, String> mapa) {
         Map<String, String> consertado = new LinkedHashMap<>(mapa);
-        consertado.replaceAll((original, traduzido) -> {
+        consertado.replaceAll((original, gravado) -> {
+            String traduzido = VersosDaLetra.semVersoVazio(original, gravado);
+            if (!traduzido.equals(gravado)) {
+                logStream.publicarLog(CANAL_LOG, "   [CACHE] quebra de verso sem texto retirada da letra \""
+                    + TextoEmUmaLinha.semControles(gravado) + "\" (original: \""
+                    + TextoEmUmaLinha.semControles(original) + "\")");
+            }
             String comQuebra = VersosDaLetra.comQuebraNoLugarDaBarra(original, traduzido);
             if (!comQuebra.equals(traduzido)) {
                 logStream.publicarLog(CANAL_LOG, "   [CACHE] barra trocada pela quebra de verso na letra \""
@@ -423,8 +432,8 @@ public class CacheDoArquivo {
         unido.putAll(traducoes);
         versaoLida.entradasAproveitadas().stream()
             .filter(letra -> AutoriaDaFala.de(letra) == AutoriaDaFala.NAO_REGISTRADA
-                && !VersosDaLetra.suspeitaDeVersoPerdido(letra.original(),
-                    VersosDaLetra.comQuebraNoLugarDaBarra(letra.original(), letra.traduzido())))
+                && !VersosDaLetra.suspeitaDeVersoPerdido(letra.original(), VersosDaLetra.comQuebraNoLugarDaBarra(
+                    letra.original(), VersosDaLetra.semVersoVazio(letra.original(), letra.traduzido()))))
             .forEach(letra -> unido.put(letra.original(), letra.traduzido()));
         LetrasRevisadas.vigentes(versaoLida.revisoes()).forEach((letra, revisao) -> unido.put(letra, revisao.traduzido()));
         gravar(arquivoCache, documento, unido, proveniencia, "karaoke-parcial", copiaJaFeita, versaoLida,
