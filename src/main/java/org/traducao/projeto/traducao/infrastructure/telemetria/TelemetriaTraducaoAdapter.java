@@ -63,7 +63,10 @@ public class TelemetriaTraducaoAdapter implements TelemetriaTraducaoPort {
     // 1.2 (22/08/2026): entraram falasItalicoRemovido e falasItalicoPreservado. Sao Integer,
     // entao registro gravado sob 1.1 le como null — que e a resposta HONESTA para ele: os
     // episodios daquela epoca nao foram medidos, e nao "foram medidos e deram zero".
-    private static final String SCHEMA_VERSION = "1.2";
+    // 1.3 (21/12/2026): entraram falasMolduraReancorada (o pipeline devolveu a moldura de
+    // formatacao a borda) e falasTagMeioReordenada (tag do meio em outra ordem, onde o
+    // re-ancoramento nao alcanca). Mesma regra: registro 1.2 le esses campos como null.
+    private static final String SCHEMA_VERSION = "1.3";
     private static final String NOME_ARQUIVO = "telemetria_traducao.json";
     /** Histórico append-only: uma linha JSON por EXECUÇÃO (o canônico guarda só a última). */
     static final String NOME_ARQUIVO_HISTORICO = "telemetria_execucoes.jsonl";

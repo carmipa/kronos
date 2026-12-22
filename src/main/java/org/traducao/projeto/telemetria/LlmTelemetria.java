@@ -2,6 +2,21 @@ package org.traducao.projeto.telemetria;
 
 import java.util.List;
 
+/**
+ * PROPÓSITO DE NEGÓCIO: uma execução de tradução de um episódio como o Painel Unificado e o
+ * dataset público a enxergam — o modelo que rodou, quantas falas vieram do LLM e do cache, o
+ * desfecho, e os contadores das regras do pipeline (o que cada uma fez e do que se absteve).
+ * É o modelo consolidado, lido do JSON da fatia de tradução sem importar o domínio dela.
+ *
+ * <p>INVARIANTES DO DOMÍNIO: os contadores das regras são {@code Integer} de propósito:
+ * {@code null} = não medido (registro de época anterior, ou falha antes de processar) e
+ * {@code 0} = medido e deu zero. Converter um no outro faria o painel afirmar uma medição que
+ * não aconteceu. {@code falasMolduraReancorada} é o que o PIPELINE corrigiu (moldura de
+ * formatação devolvida à borda); {@code falasTagMeioReordenada} é o que ele não alcança.
+ *
+ * <p>COMPORTAMENTO EM CASO DE FALHA: record sem validação própria; campos ausentes no JSON
+ * chegam como {@code null} e assim seguem até o CSV (célula vazia), nunca como zero.
+ */
 public record LlmTelemetria(
     String nomeEpisodio,
     String modeloLlm,
@@ -16,7 +31,9 @@ public record LlmTelemetria(
     String loreNome,
     String statusFinal,
     Integer falasItalicoRemovido,
-    Integer falasItalicoPreservado
+    Integer falasItalicoPreservado,
+    Integer falasMolduraReancorada,
+    Integer falasTagMeioReordenada
 ) {
     /**
      * Compat: construtor antigo (sem lore/status) para chamadas legadas — assume
@@ -28,6 +45,6 @@ public record LlmTelemetria(
         Integer falasDoCache, Long tempoTotalMs, List<String> errosOcorridos, String animeNome,
         String temporada, String registradoEm) {
         this(nomeEpisodio, modeloLlm, totalLinhas, falasTraduzidas, falasDoCache, tempoTotalMs,
-            errosOcorridos, animeNome, temporada, registradoEm, null, null, null, null);
+            errosOcorridos, animeNome, temporada, registradoEm, null, null, null, null, null, null);
     }
 }

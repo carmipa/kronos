@@ -36,6 +36,9 @@ public class MascaradorTags {
 
     private static final Pattern PADRAO_TAG = Pattern.compile("\\{[^{}]*}|\\\\[Nnh]");
     private static final Pattern PADRAO_PLACEHOLDER = Pattern.compile("\\[\\[TAG(\\d+)]]");
+    private static final Pattern MARCADORES_NO_INICIO = Pattern.compile("^(?:\\[\\[TAG\\d+]])+");
+    private static final Pattern MARCADORES_NO_FIM = Pattern.compile("(?:\\[\\[TAG\\d+]])+$");
+    private static final Pattern MARCADOR_COM_ENTORNO = Pattern.compile("(\\s+)?\\[\\[TAG\\d+]](\\s+)?");
     /**
      * Bloco de comentário do ASS: chaves SEM barra invertida. O renderizador não desenha nada
      * dele — o fansub usa para nota de tradução ({@code Bell{-kun}}, {@code {sic}}). Toda tag
@@ -274,6 +277,105 @@ public class MascaradorTags {
             return false;
         }
         return indicesMarcadores(mascaradoOriginal).equals(indicesMarcadores(mascaradoTraduzido));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: devolve à BORDA a moldura de formatação que o LLM arrastou para o
+     * meio ou para o fim da fala. Numa fala cujas tags estão todas no início (ou no fim), o bloco
+     * vale para a linha inteira — fonte, tamanho, cor, escala, posição. Se a tradução volta com o
+     * marcador fora do lugar, {@link #desmascarar} aceita (o conjunto de marcadores está certo) e a
+     * palavra que ficou antes do bloco sai SEM a fonte e o tamanho do cartão.
+     *
+     * <h2>O prejuízo que originou (2026-12-21)</h2>
+     * Kabaneri of the Iron Fortress, cartão de título de cada episódio: {@code [[TAG0]]Episode}
+     * voltou como {@code Episódio [[TAG0]]} e a legenda gravou {@code Episódio {\fn..\fs63..}} — a
+     * palavra na fonte padrão, no tamanho errado. Medido em 804 caches: 7 falas de 25.605 só-borda
+     * traduzidas (Kabaneri 4, Macross II 1 — {@code F{\fscx208..}OGO!!!} —, Memories 1, Gundam 00 1).
+     *
+     * <p>INVARIANTES DO DOMÍNIO:
+     * <ul>
+     *   <li>Só age quando o original mascarado tem marcadores SÓ na borda e texto no miolo; tag no
+     *       MEIO marca uma palavra e não tem posição recuperável — fica como está.</li>
+     *   <li>Tradução que já traz a moldura no lugar sai byte a byte igual (nenhuma fala correta muda).</li>
+     *   <li>Só reposiciona; não cria, não descarta nem troca marcador. Conjunto divergente do original
+     *       sai intocado, para {@link #desmascarar} reprovar como sempre reprovou.</li>
+     *   <li>Marcador colado a letras some sem espaço ({@code F[[TAG0]]OGO} vira {@code FOGO}); com
+     *       espaço de qualquer lado vira um espaço só.</li>
+     * </ul>
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: argumento nulo, original fora do recorte, conjunto de
+     * marcadores divergente ou texto visível vazio devolvem {@code mascaradoTraduzido} inalterado;
+     * nunca lança.
+     */
+    public String reancorarMolduraDeBorda(String mascaradoOriginal, String mascaradoTraduzido) {
+        if (mascaradoOriginal == null || mascaradoTraduzido == null) {
+            return mascaradoTraduzido;
+        }
+        String inicio = casarBorda(MARCADORES_NO_INICIO, mascaradoOriginal);
+        String resto = mascaradoOriginal.substring(inicio.length());
+        String fim = casarBorda(MARCADORES_NO_FIM, resto);
+        String miolo = resto.substring(0, resto.length() - fim.length());
+        if ((inicio.isEmpty() && fim.isEmpty()) || miolo.isBlank() || PADRAO_PLACEHOLDER.matcher(miolo).find()) {
+            return mascaradoTraduzido;
+        }
+        if (molduraNoLugar(mascaradoTraduzido, inicio, fim)
+            || !marcadoresPreservados(mascaradoOriginal, mascaradoTraduzido)) {
+            return mascaradoTraduzido;
+        }
+        String visivel = MARCADOR_COM_ENTORNO.matcher(mascaradoTraduzido)
+            .replaceAll(m -> (m.group(1) != null || m.group(2) != null) ? " " : "")
+            .strip();
+        return visivel.isEmpty() ? mascaradoTraduzido : inicio + visivel + fim;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: aponta a fala que o {@link #reancorarMolduraDeBorda} NÃO alcança e que
+     * carrega o mesmo risco — tag no MEIO (itálico, cor ou fonte numa palavra) que o LLM devolveu
+     * com os marcadores em outra ordem. Ali não há posição recuperável, então nada é consertado; o
+     * número existe para a telemetria mostrar onde a formatação pode ter caído na palavra errada
+     * (por exemplo {@code {\i0}vou{\i1}}, itálico invertido) antes de alguém ver na tela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só responde {@code true} quando o original tem marcador no miolo,
+     * a tradução preserva o mesmo conjunto de marcadores e a SEQUÊNCIA deles mudou. Mesma ordem
+     * com as palavras em outro lugar é tradução legítima e responde {@code false}. Fala só-borda é
+     * do re-ancoramento e responde {@code false}. Não altera texto.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: argumento nulo ou conjunto de marcadores divergente
+     * (caso que {@link #desmascarar} já reprova) devolvem {@code false}; nunca lança.
+     */
+    public boolean marcadoresDoMeioReordenados(String mascaradoOriginal, String mascaradoTraduzido) {
+        if (mascaradoOriginal == null || mascaradoTraduzido == null
+            || !marcadoresPreservados(mascaradoOriginal, mascaradoTraduzido)) {
+            return false;
+        }
+        String inicio = casarBorda(MARCADORES_NO_INICIO, mascaradoOriginal);
+        String resto = mascaradoOriginal.substring(inicio.length());
+        String miolo = resto.substring(0, resto.length() - casarBorda(MARCADORES_NO_FIM, resto).length());
+        return PADRAO_PLACEHOLDER.matcher(miolo).find()
+            && !sequenciaMarcadores(mascaradoOriginal).equals(sequenciaMarcadores(mascaradoTraduzido));
+    }
+
+    private List<Integer> sequenciaMarcadores(String texto) {
+        List<Integer> sequencia = new ArrayList<>();
+        Matcher matcher = PADRAO_PLACEHOLDER.matcher(texto);
+        while (matcher.find()) {
+            sequencia.add(parseIndiceMarcador(matcher.group(1)));
+        }
+        return sequencia;
+    }
+
+    private static boolean molduraNoLugar(String traduzido, String inicio, String fim) {
+        if (traduzido.length() < inicio.length() + fim.length()
+            || !traduzido.startsWith(inicio) || !traduzido.endsWith(fim)) {
+            return false;
+        }
+        String meio = traduzido.substring(inicio.length(), traduzido.length() - fim.length());
+        return !PADRAO_PLACEHOLDER.matcher(meio).find();
+    }
+
+    private static String casarBorda(Pattern padrao, String texto) {
+        Matcher m = padrao.matcher(texto);
+        return m.find() ? m.group() : "";
     }
 
     private List<Integer> indicesMarcadores(String texto) {

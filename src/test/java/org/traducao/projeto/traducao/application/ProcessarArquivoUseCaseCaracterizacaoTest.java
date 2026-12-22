@@ -2977,6 +2977,78 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
             "nenhuma abstencao neste episodio — e 0 MEDIDO, nao null");
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: cartão de título do Kabaneri (21/12/2026), de ponta a ponta. O modelo
+     * devolveu {@code Episódio [[TAG0]]} e a legenda gravou a palavra FORA da fonte do cartão. O
+     * pipeline devolve a moldura à borda, e a telemetria diz que a correção foi DELE — sem o
+     * contador, o arquivo certo passaria por obra do modelo (A7).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o arquivo gravado e relido tem a palavra dentro da moldura
+     * (A6); a execução sem defeito mede {@code 0}, nunca {@code null}; a fala com tag no meio que
+     * volta em outra ordem é contada como o que o re-ancoramento não alcança.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: palavra antes do bloco no arquivo, contador ausente,
+     * contador {@code null} onde houve medição, ou contagem trocada entre os dois, reprova.
+     */
+    @Test
+    @DisplayName("Moldura movida pelo modelo volta à borda no arquivo e a telemetria conta quem corrigiu")
+    void molduraReancoradaChegaAoArquivoEATelemetria() throws Exception {
+        Path entrada = escreverAss("ep.ass", "{\\fnArial\\fs63}Episode two", "Hello there");
+        montar(FakeLlmPort.comResposta("Episode two", "Episódio dois [[TAG0]]"))
+            .processar(entrada, false, gerenciadorMontado.snapshotAtivo());
+
+        String conteudo = Files.readString(raiz.resolve("saida").resolve("ep_PT-BR.ass"), StandardCharsets.UTF_8);
+        assertTrue(conteudo.contains(",{\\fnArial\\fs63}Episódio dois"), "a palavra volta para dentro da moldura");
+        assertFalse(conteudo.contains("Episódio dois {\\fn"), "nunca a palavra antes do bloco");
+        TelemetriaTraducao tel = telemetriaCaptor.ultima;
+        assertEquals(1, tel.falasMolduraReancorada(), "a correção é do pipeline e fica registrada");
+        assertEquals(0, tel.falasTagMeioReordenada(), "medido zero, não null");
+
+        Path controle = escreverAss("controle.ass", "{\\fnArial\\fs63}Episode two", "I {\\b1}never{\\b0} go");
+        montar(new FakeLlmPort()).processar(controle, false, gerenciadorMontado.snapshotAtivo());
+        TelemetriaTraducao telControle = telemetriaCaptor.ultima;
+        assertEquals("controle.ass", telControle.nomeEpisodio());
+        assertEquals(0, telControle.falasMolduraReancorada(), "A1: moldura no lugar não conta");
+        assertEquals(0, telControle.falasTagMeioReordenada(), "A1: tag do meio na mesma ordem não conta");
+
+        Path meio = escreverAss("meio.ass", "I {\\b1}never{\\b0} go");
+        montar(FakeLlmPort.comResposta("never", "Nunca [[TAG1]]vou[[TAG0]] embora"))
+            .processar(meio, false, gerenciadorMontado.snapshotAtivo());
+        TelemetriaTraducao telMeio = telemetriaCaptor.ultima;
+        assertEquals("meio.ass", telMeio.nomeEpisodio());
+        assertEquals(0, telMeio.falasMolduraReancorada());
+        assertEquals(1, telMeio.falasTagMeioReordenada(),
+            "tag do meio em outra ordem: o re-ancoramento não alcança, e isso fica visível");
+
+        // Uma fala de dois locutores no episódio desvia o lote inteiro pela remontagem dos
+        // locutores, que traduz com desfecho próprio. O contador tem de atravessar esse repasse.
+        Path comLocutores = escreverAss("locutores.ass", "{\\fnArial\\fs63}Episode two", "- This way.\\N- Right.");
+        montar(FakeLlmPort.comResposta("Episode two", "Episódio dois [[TAG0]]"))
+            .processar(comLocutores, false, gerenciadorMontado.snapshotAtivo());
+        String conteudoLocutores = Files.readString(raiz.resolve("saida").resolve("locutores_PT-BR.ass"),
+            StandardCharsets.UTF_8);
+        assertTrue(conteudoLocutores.contains(",{\\fnArial\\fs63}Episódio dois"), conteudoLocutores);
+        assertTrue(conteudoLocutores.contains(",- fala traduzida\\N- fala traduzida"),
+            "a fala de locutores passou mesmo pela remontagem: " + conteudoLocutores);
+        TelemetriaTraducao telLocutores = telemetriaCaptor.ultima;
+        assertEquals("locutores.ass", telLocutores.nomeEpisodio());
+        assertEquals(1, telLocutores.falasMolduraReancorada(),
+            "com fala de locutores no lote, a correção do pipeline continua contada");
+
+        // A1 do outro lado: o MESMO sinal (moldura movida), mas o modelo trocou o número. A
+        // validação do lote recusa a resposta ANTES do re-ancoramento (ela roda as mesmas
+        // verificações do portão final; medido em 21/12/2026, o eco cai no mesmo lugar) e a fala
+        // fica pendente — o contador não pode dizer que o pipeline corrigiu uma fala pendente.
+        Path recusada = escreverAss("recusada.ass", "{\\fnArial\\fs63}Episode 2", "Hello there");
+        montar(FakeLlmPort.comResposta("Episode 2", "Episódio 3 [[TAG0]]"))
+            .processar(recusada, false, gerenciadorMontado.snapshotAtivo());
+        TelemetriaTraducao telRecusada = telemetriaCaptor.ultima;
+        assertEquals("recusada.ass", telRecusada.nomeEpisodio());
+        assertEquals(1, telRecusada.falasTraduzidas(), "só a outra fala saiu traduzida agora");
+        assertEquals(0, telRecusada.falasMolduraReancorada(),
+            "fala recusada no portão final não conta como corrigida pelo pipeline");
+    }
+
     @Test
     void retraducaoLiberadaIgnoraOCacheSemApagarOArquivoAtivo() throws Exception {
         Path entrada = escreverAss("ep.ass", "Hello there", "How are you");

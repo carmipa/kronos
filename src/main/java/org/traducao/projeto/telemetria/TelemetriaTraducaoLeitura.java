@@ -40,7 +40,9 @@ public class TelemetriaTraducaoLeitura {
         String statusFinal,
         // Integer, nao int: null = nao medido, 0 = medi e deu zero.
         Integer falasItalicoRemovido,
-        Integer falasItalicoPreservado
+        Integer falasItalicoPreservado,
+        Integer falasMolduraReancorada,
+        Integer falasTagMeioReordenada
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)

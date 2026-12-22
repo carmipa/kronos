@@ -91,7 +91,9 @@ public class MontadorTelemetriaTraducao {
      * métricas apuradas pelo fluxo de tradução.
      *
      * <p>INVARIANTES DO DOMÍNIO: transcreve as métricas fielmente; deriva modelo, temporada
-     * e carimbo de tempo; copia a lista de avisos de forma imutável.
+     * e carimbo de tempo; copia a lista de avisos de forma imutável. Os contadores {@code Integer}
+     * (itálico, moldura re-ancorada, tag do meio reordenada) passam como vieram: {@code null}
+     * continua {@code null} (não medido) e nunca vira {@code 0} (medido zero).
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: não faz I/O próprio; argumentos nulos ou dados inválidos
      * propagam a exceção Java correspondente ({@link NullPointerException} em
@@ -110,7 +112,9 @@ public class MontadorTelemetriaTraducao {
             StatusArquivoTraducao status,
             List<ResumoPendencia> pendenciasPorCausa,
             Integer falasItalicoRemovido,
-            Integer falasItalicoPreservado) {
+            Integer falasItalicoPreservado,
+            Integer falasMolduraReancorada,
+            Integer falasTagMeioReordenada) {
         return new TelemetriaTraducao(
             arquivoEntrada.getFileName().toString(),
             modeloEfetivo(),
@@ -126,7 +130,9 @@ public class MontadorTelemetriaTraducao {
             status.name(),
             List.copyOf(pendenciasPorCausa),
             falasItalicoRemovido,
-            falasItalicoPreservado
+            falasItalicoPreservado,
+            falasMolduraReancorada,
+            falasTagMeioReordenada
         );
     }
 }

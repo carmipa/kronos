@@ -213,4 +213,93 @@ class MascaradorTagsTest {
         assertFalse(mascarador.marcadoresPreservados("[[TAG0]]x", "[[TAG9999999999999]]x"),
             "indice absurdo deve reprovar retornando false, sem lancar");
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a moldura de borda que o LLM arrastou para o fim ou para dentro da
+     * palavra volta para o início — o bloco vale para a linha inteira, e fora do lugar a palavra
+     * sai sem a fonte e o tamanho do cartão. Casos reais medidos em 21/12/2026 nos caches.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: marcador colado a letra some sem espaço; com espaço vira um só;
+     * sufixo também volta para o fim.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: moldura que continuar fora do lugar reprova.
+     */
+    @Test
+    void molduraDeBordaMovidaPeloLlmVoltaParaOLugar() {
+        assertEquals("[[TAG0]]Episódio",
+            mascarador.reancorarMolduraDeBorda("[[TAG0]]Episode", "Episódio [[TAG0]]"),
+            "Kabaneri: o bloco de fonte do cartão foi para o fim");
+        assertEquals("[[TAG0]]FOGO!!!",
+            mascarador.reancorarMolduraDeBorda("[[TAG0]]FIRE!!!", "F[[TAG0]]OGO!!!"),
+            "Macross II: o bloco de escala entrou na palavra");
+        assertEquals("[[TAG0]][[TAG1]]Próximo, por favor.",
+            mascarador.reancorarMolduraDeBorda("[[TAG0]][[TAG1]]Next, please.", "Próximo, por favor. [[TAG1]] [[TAG0]]"),
+            "dois blocos de prefixo voltam na ordem do ORIGINAL, não na que o modelo devolveu");
+        assertEquals("Olá[[TAG0]]",
+            mascarador.reancorarMolduraDeBorda("Hello[[TAG0]]", "[[TAG0]]Olá"),
+            "sufixo volta para o fim");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: CONTRA-PROVA de fronteira (A1). A tradução que já trouxe a moldura no
+     * lugar carrega o MESMO sinal (marcador de borda) e tem de sair byte a byte igual; tag no MEIO
+     * marca uma palavra e não tem posição recuperável; conjunto divergente fica para o
+     * {@code desmascarar} reprovar como sempre.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: nenhuma fala correta muda; nada é inventado ou descartado.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer alteração fora do recorte reprova.
+     */
+    @Test
+    void reancorarNaoMexeNoQueEstaCertoNemForaDoRecorte() {
+        assertEquals("[[TAG0]]Episódio  dois ",
+            mascarador.reancorarMolduraDeBorda("[[TAG0]]Episode two", "[[TAG0]]Episódio  dois "),
+            "moldura no lugar: byte a byte igual, inclusive espaços do modelo");
+        assertEquals("Nunca [[TAG1]]vou[[TAG0]]",
+            mascarador.reancorarMolduraDeBorda("I [[TAG0]]never[[TAG1]] go", "Nunca [[TAG1]]vou[[TAG0]]"),
+            "tag no MEIO do original: fora do recorte, intocada");
+        assertEquals("Uma flor",
+            mascarador.reancorarMolduraDeBorda("[[TAG0]]A flower", "Uma flor"),
+            "marcador perdido: intocado, o desmascarar é quem reprova");
+        assertEquals("Uma [[TAG0]]flor[[TAG1]]",
+            mascarador.reancorarMolduraDeBorda("[[TAG0]]A flower", "Uma [[TAG0]]flor[[TAG1]]"),
+            "marcador inventado: intocado");
+        assertEquals("Uma flor", mascarador.reancorarMolduraDeBorda("A flower", "Uma flor"), "sem tag nenhuma");
+        assertEquals("x", mascarador.reancorarMolduraDeBorda(null, "x"));
+        assertNull(mascarador.reancorarMolduraDeBorda("[[TAG0]]x", null));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o contador do que o re-ancoramento NÃO alcança — fala com tag no
+     * MEIO que voltou com os marcadores em outra ordem, onde a formatação pode ter caído na
+     * palavra errada. Sem ele, essa abstenção seria invisível na telemetria.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: A1 de fronteira — a mesma fala com tag no meio e as palavras
+     * trocadas de lugar, mas os marcadores na MESMA ordem, carrega o mesmo sinal e é legítima: não
+     * conta. Só moldura de borda é do re-ancoramento, não deste contador (disjuntos por
+     * construção). Conjunto divergente é do {@code desmascarar}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: contar a fala legítima, a de borda ou a de conjunto
+     * divergente, ou deixar de contar a reordenada, reprova.
+     */
+    @Test
+    void tagDoMeioReordenadaSoContaQuandoAOrdemDosMarcadoresMuda() {
+        assertTrue(mascarador.marcadoresDoMeioReordenados("I [[TAG0]]never[[TAG1]] go", "Nunca [[TAG1]]vou[[TAG0]]"),
+            "marcadores do meio invertidos: conta");
+        assertFalse(mascarador.marcadoresDoMeioReordenados("I [[TAG0]]never[[TAG1]] go", "[[TAG0]]Nunca[[TAG1]] vou"),
+            "A1: palavras mudaram de lugar, marcadores na mesma ordem: não conta");
+        assertTrue(mascarador.marcadoresDoMeioReordenados(
+                "[[TAG0]]I [[TAG1]]never[[TAG2]] go", "Nunca [[TAG1]]vou[[TAG2]] [[TAG0]]"),
+            "borda movida numa fala que TAMBÉM tem tag no meio: o re-ancoramento se abstém, e isto conta");
+        assertEquals("Nunca [[TAG1]]vou[[TAG2]] [[TAG0]]", mascarador.reancorarMolduraDeBorda(
+                "[[TAG0]]I [[TAG1]]never[[TAG2]] go", "Nunca [[TAG1]]vou[[TAG2]] [[TAG0]]"),
+            "...e o re-ancoramento de fato não age nela: os dois contadores não se sobrepõem");
+        assertFalse(mascarador.marcadoresDoMeioReordenados("[[TAG0]]Episode two", "Episódio dois [[TAG0]]"),
+            "só moldura de borda: é do re-ancoramento, não deste contador");
+        assertFalse(mascarador.marcadoresDoMeioReordenados("I [[TAG0]]never go", "Nunca vou"),
+            "conjunto divergente: o desmascarar reprova, não conta aqui");
+        assertFalse(mascarador.marcadoresDoMeioReordenados("I never go", "Nunca vou"), "sem tag nenhuma");
+        assertFalse(mascarador.marcadoresDoMeioReordenados(null, "x"));
+        assertFalse(mascarador.marcadoresDoMeioReordenados("I [[TAG0]]x[[TAG1]] y", null));
+    }
 }

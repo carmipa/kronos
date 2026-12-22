@@ -150,6 +150,41 @@ class TelemetriaDatasetServiceTest {
         assertNull(AmbienteExecucaoDatasetService.selecionarGpuPrincipal(List.of()));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: os contadores do re-ancoramento de moldura chegam ao dataset
+     * público e ao CSV — o que o pipeline corrigiu e o que ele não alcança ficam visíveis a
+     * quem compara execuções.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: valor medido sai como número; não medido sai como
+     * {@code null} no JSON e célula vazia no CSV, nunca como {@code 0}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: coluna ausente, valor trocado ou {@code null}
+     * convertido em zero reprovam.
+     */
+    @Test
+    void contadoresDoReancoramentoChegamAoDatasetEAoCsv() {
+        LlmTelemetria traducao = new LlmTelemetria(
+            "ep01.ass", "aya", 100, 90, 10, 1000L, List.of(), "Kabaneri", "Temporada 1",
+            "2026-12-21T10:00:00Z", "kabaneri", "PARCIAL", 0, 0, 2, null);
+        TelemetriaResumo resumo = new TelemetriaResumo(
+            1, 0, 100, 1000L, 10, List.of(), List.of(traducao), List.of(),
+            new RevisaoLoreTelemetriaResumo(0, 0, 0, 0, null), 0, 0, 0.0, 1, 0L, 0L, 0,
+            0, 0, 0);
+
+        ObjectNode dataset = TelemetriaDatasetService.montarDatasetSanitizado(resumo, mapper);
+        var item = dataset.get("traducoesLlm").get(0);
+        assertEquals(2, item.get("falasMolduraReancorada").asInt());
+        assertTrue(item.has("falasTagMeioReordenada") && item.get("falasTagMeioReordenada").isNull(),
+            "não medido sai null, não some e não vira 0: " + item);
+
+        String[] linhas = TelemetriaDatasetCsv.deArray(
+            dataset.get("traducoesLlm"), TelemetriaDatasetService.COLUNAS_TRADUCOES).split("\r?\n");
+        List<String> cabecalho = List.of(linhas[0].split(",", -1));
+        List<String> valores = List.of(linhas[1].split(",", -1));
+        assertEquals("2", valores.get(cabecalho.indexOf("falasMolduraReancorada")));
+        assertEquals("", valores.get(cabecalho.indexOf("falasTagMeioReordenada")));
+    }
+
     @Test
     void contagemDeAvisosReconstituiTotalRealAPartirDoMarcadorDeOmissao() {
         // Telemetria compactada: 30 avisos + linha-resumo → total real = 30 + 625.

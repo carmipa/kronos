@@ -25,6 +25,12 @@ import java.util.List;
  *       sobe quando o {@code RemovedorItalico} se ABSTÉM porque a fala herda itálico do
  *       {@code Style:} do cabeçalho. Crescer numa obra é o sinal de que existe estilo
  *       declaradamente itálico ali e a regra não alcança — hoje invisível sem este número.</li>
+ *   <li>{@code falasMolduraReancorada}/{@code falasTagMeioReordenada} seguem a mesma regra de
+ *       {@code Integer} ({@code null} = não medido). O primeiro conta as falas em que o PIPELINE
+ *       devolveu à borda a moldura de formatação que o modelo tinha movido (21/12/2026, cartão de
+ *       título do Kabaneri) — sem ele, a correção do sistema passaria por obra do modelo. O
+ *       segundo é o que PREVÊ: fala com tag no meio que voltou com os marcadores em outra ordem,
+ *       onde o re-ancoramento não alcança e a formatação pode ter caído na palavra errada.</li>
  *   <li>{@code errosOcorridos} e {@code pendenciasPorCausa} são cópias defensivas imutáveis:
  *       o estado gravado nunca diverge do momento do registro por mutação externa da lista.</li>
  * </ul>
@@ -48,7 +54,9 @@ public record TelemetriaTraducao(
     String statusFinal,
     List<ResumoPendencia> pendenciasPorCausa,
     Integer falasItalicoRemovido,
-    Integer falasItalicoPreservado
+    Integer falasItalicoPreservado,
+    Integer falasMolduraReancorada,
+    Integer falasTagMeioReordenada
 ) {
     /**
      * PROPÓSITO DE NEGÓCIO: blinda o registro contra aliasing — congela as listas no

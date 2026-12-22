@@ -246,7 +246,9 @@ public class TradutorLotesService {
      * PROPÓSITO DE NEGÓCIO: devolve ao chamador o mapa e o desfecho em termos das falas que ELE
      * pediu, remontando cada fala de locutores a partir da tradução dos seus trechos.
      *
-     * <p>INVARIANTES DO DOMÍNIO: fala comum passa como veio (tradução, causa e segunda opinião);
+     * <p>INVARIANTES DO DOMÍNIO: fala comum passa como veio (tradução, causa, segunda opinião e
+     * os dois contadores do re-ancoramento — sem este repasse, uma única fala de locutores no
+     * episódio zerava a telemetria da moldura corrigida, 21/12/2026);
      * fala de locutores só entra no mapa com TODOS os trechos traduzidos — senão fica pendente,
      * com a causa do trecho que falhou dentro da sua (o classificador de pendência lê esse texto);
      * se algum trecho veio da segunda opinião, a fala inteira é marcada como tal.
@@ -272,6 +274,14 @@ public class TradutorLotesService {
                 }
                 if (segundaOpiniao.contains(original)) {
                     desfecho.registrarSegundaOpiniao(original);
+                }
+                // Trecho de locutor nunca tem tag (FalaDeLocutores não decompõe linha com '{'),
+                // então o re-ancoramento só acontece na fala comum, e é só aqui que ele se repassa.
+                if (desfechoDosTrechos.molduraReancorada().contains(original)) {
+                    desfecho.registrarMolduraReancorada(original);
+                }
+                if (desfechoDosTrechos.tagMeioReordenada().contains(original)) {
+                    desfecho.registrarTagMeioReordenada(original);
                 }
                 continue;
             }
@@ -481,7 +491,7 @@ public class TradutorLotesService {
             procedencia.transferirPara(desfecho, textosPendentes, representanteDeOriginal);
             Map<String, String> traducoesParciais = expandirParaCamadas(
                 textosPendentes, representanteDeOriginal, mascaradoPorRepresentante, tagsPorTexto,
-                quebrasPorOriginal, semTagsPorOriginal, avisos, desfecho);
+                textoMascaradoPorOriginal, quebrasPorOriginal, semTagsPorOriginal, avisos, desfecho);
             TraducaoParcialException relancada =
                 new TraducaoParcialException(e.getMessage(), traducoesParciais, e.getCause());
             throw e.interrompidaPeloUsuario() ? relancada.marcarInterrompidaPeloUsuario() : relancada;
@@ -497,7 +507,7 @@ public class TradutorLotesService {
         procedencia.transferirPara(desfecho, textosPendentes, representanteDeOriginal);
         Map<String, String> traduzidas = expandirParaCamadas(
             textosPendentes, representanteDeOriginal, mascaradoPorRepresentante, tagsPorTexto,
-            quebrasPorOriginal, semTagsPorOriginal, avisos, desfecho);
+            textoMascaradoPorOriginal, quebrasPorOriginal, semTagsPorOriginal, avisos, desfecho);
         if (paradaPedida) {
             // O mesmo caminho da parada no laço principal: o caso de uso salva o parcial no cache
             // e o lote sai [PARADO]/CANCELADO, em vez de o arquivo seguir para a publicação.
@@ -716,12 +726,17 @@ public class TradutorLotesService {
      * ({@code tagsPorTexto}); marcador corrompido cai no fallback por camada (mantém o
      * original só naquela). Camada cujo representante não foi traduzido (parcial) é omitida.
      *
+     * <p>Antes de desmascarar, a moldura de BORDA que o LLM tenha arrastado para o meio ou o fim
+     * volta ao lugar ({@link MascaradorTags#reancorarMolduraDeBorda}) — sem isso a palavra que
+     * ficou antes do bloco sai sem a fonte e o tamanho do cartão (Kabaneri, 21/12/2026).
+     *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@link #desmascararComFallback} absorve alucinação
      * de tags e resposta suspeita mantendo o original; nada escapa para o laço.
      */
     private Map<String, String> expandirParaCamadas(
             LinkedHashSet<String> textosPendentes, Map<String, String> representanteDeOriginal,
             Map<String, String> mascaradoPorRepresentante, Map<String, List<String>> tagsPorTexto,
+            Map<String, String> textoMascaradoPorOriginal,
             Map<String, IsoladorQuebraDialogo.FalaIsolada> quebrasPorOriginal, Map<String, TextoSemTags> semTagsPorOriginal,
             List<String> avisos, DesfechoDasFalas desfecho) {
         Map<String, String> traducoes = new HashMap<>();
@@ -756,9 +771,29 @@ public class TradutorLotesService {
                 traducoes.put(original, SaneadorEnfaseDegenerada.sanear(reaplicado));
                 continue;
             }
+            String mascaradoOriginal = textoMascaradoPorOriginal.get(original);
+            String reancorado = mascarador.reancorarMolduraDeBorda(mascaradoOriginal, traduzidoMascarado);
+            boolean molduraFoiReancorada = !reancorado.equals(traduzidoMascarado);
+            if (molduraFoiReancorada) {
+                // Autoria preservada: o modelo devolveu a moldura fora da borda e o pipeline a
+                // recolocou. Fica no log com o que veio e o que saiu.
+                log.info("Moldura de formatação devolvida à borda (o LLM a moveu). Original: \"{}\" "
+                    + "Veio: \"{}\" Saiu: \"{}\"", TextoEmUmaLinha.semControles(original),
+                    TextoEmUmaLinha.semControles(traduzidoMascarado), TextoEmUmaLinha.semControles(reancorado));
+            }
             traducoes.put(original, SaneadorEnfaseDegenerada.sanear(desmascararComFallback(
-                original, traduzidoMascarado, tagsPorTexto.get(original),
+                original, reancorado, tagsPorTexto.get(original),
                 quebrasPorOriginal.get(original), avisos, desfecho)));
+            // Os contadores só valem para a fala que SAIU traduzida: se o desmascaramento desistiu
+            // dela, quem conta é a causa no desfecho, e somar aqui atribuiria ao re-ancoramento uma
+            // fala que voltou em inglês.
+            if (!desfecho.causaDoOriginalMantido().containsKey(original)) {
+                if (molduraFoiReancorada) {
+                    desfecho.registrarMolduraReancorada(original);
+                } else if (mascarador.marcadoresDoMeioReordenados(mascaradoOriginal, traduzidoMascarado)) {
+                    desfecho.registrarTagMeioReordenada(original);
+                }
+            }
         }
         return traducoes;
     }

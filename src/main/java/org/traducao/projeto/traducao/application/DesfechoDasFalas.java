@@ -16,6 +16,11 @@ import java.util.Set;
  *   <li>quais falas foram traduzidas pela SEGUNDA OPINIÃO (outro modelo), para o cache não as
  *       gravar sob o carimbo do modelo principal — a promessa que {@code ProcessarEpisodioUseCase}
  *       declarava desde 11/08/2026 e que não tinha consumidor nenhum.</li>
+ *   <li>em quais falas o PIPELINE devolveu à borda a moldura de formatação que o modelo tinha
+ *       movido, e em quais a tag do meio voltou em outra ordem sem conserto possível — os dois
+ *       contadores de telemetria do re-ancoramento (21/12/2026). Sem o primeiro, a correção feita
+ *       pelo sistema passaria por obra do modelo; sem o segundo, o caso que a regra não alcança
+ *       ficaria invisível.</li>
  * </ul>
  *
  * <h2>Invariantes do domínio</h2>
@@ -34,6 +39,8 @@ public final class DesfechoDasFalas {
 
     private final Map<String, String> causaDoOriginalMantido = new LinkedHashMap<>();
     private final Set<String> traduzidasPorSegundaOpiniao = new LinkedHashSet<>();
+    private final Set<String> molduraReancorada = new LinkedHashSet<>();
+    private final Set<String> tagMeioReordenada = new LinkedHashSet<>();
 
     void registrarOriginalMantido(String original, String causa) {
         causaDoOriginalMantido.put(original, causa);
@@ -41,6 +48,24 @@ public final class DesfechoDasFalas {
 
     void registrarSegundaOpiniao(String original) {
         traduzidasPorSegundaOpiniao.add(original);
+    }
+
+    void registrarMolduraReancorada(String original) {
+        molduraReancorada.add(original);
+    }
+
+    void registrarTagMeioReordenada(String original) {
+        tagMeioReordenada.add(original);
+    }
+
+    /** Originais cuja moldura de borda o pipeline recolocou no lugar (o modelo a tinha movido). */
+    public Set<String> molduraReancorada() {
+        return Collections.unmodifiableSet(molduraReancorada);
+    }
+
+    /** Originais com tag no meio que voltaram com os marcadores em outra ordem — sem conserto. */
+    public Set<String> tagMeioReordenada() {
+        return Collections.unmodifiableSet(tagMeioReordenada);
     }
 
     /** Original → causa real de o pipeline ter mantido o original. */

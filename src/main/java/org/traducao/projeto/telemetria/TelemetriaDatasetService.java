@@ -163,7 +163,8 @@ public class TelemetriaDatasetService {
     static final List<String> COLUNAS_TRADUCOES = List.of(
         "episodio", "anime", "temporada", "modeloLlm", "totalLinhas", "falasTraduzidas",
         "falasDoCache", "tempoTotalMs", "quantidadeAvisos", "registradoEm",
-        "falasItalicoRemovido", "falasItalicoPreservado");
+        "falasItalicoRemovido", "falasItalicoPreservado",
+        "falasMolduraReancorada", "falasTagMeioReordenada");
 
     static final List<String> COLUNAS_OPERACOES = List.of(
         "tipo", "tempoTotalMs", "arquivosProcessados", "itensDetectados", "itensCorrigidos",
@@ -868,6 +869,8 @@ public class TelemetriaDatasetService {
                 // historico importado inutil para comparar epocas.
                 item.put("falasItalicoRemovido", t.falasItalicoRemovido());
                 item.put("falasItalicoPreservado", t.falasItalicoPreservado());
+                item.put("falasMolduraReancorada", t.falasMolduraReancorada());
+                item.put("falasTagMeioReordenada", t.falasTagMeioReordenada());
             }
         }
 
@@ -1140,6 +1143,8 @@ public class TelemetriaDatasetService {
         | `tempoTotalMs` | Total episode translation duration |
         | `falasItalicoRemovido` | Lines whose italic was stripped by the italic rule (null = not measured) |
         | `falasItalicoPreservado` | Lines the rule ABSTAINED from: italic inherited from the `Style:` header |
+        | `falasMolduraReancorada` | Lines where the PIPELINE moved the formatting frame back to the line edge after the model moved it (null = not measured) |
+        | `falasTagMeioReordenada` | Lines with a mid-line tag that came back in another order, which the re-anchoring does not reach (null = not measured) |
         | `quantidadeAvisos` | Count of quality warnings, without warning text |
         | `registradoEm` | UTC ISO-8601 timestamp |
 
@@ -1297,6 +1302,8 @@ public class TelemetriaDatasetService {
         | `tempoTotalMs` | Duração total da tradução do episódio |
         | `falasItalicoRemovido` | Falas de que a regra do itálico tirou a tag (null = não medido) |
         | `falasItalicoPreservado` | Falas de que a regra SE ABSTEVE: o itálico vem do `Style:` do cabeçalho |
+        | `falasMolduraReancorada` | Falas em que o PIPELINE devolveu à borda a moldura de formatação que o modelo moveu (null = não medido) |
+        | `falasTagMeioReordenada` | Falas com tag no meio que voltaram em outra ordem, onde o re-ancoramento não alcança (null = não medido) |
         | `quantidadeAvisos` | Contagem de avisos de qualidade, sem texto dos avisos |
         | `registradoEm` | Timestamp UTC em ISO-8601 |
 

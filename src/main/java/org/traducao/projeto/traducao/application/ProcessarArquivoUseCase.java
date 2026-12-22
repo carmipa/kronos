@@ -1806,10 +1806,17 @@ public class ProcessarArquivoUseCase {
         // `falhasDistintas` já é a lista consolidada DEPOIS da recuperação pelo fallback.
         StatusArquivoTraducao status = falhasDistintas.isEmpty()
             ? StatusArquivoTraducao.CONCLUIDO : StatusArquivoTraducao.PARCIAL;
+        // Por FALA do episódio, não por texto distinto: o mesmo cartão repetido em duas cenas são
+        // duas falas na tela. O desfecho só registra a fala que saiu traduzida.
+        int falasMolduraReancorada = (int) eventosTraduziveis.stream()
+            .filter(evento -> desfecho.molduraReancorada().contains(evento.texto())).count();
+        int falasTagMeioReordenada = (int) eventosTraduziveis.stream()
+            .filter(evento -> desfecho.tagMeioReordenada().contains(evento.texto())).count();
         telemetriaTraducao.registrarTraducao(montadorTelemetria.montar(
             arquivoEntrada, eventosTraduziveis.size(), traducoesNovasValidas,
             falasDoCache, tempoTotalMs, avisos, animeNome, loreNome, status,
-            pendenciasPorCausa, falasItalicoRemovido, falasItalicoPreservado));
+            pendenciasPorCausa, falasItalicoRemovido, falasItalicoPreservado,
+            falasMolduraReancorada, falasTagMeioReordenada));
 
         if (status == StatusArquivoTraducao.PARCIAL) {
             if (permitirRetraducao) {

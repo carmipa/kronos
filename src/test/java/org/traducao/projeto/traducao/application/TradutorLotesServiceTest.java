@@ -341,6 +341,101 @@ class TradutorLotesServiceTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: cartão de título do Kabaneri (21/12/2026). O modelo devolveu
+     * {@code Episódio [[TAG0]]}; o conjunto de marcadores estava certo, o desmascaramento aceitou
+     * e a legenda gravou {@code Episódio {\fn..\fs63..}} — a palavra fora da fonte do cartão. A
+     * moldura de borda tem de voltar ao início da fala.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a resposta certa (moldura no lugar) sai igual; a fala com tag no
+     * MEIO segue o caminho de sempre, com os marcadores onde o modelo os pôs.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a palavra antes do bloco, ou a fala de tag no meio
+     * alterada, reprova.
+     */
+    @Test
+    @DisplayName("Moldura de borda movida pelo LLM volta para o início; tag no meio fica onde o modelo pôs")
+    void molduraDeBordaMovidaPeloLlmVoltaAoInicio() throws Exception {
+        String cartao = "{\\fnDFPHSMincho-W9\\fs63\\pos(1695,411)}Episode";
+        String certo = "{\\fnDFPHSMincho-W9\\fs63\\pos(1691,420)}Episode";
+        String noMeio = "I {\\b1}never{\\b0} go";
+        FakeEpisodio ep = new FakeEpisodio();
+        ep.tradutor = l -> l.linhasOriginais().stream().map(t -> switch (t) {
+            case "[[TAG0]]Episode" -> "Episódio [[TAG0]]";
+            case "I [[TAG0]]never[[TAG1]] go" -> "Nunca [[TAG1]]vou[[TAG0]]";
+            default -> t;
+        }).toList();
+        TradutorLotesService s = servico(props(1), ep, new FakeUiLogger(), new FakeProtecao(), new FakeTelemetria());
+
+        DesfechoDasFalas desfecho = new DesfechoDasFalas();
+        Map<String, String> r = s.traduzirPendentes(pendentes(cartao, noMeio), Set.of(), null, "ep.ass",
+            new ArrayList<>(), null, desfecho);
+
+        assertEquals("{\\fnDFPHSMincho-W9\\fs63\\pos(1695,411)}Episódio", r.get(cartao),
+            "a palavra volta para DENTRO da moldura do cartão");
+        assertEquals("Nunca {\\b0}vou{\\b1}", r.get(noMeio),
+            "tag no MEIO: fora do recorte, o caminho de sempre");
+        assertEquals(Set.of(cartao), desfecho.molduraReancorada(),
+            "telemetria: a correção é do PIPELINE e fica registrada como dele");
+        assertEquals(Set.of(noMeio), desfecho.tagMeioReordenada(),
+            "telemetria: a abstenção (tag do meio em outra ordem) também fica registrada");
+
+        FakeEpisodio epCerto = new FakeEpisodio();
+        epCerto.tradutor = l -> l.linhasOriginais().stream().map(t -> switch (t) {
+            case "I [[TAG0]]never[[TAG1]] go" -> "[[TAG0]]Nunca[[TAG1]] vou";
+            default -> t.replace("Episode", "Episódio");
+        }).toList();
+        DesfechoDasFalas desfechoCerto = new DesfechoDasFalas();
+        Map<String, String> rCerto = servico(props(1), epCerto, new FakeUiLogger(), new FakeProtecao(),
+            new FakeTelemetria()).traduzirPendentes(pendentes(certo, noMeio), Set.of(), null, "ep.ass",
+                new ArrayList<>(), null, desfechoCerto);
+        assertEquals("{\\fnDFPHSMincho-W9\\fs63\\pos(1691,420)}Episódio", rCerto.get(certo),
+            "resposta com a moldura no lugar (mesmo sinal) sai igual");
+        assertEquals("{\\b1}Nunca{\\b0} vou", rCerto.get(noMeio), "a fala do meio foi aceita como traduzida");
+        assertTrue(desfechoCerto.molduraReancorada().isEmpty() && desfechoCerto.tagMeioReordenada().isEmpty(),
+            "A1: moldura no lugar e tag do meio na mesma ordem não contam em nenhum dos dois");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: basta o episódio ter UMA fala de dois locutores ("- A\N- B") para o
+     * lote inteiro passar pela remontagem dos locutores, que traduz com um desfecho próprio e
+     * repassa ao do chamador só o que ela conhece. Os contadores do re-ancoramento (21/12/2026)
+     * tinham ficado de fora do repasse: o episódio saía com a moldura corrigida e a telemetria
+     * dizendo 0 — zero falso, achado na revisão pós-implementação antes de chegar ao acervo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: com ou sem fala de locutores no lote, os dois contadores são os
+     * mesmos; a fala de locutores continua sendo montada como sempre.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conjunto vazio no desfecho do chamador reprova.
+     */
+    @Test
+    @DisplayName("Fala de dois locutores no lote não apaga os contadores do re-ancoramento")
+    void contadoresDoReancoramentoSobrevivemAFalaDeLocutores() throws Exception {
+        String cartao = "{\\fnDFPHSMincho-W9\\fs63\\pos(1695,411)}Episode";
+        String noMeio = "I {\\b1}never{\\b0} go";
+        String locutores = "- This way.\\N- Right.";
+        FakeEpisodio ep = new FakeEpisodio();
+        ep.tradutor = l -> l.linhasOriginais().stream().map(t -> switch (t) {
+            case "[[TAG0]]Episode" -> "Episódio [[TAG0]]";
+            case "I [[TAG0]]never[[TAG1]] go" -> "Nunca [[TAG1]]vou[[TAG0]]";
+            case "This way." -> "Por aqui.";
+            case "Right." -> "Certo.";
+            default -> t;
+        }).toList();
+        TradutorLotesService s = servico(props(1), ep, new FakeUiLogger(), new FakeProtecao(), new FakeTelemetria());
+
+        DesfechoDasFalas desfecho = new DesfechoDasFalas();
+        Map<String, String> r = s.traduzirPendentes(pendentes(cartao, noMeio, locutores), Set.of(),
+            Set.of(locutores), "ep.ass", new ArrayList<>(), null, desfecho);
+
+        assertEquals("- Por aqui.\\N- Certo.", r.get(locutores), "a fala de locutores passou mesmo pela remontagem");
+        assertEquals("{\\fnDFPHSMincho-W9\\fs63\\pos(1695,411)}Episódio", r.get(cartao));
+        assertEquals(Set.of(cartao), desfecho.molduraReancorada(),
+            "a correção do pipeline sobrevive ao repasse da remontagem de locutores");
+        assertEquals(Set.of(noMeio), desfecho.tagMeioReordenada(),
+            "a abstenção também sobrevive ao repasse");
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: com {@code tradutor.texto-puro-ao-llm} LIGADA, a fala cujas tags estão
      * todas na borda viaja SEM marcador nenhum e volta vestida com a moldura original. É o par
      * exato de {@link #tagsSaoMascaradasAntesDoLlmERestauradasNaResposta()}, sobre a MESMA
@@ -630,8 +725,8 @@ class TradutorLotesServiceTest {
 
         int linhasEnviadas = ep.lotesRecebidos.stream().mapToInt(l -> l.linhasOriginais().size()).sum();
         assertEquals(1, linhasEnviadas, "o mesmo texto mascarado deve ir ao LLM uma unica vez");
-        assertEquals("T:{\\clip(0,10)}A flower", r.get("{\\clip(0,10)}A flower"), "camada 1 com suas tags");
-        assertEquals("T:{\\clip(0,20)}A flower", r.get("{\\clip(0,20)}A flower"), "camada 2 com suas tags");
+        assertEquals("{\\clip(0,10)}T:A flower", r.get("{\\clip(0,10)}A flower"), "camada 1 com suas tags");
+        assertEquals("{\\clip(0,20)}T:A flower", r.get("{\\clip(0,20)}A flower"), "camada 2 com suas tags");
     }
 
     /**
@@ -703,8 +798,8 @@ class TradutorLotesServiceTest {
 
         int linhasEnviadas = ep.lotesRecebidos.stream().mapToInt(l -> l.linhasOriginais().size()).sum();
         assertEquals(2, linhasEnviadas, "sem dedup, as duas camadas vao ao LLM");
-        assertEquals("T:{\\clip(0,10)}A flower", r.get("{\\clip(0,10)}A flower"));
-        assertEquals("T:{\\clip(0,20)}A flower", r.get("{\\clip(0,20)}A flower"));
+        assertEquals("{\\clip(0,10)}T:A flower", r.get("{\\clip(0,10)}A flower"));
+        assertEquals("{\\clip(0,20)}T:A flower", r.get("{\\clip(0,20)}A flower"));
     }
 
     /**
