@@ -617,6 +617,279 @@ class PlanoDeClassificacaoTest {
         assertFalse(plano.temOriginalPreservadaNoInstante(doc.eventos().get(6)));
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO (Kabaneri, especiais 1 e 2, 22/12/2026): o encerramento traz o romaji
+     * no estilo "ED Top" e a tradução do fansub em "ED Bottom", no mesmo instante e SEM
+     * {@code \pos}. Dois versos do romaji misturam palavras inglesas e o classificador os chamava
+     * de tradução: a 4.1 ia traduzir no lugar a letra cantada. Sem {@code \pos}, a camada é o
+     * próprio estilo, e o verso misto da camada do romaji com a tradução ao lado fica intacto.
+     * Letras inventadas para o teste.
+     *
+     * <p>INVARIANTES DO DOMÍNIO (A1, mesmo sinal dos dois lados): a linha da tradução ("ED
+     * Bottom") também é traduzível e também tem irmã traduzível de outra camada no mesmo
+     * instante, mas a camada dela não tem original: continua tradução e vira SÓ português. O
+     * mesmo verso misto sem a tradução ao lado continua como era (empilha, preservando a letra),
+     * e um estilo com menos de três originais não conta como camada original.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção que quebrar diz qual das linhas mudou de lado.
+     */
+    @Test
+    @DisplayName("camada sem \\pos: verso misto no estilo do romaji com a traducao ao lado fica intacto")
+    void versoMistoNaCamadaDoRomajiSemPosFicaIntacto(@org.junit.jupiter.api.io.TempDir Path pasta)
+            throws IOException {
+        String cima = "Dialogue: 0,%s,ED Top,,0,0,0,,{\\fad(200,200)}%s";
+        String baixo = "Dialogue: 0,%s,ED Bottom,,0,0,0,,{\\fad(200,200)}%s";
+        DocumentoLegenda doc = documento(pasta,
+            String.format(cima, "0:21:00.00,0:21:04.00", "Kimi no koe ga tooku made"),
+            String.format(baixo, "0:21:00.00,0:21:04.00", "Your voice reaches far away"),
+            String.format(cima, "0:21:04.00,0:21:08.00", "Kono te wo hanasanai de"),
+            String.format(baixo, "0:21:04.00,0:21:08.00", "Do not let go of this hand"),
+            String.format(cima, "0:21:08.00,0:21:12.00", "Sora ni kaeru hikari"),
+            String.format(baixo, "0:21:08.00,0:21:12.00", "The light returning to the sky"),
+            // 6 e 7: o verso misto do romaji e a tradução do fansub embaixo
+            String.format(cima, "0:21:12.00,0:21:16.00", "Mitsuketa sunlight kakushita SUTOORII"),
+            String.format(baixo, "0:21:12.00,0:21:16.00", "The sunlight I found, the story I hid"),
+            // 8: o mesmo verso misto SEM a tradução ao lado
+            String.format(cima, "0:22:00.00,0:22:04.00", "Mitsuketa sunlight kakushita SUTOORII"),
+            // 9 a 11: estilo com só dois originais e o verso misto com a tradução ao lado
+            String.format("Dialogue: 0,%s,ED Top 2,,0,0,0,,%s", "0:23:00.00,0:23:04.00", "Kimi no koe ga tooku made"),
+            String.format("Dialogue: 0,%s,ED Top 2,,0,0,0,,%s", "0:23:04.00,0:23:08.00", "Kono te wo hanasanai de"),
+            String.format("Dialogue: 0,%s,ED Top 2,,0,0,0,,%s", "0:23:08.00,0:23:12.00",
+                "Mitsuketa sunlight kakushita SUTOORII"),
+            String.format("Dialogue: 0,%s,ED Bottom 2,,0,0,0,,%s", "0:23:08.00,0:23:12.00",
+                "The sunlight I found, the story I hid"));
+
+        PlanoDeClassificacao plano = PlanoDeClassificacao.montar(doc, classificador);
+
+        assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, plano.classeNaPosicao(0), "o romaji e o original");
+        assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, plano.classeNaPosicao(6),
+            "o verso misto esta na camada do romaji e tem a traducao ao lado: original, intacto");
+        assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(7),
+            "fronteira: a traducao tambem tem irma de outra camada, mas a camada dela nao tem original");
+        assertTrue(plano.temOriginalPreservadaNoInstante(doc.eventos().get(7)),
+            "com o verso intacto em cima, a traducao do fansub vira SO portugues");
+        assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(8),
+            "contra-caso: o mesmo verso sem a traducao ao lado continua como era");
+        assertFalse(plano.temOriginalPreservadaNoInstante(doc.eventos().get(8)),
+            "contra-caso: sozinho ele nao acha a si mesmo como original");
+        assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(11),
+            "limite: estilo com dois originais nao e camada original");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO (medido no acervo em 22/12/2026, Reconguista Movie IV): o fansub põe o
+     * romaji e a tradução no MESMO estilo "OP Top", sem {@code \pos}, separados só pelo
+     * alinhamento ({@code \an1} na tradução), e repete tudo num estilo "OP Top Glow". Com a camada
+     * igual ao estilo, a tradução caía "na camada do romaji" e a cópia Glow virava a irmã: num
+     * arquivo inglês virgem a tradução do OP ficaria em inglês. O alinhamento é posição na tela, e
+     * entra na camada. Letras inventadas para o teste.
+     *
+     * <p>INVARIANTES DO DOMÍNIO (A1, mesmo sinal): o verso misto cantado no "OP Top" sem
+     * {@code \an}, com a tradução em {@code \an1} no mesmo instante, continua indo para original.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção que quebrar diz qual linha mudou de lado.
+     */
+    @Test
+    @DisplayName("camada sem \\pos: traducao no mesmo estilo do romaji, separada por \\an, continua traducao")
+    void traducaoNoEstiloDoRomajiSeparadaPorAlinhamentoContinuaTraducao(
+            @org.junit.jupiter.api.io.TempDir Path pasta) throws IOException {
+        String glow = "Dialogue: 0,%s,OP Top Glow,,0,0,0,,{\\fad(100,100)\\blur4}%s";
+        String glowTl = "Dialogue: 0,%s,OP Top Glow,,0,0,0,,{\\fad(100,100)\\an1\\blur4}%s";
+        String top = "Dialogue: 1,%s,OP Top,,0,0,0,,{\\fad(100,100)}%s";
+        String topTl = "Dialogue: 1,%s,OP Top,,0,0,0,,{\\fad(100,100)\\an1}%s";
+        String[] tempos = {"0:00:47.58,0:00:51.12", "0:00:51.12,0:00:54.55", "0:00:54.55,0:00:57.85"};
+        String[] romaji = {"Kimi no koe ga tooku made", "Kono te wo hanasanai de", "Sora ni kaeru hikari"};
+        String[] ingles = {"Your voice reaches far away", "Do not let go of this hand",
+            "The light returning to the sky"};
+        java.util.List<String> linhas = new java.util.ArrayList<>();
+        String[] moldes = {glow, glowTl, top, topTl};
+        for (int m = 0; m < moldes.length; m++) {
+            String[] texto = m % 2 == 0 ? romaji : ingles;
+            for (int k = 0; k < tempos.length; k++) {
+                linhas.add(String.format(moldes[m], tempos[k], texto[k]));
+            }
+        }
+        // 12 e 13: o verso misto cantado no OP Top, com a tradução em \an1 no mesmo instante
+        linhas.add(String.format(top, "0:00:57.85,0:01:04.23", "Mitsuketa sunlight kakushita SUTOORII"));
+        linhas.add(String.format(topTl, "0:00:57.85,0:01:04.23", "The sunlight I found, the story I hid"));
+        DocumentoLegenda doc = documento(pasta, linhas.toArray(String[]::new));
+
+        PlanoDeClassificacao plano = PlanoDeClassificacao.montar(doc, classificador);
+
+        assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, plano.classeNaPosicao(6), "o romaji e o original");
+        for (int i : new int[] {3, 4, 5, 9, 10, 11}) {
+            assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(i),
+                "linha " + i + ": a traducao em \\an1 nao e a camada do romaji — continua traducao");
+            assertTrue(plano.temOriginalPreservadaNoInstante(doc.eventos().get(i)),
+                "linha " + i + ": com o romaji na tela, vira SO portugues");
+        }
+        assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, plano.classeNaPosicao(12),
+            "fronteira: o verso misto cantado no OP Top, com a traducao em \\an1 ao lado, fica intacto");
+        assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(13));
+        assertTrue(plano.temOriginalPreservadaNoInstante(doc.eventos().get(13)));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: sem {@code \pos} e sem {@code \an}, o fansub ainda pode separar o
+     * romaji da tradução só pela margem vertical da linha (MarginV), no mesmo estilo. A margem é
+     * posição na tela e entra na camada; sem ela, romaji e tradução seriam a mesma camada e o verso
+     * misto cantado seria traduzido no lugar. Letras inventadas para o teste.
+     *
+     * <p>INVARIANTES DO DOMÍNIO (fronteira de falha): MarginV que não cabe num inteiro de 6
+     * dígitos é ignorado — o plano do arquivo continua sendo montado, nunca lança exceção.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção que quebrar diz qual linha mudou de lado.
+     */
+    @Test
+    @DisplayName("camada sem \\pos: a margem vertical da linha separa o romaji da traducao")
+    void margemVerticalSeparaRomajiDaTraducao(@org.junit.jupiter.api.io.TempDir Path pasta) throws IOException {
+        String romaji = "Dialogue: 0,%s,OP,,0,0,0,,{\\fad(150,150)}%s";
+        String traducao = "Dialogue: 0,%s,OP,,0,0,600,,{\\fad(150,150)}%s";
+        DocumentoLegenda doc = documento(pasta,
+            String.format(romaji, "0:01:00.00,0:01:04.00", "Kimi no koe ga tooku made"),
+            String.format(romaji, "0:01:04.00,0:01:08.00", "Kono te wo hanasanai de"),
+            String.format(romaji, "0:01:08.00,0:01:12.00", "Sora ni kaeru hikari"),
+            String.format(traducao, "0:01:00.00,0:01:04.00", "Your voice reaches far away"),
+            String.format(traducao, "0:01:04.00,0:01:08.00", "Do not let go of this hand"),
+            String.format(traducao, "0:01:08.00,0:01:12.00", "The light returning to the sky"),
+            String.format(romaji, "0:01:12.00,0:01:16.00", "Mitsuketa sunlight kakushita SUTOORII"),
+            String.format(traducao, "0:01:12.00,0:01:16.00", "The sunlight I found, the story I hid"),
+            "Dialogue: 0,0:02:00.00,0:02:04.00,OP,,0,0,99999999999,,{\\fad(150,150)}Nobody hears the morning bell");
+
+        PlanoDeClassificacao plano = PlanoDeClassificacao.montar(doc, classificador);
+
+        assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, plano.classeNaPosicao(6),
+            "o verso misto na margem do romaji, com a traducao na margem 600 ao lado, fica intacto");
+        for (int i : new int[] {3, 4, 5, 7}) {
+            assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(i), "linha " + i);
+            assertTrue(plano.temOriginalPreservadaNoInstante(doc.eventos().get(i)),
+                "linha " + i + ": com o romaji na tela, vira SO portugues");
+        }
+        assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(8),
+            "fronteira: margem absurda e ignorada, a linha continua traducao e o plano e montado");
+        assertFalse(plano.temOriginalPreservadaNoInstante(doc.eventos().get(8)));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO (medido no acervo em 22/12/2026, filme do Macross 7): duas músicas
+     * tocam juntas. O verso inglês cantado de uma ("Power to the universe") tem a tradução dela ao
+     * lado e fica intacto; o da outra ("Wow wow Flash in the dark") não tem tradução própria
+     * naquele instante. A regra o casava com a tradução da OUTRA música, e a janela aberta pelo
+     * verso da primeira fazia a segunda ser trocada no lugar: a letra cantada sumia da tela. A irmã
+     * tem de estar na camada que traduz aquela camada original, e a janela aberta pela regra vale
+     * só para essa camada. Letras inventadas para o teste.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o verso sem tradução própria continua tradução e empilha,
+     * preservando a letra (o lado do prejuízo do Unicorn).
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção que quebrar diz qual linha mudou de lado.
+     */
+    @Test
+    @DisplayName("duas musicas juntas: o verso sem traducao propria nao se casa com a traducao da outra")
+    void versoDeOutraMusicaNaoSeCasaComATraducaoDaPrimeira(@org.junit.jupiter.api.io.TempDir Path pasta)
+            throws IOException {
+        String a = "Dialogue: 0,%s,ED Top,,0,0,0,,{\\fad(200,200)}%s";
+        String aTl = "Dialogue: 0,%s,ED Bottom,,0,0,0,,{\\fad(200,200)}%s";
+        String b = "Dialogue: 0,%s,ED Top 2,,0,0,0,,{\\fad(200,200)}%s";
+        String bTl = "Dialogue: 0,%s,ED Bottom 2,,0,0,0,,{\\fad(200,200)}%s";
+        DocumentoLegenda doc = documento(pasta,
+            String.format(a, "0:30:00.00,0:30:04.00", "Kimi no koe ga tooku made"),
+            String.format(aTl, "0:30:00.00,0:30:04.00", "Your voice reaches far away"),
+            String.format(a, "0:30:04.00,0:30:08.00", "Kono te wo hanasanai de"),
+            String.format(aTl, "0:30:04.00,0:30:08.00", "Do not let go of this hand"),
+            String.format(a, "0:30:08.00,0:30:12.00", "Sora ni kaeru hikari"),
+            String.format(aTl, "0:30:08.00,0:30:12.00", "The light returning to the sky"),
+            // 6 e 7: o verso inglês cantado da primeira música, com a tradução dela ao lado
+            String.format(a, "0:30:12.00,0:30:16.00", "Power to the universe tonight"),
+            String.format(aTl, "0:30:12.00,0:30:16.00", "Power to the whole universe tonight"),
+            String.format(b, "0:31:00.00,0:31:04.00", "Yume no tsuzuki wo miseru"),
+            String.format(bTl, "0:31:00.00,0:31:04.00", "Show me the rest of the dream"),
+            String.format(b, "0:31:04.00,0:31:08.00", "Hoshi wo koete yuku"),
+            String.format(bTl, "0:31:04.00,0:31:08.00", "Going beyond the stars"),
+            String.format(b, "0:31:08.00,0:31:12.00", "Ashita wa kitto hareru"),
+            String.format(bTl, "0:31:08.00,0:31:12.00", "Tomorrow will surely be clear"),
+            // 14: o verso inglês cantado da segunda música, sem tradução própria, no mesmo instante
+            String.format(b, "0:30:11.92,0:30:15.99", "Wow wow flash in the dark"));
+
+        PlanoDeClassificacao plano = PlanoDeClassificacao.montar(doc, classificador);
+
+        assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, plano.classeNaPosicao(6),
+            "o verso da primeira musica tem a traducao dela ao lado: fica intacto");
+        assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(7));
+        assertTrue(plano.temOriginalPreservadaNoInstante(doc.eventos().get(7)),
+            "a traducao da primeira musica vira SO portugues");
+        assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(14),
+            "o verso da segunda musica nao tem traducao propria: continua traducao");
+        assertFalse(plano.temOriginalPreservadaNoInstante(doc.eventos().get(14)),
+            "e empilha, preservando a letra: o verso da outra musica nao conta como o original dele");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO (medido no acervo em 22/12/2026, Macross 7 Encore): a 4.1 também roda
+     * sobre arquivo já publicado, onde a tradução do fansub está em PORTUGUÊS. Essas linhas saem do
+     * plano como já em português, e a camada parceira, contada só com as linhas ainda em inglês,
+     * nunca chegava a três pares: o grito em inglês e os versos que misturam inglês e romaji
+     * voltavam a ser tradução, e a letra cantada seria trocada. A
+     * tradução do fansub é a mesma camada esteja ela em inglês ou já em português. Letras
+     * inventadas para o teste.
+     *
+     * <p>INVARIANTES DO DOMÍNIO (A1, mesmo sinal): uma linha em português no mesmo instante, mas
+     * numa camada que não traduz a do romaji (uma fala de diálogo), não faz o verso inglês ficar
+     * intacto — ele continua tradução e empilha.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção que quebrar diz qual linha mudou de lado; as
+     * três primeiras conferem a premissa (a tradução do fansub está mesmo em português).
+     */
+    @Test
+    @DisplayName("arquivo publicado: a traducao do fansub ja em portugues conta para a camada parceira")
+    void traducaoDoFansubJaEmPortuguesContaParaACamadaParceira(@org.junit.jupiter.api.io.TempDir Path pasta)
+            throws IOException {
+        String jap = "Dialogue: 0,%s,PD JAP,,0,0,0,,{\\fad(150,150)}%s";
+        String eng = "Dialogue: 0,%s,PD ENG,,0,0,0,,{\\fad(150,150)}%s";
+        java.util.function.UnaryOperator<String> k = verso -> java.util.Arrays.stream(verso.split(" "))
+            .map(palavra -> "{\\k30}" + palavra).collect(java.util.stream.Collectors.joining(" "));
+        DocumentoLegenda doc = documento(pasta,
+            String.format(jap, "0:06:12.07,0:06:18.22", k.apply("Kimi no koe ga tooku made")),
+            String.format(eng, "0:06:12.07,0:06:18.22", "Sua voz alcança tão longe"),
+            String.format(jap, "0:06:18.22,0:06:22.98", k.apply("Kono te wo hanasanai de")),
+            String.format(eng, "0:06:18.22,0:06:22.98", "Não solte esta mão"),
+            String.format(jap, "0:06:24.39,0:06:30.27", k.apply("Sora ni kaeru hikari")),
+            String.format(eng, "0:06:24.39,0:06:30.27", "A luz que volta ao céu"),
+            // 6 e 7: o verso misto cantado no romaji, com a tradução do fansub já em português
+            String.format(jap, "0:06:30.54,0:06:35.50", k.apply("Mitsuketa sunlight kakushita SUTOORII")),
+            String.format(eng, "0:06:30.54,0:06:35.50", "A luz do sol que achei, a história que escondi"),
+            // 8 e 9: o verso inglês cantado, com a tradução curta (sem acento) ao lado
+            String.format(jap, "0:06:51.09,0:06:52.57", k.apply("Hey everybody")),
+            String.format(eng, "0:06:51.09,0:06:52.57", "Ei, todo mundo!"),
+            // 10 e 11: verso inglês no romaji com uma FALA em português no mesmo instante
+            String.format(jap, "0:09:00.00,0:09:04.00", k.apply("Nobody hears the morning bell")),
+            "Dialogue: 0,0:09:00.00,0:09:04.00,Default,,0,0,0,,Você ouviu isso?",
+            // 12 e 13: linha JÁ em português na camada do romaji, com a tradução ao lado
+            String.format(jap, "0:09:10.00,0:09:14.00", k.apply("Não perca mais tempo, é como um sonho")),
+            String.format(eng, "0:09:10.00,0:09:14.00", "Não perca mais tempo, é como um sonho"));
+
+        PlanoDeClassificacao plano = PlanoDeClassificacao.montar(doc, classificador);
+
+        for (int i : new int[] {1, 3, 5}) {
+            assertEquals(ClasseLinhaKaraoke.JA_PORTUGUES, plano.classeNaPosicao(i),
+                "premissa: a traducao do fansub da linha " + i + " ja esta em portugues");
+        }
+        assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, plano.classeNaPosicao(6),
+            "o verso misto cantado no romaji, com a traducao ja em portugues ao lado, fica intacto");
+        assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, plano.classeNaPosicao(8),
+            "o verso ingles cantado no romaji, com a traducao do fansub ao lado, fica intacto");
+        assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(9),
+            "premissa (como no arquivo real): sem acento e com uma so palavra forte, continua traducao");
+        assertTrue(plano.temOriginalPreservadaNoInstante(doc.eventos().get(9)),
+            "com o verso intacto em cima, a traducao do fansub vira SO portugues");
+        assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(10),
+            "fronteira: a fala em portugues no mesmo instante nao e a camada que traduz o romaji");
+        assertFalse(plano.temOriginalPreservadaNoInstante(doc.eventos().get(10)),
+            "e o verso empilha, preservando a letra");
+        assertEquals(ClasseLinhaKaraoke.JA_PORTUGUES, plano.classeNaPosicao(12),
+            "linha ja em portugues na camada do romaji continua ja em portugues: so verso ingles vira original");
+    }
+
     /** FALHA FECHADA: documento nulo e posição fora da faixa não podem virar exceção. */
     @Test
     @DisplayName("FALHA FECHADA: nulo e posicao invalida devolvem FORA_DE_MUSICA")

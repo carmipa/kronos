@@ -74,12 +74,42 @@ original preservado no instante, ela é a letra cantada e **empilha `inglês\Npo
 irmão, é a tradução do fansub posta no estilo JP e é trocada no lugar. Linha que **mistura** as duas
 línguas (*"Kagayaku my history"*) continua intacta, e sem o dicionário inglês nada muda.
 
-Duas exceções, de 12/10/2026, mantêm o inglês **intacto** em cima e deixam só o português embaixo:
+Três exceções mantêm a letra cantada **intacta** em cima e deixam só o português embaixo:
 
 | caso | decisão |
 |---|---|
-| a **tradução do fansub** está no mesmo momento (as duas pontas dentro da folga de camada) | a linha original em inglês fica intacta |
-| inglês cantado **na camada do romaji** (mesmo estilo e altura de `\pos`) com a tradução em **outra camada** no mesmo momento | volta a `ORIGINAL_JAPONES` |
+| a **tradução do fansub** está no mesmo momento (as duas pontas dentro da folga de camada) — 12/10/2026 | a linha original em inglês fica intacta |
+| verso em inglês, ou misturando inglês e romaji, **na camada do romaji** com a tradução da **camada parceira** no mesmo momento — 12/10/2026, refinado em 22/12/2026 (ver abaixo) | volta a `ORIGINAL_JAPONES` |
+| letra cantada num estilo comum, em qualquer língua, com a tradução num estilo que **se declara tradução** (`Insert Song` × `Insert Song - TL`) no mesmo momento, em pelo menos 3 pares no arquivo — 22/12/2026, a música em alemão do Kabaneri E12 | volta a `ORIGINAL_JAPONES` |
+
+**Camada e camada parceira (22/12/2026).** A camada é onde a linha aparece na tela:
+
+- com `\pos`, o estilo mais a altura do `\pos` (Break Blade: romaji em 165, tradução em 930);
+- sem `\pos`, o estilo mais a posição que a própria linha declara: o alinhamento `\an` (ou o `\a` antigo) e o
+  MarginV do evento, quando não é zero. Especiais do Kabaneri: "ED Top" × "ED Bottom". Reconguista, filme IV:
+  o romaji e a tradução ficam no mesmo estilo "OP Top", e só o `\an1` separa a tradução;
+- linha com `\move` fica fora da regra.
+
+A camada do romaji precisa ter pelo menos 3 linhas originais. A **parceira** dela é a camada de tradução que
+traduz o maior número dessas linhas no mesmo momento, com no mínimo 3; havendo empate, ficam as duas (a cópia
+"Glow" do Reconguista). O verso só fica intacto quando a tradução ao lado é da parceira, e o "original
+preservado" que ele abre vale só para a parceira. No filme do Macross 7 duas músicas tocam juntas: o verso
+inglês de uma, sem tradução própria naquele instante, casava com a tradução da **outra** música e saía intacto,
+e a janela aberta pela primeira música fazia o verso da segunda ser trocado no lugar. Com a parceira, esse
+verso continua tradução e empilha, preservando a letra.
+
+A tradução do fansub conta para a parceira **esteja ela ainda em inglês ou já em português**. A 4.1 também roda
+sobre arquivo já publicado (Macross 7 Encore), onde a camada "PD ENG" está em português; contada só com o inglês,
+ela nunca chegava a 3 pares, e o grito em inglês e os versos mistos de romaji com inglês voltavam a ser
+tradução. O verso que fica intacto continua tendo de ser uma linha ainda em inglês: linha já em português na
+camada do romaji não vira original.
+
+Medido em 22/12/2026 na cópia do acervo publicado (`MedicaoCamadaOriginalNoInstanteIT`, comparação por arquivo e
+posição): 1.062 linhas deixaram de ir ao modelo e nenhuma entrou. Todas são letra cantada (inglês, romaji ou verso
+misto) na camada da música, com a tradução já em português no mesmo instante em outra camada — 911 na OP e na ED do
+Unicorn, 131 no Macross 7, 12 no DanMachi Sword Oratoria, 5 no Break Blade, 2 no Code Geass e 1 no F91. Antes, rodar
+a 4.1 de novo sobre o publicado mandava esse inglês ao modelo outra vez, inclusive sílaba solta do efeito de karaokê.
+No acervo ainda não publicado, a mudança se limitou às 8 linhas esperadas dos especiais do Kabaneri.
 
 ### Romaji em cima e inglês embaixo, na mesma linha da legenda (desde 16/12/2026)
 
@@ -399,7 +429,7 @@ O Passo 1 traduz via fila do pipeline (LLM); o Passo 2 roda local (sem LLM). Os 
 
 - O módulo vem **antes da [4.2 Correção de Karaokê](etapa-4.2-cura-tags.md)**. A ordem interna é **traduzir (Passo 1) e depois achatar (Passo 2)**: achatar por último remove a animação e deixa a linha legível.
 - Estilos rotulados decidem primeiro (`OP - Romaji` preserva, `OP - English` traduz) — a votação por evidência só entra em estilos ambíguos (`Song`, `Insert`).
-- Letra 100% em inglês **cantada no original** (ex.: *"One more time, one more chance"*) passa a ser traduzida desde 24/09/2026 (empilhando `inglês\Nportuguês` quando não há original na tela) — salvo as duas exceções da seção *Inglês cantado na camada original*. Na camada de tradução com estilo rotulado `English`, é traduzida normalmente.
+- Letra 100% em inglês **cantada no original** (ex.: *"One more time, one more chance"*) passa a ser traduzida desde 24/09/2026 (empilhando `inglês\Nportuguês` quando não há original na tela) — salvo as exceções da seção *Inglês cantado na camada original*. Na camada de tradução com estilo rotulado `English`, é traduzida normalmente.
 
 ---
 

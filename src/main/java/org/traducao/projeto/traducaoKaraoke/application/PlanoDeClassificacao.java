@@ -76,6 +76,13 @@ public final class PlanoDeClassificacao {
     /** Janelas [início, fim] em centésimos das camadas com a letra ORIGINAL preservada. */
     private final List<long[]> janelasComOriginalPreservada;
     /**
+     * Janelas do verso cantado em inglês que ficou intacto na camada do romaji
+     * ({@link #inglesCantadoNaCamadaOriginal}), por camada PARCEIRA: só a tradução dessa camada
+     * encontra a original preservada. Filme do Macross 7, 22/12/2026: com a janela valendo para
+     * todas as camadas, o verso de outra música cantada junto era trocado no lugar.
+     */
+    private final Map<String, List<long[]>> janelasPorCamadaParceira;
+    /**
      * Posição da FRASE inteira → posições das sílabas/palavras do KFX que a pintam por cima. Só
      * entra frase cujos pedaços reconstroem o texto dela (ver {@link #posicoesDeSilaba}).
      */
@@ -97,12 +104,16 @@ public final class PlanoDeClassificacao {
 
     private PlanoDeClassificacao(List<ClasseLinhaKaraoke> classePorPosicao,
                                  List<long[]> janelasComOriginalPreservada,
+                                 Map<String, List<long[]>> janelasPorCamadaParceira,
                                  Map<Integer, List<Integer>> silabasPorFrase,
                                  Set<Integer> comOriginalEmSilabas,
                                  Map<Integer, VersosBilingues.Achado> versos,
                                  boolean dicionarioRespondeu) {
         this.classePorPosicao = List.copyOf(classePorPosicao);
         this.janelasComOriginalPreservada = List.copyOf(janelasComOriginalPreservada);
+        Map<String, List<long[]>> copia = new HashMap<>();
+        janelasPorCamadaParceira.forEach((camada, janelas) -> copia.put(camada, List.copyOf(janelas)));
+        this.janelasPorCamadaParceira = Map.copyOf(copia);
         this.silabasPorFrase = Map.copyOf(silabasPorFrase);
         this.comOriginalEmSilabas = Set.copyOf(comOriginalEmSilabas);
         this.versos = Map.copyOf(versos);
@@ -178,7 +189,7 @@ public final class PlanoDeClassificacao {
     static PlanoDeClassificacao montar(DocumentoLegenda documento, ClassificadorLetraKaraokeService classificador,
                                        CorretorOrtograficoLegenda corretor, LetrasDoCache cache) {
         if (documento == null || documento.eventos() == null) {
-            return new PlanoDeClassificacao(List.of(), List.of(), Map.of(), Set.of(), Map.of(), true);
+            return new PlanoDeClassificacao(List.of(), List.of(), Map.of(), Map.of(), Set.of(), Map.of(), true);
         }
         List<EventoLegenda> eventos = documento.eventos();
 
@@ -258,10 +269,14 @@ public final class PlanoDeClassificacao {
         for (int i : traduziveisJaEmPortugues(eventos, classes, todaInglesa, corretor, semResposta)) {
             classes.set(i, ClasseLinhaKaraoke.JA_PORTUGUES);
         }
-        for (int i : inglesCantadoNaCamadaOriginal(eventos, classes)) {
+        Map<String, List<long[]>> janelasPorCamadaParceira = new HashMap<>();
+        inglesCantadoNaCamadaOriginal(eventos, classes, versos.keySet()).forEach((i, parceiras) -> {
             classes.set(i, ClasseLinhaKaraoke.ORIGINAL_JAPONES);
-            janelasComRomaji.add(new long[] {inicioCs(eventos.get(i)), fimCs(eventos.get(i)), i});
-        }
+            long[] janela = {inicioCs(eventos.get(i)), fimCs(eventos.get(i)), i};
+            for (String parceira : parceiras) {
+                janelasPorCamadaParceira.computeIfAbsent(parceira, c -> new ArrayList<>()).add(janela);
+            }
+        });
         for (int i : letraAoLadoDaTraducaoRotulada(eventos, classes)) {
             classes.set(i, ClasseLinhaKaraoke.ORIGINAL_JAPONES);
             janelasComRomaji.add(new long[] {inicioCs(eventos.get(i)), fimCs(eventos.get(i)), i});
@@ -269,8 +284,8 @@ public final class PlanoDeClassificacao {
         Set<Integer> comOriginalEmSilabas = originalEmSilabas(eventos, classes, silabasPorFrase, classificador);
         versos.forEach((i, achado) -> classes.set(i, achado.destino() == VersosBilingues.Destino.PUBLICADO
             ? ClasseLinhaKaraoke.JA_PORTUGUES : ClasseLinhaKaraoke.TRADUZIVEL_INGLES));
-        return new PlanoDeClassificacao(classes, janelasComRomaji, silabasPorFrase, comOriginalEmSilabas, versos,
-            !semResposta.get());
+        return new PlanoDeClassificacao(classes, janelasComRomaji, janelasPorCamadaParceira, silabasPorFrase,
+            comOriginalEmSilabas, versos, !semResposta.get());
     }
 
     /**
@@ -405,8 +420,16 @@ public final class PlanoDeClassificacao {
 
     /** Linhas originais com a mesma posição para uma camada contar como a camada ORIGINAL da música. */
     static final int MINIMO_ORIGINAIS_DA_CAMADA = 3;
+    /** Linhas originais traduzidas no mesmo momento para uma camada contar como a PARCEIRA dela. */
+    static final int MINIMO_PARES_DA_CAMADA_PARCEIRA = 3;
     private static final java.util.regex.Pattern POS_Y =
         java.util.regex.Pattern.compile("\\\\pos\\(\\s*-?[0-9.]+\\s*,\\s*(-?[0-9.]+)\\s*\\)");
+    private static final java.util.regex.Pattern MOVE = java.util.regex.Pattern.compile("\\\\move\\(");
+    /** {@code \an<1-9>}, ou o {@code \a<n>} legado do SSA; nunca casa {@code \alpha}. */
+    private static final java.util.regex.Pattern ALINHAMENTO =
+        java.util.regex.Pattern.compile("\\\\an([1-9])|\\\\a([0-9]{1,2})");
+    /** Posição do MarginV no prefixo do evento (Layer, Start, End, Style, Name, MarginL, MarginR, MarginV). */
+    private static final int CAMPO_MARGEM_VERTICAL = 7;
 
     /**
      * PROPÓSITO DE NEGÓCIO: a linha em inglês que está NA CAMADA DA LETRA ORIGINAL (mesmo estilo e
@@ -421,58 +444,142 @@ public final class PlanoDeClassificacao {
      * serious age". O classificador chama as duas de tradução (texto inglês) e a tela mostrava
      * quatro linhas. Paulo: o original intacto em cima, e embaixo só o português.
      *
-     * <p>INVARIANTES DO DOMÍNIO: a camada é o par (estilo, altura do primeiro {@code \pos}); linha
-     * sem {@code \pos} não tem camada e não entra. Camada original é a que tem pelo menos
-     * {@value #MINIMO_ORIGINAIS_DA_CAMADA} linhas ORIGINAL. A irmã tem de ser tradução de OUTRA
-     * camada, com as duas pontas a até {@link #FOLGA_PAR_DE_CAMADAS_CS}. Inglês na camada original
-     * SEM a tradução ao lado continua tradução (empilha, preservando a letra — o lado do prejuízo
-     * do Unicorn).
+     * <h2>Camada sem {@code \pos}, medido em 22/12/2026</h2>
+     * Kabaneri, especiais 1 e 2: o romaji vem em "ED Top" e a tradução do fansub em "ED Bottom",
+     * no mesmo instante e sem {@code \pos}. Dois versos do romaji misturam palavras inglesas (3
+     * de 4 palavras silabáveis, abaixo do desempate) e o classificador os chamava de tradução: a
+     * simulação da 4.1 ia traduzir no lugar a letra cantada. Antes desta data, linha sem
+     * {@code \pos} não tinha camada e a regra não a alcançava; agora a camada dela é o estilo
+     * mais a posição declarada na própria linha ({@link #camadaDe}).
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: tempo ou posição ilegível deixa a linha como estava.
+     * <h2>Camada parceira, medido em 22/12/2026 no acervo do SSD</h2>
+     * Duas obras fora do Kabaneri mostraram que estilo sozinho não basta. Reconguista, filme IV: o
+     * fansub põe o romaji e a tradução no MESMO estilo "OP Top", separados só pelo {@code \an1} da
+     * tradução, e repete tudo em "OP Top Glow" — a tradução caía na camada do romaji, a cópia Glow
+     * virava a irmã, e a tradução do OP ficaria em inglês. Filme do Macross 7: duas músicas tocam
+     * juntas; o verso inglês de uma, sem tradução própria naquele instante, casava com a tradução
+     * da OUTRA música e saía intacto. Por isso a irmã tem de estar numa camada PARCEIRA — a que
+     * traduz aquela camada original no mesmo momento mais vezes no arquivo.
+     *
+     * <h2>Tradução do fansub já em português, medido em 22/12/2026 no acervo do SSD</h2>
+     * A 4.1 também roda sobre arquivo já publicado (Macross 7 Encore): a tradução do fansub está
+     * em português e sai do plano como {@code JA_PORTUGUES}. Contada só com as linhas ainda em
+     * inglês, a camada parceira nunca chegava a três pares, e o grito em inglês e os versos mistos de
+     * romaji com inglês voltavam a ser tradução — a letra cantada seria trocada. Na
+     * escolha da parceira e da irmã, a tradução do fansub conta em inglês OU já em português; o
+     * verso que fica intacto continua tendo de ser uma linha ainda em inglês.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a camada é a de {@link #camadaDe}. Camada original é a que tem
+     * pelo menos {@value #MINIMO_ORIGINAIS_DA_CAMADA} linhas ORIGINAL. Linha de tradução é a
+     * {@code TRADUZIVEL_INGLES} ou {@code JA_PORTUGUES} que não é verso de duas línguas
+     * ({@code versosBilingues}). A parceira de uma camada original é a camada de tradução com o
+     * MAIOR número de linhas originais dela traduzidas no mesmo momento (as duas pontas a até
+     * {@link #FOLGA_PAR_DE_CAMADAS_CS}), e esse número tem de chegar a
+     * {@value #MINIMO_PARES_DA_CAMADA_PARCEIRA}; empate deixa as duas (a cópia Glow). O verso que
+     * fica intacto é {@code TRADUZIVEL_INGLES} na camada original, com uma linha de tradução de
+     * camada parceira no mesmo momento. Inglês na camada original SEM essa tradução ao lado
+     * continua tradução (empilha, preservando a letra — o lado do prejuízo do Unicorn). Só muda a
+     * classe para original, nunca o contrário.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: tempo ilegível, linha com {@code \move}, ou estilo
+     * nulo/em branco, deixa a linha fora da regra, como estava. Devolve a posição de cada verso
+     * que fica intacto com as camadas parceiras dele — onde a original preservada vale.
      */
-    private static Set<Integer> inglesCantadoNaCamadaOriginal(List<EventoLegenda> eventos,
-                                                              List<ClasseLinhaKaraoke> classes) {
+    private static Map<Integer, Set<String>> inglesCantadoNaCamadaOriginal(List<EventoLegenda> eventos,
+                                                                         List<ClasseLinhaKaraoke> classes,
+                                                                         Set<Integer> versosBilingues) {
         Map<String, Integer> originaisPorCamada = new HashMap<>();
         String[] camada = new String[eventos.size()];
+        List<Integer> originais = new ArrayList<>();
         for (int i = 0; i < eventos.size(); i++) {
             camada[i] = camadaDe(eventos.get(i));
             if (camada[i] != null && classes.get(i) == ClasseLinhaKaraoke.ORIGINAL_JAPONES) {
                 originaisPorCamada.merge(camada[i], 1, Integer::sum);
+                originais.add(i);
             }
         }
         List<Integer> traducoes = new ArrayList<>();
         for (int j = 0; j < eventos.size(); j++) {
-            if (classes.get(j) == ClasseLinhaKaraoke.TRADUZIVEL_INGLES && camada[j] != null
+            ClasseLinhaKaraoke classe = classes.get(j);
+            boolean deTraducao = classe == ClasseLinhaKaraoke.TRADUZIVEL_INGLES
+                || (classe == ClasseLinhaKaraoke.JA_PORTUGUES && !versosBilingues.contains(j));
+            if (deTraducao && camada[j] != null
                 && inicioCs(eventos.get(j)) >= 0 && fimCs(eventos.get(j)) >= 0) {
                 traducoes.add(j);
             }
         }
         if (originaisPorCamada.isEmpty() || traducoes.isEmpty()) {
-            return Set.of();
+            return Map.of();
         }
         traducoes.sort(Comparator.comparingLong((Integer j) -> inicioCs(eventos.get(j))));
         long[] inicios = new long[traducoes.size()];
         for (int k = 0; k < inicios.length; k++) {
             inicios[k] = inicioCs(eventos.get(traducoes.get(k)));
         }
-        Set<Integer> intactas = new HashSet<>();
-        for (int i : traducoes) {
-            if (originaisPorCamada.getOrDefault(camada[i], 0) < MINIMO_ORIGINAIS_DA_CAMADA) {
+        Map<String, Map<String, Integer>> paresPorCamada = new HashMap<>();
+        for (int o : originais) {
+            if (originaisPorCamada.get(camada[o]) < MINIMO_ORIGINAIS_DA_CAMADA) {
                 continue;
             }
-            long ini = inicioCs(eventos.get(i));
-            long fim = fimCs(eventos.get(i));
-            for (int k = primeiroAPartirDe(inicios, ini - FOLGA_PAR_DE_CAMADAS_CS);
-                 k < inicios.length && inicios[k] <= ini + FOLGA_PAR_DE_CAMADAS_CS; k++) {
-                int j = traducoes.get(k);
-                if (j != i && !camada[i].equals(camada[j])
-                    && Math.abs(fimCs(eventos.get(j)) - fim) <= FOLGA_PAR_DE_CAMADAS_CS) {
-                    intactas.add(i);
+            Set<String> traduzidaEm = new HashSet<>();
+            for (int j : irmasNoMesmoMomento(eventos, o, traducoes, inicios)) {
+                if (!camada[o].equals(camada[j])) {
+                    traduzidaEm.add(camada[j]);
+                }
+            }
+            Map<String, Integer> pares = paresPorCamada.computeIfAbsent(camada[o], c -> new HashMap<>());
+            traduzidaEm.forEach(c -> pares.merge(c, 1, Integer::sum));
+        }
+        Map<String, Set<String>> parceiras = new HashMap<>();
+        paresPorCamada.forEach((original, pares) -> {
+            int maior = pares.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+            if (maior >= MINIMO_PARES_DA_CAMADA_PARCEIRA) {
+                Set<String> empatadas = new HashSet<>();
+                pares.forEach((c, n) -> {
+                    if (n == maior) {
+                        empatadas.add(c);
+                    }
+                });
+                parceiras.put(original, Set.copyOf(empatadas));
+            }
+        });
+        Map<Integer, Set<String>> intactas = new HashMap<>();
+        for (int i : traducoes) {
+            Set<String> daCamada = parceiras.get(camada[i]);
+            if (daCamada == null || classes.get(i) != ClasseLinhaKaraoke.TRADUZIVEL_INGLES) {
+                continue;
+            }
+            for (int j : irmasNoMesmoMomento(eventos, i, traducoes, inicios)) {
+                if (j != i && daCamada.contains(camada[j])) {
+                    intactas.put(i, daCamada);
                     break;
                 }
             }
         }
         return intactas;
+    }
+
+    /**
+     * Linhas de tradução cujas duas pontas ficam a até {@link #FOLGA_PAR_DE_CAMADAS_CS} das da
+     * linha na posição {@code i}. {@code traducoes} vem ordenada por início, com os inícios em
+     * {@code inicios}. Tempo ilegível na linha {@code i} devolve lista vazia.
+     */
+    private static List<Integer> irmasNoMesmoMomento(List<EventoLegenda> eventos, int i,
+                                                     List<Integer> traducoes, long[] inicios) {
+        long ini = inicioCs(eventos.get(i));
+        long fim = fimCs(eventos.get(i));
+        if (ini < 0 || fim < 0) {
+            return List.of();
+        }
+        List<Integer> irmas = new ArrayList<>();
+        for (int k = primeiroAPartirDe(inicios, ini - FOLGA_PAR_DE_CAMADAS_CS);
+             k < inicios.length && inicios[k] <= ini + FOLGA_PAR_DE_CAMADAS_CS; k++) {
+            int j = traducoes.get(k);
+            if (Math.abs(fimCs(eventos.get(j)) - fim) <= FOLGA_PAR_DE_CAMADAS_CS) {
+                irmas.add(j);
+            }
+        }
+        return irmas;
     }
 
     /** Pares (estilo da letra, estilo rotulado de tradução) para o par de estilos contar como camada. */
@@ -490,8 +597,8 @@ public final class PlanoDeClassificacao {
      * O classificador chama o alemão de tradução (não é romaji nem português), e a simulação da
      * 4.1 marcou as 52 linhas como "a traduzir": a tela sairia com o alemão, o português do
      * alemão, o inglês e o português do inglês, com a letra cantada reescrita. As regras irmãs
-     * não alcançam o caso: {@link #inglesCantadoNaCamadaOriginal} exige {@code \pos} e uma camada
-     * que já tenha original, e o F8 só olha linha que já saiu original.
+     * não alcançam o caso: {@link #inglesCantadoNaCamadaOriginal} exige uma camada que já tenha
+     * original, e o F8 só olha linha que já saiu original.
      *
      * <p>INVARIANTES DO DOMÍNIO: a candidata é {@code TRADUZIVEL_INGLES} num estilo que NÃO se
      * declara tradução; a irmã é {@code TRADUZIVEL_INGLES} num estilo que SE declara (dono único:
@@ -567,13 +674,56 @@ public final class PlanoDeClassificacao {
         return lo;
     }
 
-    /** (estilo, altura do primeiro {@code \pos}); {@code null} quando a linha não tem {@code \pos}. */
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz em que camada da tela a linha está — a do romaji ou a da tradução
+     * — para a regra do inglês cantado na camada original.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: com {@code \pos}, a camada é (estilo, altura do primeiro
+     * {@code \pos}), como era antes de 22/12. Sem {@code \pos}, é o estilo mais a posição que a
+     * própria linha declara: o alinhamento ({@code \an}, ou o {@code \a} legado convertido para a
+     * mesma numeração) e o MarginV do evento quando não é zero (zero = o do estilo). Reconguista,
+     * filme IV, 22/12: romaji e tradução no mesmo estilo, a tradução em {@code \an1} — sem o
+     * alinhamento na chave, as duas eram a mesma camada. O estilo é comparado sem caixa e sem
+     * espaço nas pontas. As duas formas nunca se confundem: a com {@code \pos} termina em
+     * "|altura", a sem {@code \pos} em "|sem-pos|...". O MarginV é lido na posição padrão do
+     * formato de evento ({@value #CAMPO_MARGEM_VERTICAL}); valor que não é número inteiro de até 6
+     * dígitos é ignorado — nunca lança exceção, que derrubaria o plano do arquivo inteiro.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: evento, texto ou estilo nulo, estilo em branco, ou linha
+     * com {@code \move} (a posição muda durante a linha), devolvem {@code null} — a linha fica fora
+     * da regra.
+     */
     private static String camadaDe(EventoLegenda ev) {
-        if (ev == null || ev.texto() == null || ev.estilo() == null) {
+        if (ev == null || ev.texto() == null || ev.estilo() == null || ev.estilo().isBlank()) {
             return null;
         }
+        String estilo = ev.estilo().trim().toLowerCase(Locale.ROOT);
         java.util.regex.Matcher m = POS_Y.matcher(ev.texto());
-        return m.find() ? ev.estilo().trim().toLowerCase(Locale.ROOT) + "|" + m.group(1) : null;
+        if (m.find()) {
+            return estilo + "|" + m.group(1);
+        }
+        if (MOVE.matcher(ev.texto()).find()) {
+            return null;
+        }
+        java.util.regex.Matcher a = ALINHAMENTO.matcher(ev.texto());
+        String alinhamento = !a.find() ? "" : a.group(1) != null ? a.group(1) : alinhamentoLegado(a.group(2));
+        String margem = campoDoPrefixo(ev, CAMPO_MARGEM_VERTICAL);
+        String margemV = margem != null && margem.matches("-?[0-9]{1,6}") && Integer.parseInt(margem) != 0 ? margem : "";
+        return estilo + "|sem-pos|an" + alinhamento + "|mv" + margemV;
+    }
+
+    /** O {@code \a} legado do SSA na numeração do {@code \an}; valor fora da tabela fica marcado como legado. */
+    private static String alinhamentoLegado(String valor) {
+        return switch (valor) {
+            case "1", "2", "3" -> valor;
+            case "5" -> "7";
+            case "6" -> "8";
+            case "7" -> "9";
+            case "9" -> "4";
+            case "10" -> "5";
+            case "11" -> "6";
+            default -> "a" + valor;
+        };
     }
 
     /**
@@ -753,9 +903,28 @@ public final class PlanoDeClassificacao {
      * prejuízo de errar está medido: nos episódios 13-22 do Unicorn o encerramento tem UMA
      * camada só, e traduzir sem empilhar apagava a letra da tela — 22 de 23 linhas, em 10
      * episódios.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: vale a janela de qualquer camada original (romaji, verso
+     * bilíngue, letra ao lado da tradução rotulada) e, além delas, a do verso cantado em inglês
+     * que ficou intacto na camada do romaji — esta SÓ para a camada parceira dele
+     * ({@link #inglesCantadoNaCamadaOriginal}). Filme do Macross 7, 22/12/2026: com essa janela
+     * valendo para todas as camadas, o verso de outra música cantada no mesmo instante era trocado
+     * no lugar, e a letra cantada sumia da tela. O evento tem de ser o do documento ORIGINAL: a
+     * camada dele é lida do estilo, do {@code \pos}/{@code \an} e do MarginV.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: evento nulo ou prefixo ilegível devolvem {@code false}
+     * — o lado que PRESERVA a original (empilha).
      */
     public boolean temOriginalPreservadaNoInstante(EventoLegenda evento) {
-        return evento != null && temJanelaDoMesmoMomento(janelasComOriginalPreservada, evento);
+        if (evento == null) {
+            return false;
+        }
+        if (temJanelaDoMesmoMomento(janelasComOriginalPreservada, evento)) {
+            return true;
+        }
+        String camada = camadaDe(evento);
+        List<long[]> doParceiro = camada == null ? null : janelasPorCamadaParceira.get(camada);
+        return doParceiro != null && temJanelaDoMesmoMomento(doParceiro, evento);
     }
 
     /**
