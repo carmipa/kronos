@@ -197,4 +197,23 @@ class PadraoEstiloMusicalTest {
         }
         assertFalse(PadraoEstiloMusical.nomeSugereMusica(null));
     }
+
+    /**
+     * Kabaneri E12 (22/12/2026): o fansub rotula a camada de tradução da letra com "TL" —
+     * {@code Insert Song - TL}; no DanMachi S02E10, {@code Insert Song TL}. Sem o "TL" no padrão a
+     * camada não se declarava tradução, e a letra cantada em alemão ao lado dela não tinha como
+     * ser reconhecida como a original.
+     *
+     * <p>Fronteira (mesmo sinal, as letras "tl" no nome): só a PALAVRA declara. "Title",
+     * "Subtitle", "Atlas" e "TLC" não declaram nada.
+     */
+    @Test
+    void tlComoPalavraDeclaraCamadaDeTraducao() {
+        assertTrue(PadraoEstiloMusical.nomeDeclaraIngles("Insert Song - TL"), "Kabaneri E12");
+        assertTrue(PadraoEstiloMusical.nomeDeclaraIngles("Insert Song TL"), "DanMachi S02E10");
+        assertTrue(PadraoEstiloMusical.nomeDeclaraIngles("tl"), "sem diferenciar caixa");
+        for (String outro : new String[] {"Title", "Subtitle", "Atlas", "TLC", "Insert Song", "Default"}) {
+            assertFalse(PadraoEstiloMusical.nomeDeclaraIngles(outro), outro + " nao declara traducao");
+        }
+    }
 }

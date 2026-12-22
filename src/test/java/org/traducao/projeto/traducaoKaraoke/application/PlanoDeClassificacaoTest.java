@@ -484,6 +484,139 @@ class PlanoDeClassificacaoTest {
             "contra-caso: sozinha (Zeta) ela continua virando portugues empilhado");
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO (Kabaneri E12, 22/12/2026): a música de inserção é cantada em ALEMÃO
+     * no estilo "Insert Song", e o fansub pôs a tradução inglesa em "Insert Song - TL", no mesmo
+     * instante e sem {@code \pos}. O classificador chamava o alemão de tradução, e a 4.1 ia
+     * empilhar as duas camadas: alemão, português do alemão, inglês e português do inglês, com a
+     * letra cantada reescrita. Regra de Paulo: a letra cantada fica intacta e só a camada
+     * inglesa do fansub vira português. As letras aqui são inventadas para o teste.
+     *
+     * <p>Mesmo sinal dos dois lados (A1): linha musical traduzível num estilo que não se declara
+     * tradução. Só a que tem a camada ROTULADA de tradução no mesmo momento fica intacta; a
+     * mesma letra sozinha, e o inglês cantado sozinho no mesmo estilo (o E02), continuam como
+     * eram.
+     */
+    @Test
+    @DisplayName("letra cantada com a traducao rotulada (TL) ao lado fica intacta e a TL vira so PT")
+    void letraCantadaComTraducaoRotuladaFicaIntacta(@org.junit.jupiter.api.io.TempDir Path pasta)
+            throws IOException {
+        String canto = "Dialogue: 0,%s,Insert Song,,0,0,0,,{\\fad(150,200)\\blur1}%s";
+        String tl = "Dialogue: 0,%s,Insert Song - TL,,0,0,0,,{\\fad(150,200)\\blur1}%s";
+        DocumentoLegenda doc = documento(pasta,
+            String.format(canto, "0:17:55.26,0:18:02.81", "Der Wind trägt meine Lieder weit"),
+            String.format(tl, "0:17:55.26,0:18:02.81", "The wind carries my songs far away"),
+            String.format(canto, "0:18:02.81,0:18:09.48", "Die Nacht vergeht in stillem Licht"),
+            String.format(tl, "0:18:02.81,0:18:09.48", "The night passes in a quiet light"),
+            String.format(canto, "0:18:09.48,0:18:16.70", "Zwei Welten unter einem Himmel"),
+            String.format(tl, "0:18:09.48,0:18:16.70", "Two worlds beneath a single sky"),
+            // 6: a mesma letra alemã SEM a tradução rotulada ao lado
+            String.format(canto, "0:19:00.00,0:19:05.00", "Der Wind trägt meine Lieder weit"),
+            // 7: inglês cantado sozinho no mesmo estilo (o desenho do E02)
+            String.format(canto, "0:20:00.00,0:20:04.00", "I will climb the mountain through the storm"));
+
+        PlanoDeClassificacao plano = PlanoDeClassificacao.montar(doc, classificador);
+
+        for (int i : new int[] {0, 2, 4}) {
+            assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, plano.classeNaPosicao(i),
+                "linha " + i + ": a letra cantada tem a traducao rotulada ao lado — original, intacta");
+        }
+        for (int i : new int[] {1, 3, 5}) {
+            assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(i),
+                "linha " + i + ": a camada TL continua traduzivel");
+            assertTrue(plano.temOriginalPreservadaNoInstante(doc.eventos().get(i)),
+                "linha " + i + ": com a letra intacta em cima, a TL vira SO portugues");
+        }
+        assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(6),
+            "contra-caso: a mesma letra sem a TL ao lado continua como era");
+        assertFalse(plano.temOriginalPreservadaNoInstante(doc.eventos().get(6)),
+            "contra-caso: sozinha ela nao acha original e empilha, preservando a letra");
+        assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(7),
+            "contra-caso: ingles cantado sozinho (E02) continua traducao e empilha");
+        assertFalse(plano.temOriginalPreservadaNoInstante(doc.eventos().get(7)));
+    }
+
+    /**
+     * O limite da regra acima: o par de estilos tem de se repetir pelo menos três vezes no
+     * arquivo para contar como camada. Com dois pares, uma coincidência de instante não decide,
+     * e as linhas ficam como eram. Com três (o teste acima, e no DanMachi a TL sem hífen), decide.
+     */
+    @Test
+    @DisplayName("limite: dois pares com a TL nao formam camada; tres formam, com ou sem hifen no nome")
+    void limiteDeParesComTraducaoRotulada(@org.junit.jupiter.api.io.TempDir Path pasta) throws IOException {
+        String canto = "Dialogue: 0,%s,Insert Song,,0,0,0,,%s";
+        String tl = "Dialogue: 0,%s,Insert Song TL,,0,0,0,,%s";
+        DocumentoLegenda doisPares = documento(pasta,
+            String.format(canto, "0:01:00.00,0:01:04.00", "Der Wind trägt meine Lieder weit"),
+            String.format(tl, "0:01:00.00,0:01:04.00", "The wind carries my songs far away"),
+            String.format(canto, "0:01:04.00,0:01:08.00", "Die Nacht vergeht in stillem Licht"),
+            String.format(tl, "0:01:04.00,0:01:08.00", "The night passes in a quiet light"));
+
+        PlanoDeClassificacao dois = PlanoDeClassificacao.montar(doisPares, classificador);
+
+        assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, dois.classeNaPosicao(0),
+            "dois pares: abaixo do limite, a linha fica como era");
+        assertFalse(dois.temOriginalPreservadaNoInstante(doisPares.eventos().get(1)));
+
+        DocumentoLegenda tresPares = documento(pasta,
+            String.format(canto, "0:01:00.00,0:01:04.00", "Der Wind trägt meine Lieder weit"),
+            String.format(tl, "0:01:00.00,0:01:04.00", "The wind carries my songs far away"),
+            String.format(canto, "0:01:04.00,0:01:08.00", "Die Nacht vergeht in stillem Licht"),
+            String.format(tl, "0:01:04.00,0:01:08.00", "The night passes in a quiet light"),
+            String.format(canto, "0:01:08.00,0:01:12.00", "Zwei Welten unter einem Himmel"),
+            String.format(tl, "0:01:08.00,0:01:12.00", "Two worlds beneath a single sky"));
+
+        PlanoDeClassificacao tres = PlanoDeClassificacao.montar(tresPares, classificador);
+
+        assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, tres.classeNaPosicao(0),
+            "tres pares: no limite, a camada conta e a letra fica intacta");
+        assertTrue(tres.temOriginalPreservadaNoInstante(tresPares.eventos().get(1)));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO (medido no acervo em 22/12/2026): a mesma regra alcança o refrão
+     * CANTADO EM INGLÊS cuja camada rotulada do fansub repete o mesmo inglês — o Macross 7
+     * ("OP2 JAP" com {@code \k} e "OP2 ENG" idêntica; no filme, "PtD" e "PtD ENG"). Foram as
+     * únicas 43 decisões que mudaram fora do Kabaneri na foto de 6.411 linhas do acervo. Pela
+     * regra de Paulo (12/10 e 17/12), a letra cantada fica como foi cantada e só a camada do
+     * fansub vira português; antes a 4.1 trocava as duas por português e o refrão saía duplicado.
+     * Letra inventada para o teste.
+     *
+     * <p>Contra-caso: o mesmo refrão sem a camada rotulada ao lado continua como era.
+     */
+    @Test
+    @DisplayName("refrao cantado em ingles com a copia identica na camada ENG fica intacto; sozinho, como era")
+    void refraoInglesComCopiaNaCamadaRotuladaFicaIntacto(@org.junit.jupiter.api.io.TempDir Path pasta)
+            throws IOException {
+        String canto = "Dialogue: 0,%s,OP2 JAP,,0,0,0,,{\\blur0.4\\fad(150,150)}{\\k120}Thunder! {\\k110}Thunder!";
+        String eng = "Dialogue: 0,%s,OP2 ENG,,0,0,0,,{\\blur0.4\\fad(150,150)}Thunder! Thunder!";
+        DocumentoLegenda doc = documento(pasta,
+            String.format(canto, "0:01:18.03,0:01:20.99"),
+            String.format(eng, "0:01:18.03,0:01:20.99"),
+            String.format(canto, "0:01:24.04,0:01:26.90"),
+            String.format(eng, "0:01:24.04,0:01:26.90"),
+            String.format(canto, "0:01:29.96,0:01:32.86"),
+            String.format(eng, "0:01:29.96,0:01:32.86"),
+            // 6: o mesmo refrão cantado sem a camada ENG ao lado
+            String.format(canto, "0:02:30.00,0:02:33.00"));
+
+        PlanoDeClassificacao plano = PlanoDeClassificacao.montar(doc, classificador);
+
+        for (int i : new int[] {0, 2, 4}) {
+            assertEquals(ClasseLinhaKaraoke.ORIGINAL_JAPONES, plano.classeNaPosicao(i),
+                "linha " + i + ": refrao cantado com a camada ENG ao lado — fica como foi cantado");
+        }
+        for (int i : new int[] {1, 3, 5}) {
+            assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(i),
+                "linha " + i + ": a camada ENG do fansub continua traduzivel");
+            assertTrue(plano.temOriginalPreservadaNoInstante(doc.eventos().get(i)),
+                "linha " + i + ": e vira SO portugues, sem duplicar o refrao");
+        }
+        assertEquals(ClasseLinhaKaraoke.TRADUZIVEL_INGLES, plano.classeNaPosicao(6),
+            "contra-caso: o refrao sozinho continua como era");
+        assertFalse(plano.temOriginalPreservadaNoInstante(doc.eventos().get(6)));
+    }
+
     /** FALHA FECHADA: documento nulo e posição fora da faixa não podem virar exceção. */
     @Test
     @DisplayName("FALHA FECHADA: nulo e posicao invalida devolvem FORA_DE_MUSICA")

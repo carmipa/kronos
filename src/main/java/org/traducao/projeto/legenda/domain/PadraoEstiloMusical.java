@@ -141,10 +141,15 @@ public final class PadraoEstiloMusical {
     /**
      * O fansub rotula a camada de tradução da letra: {@code OP - English}, {@code ED - EN},
      * {@code Song ENG}, {@code Tradução}. Veio da 4.1 ({@code ClassificadorLetraKaraokeService}),
-     * que decide por ele, sem mudar uma letra do padrão.
+     * que decide por ele.
+     *
+     * <p>{@code TL} entrou em 22/12/2026: o Kabaneri E12 rotula a tradução da música alemã como
+     * {@code Insert Song - TL}, e o DanMachi S02E10 como {@code Insert Song TL}. Medido no acervo
+     * do notebook (757 arquivos {@code .ass}): esses dois são os únicos estilos com a palavra, e
+     * os dois são a camada de tradução. Só a PALAVRA conta — "Title", "Atlas" e "TLC" não.
      */
     private static final Pattern NOME_DECLARA_INGLES =
-        Pattern.compile("(?i)\\b(english|eng|en|translation|tradu[cç][aã]o)\\b");
+        Pattern.compile("(?i)\\b(english|eng|en|tl|translation|tradu[cç][aã]o)\\b");
 
     /**
      * PROPÓSITO DE NEGÓCIO: fonte ÚNICA da pergunta "o NOME do estilo declara a camada em
@@ -153,9 +158,10 @@ public final class PadraoEstiloMusical {
      * "romaji alterado" em 110 linhas {@code Song ENG} do 86 que a 4.1 traduz de propósito
      * (auditoria de 08/10/2026, A9, medido no acervo).
      *
-     * <p>INVARIANTES DO DOMÍNIO: decide só pelo NOME; o padrão é o mesmo que a 4.1 sempre usou
-     * (fronteira {@code \b}), para a decisão dela não mudar. Um {@code true} não diz que a linha
-     * é música nem que não tem japonês — quem combina os sinais é quem pergunta.
+     * <p>INVARIANTES DO DOMÍNIO: decide só pelo NOME, com fronteira {@code \b}; a 4.1 e a
+     * auditoria (1.4) perguntam aqui e recebem a mesma resposta. Um {@code true} não diz que a
+     * linha é música nem que não tem japonês — quem combina os sinais é quem pergunta. Desde
+     * 22/12/2026 o rótulo {@code TL} também declara (ver o padrão).
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: {@code null}/em branco devolve {@code false}.
      */

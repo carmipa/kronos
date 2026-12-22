@@ -4,6 +4,7 @@ import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoL
 import org.traducao.projeto.core.texto.dicionarioOrtografia.IdiomaDaLetra;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
+import org.traducao.projeto.legenda.domain.PadraoEstiloMusical;
 import org.traducao.projeto.traducaoKaraoke.domain.ClasseLinhaKaraoke;
 import org.traducao.projeto.traducaoKaraoke.domain.SinaisDeKaraoke;
 
@@ -261,6 +262,10 @@ public final class PlanoDeClassificacao {
             classes.set(i, ClasseLinhaKaraoke.ORIGINAL_JAPONES);
             janelasComRomaji.add(new long[] {inicioCs(eventos.get(i)), fimCs(eventos.get(i)), i});
         }
+        for (int i : letraAoLadoDaTraducaoRotulada(eventos, classes)) {
+            classes.set(i, ClasseLinhaKaraoke.ORIGINAL_JAPONES);
+            janelasComRomaji.add(new long[] {inicioCs(eventos.get(i)), fimCs(eventos.get(i)), i});
+        }
         Set<Integer> comOriginalEmSilabas = originalEmSilabas(eventos, classes, silabasPorFrase, classificador);
         versos.forEach((i, achado) -> classes.set(i, achado.destino() == VersosBilingues.Destino.PUBLICADO
             ? ClasseLinhaKaraoke.JA_PORTUGUES : ClasseLinhaKaraoke.TRADUZIVEL_INGLES));
@@ -465,6 +470,83 @@ public final class PlanoDeClassificacao {
                     intactas.add(i);
                     break;
                 }
+            }
+        }
+        return intactas;
+    }
+
+    /** Pares (estilo da letra, estilo rotulado de tradução) para o par de estilos contar como camada. */
+    static final int MINIMO_PARES_COM_TRADUCAO_ROTULADA = 3;
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a letra CANTADA que está num estilo comum e tem, no mesmo momento, a
+     * tradução do fansub num estilo que se DECLARA tradução ({@code Insert Song} ×
+     * {@code Insert Song - TL}). Ela é a letra original, em qualquer língua, e fica intacta; a
+     * tradução rotulada ao lado encontra o original preservado e vira só português.
+     *
+     * <h2>O prejuízo que originou, medido em 22/12/2026</h2>
+     * Kabaneri, episódio 12: a música de inserção é cantada em ALEMÃO no estilo "Insert Song", e
+     * o fansub pôs a tradução inglesa em "Insert Song - TL", no mesmo instante e sem {@code \pos}.
+     * O classificador chama o alemão de tradução (não é romaji nem português), e a simulação da
+     * 4.1 marcou as 52 linhas como "a traduzir": a tela sairia com o alemão, o português do
+     * alemão, o inglês e o português do inglês, com a letra cantada reescrita. As regras irmãs
+     * não alcançam o caso: {@link #inglesCantadoNaCamadaOriginal} exige {@code \pos} e uma camada
+     * que já tenha original, e o F8 só olha linha que já saiu original.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a candidata é {@code TRADUZIVEL_INGLES} num estilo que NÃO se
+     * declara tradução; a irmã é {@code TRADUZIVEL_INGLES} num estilo que SE declara (dono único:
+     * {@link PadraoEstiloMusical#nomeDeclaraIngles}), com as duas pontas a até
+     * {@link #FOLGA_PAR_DE_CAMADAS_CS}. O par de estilos precisa se repetir pelo menos
+     * {@value #MINIMO_PARES_COM_TRADUCAO_ROTULADA} vezes no arquivo: coincidência isolada de
+     * instante não vira camada. A letra cantada sozinha, sem a tradução rotulada ao lado, continua
+     * como era (empilha, preservando a letra). Só muda a classe para original, nunca o contrário.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: tempo ilegível ou estilo nulo/em branco deixam a linha
+     * fora da regra, como estava.
+     */
+    private static Set<Integer> letraAoLadoDaTraducaoRotulada(List<EventoLegenda> eventos,
+                                                              List<ClasseLinhaKaraoke> classes) {
+        List<Integer> rotuladas = new ArrayList<>();
+        List<Integer> candidatas = new ArrayList<>();
+        for (int i = 0; i < eventos.size(); i++) {
+            EventoLegenda ev = eventos.get(i);
+            if (classes.get(i) != ClasseLinhaKaraoke.TRADUZIVEL_INGLES || ev.estilo() == null
+                || ev.estilo().isBlank() || inicioCs(ev) < 0 || fimCs(ev) < 0) {
+                continue;
+            }
+            if (PadraoEstiloMusical.nomeDeclaraIngles(ev.estilo())) {
+                rotuladas.add(i);
+            } else {
+                candidatas.add(i);
+            }
+        }
+        if (rotuladas.isEmpty() || candidatas.isEmpty()) {
+            return Set.of();
+        }
+        rotuladas.sort(Comparator.comparingLong((Integer j) -> inicioCs(eventos.get(j))));
+        long[] inicios = new long[rotuladas.size()];
+        for (int k = 0; k < inicios.length; k++) {
+            inicios[k] = inicioCs(eventos.get(rotuladas.get(k)));
+        }
+        Map<String, List<Integer>> letrasPorParDeEstilos = new HashMap<>();
+        for (int i : candidatas) {
+            long ini = inicioCs(eventos.get(i));
+            long fim = fimCs(eventos.get(i));
+            for (int k = primeiroAPartirDe(inicios, ini - FOLGA_PAR_DE_CAMADAS_CS);
+                 k < inicios.length && inicios[k] <= ini + FOLGA_PAR_DE_CAMADAS_CS; k++) {
+                int j = rotuladas.get(k);
+                if (Math.abs(fimCs(eventos.get(j)) - fim) <= FOLGA_PAR_DE_CAMADAS_CS) {
+                    String par = eventos.get(i).estilo().trim().toLowerCase(Locale.ROOT) + "|"
+                        + eventos.get(j).estilo().trim().toLowerCase(Locale.ROOT);
+                    letrasPorParDeEstilos.computeIfAbsent(par, p -> new ArrayList<>()).add(i);
+                    break;
+                }
+            }
+        }
+        Set<Integer> intactas = new HashSet<>();
+        for (List<Integer> letras : letrasPorParDeEstilos.values()) {
+            if (letras.size() >= MINIMO_PARES_COM_TRADUCAO_ROTULADA) {
+                intactas.addAll(letras);
             }
         }
         return intactas;
