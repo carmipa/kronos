@@ -88,6 +88,11 @@ public final class Vocabulario {
             .map(nome -> nome + palavra.substring(raiz.length()));
     }
 
+    /** A palavra é, inteira, um nome da obra: "Lelouch" sim, "Lelouch's" não. */
+    boolean ehNomeDaObra(String palavra) {
+        return nomes.contains(palavra);
+    }
+
     /** A palavra está a uma letra de um nome da obra: pode ser esse nome lido errado. */
     boolean quaseNomeDaObra(String raiz) {
         return nomes.stream().anyMatch(nome -> Palavras.aUmaLetra(raiz, nome));

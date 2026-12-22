@@ -5,7 +5,9 @@ import java.util.Collection;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
@@ -17,7 +19,9 @@ import java.util.regex.Pattern;
  *
  * <p>INVARIANTES DO DOMÍNIO: troca só o que a imagem confunde, nunca reescreve palavra. Com duas
  * correções possíveis, ou com nenhuma palavra conhecida no fim, a fala fica como veio. Pedaço com número
- * ("VF-1S") ou com barra sozinha ("he/she") não é tocado.
+ * ("VF-1S") ou com barra sozinha ("he/she") não é tocado; a única exceção é zero e um no começo de palavra
+ * minúscula ("0h", "11m"), que só o desenho confunde. Apóstrofo lido como letra só volta em contração; com
+ * "s", só de pronome ou de nome da obra, porque o dicionário aceita possessivo de qualquer substantivo.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: sem conserto o texto volta igual. Palavra que não foi perguntada ao
  * dicionário lança {@link IllegalStateException}, que vem do {@link Vocabulario}.
@@ -41,6 +45,28 @@ public final class ConsertosSeguros {
         Pattern.compile("(?<![\\p{L}\\d'’])(\\p{L}+(?:['’]\\p{L}+)*)l(?=\\s|$|\")");
     private static final Pattern DOIS_PONTOS_SEGUIDOS = Pattern.compile("(?<!\\.)\\.\\.(?!\\.)");
 
+    /**
+     * Zero e um no começo de palavra minúscula: "0h", "1t", "11m". Grudado em letra ou número antes ("VF-1s")
+     * é código de máquina, e o "s" sozinho depois ("1s", "0s") é plural do número.
+     */
+    private static final Pattern DIGITO_NO_COMECO = Pattern.compile(
+        "(?<![\\p{L}\\d'’/])(?<![\\p{L}\\d]-)(11|1|0)(?!s(?![\\p{L}\\d'’/]))(\\p{Ll}[\\p{L}'’]*)(?![\\p{L}\\d'’/])");
+
+    /** O desenho do 0 é o do O maiúsculo; o do 1, o do I; "11m" é I com o apóstrofo. */
+    private static final Map<String, String> LETRA_DO_DIGITO = Map.of("0", "O", "1", "I", "11", "I'");
+
+    /** O que vem depois do apóstrofo numa contração do inglês. */
+    private static final Set<String> FIM_DE_CONTRACAO = Set.of("s", "d", "m", "ll", "re", "ve", "t");
+
+    /**
+     * Antes de "'s" o inglês tem possessivo de qualquer substantivo ("car's"), e o dicionário aceita todos:
+     * "Carls" de um nome desconhecido viraria "Car's". Só a contração destas palavras é certa; possessivo,
+     * só de nome da obra.
+     */
+    private static final Set<String> ANTES_DE_S = Set.of("he", "she", "it", "that", "what", "there", "here",
+        "who", "where", "how", "let", "when", "why", "this", "everyone", "everything", "nothing", "something",
+        "someone", "nobody", "somebody", "everybody", "one");
+
     private ConsertosSeguros() {
     }
 
@@ -61,6 +87,10 @@ public final class ConsertosSeguros {
         L_NO_FIM.matcher(texto).results()
             .filter(achado -> !vocabulario.conhece(achado.group()))
             .forEach(achado -> hipoteses.add(achado.group(1)));
+        PEDACO.matcher(texto).results().map(MatchResult::group)
+            .filter(pedaco -> suspeito(pedaco, vocabulario))
+            .forEach(pedaco -> hipoteses.addAll(apostrofos(pedaco, vocabulario)));
+        DIGITO_NO_COMECO.matcher(texto).results().forEach(achado -> hipoteses.addAll(doDigito(achado, vocabulario)));
         return hipoteses;
     }
 
@@ -74,8 +104,10 @@ public final class ConsertosSeguros {
     public static String peloTexto(String texto, Vocabulario vocabulario, Collection<Conserto> feitos) {
         String novo = anotar(texto, MARCADOR_NO_FIM.matcher(texto).replaceAll("."), Conserto.PONTO, feitos);
         novo = anotar(novo, novo.replace("—+", "→"), Conserto.SETA, feitos);
+        novo = anotar(novo, trocarDigito(novo, vocabulario), Conserto.DIGITO, feitos);
         novo = anotar(novo, trocarIeL(novo, vocabulario), Conserto.I_OU_L, feitos);
-        return anotar(novo, Palavras.PALAVRA.matcher(novo).replaceAll(achada -> Matcher.quoteReplacement(
+        novo = anotar(novo, trocarApostrofo(novo, vocabulario), Conserto.APOSTROFO, feitos);
+        return anotar(novo,Palavras.PALAVRA.matcher(novo).replaceAll(achada -> Matcher.quoteReplacement(
             vocabulario.nomeDaObra(achada.group()).orElse(achada.group()))), Conserto.NOME_DA_OBRA, feitos);
     }
 
@@ -131,6 +163,77 @@ public final class ConsertosSeguros {
             feitos.add(conserto);
         }
         return depois;
+    }
+
+    private static String trocarDigito(String texto, Vocabulario vocabulario) {
+        return DIGITO_NO_COMECO.matcher(texto).replaceAll(achado -> Matcher.quoteReplacement(
+            umaSo(doDigito(achado, vocabulario), vocabulario).orElse(achado.group())));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: devolve o apóstrofo que o OCR leu como L ou I ("Ild" vira "I'd").
+     *
+     * <p>INVARIANTES DO DOMÍNIO: as contrações possíveis são calculadas antes de consultar o dicionário. O
+     * pedaço que o conserto de I e L acabou de criar ("ls" virou "Is") nunca foi perguntado, e não tem
+     * contração possível; consultá-lo quebraria a regra de perguntar tudo de uma vez.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem contração única conhecida o pedaço fica como veio.
+     */
+    private static String trocarApostrofo(String texto, Vocabulario vocabulario) {
+        return PEDACO.matcher(texto).replaceAll(achado -> {
+            String pedaco = achado.group();
+            Set<String> contracoes = apostrofos(pedaco, vocabulario);
+            return Matcher.quoteReplacement(contracoes.isEmpty() || !suspeito(pedaco, vocabulario)
+                ? pedaco : umaSo(contracoes, vocabulario).orElse(pedaco));
+        });
+    }
+
+    private static Optional<String> umaSo(Set<String> formas, Vocabulario vocabulario) {
+        List<String> conhecidas = formas.stream().filter(vocabulario::conhece).toList();
+        return conhecidas.size() == 1 ? Optional.of(conhecidas.getFirst()) : Optional.empty();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as palavras que "0h", "1t", "11m" e "1tIs" podem ser.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o dígito vira só a letra que o desenho dele imita; depois valem as mesmas
+     * trocas de I e L e de apóstrofo das palavras sem número.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não se aplica; devolve sempre ao menos a troca direta.
+     */
+    private static Set<String> doDigito(MatchResult achado, Vocabulario vocabulario) {
+        String base = LETRA_DO_DIGITO.get(achado.group(1)) + achado.group(2);
+        Set<String> formas = new LinkedHashSet<>();
+        formas.add(base);
+        formas.addAll(formas(base));
+        formas.addAll(apostrofos(base, vocabulario));
+        return formas;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as contrações em que a palavra se transforma quando o L ou o I do meio é o
+     * apóstrofo mal lido: "Ild" é "I'd", "Hels" é "He's", "Lelouchls" é "Lelouch's".
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só troca uma letra, e só se o que sobra depois dela é fim de contração.
+     * Com "s" no fim, só pronome e palavra da lista {@code ANTES_DE_S} ou nome da obra de mais de uma letra;
+     * letra sozinha ("I" da sigla "F.L.E.I.J.A.") só quando a forma inteira ("C's") é nome da obra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nada a trocar devolve conjunto vazio.
+     */
+    private static Set<String> apostrofos(String pedaco, Vocabulario vocabulario) {
+        Set<String> formas = new LinkedHashSet<>();
+        for (int i = 1; i < pedaco.length() - 1; i++) {
+            String antes = pedaco.substring(0, i);
+            String fim = pedaco.substring(i + 1);
+            if ("Il".indexOf(pedaco.charAt(i)) >= 0 && Character.isLetter(pedaco.charAt(i - 1))
+                && FIM_DE_CONTRACAO.contains(fim)
+                && (!fim.equals("s") || ANTES_DE_S.contains(antes.toLowerCase(Locale.ROOT))
+                    || antes.length() > 1 && vocabulario.ehNomeDaObra(antes)
+                    || vocabulario.ehNomeDaObra(antes + "'s"))) {
+                formas.add(antes + "'" + fim);
+            }
+        }
+        return formas;
     }
 
     private static String trocarIeL(String texto, Vocabulario vocabulario) {

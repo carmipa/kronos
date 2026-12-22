@@ -129,7 +129,7 @@ class DatasetOcrPublicadoTest {
             + ", duvidaNaoLida=1, duvidaPalavra=7, duvidaSimbolo=0, duvidaLetraSolta=2, duvidaTinta=3, duvidaReleitura=5"
             + ", duvidaTempo=4"
             + ", falasConsertadas=60, consertoPonto=13, consertoSeta=14, consertoIOuL=15, consertoNomeDaObra=16"
-            + ", consertoExclamacao=17, consertoReticencias=0, consertoEspaco=18"
+            + ", consertoExclamacao=17, consertoReticencias=0, consertoEspaco=18, consertoApostrofo=26, consertoDigito=27"
             + ", tinta=NOS_DOIS_SENTIDOS, nomesAceitos=19, correcoesReaproveitadas=20"
             + ", leituraMs=21, ocrMs=22, conferenciaMs=23, escritaMs=24, totalMs=95}", linhas.get(0).toString());
         assertEquals("{schemaVersion=2, arquivo=ep2.idx, sha256Entrada=" + SHA_DE_ABC + ", sha256Sub=" + SHA_DE_VAZIO
@@ -139,14 +139,14 @@ class DatasetOcrPublicadoTest {
             + ", duvidaNaoLida=0, duvidaPalavra=0, duvidaSimbolo=0, duvidaLetraSolta=0, duvidaTinta=0, duvidaReleitura=0"
             + ", duvidaTempo=0"
             + ", falasConsertadas=0, consertoPonto=0, consertoSeta=0, consertoIOuL=0, consertoNomeDaObra=0"
-            + ", consertoExclamacao=0, consertoReticencias=0, consertoEspaco=0"
+            + ", consertoExclamacao=0, consertoReticencias=0, consertoEspaco=0, consertoApostrofo=0, consertoDigito=0"
             + ", tinta=DESLIGADA, nomesAceitos=0, correcoesReaproveitadas=0"
             + ", leituraMs=0, ocrMs=2, conferenciaMs=3, escritaMs=4, totalMs=9}", linhas.get(1).toString());
         String semLeitura = ", falas=, vazias=, noTopo=, emItalico=, falasComDuvida=, duvidaNaoLida=, duvidaPalavra="
             + ", duvidaSimbolo=, duvidaLetraSolta=, duvidaTinta=, duvidaReleitura=, duvidaTempo=, falasConsertadas="
             + ", consertoPonto="
             + ", consertoSeta=, consertoIOuL=, consertoNomeDaObra=, consertoExclamacao=, consertoReticencias="
-            + ", consertoEspaco=, tinta=, nomesAceitos=, correcoesReaproveitadas=";
+            + ", consertoEspaco=, consertoApostrofo=, consertoDigito=, tinta=, nomesAceitos=, correcoesReaproveitadas=";
         assertEquals("{schemaVersion=2, arquivo=ep3.sup, sha256Entrada=" + SHA_DE_VAZIO
             + ", sha256Sub=, tipoImagem=PGS, motor=Windows.Media.Ocr, idioma=en-US, contextoId=obra_x"
             + ", topoComoMusica=false, desfecho=FALHOU, causa=OCR_PRAZO_ESGOTADO, imagens=12" + semLeitura
@@ -343,7 +343,8 @@ class DatasetOcrPublicadoTest {
                 Map.of(Duvida.NAO_LIDA, 1, Duvida.PALAVRA, 7, Duvida.LETRA_SOLTA, 2, Duvida.TINTA, 3,
                     Duvida.RELEITURA, 5, Duvida.TEMPO, 4),
                 60, Map.of(Conserto.PONTO, 13, Conserto.SETA, 14, Conserto.I_OU_L, 15, Conserto.NOME_DA_OBRA, 16,
-                    Conserto.EXCLAMACAO, 17, Conserto.ESPACO, 18), ConferenciaDeTinta.NOS_DOIS_SENTIDOS, 19, 20),
+                    Conserto.EXCLAMACAO, 17, Conserto.ESPACO, 18,
+                    Conserto.APOSTROFO, 26, Conserto.DIGITO, 27), ConferenciaDeTinta.NOS_DOIS_SENTIDOS, 19, 20),
             new Tempos(21L, 22L, 23L, 24L, 95), Desfecho.COM_PENDENCIA, null);
     }
 

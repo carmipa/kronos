@@ -90,6 +90,71 @@ class ConferenteDeTextoTest {
     }
 
     @Test
+    @DisplayName("apóstrofo lido como L ou I volta só em contração; possessivo de substantivo comum fica em dúvida")
+    void apostrofoLidoComoLetra() throws InterruptedException {
+        lore = Set.of("Lelouch");
+        Set<String> ingles = new HashSet<>(INGLES);
+        ingles.addAll(Set.of("He's", "What's", "we'll", "Car's", "held", "back"));
+        for (String[] caso : new String[][] {
+            {"Ild go", "I'd go"},
+            {"Hels here", "He's here"},
+            {"--WhatIs...?", "--What's...?"},
+            {"Lelouchls love", "Lelouch's love"},
+            {"welll go", "we'll go"},
+            {"Itls here", "It's here"}}) {
+            TextoConferido fala = conferir(ingles, List.of(semDesenho(caso[0]))).falas().getFirst();
+            assertEquals(caso[1], fala.texto(), caso[0]);
+            assertEquals(Set.of(Conserto.APOSTROFO), fala.consertos(), caso[0]);
+            assertEquals(Set.of(), fala.duvidas(), caso[0]);
+            assertEquals(caso[0], fala.lido().texto(), "o que o OCR leu nao pode sumir");
+        }
+
+        // O en_US de verdade aceita "Car's": sem a lista de pronomes, um nome desconhecido viraria possessivo.
+        TextoConferido carro = conferir(ingles, List.of(semDesenho("Carls here"))).falas().getFirst();
+        assertEquals("Carls here", carro.texto());
+        assertEquals(Set.of(Duvida.PALAVRA), carro.duvidas());
+
+        TextoConferido existe = conferir(ingles, List.of(semDesenho("held back"))).falas().getFirst();
+        assertEquals("held back", existe.texto(), "palavra que o ingles tem nao e apostrofo mal lido");
+        assertEquals(Set.of(), existe.consertos());
+
+        // Sigla da lore vira nomes de uma letra: "I" de "F.L.E.I.J.A." nao autoriza "I's". "C's" vale porque a
+        // forma inteira e termo protegido da lore.
+        lore = Set.of("F.L.E.I.J.A.", "C's World");
+        ingles.addAll(Set.of("I's", "side", "world"));
+        TextoConferido sigla = conferir(ingles, List.of(semDesenho("the Ils side"))).falas().getFirst();
+        assertEquals("the Ils side", sigla.texto(), "letra de sigla nao e nome para possessivo");
+        assertEquals(Set.of(), sigla.consertos());
+        TextoConferido mundo = conferir(ingles, List.of(semDesenho("to CIs world"))).falas().getFirst();
+        assertEquals("to C's world", mundo.texto());
+        assertEquals(Set.of(Conserto.APOSTROFO), mundo.consertos());
+    }
+
+    @Test
+    @DisplayName("zero e um no começo de palavra minúscula voltam a ser O e I; número de verdade fica")
+    void digitoLidoNoLugarDeLetra() throws InterruptedException {
+        Set<String> ingles = new HashSet<>(INGLES);
+        ingles.addAll(Set.of("Only", "Out", "you"));
+        for (String[] caso : new String[][] {
+            {"--0h, you", "--Oh, you"},
+            {"11m here", "I'm here"},
+            {"1t is", "It is"},
+            {"--0nIy here", "--Only here"},
+            {"1tIs here", "It's here"},
+            {"0ut!", "Out!"}}) {
+            TextoConferido fala = conferir(ingles, List.of(semDesenho(caso[0]))).falas().getFirst();
+            assertEquals(caso[1], fala.texto(), caso[0]);
+            assertEquals(Set.of(Conserto.DIGITO), fala.consertos(), caso[0]);
+            assertEquals(caso[0], fala.lido().texto(), "o que o OCR leu nao pode sumir");
+        }
+        for (String numero : new String[] {"All 1s", "the 1st", "VF-0h unit", "10th", "out at 0083", "1m of fuel"}) {
+            TextoConferido fala = conferir(ingles, List.of(semDesenho(numero))).falas().getFirst();
+            assertEquals(numero, fala.texto());
+            assertEquals(Set.of(), fala.consertos(), numero);
+        }
+    }
+
+    @Test
     @DisplayName("com duas leituras possíveis a fala fica como veio e vira dúvida")
     void ambiguo() throws InterruptedException {
         // "lll" pode ser III ou Ill, e o dicionário de verdade tem as duas.

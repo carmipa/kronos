@@ -22,5 +22,9 @@ public enum Conserto {
     /** Reticências lidas com dois pontos. */
     RETICENCIAS,
     /** Folga da própria letra lida como espaço: "OX-1 1", "WI LL". */
-    ESPACO
+    ESPACO,
+    /** Apóstrofo lido como L ou I: "Ild", "Hels", "WhatIs". */
+    APOSTROFO,
+    /** Zero e um lidos no lugar de O e I no começo da palavra: "0h", "1t", "11m". */
+    DIGITO
 }

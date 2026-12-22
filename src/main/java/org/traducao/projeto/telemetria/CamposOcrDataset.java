@@ -64,6 +64,8 @@ final class CamposOcrDataset {
         colunas.put("consertoExclamacao", CONSERTOS + "/EXCLAMACAO");
         colunas.put("consertoReticencias", CONSERTOS + "/RETICENCIAS");
         colunas.put("consertoEspaco", CONSERTOS + "/ESPACO");
+        colunas.put("consertoApostrofo", CONSERTOS + "/APOSTROFO");
+        colunas.put("consertoDigito", CONSERTOS + "/DIGITO");
         comOMesmoNome(colunas, "/leitura", "tinta", "nomesAceitos", "correcoesReaproveitadas");
         comOMesmoNome(colunas, "/tempos", "leituraMs", "ocrMs", "conferenciaMs", "escritaMs", "totalMs");
         return Collections.unmodifiableMap(colunas);
