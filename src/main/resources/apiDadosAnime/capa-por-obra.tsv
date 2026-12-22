@@ -1,0 +1,95 @@
+# Capa por obra: o termo que vai as APIs de capa (TMDB, AniList, Jikan) e o ano de estreia.
+# Colunas separadas por TAB: obra, termo, ano.
+#   obra  = id da obra em lore/obras.lst (toda obra de la tem linha aqui; a guarda
+#           CatalogoCapaPorObraTest reprova a que faltar ou sobrar).
+#   termo = titulo como as APIs conhecem; toda palavra de 3+ letras dele precisa aparecer no
+#           titulo devolvido. Sem acento: "Roze" nao casa com "Rozé" (o "é" parte a palavra).
+#           "-" = obra sem capa (lore crua): a tela nao procura nada.
+#   ano   = ano da primeira exibicao. A capa de outro ano (mais de 1 de diferenca) e recusada,
+#           e e isto que separa "Macross" de 1982 de "Macross II" de 1992. "-" = nao confere.
+break_blade_1	Break Blade Kakusei no Toki	2010
+break_blade_2	Break Blade Ketsubetsu no Michi	2010
+break_blade_3	Break Blade Kyoujin no Ato	2010
+break_blade_4	Break Blade Sanka no Chi	2010
+break_blade_5	Break Blade Shisen no Hate	2011
+break_blade_6	Break Blade Doukoku no Toride	2011
+code_geass_akito	Code Geass Akito the Exiled	2012
+code_geass_lelouch	Code Geass Lelouch of the Rebellion	2006
+code_geass_roze	Code Geass Recapture	2024
+danmachi	Is It Wrong to Try to Pick Up Girls in a Dungeon	2015
+danmachi_movie	Is It Wrong to Try to Pick Up Girls in a Dungeon Arrow of the Orion	2019
+danmachi_s1	Is It Wrong to Try to Pick Up Girls in a Dungeon	2015
+danmachi_s2	Is It Wrong to Try to Pick Up Girls in a Dungeon II	2019
+danmachi_s3	Is It Wrong to Try to Pick Up Girls in a Dungeon III	2020
+danmachi_s4	Is It Wrong to Try to Pick Up Girls in a Dungeon IV	2022
+danmachi_s5	Is It Wrong to Try to Pick Up Girls in a Dungeon V	2024
+danmachi_so	Sword Oratoria	2017
+eight_six	86 Eighty Six	2021
+evangelion_111	Evangelion 1.0 You Are Not Alone	2007
+evangelion_222	Evangelion 2.0 You Can Not Advance	2009
+evangelion_3010	Evangelion 3.0+1.0 Thrice Upon a Time	2021
+evangelion_333	Evangelion 3.0 You Can Not Redo	2012
+evangelion_tv	Neon Genesis Evangelion	1995
+gall_force_espacial	Gall Force Eternal Story	1986
+gall_force_revolution	Gall Force The Revolution	1996
+gall_force_terra	Rhea Gall Force	1989
+guilty_crown	Guilty Crown	2011
+gundam_00	Mobile Suit Gundam 00	2007
+gundam_0079	Mobile Suit Gundam	1979
+gundam_0080	Mobile Suit Gundam 0080 War in the Pocket	1989
+gundam_0083	Mobile Suit Gundam 0083 Stardust Memory	1991
+gundam_08ms	Mobile Suit Gundam The 08th MS Team	1996
+gundam_cca	Mobile Suit Gundam Char's Counterattack	1988
+gundam_endless_waltz	Gundam Wing Endless Waltz	1997
+gundam_evolve	Gundam Evolve	2001
+gundam_f91	Mobile Suit Gundam F91	1991
+gundam_greco	Gundam Reconguista in G	2014
+gundam_greco_1	Gundam G no Reconguista Ike Core Fighter	2019
+gundam_greco_2	Gundam G no Reconguista Bellri Gekishin	2020
+gundam_greco_3	Gundam G no Reconguista Uchuu kara no Isan	2021
+gundam_greco_4	Gundam G no Reconguista Gekitou ni Sakebu Ai	2022
+gundam_greco_5	Gundam G no Reconguista Shisen wo Koete	2022
+gundam_hathaway	Mobile Suit Gundam Hathaway	2021
+gundam_light_of_life	Mobile Suit Gundam The Light of Life	2019
+gundam_ms_igloo	MS IGLOO Hidden One Year War	2004
+gundam_ms_igloo_2	Gundam MS IGLOO 2 Juuryoku Sensen	2008
+gundam_nt	Mobile Suit Gundam Narrative	2018
+gundam_origin	Mobile Suit Gundam The Origin	2015
+gundam_seed	Mobile Suit Gundam SEED	2002
+gundam_seed_astray	Mobile Suit Gundam SEED Astray	2004
+gundam_seed_destiny	Mobile Suit Gundam SEED Destiny	2004
+gundam_seed_freedom	Mobile Suit Gundam SEED Freedom	2024
+gundam_seed_stargazer	Mobile Suit Gundam SEED Stargazer	2006
+gundam_thunderbolt	Mobile Suit Gundam Thunderbolt	2015
+gundam_thunderbolt_bandit	Mobile Suit Gundam Thunderbolt Bandit Flower	2017
+gundam_unicorn	Mobile Suit Gundam Unicorn	2010
+gundam_victory	Mobile Suit Victory Gundam	1993
+gundam_zeta	Mobile Suit Zeta Gundam	1985
+gundam_zz	Mobile Suit Gundam ZZ	1986
+interstella_5555	Interstella 5555	2003
+kabaneri	Kabaneri of the Iron Fortress	2016
+macross_2	Macross II Lovers Again	1992
+macross_7	Macross 7	1994
+macross_7_encore	Macross 7 Encore	1995
+macross_7_filme	Macross 7 The Galaxy Calling Me	1995
+macross_anime	Choujikuu Yousai Macross	1982
+macross_delta	Macross Delta	2016
+macross_delta_filme1	Macross Delta Passionate	2018
+macross_delta_filme2	Macross Delta Zettai Live	2021
+macross_dynamite_7	Macross Dynamite 7	1997
+macross_dyrl	Macross Do You Remember Love	1984
+macross_filme1	Macross Do You Remember Love	1984
+macross_filme2	Macross Flash Back 2012	1987
+macross_frontier	Macross Frontier	2008
+macross_frontier_filme1	Macross Frontier The False Songstress	2009
+macross_frontier_filme2	Macross Frontier Sayonara no Tsubasa	2011
+macross_frontier_filme3	Macross Frontier Labyrinth of Time	2021
+macross_plus	Macross Plus	1994
+macross_zero	Macross Zero	2002
+megazone_23	Megazone 23	1985
+patlabor_early_days	Kidou Keisatsu Patlabor	1988
+sem_lore	-	-
+sem_lore_fr	-	-
+sidonia	Knights of Sidonia	2014
+sidonia_movie	Knights of Sidonia Love Woven in the Stars	2021
+under_the_dog	Under the Dog	2016

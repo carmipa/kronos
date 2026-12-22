@@ -6,11 +6,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.apiDadosAnime.domain.model.AnimeMetadata;
+import org.traducao.projeto.apiDadosAnime.domain.model.CapaDaObra;
 import org.traducao.projeto.apiDadosAnime.infrastructure.adapters.AniListApiClientAdapter;
 import org.traducao.projeto.apiDadosAnime.infrastructure.adapters.JikanApiClientAdapter;
 import org.traducao.projeto.apiDadosAnime.infrastructure.adapters.TmdbApiClientAdapter;
+import org.traducao.projeto.apiDadosAnime.infrastructure.config.CatalogoCapaPorObra;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -24,11 +27,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * PROPÓSITO DE NEGÓCIO: fornece capa e dados oficiais da obra selecionada aos
  * formulários, reutilizando cache e fontes externas redundantes.
  * <p>
- * INVARIANTES DO DOMÍNIO: cache válido tem prioridade; TMDB autenticado é a fonte
- * preferencial, AniList é o fallback público primário e Jikan o último fallback.
+ * INVARIANTES DO DOMÍNIO: obra escolhida no seletor é procurada pelo termo e pelo ano da
+ * tabela curada ({@link CatalogoCapaPorObra}), nunca pelo nome exibido; todo resultado — do
+ * provedor OU do cache — passa pela conferência de identidade e de ano antes de virar cartão;
+ * TMDB autenticado é a fonte preferencial, AniList o fallback público primário e Jikan o último.
  * <p>
  * COMPORTAMENTO EM CASO DE FALHA: fontes indisponíveis resultam em tentativa da
- * próxima integração; sem resultado em todas elas, devolve {@link Optional#empty()}.
+ * próxima integração; sem resultado que confira em todas elas, devolve {@link Optional#empty()}.
  */
 @Service
 public class ObterMetadataAnimeUseCase {
@@ -37,101 +42,209 @@ public class ObterMetadataAnimeUseCase {
     private static final Path PASTA_CACHE_METADATA = DiretorioBaseKronos.resolver("cache", "metadata");
     private static final long TTL_AUSENCIA_MS = 5 * 60 * 1000L;
 
+    /**
+     * Diferença máxima, em anos, entre a estreia curada e o ano devolvido pela API. Um ano de folga
+     * porque as fontes discordam na borda: OVA de dezembro que a outra base data de janeiro, filme
+     * de festival lançado no circuito no ano seguinte (Endless Waltz: OVA 1997, filme 1998).
+     */
+    static final int TOLERANCIA_ANO = 1;
+
     private final TmdbApiClientAdapter tmdbAdapter;
     private final AniListApiClientAdapter aniListAdapter;
     private final JikanApiClientAdapter jikanAdapter;
     private final ObjectMapper mapper;
+    private final CatalogoCapaPorObra catalogo;
+    private final Path pastaCache;
     private final ConcurrentHashMap<String, CompletableFuture<Optional<AnimeMetadata>>> buscasEmAndamento =
         new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Long> ausenciasRecentes = new ConcurrentHashMap<>();
 
     /**
-     * PROPÓSITO DE NEGÓCIO: compõe cache e provedores de metadados na ordem de
+     * PROPÓSITO DE NEGÓCIO: compõe cache, tabela curada e provedores de metadados na ordem de
      * confiança usada pelos banners do KRONOS.
      * <p>
-     * INVARIANTES DO DOMÍNIO: o mapper é copiado com saída indentada para manter os
-     * arquivos de cache legíveis; adapters CDI de produção não são nulos.
+     * INVARIANTES DO DOMÍNIO: o cache mora em {@code cache/metadata} sob a raiz operacional;
+     * adapters e catálogo CDI de produção não são nulos.
      * <p>
-     * COMPORTAMENTO EM CASO DE FALHA: configuração inválida do mapper impede a
-     * criação do use case; adapters nulos são tolerados apenas pelos testes unitários.
+     * COMPORTAMENTO EM CASO DE FALHA: configuração inválida do mapper impede a criação do use case.
      */
+    @Autowired
     public ObterMetadataAnimeUseCase(
             TmdbApiClientAdapter tmdbAdapter,
             AniListApiClientAdapter aniListAdapter,
             JikanApiClientAdapter jikanAdapter,
+            ObjectMapper mapper,
+            CatalogoCapaPorObra catalogo) {
+        this(tmdbAdapter, aniListAdapter, jikanAdapter, mapper, catalogo, PASTA_CACHE_METADATA);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o use case sem tabela curada — o comportamento anterior a ela, para
+     * os testes que tratam só da limpeza do nome e da conferência de identidade.
+     * <p>
+     * INVARIANTES DO DOMÍNIO: catálogo vazio; toda busca parte do nome recebido.
+     * <p>
+     * COMPORTAMENTO EM CASO DE FALHA: adapters nulos são tolerados (a fonte é pulada).
+     */
+    ObterMetadataAnimeUseCase(
+            TmdbApiClientAdapter tmdbAdapter,
+            AniListApiClientAdapter aniListAdapter,
+            JikanApiClientAdapter jikanAdapter,
             ObjectMapper mapper) {
+        this(tmdbAdapter, aniListAdapter, jikanAdapter, mapper, CatalogoCapaPorObra.vazio(), PASTA_CACHE_METADATA);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: ponto de costura dos testes — catálogo e pasta de cache escolhidos
+     * por quem testa, para que nenhum ensaio grave no cache de capas de verdade.
+     * <p>
+     * INVARIANTES DO DOMÍNIO: o mapper é copiado com saída indentada para manter os arquivos de
+     * cache legíveis.
+     * <p>
+     * COMPORTAMENTO EM CASO DE FALHA: catálogo nulo vira catálogo vazio.
+     */
+    ObterMetadataAnimeUseCase(
+            TmdbApiClientAdapter tmdbAdapter,
+            AniListApiClientAdapter aniListAdapter,
+            JikanApiClientAdapter jikanAdapter,
+            ObjectMapper mapper,
+            CatalogoCapaPorObra catalogo,
+            Path pastaCache) {
         this.tmdbAdapter = tmdbAdapter;
         this.aniListAdapter = aniListAdapter;
         this.jikanAdapter = jikanAdapter;
         this.mapper = mapper.copy().enable(SerializationFeature.INDENT_OUTPUT);
+        this.catalogo = catalogo == null ? CatalogoCapaPorObra.vazio() : catalogo;
+        this.pastaCache = pastaCache;
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: resolve o nome de uma obra em dados visuais para o
-     * banner, evitando chamadas repetidas por meio do cache local.
+     * PROPÓSITO DE NEGÓCIO: capa a partir de um caminho ou nome solto, sem obra escolhida — o
+     * campo de pasta preenchido antes do seletor.
      * <p>
-     * INVARIANTES DO DOMÍNIO: entrada é sanitizada antes de formar chave de cache;
-     * somente metadados encontrados são persistidos.
+     * INVARIANTES DO DOMÍNIO: igual a {@link #executar(String, String)} sem obra.
      * <p>
-     * COMPORTAMENTO EM CASO DE FALHA: cache ilegível é ignorado; cada fonte vazia
-     * conduz à próxima e a ausência total devolve {@link Optional#empty()}.
+     * COMPORTAMENTO EM CASO DE FALHA: ver {@link #executar(String, String)}.
      */
     public Optional<AnimeMetadata> executar(String caminhoOuNome) {
-        if (caminhoOuNome == null || caminhoOuNome.isBlank()) {
+        return executar(caminhoOuNome, null);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: resolve a obra escolhida (ou, sem ela, o nome da pasta) em dados
+     * visuais para o banner, evitando chamadas repetidas por meio do cache local.
+     * <p>
+     * INVARIANTES DO DOMÍNIO:
+     * <ul>
+     *   <li>Obra com linha na tabela curada: o termo e o ano vêm de lá, e o nome exibido é
+     *       ignorado. Obra marcada sem capa não consulta nada.</li>
+     *   <li>Sem obra (ou obra fora da tabela): o termo sai do caminho ou nome, limpo por
+     *       {@link #extrairNomeTermoBusca(String)}, e o ano não é conferido.</li>
+     *   <li>O CACHE também é conferido: um arquivo gravado antes da conferência (o "It" de 1990
+     *       sob {@code obra.json}, a obra errada do Zeta) é recusado na leitura e procurado de
+     *       novo; o arquivo só é sobrescrito quando a nova busca acha uma capa que confere.</li>
+     * </ul>
+     * <p>
+     * COMPORTAMENTO EM CASO DE FALHA: cache ilegível ou recusado é ignorado; cada fonte vazia ou
+     * recusada conduz à próxima e a ausência total devolve {@link Optional#empty()}, que a tela
+     * mostra como banner oculto.
+     */
+    public Optional<AnimeMetadata> executar(String caminhoOuNome, String obraId) {
+        Optional<CapaDaObra> curada = catalogo.buscar(obraId);
+        if (curada.isPresent() && curada.get().semCapa()) {
             return Optional.empty();
         }
-
-        String nomeSanitizado = extrairNomeTermoBusca(caminhoOuNome);
-        if (nomeSanitizado.isBlank()) {
-            return Optional.empty();
+        if (curada.isEmpty() && obraId != null && !obraId.isBlank()) {
+            // DEBUG, nao WARN: contexto de Revisao de Lore que junta obras (macross_7_filmes) nao
+            // e obra da lore e cai aqui de proposito; obra da lore sem linha e pega no build
+            // (CatalogoCapaPorObraTest), nao em tempo de execucao.
+            log.debug("Obra \"{}\" sem linha em {}: a capa volta a ser procurada pelo nome exibido.",
+                obraId, CatalogoCapaPorObra.RECURSO);
         }
 
-        Path arquivoCache = resolverArquivoCache(nomeSanitizado);
-        if (Files.isRegularFile(arquivoCache)) {
-            try {
-                AnimeMetadata metadata = mapper.readValue(arquivoCache.toFile(), AnimeMetadata.class);
-                return Optional.of(metadata);
-            } catch (IOException e) {
-                log.warn("Falha ao ler cache de metadata em {}: {}", arquivoCache, e.getMessage());
+        String termo;
+        Integer anoEsperado;
+        if (curada.isPresent()) {
+            termo = curada.get().termo();
+            anoEsperado = curada.get().ano();
+        } else {
+            if (caminhoOuNome == null || caminhoOuNome.isBlank()) {
+                return Optional.empty();
             }
+            termo = extrairNomeTermoBusca(caminhoOuNome);
+            anoEsperado = null;
+        }
+        if (termo.isBlank()) {
+            return Optional.empty();
         }
 
-        Long ausenciaAte = ausenciasRecentes.get(nomeSanitizado);
+        Path arquivoCache = resolverArquivoCache(termo);
+        Optional<AnimeMetadata> doCache = lerCacheConferido(arquivoCache, termo, anoEsperado);
+        if (doCache.isPresent()) {
+            return doCache;
+        }
+
+        // A chave da memoria leva o ano: o mesmo termo sem ano (pasta solta) e com ano (obra
+        // curada) sao buscas diferentes, e uma nao pode responder pela outra.
+        String chave = termo + "|" + (anoEsperado == null ? "-" : anoEsperado);
+        Long ausenciaAte = ausenciasRecentes.get(chave);
         long agora = System.currentTimeMillis();
         if (ausenciaAte != null && ausenciaAte > agora) {
             return Optional.empty();
         }
         if (ausenciaAte != null) {
-            ausenciasRecentes.remove(nomeSanitizado, ausenciaAte);
+            ausenciasRecentes.remove(chave, ausenciaAte);
         }
 
         CompletableFuture<Optional<AnimeMetadata>> novaBusca = new CompletableFuture<>();
         CompletableFuture<Optional<AnimeMetadata>> buscaExistente =
-            buscasEmAndamento.putIfAbsent(nomeSanitizado, novaBusca);
+            buscasEmAndamento.putIfAbsent(chave, novaBusca);
         if (buscaExistente != null) {
             try {
                 return buscaExistente.join();
             } catch (CompletionException e) {
-                log.warn("Busca concorrente de metadata falhou para {}: {}", nomeSanitizado, e.getMessage());
+                log.warn("Busca concorrente de metadata falhou para {}: {}", termo, e.getMessage());
                 return Optional.empty();
             }
         }
 
         try {
-            Optional<AnimeMetadata> resultado = buscarRemoto(nomeSanitizado, arquivoCache);
+            Optional<AnimeMetadata> resultado = buscarRemoto(termo, anoEsperado, arquivoCache);
             if (resultado.isEmpty()) {
-                ausenciasRecentes.put(nomeSanitizado, agora + TTL_AUSENCIA_MS);
+                ausenciasRecentes.put(chave, agora + TTL_AUSENCIA_MS);
             } else {
-                ausenciasRecentes.remove(nomeSanitizado);
+                ausenciasRecentes.remove(chave);
             }
             novaBusca.complete(resultado);
             return resultado;
         } catch (RuntimeException e) {
             novaBusca.completeExceptionally(e);
-            log.warn("Falha inesperada ao obter metadata para {}: {}", nomeSanitizado, e.getMessage());
+            log.warn("Falha inesperada ao obter metadata para {}: {}", termo, e.getMessage());
             return Optional.empty();
         } finally {
-            buscasEmAndamento.remove(nomeSanitizado, novaBusca);
+            buscasEmAndamento.remove(chave, novaBusca);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: reaproveita a capa gravada SÓ quando ela ainda confere com a obra
+     * pedida — o cache deixou de ser fonte de verdade e passou a ser atalho.
+     * <p>
+     * INVARIANTES DO DOMÍNIO: a mesma conferência de identidade e de ano aplicada ao provedor.
+     * <p>
+     * COMPORTAMENTO EM CASO DE FALHA: arquivo ausente, ilegível ou recusado devolve
+     * {@link Optional#empty()} sem apagar nada.
+     */
+    private Optional<AnimeMetadata> lerCacheConferido(Path arquivoCache, String termo, Integer anoEsperado) {
+        if (!Files.isRegularFile(arquivoCache)) {
+            return Optional.empty();
+        }
+        try {
+            AnimeMetadata metadata = mapper.readValue(arquivoCache.toFile(), AnimeMetadata.class);
+            return aceitar(termo, anoEsperado, Optional.of(metadata), "cache " + arquivoCache.getFileName());
+        } catch (IOException e) {
+            log.warn("Falha ao ler cache de metadata em {}: {}", arquivoCache, e.getMessage());
+            return Optional.empty();
         }
     }
 
@@ -140,23 +253,24 @@ public class ObterMetadataAnimeUseCase {
      * consumidores concorrentes que pediram a mesma obra.
      *
      * <p>INVARIANTES DO DOMÍNIO: TMDB, AniList e Jikan mantêm a ordem de
-     * preferência; somente resultado presente é persistido.
+     * preferência; resultado recusado por identidade ou por ano passa a vez ao próximo;
+     * somente resultado aceito é persistido.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: ausência em todas as fontes devolve
      * {@link Optional#empty()} e ativa o cache negativo temporário do chamador.
      */
-    private Optional<AnimeMetadata> buscarRemoto(String nomeSanitizado, Path arquivoCache) {
+    private Optional<AnimeMetadata> buscarRemoto(String termo, Integer anoEsperado, Path arquivoCache) {
         Optional<AnimeMetadata> obtidoOpt = Optional.empty();
         if (tmdbAdapter != null && tmdbAdapter.isConfigurado()) {
-            obtidoOpt = aceitarSeForDaObra(nomeSanitizado, tmdbAdapter.buscarPorNome(nomeSanitizado), "TMDB");
+            obtidoOpt = aceitar(termo, anoEsperado, tmdbAdapter.buscarPorNome(termo), "TMDB");
         }
 
         if (obtidoOpt.isEmpty() && aniListAdapter != null) {
-            obtidoOpt = aceitarSeForDaObra(nomeSanitizado, aniListAdapter.buscarPorNome(nomeSanitizado), "AniList");
+            obtidoOpt = aceitar(termo, anoEsperado, aniListAdapter.buscarPorNome(termo), "AniList");
         }
 
         if (obtidoOpt.isEmpty() && jikanAdapter != null) {
-            obtidoOpt = aceitarSeForDaObra(nomeSanitizado, jikanAdapter.buscarPorNome(nomeSanitizado), "Jikan");
+            obtidoOpt = aceitar(termo, anoEsperado, jikanAdapter.buscarPorNome(termo), "Jikan");
         }
 
         if (obtidoOpt.isPresent()) {
@@ -164,6 +278,49 @@ public class ObterMetadataAnimeUseCase {
         }
 
         return obtidoOpt;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as duas conferências que um metadado tem de passar para virar cartão.
+     * <p>INVARIANTES DO DOMÍNIO: identidade primeiro ({@link #aceitarSeForDaObra}), ano depois
+     * ({@link #aceitarSeForDoAno}); qualquer recusa é ausência.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada vazia devolve {@link Optional#empty()}; não lança.
+     */
+    Optional<AnimeMetadata> aceitar(
+        String termo, Integer anoEsperado, Optional<AnimeMetadata> obtido, String provedor) {
+        return aceitarSeForDoAno(termo, anoEsperado, aceitarSeForDaObra(termo, obtido, provedor), provedor);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: separa obras de MESMO nome e anos diferentes, que a conferência de
+     * palavras não consegue separar. Caso real (varredura de 21/12/2026): a busca da série
+     * Macross de 1982 trazia "Super Dimension Fortress Macross II: Lovers Again", de 1992 — todas
+     * as palavras batem —, e "Under the Dog" (OVA de 2016) trazia um filme de 2024.
+     *
+     * <p>INVARIANTES DO DOMÍNIO:
+     * <ul>
+     *   <li>Só confere quando a tabela curada deu o ano: busca por nome de pasta não tem ano.</li>
+     *   <li>Diferença de até {@link #TOLERANCIA_ANO} ano passa; mais que isso, recusa.</li>
+     *   <li>Resultado SEM ano passa — risco residual declarado: a AniList não data certos OVAs, e
+     *       recusá-los deixaria sem capa obras cujo resultado está certo.</li>
+     * </ul>
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada vazia devolve {@link Optional#empty()}; recusa
+     * registra WARN com os dois anos e devolve vazio.
+     */
+    Optional<AnimeMetadata> aceitarSeForDoAno(
+        String termo, Integer anoEsperado, Optional<AnimeMetadata> obtido, String provedor) {
+        if (obtido == null || obtido.isEmpty()) {
+            return Optional.empty();
+        }
+        Integer ano = obtido.get().ano();
+        if (anoEsperado == null || ano == null || Math.abs(ano - anoEsperado) <= TOLERANCIA_ANO) {
+            return obtido;
+        }
+        log.warn("Metadado do {} RECUSADO para \"{}\": devolveu \"{}\" de {}, e a obra e de {}. "
+                + "A tela fica sem cartao em vez de exibir outra obra.",
+            provedor, termo, obtido.get().titulo(), ano, anoEsperado);
+        return Optional.empty();
     }
 
     /** Palavras curtas não discriminam obra e saem da conferência. */
@@ -314,12 +471,12 @@ public class ObterMetadataAnimeUseCase {
         if (chaveValida.isBlank()) {
             chaveValida = "anime_desconhecido";
         }
-        return PASTA_CACHE_METADATA.resolve(chaveValida + ".json");
+        return pastaCache.resolve(chaveValida + ".json");
     }
 
     private void salvarEmCache(Path arquivoCache, AnimeMetadata metadata) {
         try {
-            Files.createDirectories(PASTA_CACHE_METADATA);
+            Files.createDirectories(pastaCache);
             mapper.writeValue(arquivoCache.toFile(), metadata);
         } catch (IOException e) {
             log.warn("Falha ao salvar cache de metadata em {}: {}", arquivoCache, e.getMessage());

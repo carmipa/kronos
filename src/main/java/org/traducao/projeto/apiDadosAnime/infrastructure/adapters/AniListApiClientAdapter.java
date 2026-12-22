@@ -36,6 +36,7 @@ public class AniListApiClientAdapter {
             title { romaji english native }
             coverImage { extraLarge large }
             seasonYear
+            startDate { year }
             episodes
             averageScore
             description(asHtml: false)
@@ -107,7 +108,9 @@ public class AniListApiClientAdapter {
      * único usado pelo frontend e pelo cache de metadados.
      * <p>
      * INVARIANTES DO DOMÍNIO: título romaji é a identificação principal; capa usa
-     * a maior resolução disponível; nota percentual é dividida por dez.
+     * a maior resolução disponível; nota percentual é dividida por dez; o ano é o da
+     * temporada e, sem ele (OVA e filme não têm temporada na AniList), o da estreia —
+     * é o ano que a conferência de obra compara com a tabela curada.
      * <p>
      * COMPORTAMENTO EM CASO DE FALHA: devolve vazio quando {@code data.Media} ou o
      * título principal não existem, evitando gravar cache inválido.
@@ -131,7 +134,10 @@ public class AniListApiClientAdapter {
         if (posterUrl == null) {
             posterUrl = textoOuNull(media.path("coverImage").path("large"));
         }
-        Integer ano = media.path("seasonYear").isInt() ? media.path("seasonYear").asInt() : null;
+        Integer ano = inteiroOuNull(media.path("seasonYear"));
+        if (ano == null) {
+            ano = inteiroOuNull(media.path("startDate").path("year"));
+        }
         Integer episodios = media.path("episodes").isInt() ? media.path("episodes").asInt() : null;
         Double score = media.path("averageScore").isNumber()
             ? Math.round(media.path("averageScore").asDouble()) / 10.0
@@ -189,6 +195,10 @@ public class AniListApiClientAdapter {
      * <p>
      * COMPORTAMENTO EM CASO DE FALHA: nunca lança por nó nulo e devolve nulo.
      */
+    private static Integer inteiroOuNull(JsonNode node) {
+        return node != null && node.isInt() ? node.asInt() : null;
+    }
+
     private String textoOuNull(JsonNode node) {
         if (node == null || node.isNull() || node.isMissingNode()) {
             return null;

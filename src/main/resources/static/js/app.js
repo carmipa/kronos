@@ -1238,13 +1238,17 @@ function inicializarMetadadosDinamicos() {
         const input = document.getElementById(item.inputId);
         const select = item.selectId ? document.getElementById(item.selectId) : null;
         let termo = '';
+        let obraId = '';
 
-        // Se houver select preenchido com obra válida, usa o contexto como fonte principal de lore
+        // Se houver select preenchido com obra válida, usa o contexto como fonte principal de lore.
+        // O id da obra vai junto: o servidor procura a capa pelo termo e pelo ano da tabela curada
+        // (apiDadosAnime/capa-por-obra.tsv), e o nome exibido só serve quando a obra não está lá.
         if (select && select.value && select.selectedIndex >= 0) {
             const option = select.options[select.selectedIndex];
             const optText = option.text;
             if (optText && !optText.includes('Carregando') && !optText.includes('Selecione')) {
                 termo = option.dataset.metadataQuery || limparTermoMetadata(optText);
+                obraId = select.value;
             }
         }
 
@@ -1257,10 +1261,15 @@ function inicializarMetadadosDinamicos() {
         }
 
         if (termo && termo.length > 2) {
-            carregarMetadataAnime(termo, item.bannerId);
+            carregarMetadataAnime(termo, item.bannerId, obraId);
         } else {
             const banner = document.getElementById(item.bannerId);
-            if (banner) banner.classList.add('hidden');
+            if (banner) {
+                // Invalida o pedido em voo: sem isto, a resposta da obra anterior chegaria depois
+                // e reabriria o banner com a capa errada.
+                banner.dataset.pedido = String((Number(banner.dataset.pedido) || 0) + 1);
+                banner.classList.add('hidden');
+            }
         }
     };
 
@@ -1484,20 +1493,38 @@ async function carregarContextosAuxiliares(idsSelects, onComplete) {
     }
 }
 
-async function carregarMetadataAnime(caminho, bannerId) {
+/**
+ * Busca a capa da obra e pinta o banner.
+ *
+ * PROPÓSITO DE NEGÓCIO: o operador confere de relance, pela capa, que escolheu a obra certa.
+ * INVARIANTES: só a resposta do pedido MAIS RECENTE deste banner é pintada — trocar de obra
+ * rápido não pode deixar na tela a capa da obra anterior que respondeu por último.
+ * FALHA: erro de rede ou 404 escondem o banner (sem capa é melhor que capa errada).
+ */
+async function carregarMetadataAnime(caminho, bannerId, obraId) {
     const banner = document.getElementById(bannerId);
     if (!banner) return;
 
+    const pedido = String((Number(banner.dataset.pedido) || 0) + 1);
+    banner.dataset.pedido = pedido;
+    const ehAtual = () => banner.dataset.pedido === pedido;
+
+    const params = new URLSearchParams({ caminho });
+    if (obraId) params.set('obra', obraId);
+
     try {
-        const resp = await fetch(`/api/metadata?caminho=${encodeURIComponent(caminho)}`, { cache: 'no-store' });
+        const resp = await fetch(`/api/metadata?${params.toString()}`, { cache: 'no-store' });
+        if (!ehAtual()) return;
         if (!resp.ok) {
             banner.classList.add('hidden');
             return;
         }
 
         const meta = await resp.json();
+        if (!ehAtual()) return;
         renderizarBannerMetadata(banner, meta);
     } catch (e) {
+        if (!ehAtual()) return;
         console.warn('Erro ao carregar metadata:', e);
         banner.classList.add('hidden');
     }

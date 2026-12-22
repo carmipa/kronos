@@ -73,4 +73,29 @@ class AniListApiClientAdapterTest {
 
         assertTrue(resultado.isEmpty());
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: OVA e filme não têm temporada na AniList; sem o ano da estreia, a
+     * conferência de ano da capa não teria o que comparar e aceitaria qualquer obra homônima.
+     * <p>
+     * INVARIANTES DO DOMÍNIO: {@code seasonYear} manda quando existe; ausente, vale
+     * {@code startDate.year}; ausentes os dois, o ano é nulo — sem exceção.
+     * <p>
+     * COMPORTAMENTO EM CASO DE FALHA: o teste falha apontando qual dos três casos divergiu.
+     */
+    @Test
+    void anoCaiParaEstreiaQuandoNaoHaTemporada() throws Exception {
+        String base = "{\"data\":{\"Media\":{\"title\":{\"romaji\":\"Under the Dog\"},%s}}}";
+
+        Integer soEstreia = adapter.mapearResposta(mapper.readTree(String.format(base,
+            "\"seasonYear\":null,\"startDate\":{\"year\":2016}"))).orElseThrow().ano();
+        Integer temporadaManda = adapter.mapearResposta(mapper.readTree(String.format(base,
+            "\"seasonYear\":2015,\"startDate\":{\"year\":2016}"))).orElseThrow().ano();
+        Integer semNenhum = adapter.mapearResposta(mapper.readTree(String.format(base,
+            "\"seasonYear\":null,\"startDate\":{\"year\":null}"))).orElseThrow().ano();
+
+        assertEquals(2016, soEstreia);
+        assertEquals(2015, temporadaManda);
+        assertEquals(null, semNenhum);
+    }
 }
