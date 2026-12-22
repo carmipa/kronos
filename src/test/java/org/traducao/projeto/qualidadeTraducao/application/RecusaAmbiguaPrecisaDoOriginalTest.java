@@ -40,6 +40,10 @@ class RecusaAmbiguaPrecisaDoOriginalTest {
         "We haven't received orders to sortie!     | Não recebi ordens para decolar!",
         "There's no way to know that.              | Não tenho como saber disso.",
         "Provide the information to command.      | Forneça as informações ao comando.",
+        // [22/12] Kabaneri, especial 2: "feeding us information" e "fornecia informações" dizem a
+        // mesma coisa, e a âncora sem "feed" deixava a fala vazia no .ass.
+        "Sukari was feeding us information \\Nabout the Kokujyo! | Sukari nos fornecia informações sobre o Kokujyo!",
+        "They fed us false intel.                  | Eles nos forneceram informações falsas.",
     })
     @DisplayName("tradução correta passa quando o original sustenta a construção")
     void traducaoCorretaPassaQuandoOriginalSustenta(String original, String traduzido) {
@@ -54,6 +58,8 @@ class RecusaAmbiguaPrecisaDoOriginalTest {
         "Dunno.          | Preciso de mais informações para continuar.",
         "Hurry!          | Pode me enviar o texto que devo trabalhar?",
         "Fire!           | Aqui está a resposta que você buscava.",
+        // fronteira do "fed" acrescentado em 22/12: "fed up" é irritação, não alguém fornecendo algo
+        "I'm fed up!     | Você pode fornecer mais informações?",
     })
     @DisplayName("CASO-CONTROLE: recusa de verdade continua bloqueada, porque o original não sustenta")
     void recusaDeVerdadeContinuaBloqueada(String original, String traduzido) {

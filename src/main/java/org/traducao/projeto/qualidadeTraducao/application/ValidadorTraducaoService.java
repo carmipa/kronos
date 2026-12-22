@@ -234,9 +234,12 @@ public class ValidadorTraducaoService {
         new RecusaAmbigua("preciso de mais contexto/informação",
             Pattern.compile("preciso\\s+de\\s+mais\\s+(?:contexto|informa)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS),
             Pattern.compile("\\b(?:need|want|require)\\b.{0,30}\\b(?:more|information|info|context|intel|detail)", Pattern.CASE_INSENSITIVE)),
+        // "feed"/"fed" entraram em 22/12 (Kabaneri, especial 2): "Sukari was feeding us
+        // information" -> "Sukari nos fornecia informações" ficava vazia no .ass. "fed up" é
+        // irritação, não alguém fornecendo algo, e por isso fica de fora da âncora.
         new RecusaAmbigua("fornecer linha/contexto",
             Pattern.compile("forne\\S*\\s+.{0,40}?(?:linha|contexto|informa|texto|t[íi]tulo)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS),
-            Pattern.compile("\\b(?:provide|supply|give|send|report)", Pattern.CASE_INSENSITIVE)),
+            Pattern.compile("\\b(?:provide|supply|give|send|report|feed|fed\\b(?!\\s+up)|furnish)", Pattern.CASE_INSENSITIVE)),
         new RecusaAmbigua("pode me enviar",
             Pattern.compile("pode\\s+me\\s+enviar", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS),
             Pattern.compile("\\b(?:send|transmit|give|relay|forward)", Pattern.CASE_INSENSITIVE)),
