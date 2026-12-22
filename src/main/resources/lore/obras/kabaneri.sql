@@ -28,6 +28,9 @@ INSERT INTO termo_protegido VALUES ('kabaneri', 'Koutetsujou');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Kuroji');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Kurokeburi');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Kurusu');
+INSERT INTO termo_protegido VALUES ('kabaneri', 'Lady Ayame');  -- [21/12] "Lady Ayame!" ia ao modelo e voltava "Milady Ayame!"
+INSERT INTO termo_protegido VALUES ('kabaneri', 'Lady Horobi');  -- [21/12] mesma fala, mesma causa
+INSERT INTO termo_protegido VALUES ('kabaneri', 'Lady Mumei');  -- [21/12] "Lady Mumei." saiu "Mume-san."
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Miyuki');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Mogari');
 INSERT INTO termo_protegido VALUES ('kabaneri', 'Mumei');

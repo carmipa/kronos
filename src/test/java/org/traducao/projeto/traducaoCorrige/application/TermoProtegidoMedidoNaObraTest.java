@@ -49,6 +49,10 @@ class TermoProtegidoMedidoNaObraTest {
         macross_delta_filme1 | Love! Halation THE WAR... | Amor! Halation THE WAR...
         macross_delta_filme1 | Delta 5! | Delta 5!
         gundam_zeta | Lady Mineva. | Lady Mineva.
+        kabaneri | Lady Ayame! | Lady Ayame!
+        kabaneri | Lady Ayame... | Lady Ayame...
+        kabaneri | Lady Horobi? | Lady Horobi?
+        kabaneri | Lady Mumei. | Lady Mumei.
         """)
     void falaComONomeEstaCerta(String obra, String ingles, String portugues) {
         var conferencia = classificar(obra, ingles, portugues);
@@ -64,6 +68,8 @@ class TermoProtegidoMedidoNaObraTest {
         gundam_08ms | The team is ready. | The team está pronto.
         macross_2 | Lady Elensh, forgive me! | Lady Elensh, forgive me!
         macross_delta_filme1 | This is Delta 5. | This is Delta 5.
+        kabaneri | Lady Ayame, hurry! | Lady Ayame, hurry!
+        kabaneri | Lady! | Lady!
         """)
     void fraseEmInglesContinua(String obra, String ingles, String portugues) {
         assertTrue(classificar(obra, ingles, portugues).precisaCorrecao(), obra + " | " + ingles);
