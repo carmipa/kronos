@@ -105,6 +105,9 @@ class PalavraEstrangeiraQueOOriginalSustentaTest {
     @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
         "This whole night's been giving me déjà vu...|Essa noite toda está me dando uma sensação de déjà vu...",
         "This is a bit of Déjà\\Nvu.|Isso é um pouco de déjà\\Nvu.",
+        // o inglês escreve sem acento e o português com ele: a palavra é a mesma (Ten Little Gall Force, 22/12/2026)
+        "It was like deja vu.|Pareceu um déjà vu.",
+        "It was like déjà vu.|Pareceu um deja vu.",
         // o nome de uma canção, igual nos dois lados
         "Tres Degna Zula|{\\i1}Tres Degna Zula"
     })
@@ -118,6 +121,8 @@ class PalavraEstrangeiraQueOOriginalSustentaTest {
         "It was a beautiful night.|Era uma noite très bonita.|très",
         // a primeira tem apoio; a segunda não
         "This is déjà vu, all right.|Isso é déjà vu, très bem.|très",
+        // o acento que falta no original absolve só a palavra que ele tem
+        "This is deja vu, all right.|Isso é déjà vu, très bem.|très",
         "Vous avez raison, capitaine.|Vous tem razão, capitão.|Vous"
     })
     void francesSemApoioContinuaRecusado(String original, String traduzido, String palavra) {

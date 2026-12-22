@@ -1879,13 +1879,15 @@ public class ValidadorTraducaoService {
      * PROPÓSITO DE NEGÓCIO: "déjà vu" e o nome de uma canção são da própria fala, e não do modelo.
      *
      * <p>INVARIANTES DO DOMÍNIO: o original tem a palavra, e é inglês ou igual à tradução. Com legenda de origem
-     * francesa, "Vous" no original não explica "Vous" na tradução.
+     * francesa, "Vous" no original não explica "Vous" na tradução. O acento não muda a palavra: o inglês escreve
+     * "deja vu" e o português "déjà vu" (Ten Little Gall Force, 22/12/2026: a tradução certa da letra foi recusada
+     * por isso). Absolve só a palavra que o original tem; outra palavra francesa na mesma fala continua recusada.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem original devolve {@code false}; nunca lança.
      */
     private static boolean francesQueEDaFala(String palavra, String original, String traducao) {
         String fonte = visivel(original);
-        return contemTermoIgnorandoCaixa(fonte, palavra)
+        return contemTermoIgnorandoCaixa(semAcento(fonte), semAcento(palavra))
             && (PADRAO_RESIDUO.matcher(fonte).find() || fonte.equalsIgnoreCase(visivel(traducao)));
     }
 }
