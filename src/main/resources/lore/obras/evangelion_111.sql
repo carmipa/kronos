@@ -1,5 +1,10 @@
 -- [gerado] obra evangelion_111
 INSERT INTO obra VALUES ('evangelion_111');
+INSERT INTO apelido_pasta VALUES ('evangelion_111', 'Evangelion 1.0');
+INSERT INTO apelido_pasta VALUES ('evangelion_111', 'Evangelion 1.01');
+INSERT INTO apelido_pasta VALUES ('evangelion_111', 'Evangelion 1.11');
+INSERT INTO apelido_pasta VALUES ('evangelion_111', 'Evangelion You Are (Not) Alone');
+INSERT INTO apelido_pasta VALUES ('evangelion_111', 'Evangelion Shin Gekijouban Jo');
 INSERT INTO termo_protegido VALUES ('evangelion_111', 'AT Field');
 INSERT INTO termo_protegido VALUES ('evangelion_111', 'Dummy System');
 INSERT INTO termo_protegido VALUES ('evangelion_111', 'EVA Unit-00');

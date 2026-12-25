@@ -1,5 +1,8 @@
 -- [gerado] obra evangelion_tv
 INSERT INTO obra VALUES ('evangelion_tv');
+INSERT INTO apelido_pasta VALUES ('evangelion_tv', 'Neon Genesis Evangelion');
+INSERT INTO apelido_pasta VALUES ('evangelion_tv', 'Shin Seiki Evangelion');
+INSERT INTO apelido_pasta VALUES ('evangelion_tv', 'Shinseiki Evangelion');
 INSERT INTO termo_protegido VALUES ('evangelion_tv', 'AT Field');
 INSERT INTO termo_protegido VALUES ('evangelion_tv', 'Asuka Langley Soryu');
 INSERT INTO termo_protegido VALUES ('evangelion_tv', 'Dummy Plug');

@@ -1,5 +1,9 @@
 -- [gerado] obra evangelion_222
 INSERT INTO obra VALUES ('evangelion_222');
+INSERT INTO apelido_pasta VALUES ('evangelion_222', 'Evangelion 2.0');
+INSERT INTO apelido_pasta VALUES ('evangelion_222', 'Evangelion 2.22');
+INSERT INTO apelido_pasta VALUES ('evangelion_222', 'Evangelion You Can (Not) Advance');
+INSERT INTO apelido_pasta VALUES ('evangelion_222', 'Evangelion Shin Gekijouban Ha');
 INSERT INTO termo_protegido VALUES ('evangelion_222', 'AT Field');
 INSERT INTO termo_protegido VALUES ('evangelion_222', 'Asuka Shikinami Langley');
 INSERT INTO termo_protegido VALUES ('evangelion_222', 'Bardiel');

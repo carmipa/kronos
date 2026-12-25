@@ -411,6 +411,42 @@ class CatalogoIdentidadeObraTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: as pastas de Evangelion (série, os dois filmes de 1997 e os quatro
+     * do Rebuild) chegam com o título e a numeração do lançamento, e cada uma precisa resolver
+     * para a SUA lore — Asuka Langley Soryu (série e filmes de 1997) não é Asuka Shikinami
+     * Langley (Rebuild), e a capa mostrada também depende disso.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a numeração do Rebuild é identidade ({@code 3.0+1.01} é o
+     * filme final, nunca o {@code 3.33}); o filme que traz "Neon Genesis Evangelion" no nome
+     * resolve para o filme, nunca para a série; só "Evangelion" não identifica obra nenhuma.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção nomeia a pasta que resolveu errado.
+     */
+    @Test
+    @DisplayName("Evangelion: série, filmes de 1997 e Rebuild resolvem cada um para a sua lore")
+    void evangelionPeloTitulo() {
+        Map<String, Set<String>> esperado = new LinkedHashMap<>();
+        esperado.put("[Grupo] Neon Genesis Evangelion (1995) [BD 1080p] 01-26", Set.of("evangelion_tv"));
+        esperado.put("Shin Seiki Evangelion", Set.of("evangelion_tv"));
+        esperado.put("Neon Genesis Evangelion - The End of Evangelion (1997) [BD]", Set.of("evangelion_eoe"));
+        esperado.put("Shin Seiki Evangelion Gekijouban - Air - Magokoro wo, Kimi ni", Set.of("evangelion_eoe"));
+        esperado.put("Neon Genesis Evangelion - Death & Rebirth (1997)", Set.of("evangelion_dr"));
+        esperado.put("Evangelion Death and Rebirth", Set.of("evangelion_dr"));
+        esperado.put("Evangelion 1.11 You Are (Not) Alone (2007) [BD 1080p]", Set.of("evangelion_111"));
+        esperado.put("Evangelion 1.0 You Are (Not) Alone", Set.of("evangelion_111"));
+        esperado.put("Evangelion 2.22 You Can (Not) Advance [BD]", Set.of("evangelion_222"));
+        esperado.put("Evangelion Shin Gekijouban Ha", Set.of("evangelion_222"));
+        esperado.put("Evangelion 3.33 You Can (Not) Redo (2012)", Set.of("evangelion_333"));
+        esperado.put("Evangelion 3.0 You Can (Not) Redo", Set.of("evangelion_333"));
+        esperado.put("Evangelion 3.0+1.01 Thrice Upon a Time (2021) [AMZN]", Set.of("evangelion_3010"));
+        esperado.put("Evangelion 3.0+1.0", Set.of("evangelion_3010"));
+        esperado.put("Shin Evangelion Gekijouban", Set.of("evangelion_3010"));
+        esperado.put("Evangelion", Set.of());
+        esperado.forEach((pasta, obras) ->
+            assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: fase de migração — pasta que nenhuma obra alcança fica
      * INDETERMINADA e a tradução SEGUE com aviso. Falhar fechado aqui pararia toda obra cujo
      * nome de pasta o catálogo ainda não cobre.

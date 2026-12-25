@@ -116,7 +116,7 @@ public class CatalogoObras {
         "danmachi", "danmachi_s1", "danmachi_so", "danmachi_s2", "danmachi_movie",
         "danmachi_s3", "danmachi_s4", "danmachi_s5",
         // Evangelion
-        "evangelion_tv", "evangelion_111", "evangelion_222", "evangelion_333", "evangelion_3010",
+        "evangelion_tv", "evangelion_dr", "evangelion_eoe", "evangelion_111", "evangelion_222", "evangelion_333", "evangelion_3010",
         // Knights of Sidonia
         "sidonia", "sidonia_movie",
         // Macross
