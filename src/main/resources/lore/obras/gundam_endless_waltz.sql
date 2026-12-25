@@ -1,6 +1,12 @@
 -- [gerado] obra gundam_endless_waltz
 INSERT INTO obra VALUES ('gundam_endless_waltz');
 INSERT INTO apelido_pasta VALUES ('gundam_endless_waltz', 'Endless Waltz');
+INSERT INTO apelido_pasta VALUES ('gundam_endless_waltz', 'Gundam Wing Endless Waltz');
+INSERT INTO apelido_pasta VALUES ('gundam_endless_waltz', 'Mobile Suit Gundam Wing Endless Waltz');
+INSERT INTO apelido_pasta VALUES ('gundam_endless_waltz', 'Shin Kidou Senki Gundam W Endless Waltz');
+INSERT INTO apelido_pasta VALUES ('gundam_endless_waltz', 'Shin Kido Senki Gundam W Endless Waltz');
+INSERT INTO apelido_pasta VALUES ('gundam_endless_waltz', 'Shin Kidou Senki Gundam Wing Endless Waltz');
+INSERT INTO apelido_pasta VALUES ('gundam_endless_waltz', 'New Mobile Report Gundam Wing Endless Waltz');
 INSERT INTO termo_protegido VALUES ('gundam_endless_waltz', 'A.C.');
 INSERT INTO termo_protegido VALUES ('gundam_endless_waltz', 'Abdul');
 INSERT INTO termo_protegido VALUES ('gundam_endless_waltz', 'After Colony');

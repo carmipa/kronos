@@ -68,10 +68,13 @@ public class CatalogoObras {
         Map.entry("gundam_hathaway", "UC 0105 - Mobile Suit Gundam Hathaway"),
         Map.entry("gundam_f91", "UC 0123 - Mobile Suit Gundam F91"),
         Map.entry("gundam_victory", "UC 0153 - Mobile Suit Victory Gundam"),
-        // After Colony (A.C.) — Gundam Wing; por ora só o filme Endless Waltz (12/12/2026).
+        // After Colony (A.C.) — Gundam Wing: a série TV (24/12/2026) e o filme Endless Waltz (12/12/2026).
+        Map.entry("gundam_wing", "A.C. 195 - Mobile Suit Gundam Wing"),
         Map.entry("gundam_endless_waltz", "A.C. 196 - Mobile Suit Gundam Wing: Endless Waltz"),
         // Anno Domini (A.D.) — Gundam 00, as duas temporadas num contexto só (13/12/2026).
         Map.entry("gundam_00", "A.D. 2307 - Mobile Suit Gundam 00"),
+        // Post Disaster (P.D.) — Iron-Blooded Orphans, as duas temporadas num contexto só (24/12/2026).
+        Map.entry("gundam_ibo", "P.D. 323 - Mobile Suit Gundam: Iron-Blooded Orphans"),
         // Especiais (10/12/2026): fecham o grupo "Gundam". O Evolve tem 15 curtas de universos
         // diferentes e o Light of Life percorre a UC inteira — nenhum dos dois tem um ano só.
         Map.entry("gundam_evolve", "Especial - Gundam Evolve (15 curtas em CG)"),
@@ -101,7 +104,7 @@ public class CatalogoObras {
         "gundam_thunderbolt", "gundam_thunderbolt_bandit",
         "gundam_0080", "gundam_0083", "gundam_zeta", "gundam_zz", "gundam_cca",
         "gundam_unicorn", "gundam_nt", "gundam_hathaway", "gundam_f91", "gundam_victory",
-        "gundam_endless_waltz", "gundam_00",
+        "gundam_wing", "gundam_endless_waltz", "gundam_00", "gundam_ibo",
         "gundam_evolve", "gundam_light_of_life",
         // Gundam Reconguista in G — Regild Century (RC), submenu próprio (TV + 5 filmes)
         "gundam_greco", "gundam_greco_1", "gundam_greco_2", "gundam_greco_3",
@@ -137,8 +140,11 @@ public class CatalogoObras {
         // patlabor_early_days: um contexto só para os sete OVAs (Early Days), mesma lore.
         // interstella_5555: o filme musical do Daft Punk; under_the_dog: o OVA de 2016.
         // kabaneri: a série, os dois resumos e o filme The Battle of Unato num contexto só, mesma lore.
+        // kill_la_kill (série + OVA), gurren_lagann (série + os filmes Gurren-hen e Lagann-hen) e
+        // mahou_shoujo_asuka (série de 2019): um contexto por obra, 24/12/2026.
         "eight_six", "guilty_crown", "megazone_23", "patlabor_early_days",
-        "interstella_5555", "under_the_dog", "kabaneri"
+        "interstella_5555", "under_the_dog", "kabaneri",
+        "kill_la_kill", "gurren_lagann", "mahou_shoujo_asuka"
     );
 
     private static final Map<String, Integer> ORDEM_POR_ID = new HashMap<>();
@@ -166,7 +172,7 @@ public class CatalogoObras {
      * PROPÓSITO DE NEGÓCIO: a franquia da obra, para virar o rótulo do {@code <optgroup>}.
      * <p>INVARIANTES DO DOMÍNIO: primeira palavra-chave encontrada no nome vence; obras sem
      * franquia conhecida (86, Guilty Crown, Megazone 23, Patlabor Early Days, Interstella 5555,
-     * Under the Dog) devolvem string
+     * Under the Dog, Kabaneri, Kill la Kill, Gurren Lagann, Magical Girl Spec-Ops Asuka) devolvem string
      * vazia (viram opção solta).
      * <p>COMPORTAMENTO EM CASO DE FALHA: nome nulo/vazio devolve "".
      */

@@ -376,6 +376,41 @@ class CatalogoIdentidadeObraTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: as cinco obras de 24/12/2026 — Kill la Kill, Gurren Lagann, Magical Girl Spec-Ops
+     * Asuka, a série TV de Gundam Wing e Iron-Blooded Orphans — saem do nome de pasta de lançamento para o
+     * contexto certo, sem ninguém escolher à mão.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a fronteira que importa é Wing × Endless Waltz. Toda pasta do filme também traz
+     * o nome da série, então cada apelido da série tem o seu gêmeo "... Endless Waltz" no filme, com mais
+     * palavras — o filme nunca cai no contexto da série, em nenhuma das grafias. E o nome solto da franquia
+     * ("Mobile Suit Gundam", "Orphans") não escolhe estas obras.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a mensagem traz a pasta e as obras que a reconheceram.
+     */
+    @Test
+    @DisplayName("Kill la Kill, Gurren Lagann, Asuka, Gundam Wing e IBO: a pasta leva ao contexto certo, e o filme do Wing não cai na série")
+    void obrasDe24DeDezembroPeloTitulo() {
+        Map<String, Set<String>> esperado = new LinkedHashMap<>();
+        esperado.put("[Grupo] Kill la Kill [BD 1080p] [Dual Audio]", Set.of("kill_la_kill"));
+        esperado.put("KILL la KILL - The Sequel (OVA)", Set.of("kill_la_kill"));
+        esperado.put("[Grupo] Tengen Toppa Gurren Lagann (BD 1080p)", Set.of("gurren_lagann"));
+        esperado.put("Gurren Lagann The Movie - Lagann-hen", Set.of("gurren_lagann"));
+        esperado.put("[Grupo] Magical Girl Spec-Ops Asuka [1080p]", Set.of("mahou_shoujo_asuka"));
+        esperado.put("Mahou Shoujo Tokushusen Asuka - 01-12", Set.of("mahou_shoujo_asuka"));
+        esperado.put("[Grupo] Mobile Suit Gundam Wing [BD 1080p] Ep 01-49", Set.of("gundam_wing"));
+        esperado.put("Shin Kidou Senki Gundam W (1995)", Set.of("gundam_wing"));
+        esperado.put("[AnimeRG] Mobile Suit Gundam Wing - Endless Waltz (1998) [1080p]", Set.of("gundam_endless_waltz"));
+        esperado.put("Shin Kidou Senki Gundam Wing - Endless Waltz", Set.of("gundam_endless_waltz"));
+        esperado.put("New Mobile Report Gundam Wing - Endless Waltz [BD]", Set.of("gundam_endless_waltz"));
+        esperado.put("Gundam Wing Endless Waltz Special Edition", Set.of("gundam_endless_waltz"));
+        esperado.put("[Grupo] Mobile Suit Gundam - Iron-Blooded Orphans S1+S2 [BD 1080p]", Set.of("gundam_ibo"));
+        esperado.put("Kidou Senshi Gundam - Tekketsu no Orphans", Set.of("gundam_ibo"));
+        esperado.put("Orphans", Set.of());
+        esperado.forEach((pasta, obras) ->
+            assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: fase de migração — pasta que nenhuma obra alcança fica
      * INDETERMINADA e a tradução SEGUE com aviso. Falhar fechado aqui pararia toda obra cujo
      * nome de pasta o catálogo ainda não cobre.
