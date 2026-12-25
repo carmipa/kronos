@@ -403,6 +403,8 @@ class CatalogoIdentidadeObraTest {
         esperado.put("Shin Kidou Senki Gundam Wing - Endless Waltz", Set.of("gundam_endless_waltz"));
         esperado.put("New Mobile Report Gundam Wing - Endless Waltz [BD]", Set.of("gundam_endless_waltz"));
         esperado.put("Gundam Wing Endless Waltz Special Edition", Set.of("gundam_endless_waltz"));
+        esperado.put("[Grupo] Mobile Suit Gundam Wing (1998 Movie) Endless Waltz - Special Edition [1080p]",
+            Set.of("gundam_endless_waltz"));
         esperado.put("[Grupo] Mobile Suit Gundam - Iron-Blooded Orphans S1+S2 [BD 1080p]", Set.of("gundam_ibo"));
         esperado.put("Kidou Senshi Gundam - Tekketsu no Orphans", Set.of("gundam_ibo"));
         esperado.put("Orphans", Set.of());
@@ -442,6 +444,42 @@ class CatalogoIdentidadeObraTest {
         esperado.put("Evangelion 3.0+1.0", Set.of("evangelion_3010"));
         esperado.put("Shin Evangelion Gekijouban", Set.of("evangelion_3010"));
         esperado.put("Evangelion", Set.of());
+        esperado.forEach((pasta, obras) ->
+            assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: Sword Art Online tem cinco lores (série de 2012, SAO II, Ordinal Scale,
+     * Alicization e Progressive), e o nome da pasta precisa escolher a parte certa — a Yuuki de Mother's
+     * Rosario não é a Asuna Yuuki, e o Underworld só existe em Alicization.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o nome mais específico vence "Sword Art Online"; as pastas reais do SSD
+     * ({@code SAO-Ordinal-Scale}, {@code SAO-Progressive-1} e {@code SAO-Progessive-2}, com o erro de
+     * digitação) resolvem; "Sword Art Offline" (os especiais de paródia) e "Season 2" (a subpasta do
+     * pacote) não identificam obra nenhuma.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção nomeia a pasta que resolveu errado.
+     */
+    @Test
+    @DisplayName("Sword Art Online: cada parte resolve para a sua lore, inclusive as pastas do SSD")
+    void swordArtOnlinePeloTitulo() {
+        Map<String, Set<String>> esperado = new LinkedHashMap<>();
+        esperado.put("[Tenrai-Sensei] Sword Art Online [BD][1080p][HEVC 10bit x265][Dual Audio]",
+            Set.of("sword_art_online"));
+        esperado.put("SWORD-ART-ONLINE", Set.of("sword_art_online"));
+        esperado.put("Sword Art Online Extra Edition", Set.of("sword_art_online"));
+        esperado.put("Sword Art Online II", Set.of("sword_art_online_ii"));
+        esperado.put("Sword Art Online II - Mother's Rosario", Set.of("sword_art_online_ii"));
+        esperado.put("Sword Art Online - Alicization - War of Underworld", Set.of("sword_art_online_alicization"));
+        esperado.put("Sword Art Online Alicization", Set.of("sword_art_online_alicization"));
+        esperado.put("Sword Art Online the Movie - Ordinal Scale (2017)", Set.of("sword_art_online_ordinal_scale"));
+        esperado.put("SAO-Ordinal-Scale", Set.of("sword_art_online_ordinal_scale"));
+        esperado.put("SAO-Progressive-1", Set.of("sword_art_online_progressive"));
+        esperado.put("SAO-Progessive-2", Set.of("sword_art_online_progressive"));
+        esperado.put("Sword Art Online the Movie -Progressive- Aria of a Starless Night",
+            Set.of("sword_art_online_progressive"));
+        esperado.put("Sword Art Offline", Set.of());
+        esperado.put("Season 2", Set.of());
         esperado.forEach((pasta, obras) ->
             assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
     }

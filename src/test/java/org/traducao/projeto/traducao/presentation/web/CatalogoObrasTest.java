@@ -115,4 +115,26 @@ class CatalogoObrasTest {
         assertTrue(catalogo.ordem("code_geass_lelouch") < catalogo.ordem("code_geass_akito"));
         assertTrue(catalogo.ordem("code_geass_akito") < catalogo.ordem("code_geass_roze"));
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as cinco lores de Sword Art Online saem no menu num grupo só, na ordem de
+     * estreia, para Paulo achar a parte certa sem procurar entre títulos soltos.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: todo nome de exibição das cinco contém "Sword Art Online"; a ordem é
+     * 2012, 2014, 2017 (Ordinal Scale), 2018 (Alicization) e 2021 (Progressive).
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção nomeia o par fora de ordem ou o grupo errado.
+     */
+    @Test
+    @DisplayName("Sword Art Online: as cinco partes num grupo, na ordem de estreia")
+    void swordArtOnlineGrupoEOrdem() {
+        assertEquals("Sword Art Online", catalogo.grupo("Sword Art Online (série de 2012 e o Extra Edition)"));
+        assertEquals("Sword Art Online", catalogo.grupo("Sword Art Online: Ordinal Scale (filme de 2017)"));
+        assertEquals("Sword Art Online", catalogo.grupo(
+            "Sword Art Online Progressive (filmes Aria of a Starless Night e Scherzo of Deep Night)"));
+        assertTrue(catalogo.ordem("sword_art_online") < catalogo.ordem("sword_art_online_ii"));
+        assertTrue(catalogo.ordem("sword_art_online_ii") < catalogo.ordem("sword_art_online_ordinal_scale"));
+        assertTrue(catalogo.ordem("sword_art_online_ordinal_scale") < catalogo.ordem("sword_art_online_alicization"));
+        assertTrue(catalogo.ordem("sword_art_online_alicization") < catalogo.ordem("sword_art_online_progressive"));
+    }
 }

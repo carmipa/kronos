@@ -40,7 +40,8 @@ public class CatalogoObras {
         Map.entry("Break Blade", "Break Blade"),
         Map.entry("Broken Blade", "Break Blade"),
         Map.entry("Gall Force", "Gall Force"),
-        Map.entry("Code Geass", "Code Geass")
+        Map.entry("Code Geass", "Code Geass"),
+        Map.entry("Sword Art Online", "Sword Art Online")
     );
 
     /**
@@ -135,6 +136,10 @@ public class CatalogoObras {
         "gall_force_espacial", "gall_force_terra", "gall_force_revolution",
         // Code Geass: a história do Lelouch (séries, resumos e Resurrection) num contexto só; Akito e Rozé à parte.
         "code_geass_lelouch", "code_geass_akito", "code_geass_roze",
+        // Sword Art Online (25/12/2026): um contexto por parte, na ordem de estreia — a série de 2012 (com o
+        // Extra Edition), SAO II, o filme Ordinal Scale, Alicization (com War of Underworld) e os filmes Progressive.
+        "sword_art_online", "sword_art_online_ii", "sword_art_online_ordinal_scale",
+        "sword_art_online_alicization", "sword_art_online_progressive",
         // Títulos solos (ordem interna irrelevante — cada um é uma opção única).
         // megazone_23: um contexto só para os três OVAs (Part I, Part II e III), mesma lore.
         // patlabor_early_days: um contexto só para os sete OVAs (Early Days), mesma lore.

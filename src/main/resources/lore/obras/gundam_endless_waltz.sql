@@ -7,6 +7,7 @@ INSERT INTO apelido_pasta VALUES ('gundam_endless_waltz', 'Shin Kidou Senki Gund
 INSERT INTO apelido_pasta VALUES ('gundam_endless_waltz', 'Shin Kido Senki Gundam W Endless Waltz');
 INSERT INTO apelido_pasta VALUES ('gundam_endless_waltz', 'Shin Kidou Senki Gundam Wing Endless Waltz');
 INSERT INTO apelido_pasta VALUES ('gundam_endless_waltz', 'New Mobile Report Gundam Wing Endless Waltz');
+INSERT INTO apelido_pasta VALUES ('gundam_endless_waltz', 'Mobile Suit Gundam Wing (1998 Movie) Endless Waltz');
 INSERT INTO termo_protegido VALUES ('gundam_endless_waltz', 'A.C.');
 INSERT INTO termo_protegido VALUES ('gundam_endless_waltz', 'Abdul');
 INSERT INTO termo_protegido VALUES ('gundam_endless_waltz', 'After Colony');

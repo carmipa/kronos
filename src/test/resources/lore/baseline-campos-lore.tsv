@@ -2,7 +2,7 @@
 # Formato: <obraId>\t<APELIDO_PASTA|PAR_INCONFUNDIVEL|APARECE_NA_LISTA>\t<item>\t<detalhe>
 # Gerado por BaselineCamposDeLoreIT a partir dos provedores REAIS do CDI.
 # Conjuntos são catraca de um lado só; APARECE_NA_LISTA é igualdade.
-#!total=167
+#!total=172
 break_blade_1	APARECE_NA_LISTA	true	-
 break_blade_2	APARECE_NA_LISTA	true	-
 break_blade_3	APARECE_NA_LISTA	true	-
@@ -170,3 +170,8 @@ gundam_wing	APARECE_NA_LISTA	true	-
 gundam_ibo	APARECE_NA_LISTA	true	-
 evangelion_eoe	APARECE_NA_LISTA	true	-
 evangelion_dr	APARECE_NA_LISTA	true	-
+sword_art_online	APARECE_NA_LISTA	true	-
+sword_art_online_ii	APARECE_NA_LISTA	true	-
+sword_art_online_alicization	APARECE_NA_LISTA	true	-
+sword_art_online_ordinal_scale	APARECE_NA_LISTA	true	-
+sword_art_online_progressive	APARECE_NA_LISTA	true	-
