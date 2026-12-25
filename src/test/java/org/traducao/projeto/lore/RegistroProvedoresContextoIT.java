@@ -29,8 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * injetado, a resolução do manager, a ordenação nem a seleção. O manager agora reside em
  * {@code contexto.infrastructure} e a lista é produzida por
  * {@code contexto.infrastructure.config.ContextoBeansConfig}. As classes agregadoras Macross
- * sem {@code @Component} ficam fora do registro: 95 implementações de {@code ProvedorContexto}
- * de obra no código, 95 registradas, 3 agregadoras excluídas.
+ * sem {@code @Component} ficam fora do registro: 98 implementações de {@code ProvedorContexto}
+ * de obra no código, 98 registradas, 3 agregadoras excluídas.
  *
  * <p>Histórico deste número, porque ele já enganou. Nasceu 53 e subiu conforme lores novas
  * entraram, até 68. Em 2026-07-27 caiu para 58, quando {@code ContextoMacross7Filmes} saiu do
@@ -59,7 +59,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * (Death & Rebirth), na continuidade da série TV. Em 2026-12-25 subiu para 95 com as cinco partes de Sword Art
  * Online: {@code sword_art_online} (a série de 2012 e o Extra Edition), {@code sword_art_online_ii},
  * {@code sword_art_online_ordinal_scale}, {@code sword_art_online_alicization} (com War of Underworld) e
- * {@code sword_art_online_progressive} (os dois filmes).
+ * {@code sword_art_online_progressive} (os dois filmes). No mesmo dia subiu para 98 com
+ * {@code gasaraki}, {@code project_ako} (o filme, os OVAs e o Versus) e {@code queen_emeraldas}.
  *
  * <p>A exclusão é DELIBERADA e o motivo é QUALIDADE DE TRADUÇÃO, não arquitetura: a lore
  * agregada mistura obras cujos termos não se sobrepõem, e oferecê-la no seletor convida a
@@ -73,13 +74,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <h2>Invariantes do domínio</h2>
  * <ul>
- *   <li>Exatamente 95 provedores de obra (mais os genéricos); nenhum id nulo/vazio; nenhum id duplicado.</li>
+ *   <li>Exatamente 98 provedores de obra (mais os genéricos); nenhum id nulo/vazio; nenhum id duplicado.</li>
  *   <li>{@code GerenciadorContexto} resolve sem ambiguidade e a {@code List<ProvedorContexto>}
- *       resolve pelo producer sem duplicação (o manager e a injeção direta veem os mesmos 95).</li>
+ *       resolve pelo producer sem duplicação (o manager e a injeção direta veem os mesmos 98).</li>
  *   <li>A lista ordenada de ids é idêntica ao baseline
  *       ({@code /lore/manifesto-lore.properties}).</li>
  *   <li>Ids canônicos de Danmachi, Gundam e Macross presentes.</li>
- *   <li>O {@code GerenciadorContexto} recebe os 95 provedores e seleciona um id conhecido;
+ *   <li>O {@code GerenciadorContexto} recebe os 98 provedores e seleciona um id conhecido;
  *       um id desconhecido lança {@code ContextoNaoEncontradoException}.</li>
  * </ul>
  *
@@ -88,13 +89,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * ou falha de seleção reprova o teste — sinal de que a migração quebrou a resolução CDI.
  */
 @QuarkusTest
-@DisplayName("E7b: registro e resolução CDI dos provedores de contexto (95, sem ambiguidade/duplicação, seleção viva)")
+@DisplayName("E7b: registro e resolução CDI dos provedores de contexto (98, sem ambiguidade/duplicação, seleção viva)")
 class RegistroProvedoresContextoIT {
 
     private static final String MANIFESTO = "/lore/manifesto-lore.properties";
 
     /** Contextos de OBRA — os que a UI oferece para seleção. */
-    private static final int OBRAS = 95;
+    private static final int OBRAS = 98;
     /**
      * Contextos GENÉRICOS, que não representam obra nenhuma e ficam fora dos combos.
      * Hoje {@code sem_lore} (tradução crua de anime ainda sem lore declarada) e a variante de
@@ -110,7 +111,7 @@ class RegistroProvedoresContextoIT {
     GerenciadorContexto gerenciador;
 
     @Test
-    @DisplayName("exatamente 95 obras + 2 contextos genéricos, sem id nulo/vazio e sem duplicatas")
+    @DisplayName("exatamente 98 obras + 2 contextos genéricos, sem id nulo/vazio e sem duplicatas")
     void registroTemTodosOsProvedoresSemDuplicatas() {
         assertEquals(TOTAL, provedores.size(), "esperados " + TOTAL + " provedores CDI = " + OBRAS
             + " obras + " + GENERICOS.size() + " genérico(s) (as 3 agregadoras Macross ficam fora -- ver CatracaAgregadorasForaDoCdiTest)");

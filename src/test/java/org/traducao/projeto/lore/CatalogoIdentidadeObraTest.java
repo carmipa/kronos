@@ -498,4 +498,30 @@ class CatalogoIdentidadeObraTest {
         assertEquals(Set.of(), gerenciador.idsQueReconhecem("Pasta Que Nao Existe No Catalogo"));
         assertEquals(Set.of(), gerenciador.idsQueReconhecem(""));
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as três obras de 25/12/2026 — Gasaraki, Project A-Ko e Queen Emeraldas — saem do
+     * nome de pasta de lançamento para o contexto certo, sem ninguém escolher à mão.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: Project A-Ko é uma lore só para o filme, os OVAs e o Versus, porque o pacote
+     * em DVD traz tudo na mesma pasta; e pedaço de título ("Project", "Queen") não escolhe obra nenhuma.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a mensagem traz a pasta e as obras que a reconheceram.
+     */
+    @Test
+    @DisplayName("Gasaraki, Project A-Ko e Queen Emeraldas: a pasta leva ao contexto certo")
+    void obrasDe25DeDezembroPeloTitulo() {
+        Map<String, Set<String>> esperado = new LinkedHashMap<>();
+        esperado.put("[`] Gasaraki VOSTFR+EN [DVDRIP][x264 Jap AC3]-[ALBTRD]", Set.of("gasaraki"));
+        esperado.put("[Xanth]_Project_A-ko_Complete_R2JDVDrip_AC3_x264_10b", Set.of("project_ako"));
+        esperado.put("Project A-Ko (1986) (BDRip 1488x1080p x265 HEVC x265 FLACx2, AC3x2 2.0x4)(Dual Audio)[sxales]",
+            Set.of("project_ako"));
+        esperado.put("Project A-ko 2 - Plot of the Daitokuji Financial Group", Set.of("project_ako"));
+        esperado.put("Queen Emeraldas", Set.of("queen_emeraldas"));
+        esperado.put("[Temuchin]_Queen_Emeraldas_01_[H.264]", Set.of("queen_emeraldas"));
+        esperado.put("Project", Set.of());
+        esperado.put("Queen", Set.of());
+        esperado.forEach((pasta, obras) ->
+            assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
+    }
 }

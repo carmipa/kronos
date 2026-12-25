@@ -147,9 +147,12 @@ public class CatalogoObras {
         // kabaneri: a série, os dois resumos e o filme The Battle of Unato num contexto só, mesma lore.
         // kill_la_kill (série + OVA), gurren_lagann (série + os filmes Gurren-hen e Lagann-hen) e
         // mahou_shoujo_asuka (série de 2019): um contexto por obra, 24/12/2026.
+        // gasaraki (série de 1998), project_ako (o filme de 1986, os OVAs e o Versus, mesma lore) e
+        // queen_emeraldas (os quatro OVAs): um contexto por obra, 25/12/2026.
         "eight_six", "guilty_crown", "megazone_23", "patlabor_early_days",
         "interstella_5555", "under_the_dog", "kabaneri",
-        "kill_la_kill", "gurren_lagann", "mahou_shoujo_asuka"
+        "kill_la_kill", "gurren_lagann", "mahou_shoujo_asuka",
+        "gasaraki", "project_ako", "queen_emeraldas"
     );
 
     private static final Map<String, Integer> ORDEM_POR_ID = new HashMap<>();
@@ -177,8 +180,8 @@ public class CatalogoObras {
      * PROPÓSITO DE NEGÓCIO: a franquia da obra, para virar o rótulo do {@code <optgroup>}.
      * <p>INVARIANTES DO DOMÍNIO: primeira palavra-chave encontrada no nome vence; obras sem
      * franquia conhecida (86, Guilty Crown, Megazone 23, Patlabor Early Days, Interstella 5555,
-     * Under the Dog, Kabaneri, Kill la Kill, Gurren Lagann, Magical Girl Spec-Ops Asuka) devolvem string
-     * vazia (viram opção solta).
+     * Under the Dog, Kabaneri, Kill la Kill, Gurren Lagann, Magical Girl Spec-Ops Asuka,
+     * Gasaraki, Project A-Ko, Queen Emeraldas) devolvem string vazia (viram opção solta).
      * <p>COMPORTAMENTO EM CASO DE FALHA: nome nulo/vazio devolve "".
      */
     public String grupo(String nome) {
