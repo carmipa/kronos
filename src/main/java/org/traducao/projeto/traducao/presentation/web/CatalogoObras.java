@@ -149,10 +149,13 @@ public class CatalogoObras {
         // mahou_shoujo_asuka (série de 2019): um contexto por obra, 24/12/2026.
         // gasaraki (série de 1998), project_ako (o filme de 1986, os OVAs e o Versus, mesma lore) e
         // queen_emeraldas (os quatro OVAs): um contexto por obra, 25/12/2026.
+        // last_exile (2003), fafner (Dead Aggressor, 2004), shangri_la (2009), galaxy_railways (2003) e
+        // captain_harlock (a série de TV de 1978): um contexto por obra, 26/12/2026.
         "eight_six", "guilty_crown", "megazone_23", "patlabor_early_days",
         "interstella_5555", "under_the_dog", "kabaneri",
         "kill_la_kill", "gurren_lagann", "mahou_shoujo_asuka",
-        "gasaraki", "project_ako", "queen_emeraldas"
+        "gasaraki", "project_ako", "queen_emeraldas",
+        "last_exile", "fafner", "shangri_la", "galaxy_railways", "captain_harlock"
     );
 
     private static final Map<String, Integer> ORDEM_POR_ID = new HashMap<>();
@@ -181,7 +184,8 @@ public class CatalogoObras {
      * <p>INVARIANTES DO DOMÍNIO: primeira palavra-chave encontrada no nome vence; obras sem
      * franquia conhecida (86, Guilty Crown, Megazone 23, Patlabor Early Days, Interstella 5555,
      * Under the Dog, Kabaneri, Kill la Kill, Gurren Lagann, Magical Girl Spec-Ops Asuka,
-     * Gasaraki, Project A-Ko, Queen Emeraldas) devolvem string vazia (viram opção solta).
+     * Gasaraki, Project A-Ko, Queen Emeraldas, Last Exile, Fafner, Shangri-La, The Galaxy Railways,
+     * Captain Harlock) devolvem string vazia (viram opção solta).
      * <p>COMPORTAMENTO EM CASO DE FALHA: nome nulo/vazio devolve "".
      */
     public String grupo(String nome) {

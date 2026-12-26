@@ -524,4 +524,37 @@ class CatalogoIdentidadeObraTest {
         esperado.forEach((pasta, obras) ->
             assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as cinco obras de 26/12/2026 — Last Exile, Fafner, Shangri-La, The Galaxy Railways
+     * e Captain Harlock — saem do nome de pasta de lançamento para o contexto certo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o título em japonês também reconhece a obra; Queen Emeraldas, do mesmo
+     * universo de Harlock, continua na lore dela; e pedaço de título ("Exile", "Harlock", "Railways") ou outra
+     * obra de Leiji Matsumoto (Galaxy Express 999) não escolhe nenhuma destas.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a mensagem traz a pasta e as obras que a reconheceram.
+     */
+    @Test
+    @DisplayName("Last Exile, Fafner, Shangri-La, Galaxy Railways e Captain Harlock: a pasta leva ao contexto certo")
+    void obrasDe26DeDezembroPeloTitulo() {
+        Map<String, Set<String>> esperado = new LinkedHashMap<>();
+        esperado.put("[Grupo] Last Exile (2003) [BD 1080p][Dual Audio]", Set.of("last_exile"));
+        esperado.put("Last_Exile_01_[DVDRip]", Set.of("last_exile"));
+        esperado.put("Fafner in the Azure - Dead Aggressor [1080p]", Set.of("fafner"));
+        esperado.put("[Grupo] Soukyuu no Fafner - Dead Aggressor (BD)", Set.of("fafner"));
+        esperado.put("Shangri-La (2009) [BDRip]", Set.of("shangri_la"));
+        esperado.put("[Grupo] Shangri_La - 01", Set.of("shangri_la"));
+        esperado.put("The Galaxy Railways [DVDRip]", Set.of("galaxy_railways"));
+        esperado.put("Ginga Tetsudou Monogatari", Set.of("galaxy_railways"));
+        esperado.put("Space Pirate Captain Harlock (1978)", Set.of("captain_harlock"));
+        esperado.put("Uchuu Kaizoku Captain Harlock", Set.of("captain_harlock"));
+        esperado.put("Queen Emeraldas", Set.of("queen_emeraldas"));
+        esperado.put("Exile", Set.of());
+        esperado.put("Harlock", Set.of());
+        esperado.put("Railways", Set.of());
+        esperado.put("Galaxy Express 999", Set.of());
+        esperado.forEach((pasta, obras) ->
+            assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
+    }
 }
