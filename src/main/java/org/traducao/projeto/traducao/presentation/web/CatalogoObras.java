@@ -159,7 +159,9 @@ public class CatalogoObras {
         "last_exile", "last_exile_fam", "fafner", "fafner_exodus", "shangri_la",
         "galaxy_railways", "galaxy_railways_ii", "galaxy_railways_filme",
         "captain_harlock", "arcadia_of_my_youth", "harlock_endless_odyssey", "harlock_2013",
-        "blood_c_last_dark"
+        "blood_c_last_dark",
+        // Legend of the Galactic Heroes: a de 1988 (OVA, filmes e Gaiden) e a releitura de 2018, 27/12/2026.
+        "logh", "logh_die_neue_these"
     );
 
     private static final Map<String, Integer> ORDEM_POR_ID = new HashMap<>();
@@ -189,7 +191,7 @@ public class CatalogoObras {
      * franquia conhecida (86, Guilty Crown, Megazone 23, Patlabor Early Days, Interstella 5555,
      * Under the Dog, Kabaneri, Kill la Kill, Gurren Lagann, Magical Girl Spec-Ops Asuka,
      * Gasaraki, Project A-Ko, Queen Emeraldas, Last Exile, Fafner, Shangri-La, The Galaxy Railways,
-     * Captain Harlock e as continuações e filmes deles, Blood-C: The Last Dark) devolvem string vazia (viram opção solta).
+     * Captain Harlock e as continuações e filmes deles, Blood-C: The Last Dark, Legend of the Galactic Heroes) devolvem string vazia (viram opção solta).
      * <p>COMPORTAMENTO EM CASO DE FALHA: nome nulo/vazio devolve "".
      */
     public String grupo(String nome) {

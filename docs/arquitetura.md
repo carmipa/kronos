@@ -17,7 +17,7 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 > | classes / linhas em `src/main` | **654** / **107.925** | `find … -name '*.java'` |
 > | classes / linhas em `src/test` | **652** / **146.357** | idem — o teste já pesa mais que o código |
 > | rotas `/api` | **56** | 46 em **24** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
-> | lore | **114** arquivos SQL, um por obra: **113** do lado da tradução, **112** do lado da revisão; **111** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
+> | lore | **116** arquivos SQL, um por obra: **115** do lado da tradução, **114** do lado da revisão; **113** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
 > | guardas executáveis | **51** | 40 `Catraca*Test` + 11 `Fronteira*`, somando 215 testes (contado em 21/12/2026) — mais as 7 classes de guarda da vitrine |
 > | suíte completa | **5.583** testes | `gradlew test`: 0 falhas, 80 pulados (medições condicionadas) |
 >
@@ -30,7 +30,7 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 A arquitetura passou por uma refatoração longa (FASES A–I) que substituiu o antigo monólito de controllers por **fatias isoladas** cujas fronteiras são **congeladas por testes de fitness ArchUnit**. Duas categorias:
 
 - **Fatias funcionais** — uma etapa do pipeline cada (ex.: `traducao`, `legendasExtracao`, `analisadorMidia`, `remuxer`, `revisaoLore`). Uma fatia funcional **não pode** depender de outra: o `FronteiraEntreFatiasArchTest` prova isso para **todas** as fatias, a cada build, com as exceções listadas uma a uma, e o `FronteiraTraducaoArchTest` prova que a Tradução Local tem **ZERO** arestas de saída para outra fatia, sem exceção.
-- **Peers** — bibliotecas internas *importáveis* por qualquer fatia, com a superfície pública **congelada por tipo exato**: `legenda` (modelo + I/O de `.ass`/`.srt`, 19 classes), `cachetraducao` (**dono único** do cache e dos registros da publicação, 10 classes), `lore` (lore em 114 arquivos SQL — 113 contextos na tradução e 112 na revisão — + terminologia canônica, 24 classes), `qualidadeTraducao` (máscara de tags, validação anti-alucinação, 20 classes) e `llm` (contrato `LlmPort` neutro, 4 classes). Cada peer tem seu próprio `Fronteira<Peer>ArchTest`.
+- **Peers** — bibliotecas internas *importáveis* por qualquer fatia, com a superfície pública **congelada por tipo exato**: `legenda` (modelo + I/O de `.ass`/`.srt`, 19 classes), `cachetraducao` (**dono único** do cache e dos registros da publicação, 10 classes), `lore` (lore em 116 arquivos SQL — 115 contextos na tradução e 114 na revisão — + terminologia canônica, 24 classes), `qualidadeTraducao` (máscara de tags, validação anti-alucinação, 20 classes) e `llm` (contrato `LlmPort` neutro, 4 classes). Cada peer tem seu próprio `Fronteira<Peer>ArchTest`.
 
 > **O peer `contexto` virou `lore`.** O guarda dele ainda se chama `FronteiraContextoArchTest` — o
 > nome é legado, o alvo é `org.traducao.projeto.lore`. E o peso saiu do Java: as 93 classes de
@@ -176,7 +176,7 @@ graph TB
         direction LR
         LEG["legenda<br/>modelo + I/O .ass/.srt"]
         CACHE["cachetraducao<br/>DONO ÚNICO do cache"]
-        CTX["lore<br/>114 arquivos SQL · SQLite em memória"]
+        CTX["lore<br/>116 arquivos SQL · SQLite em memória"]
         QUAL["qualidadeTraducao<br/>máscara de tags + validação"]
         LLM["llm<br/>contrato LlmPort neutro"]
     end
@@ -511,7 +511,7 @@ org.traducao.projeto/
 ├── legenda/                ← Modelo puro (DocumentoLegenda/EventoLegenda) + Leitor/Escritor .ass/.srt
 ├── cachetraducao/          ← DONO ÚNICO do cache: CacheTraducaoService, EntradaCache, AutoriaDaFala, ProvenienciaCache;
 │                             e do registro da publicação ao lado dele: RegistrosDaPublicacao, TextosDoRegistro
-├── lore/                   ← 114 arquivos SQL (resources/lore/) num SQLite em memória (CatalogoLoreSqlite)
+├── lore/                   ← 116 arquivos SQL (resources/lore/) num SQLite em memória (CatalogoLoreSqlite)
 │                             + terminologia canonica (ex-peer "contexto")
 ├── qualidadeTraducao/      ← MascaradorTags, ValidadorTraducaoService (anti-alucinação), ProtecaoLegendaAssService
 ├── llm/                    ← Contrato neutro do LLM: LlmPort, Lote, TraducaoLote, StatusLlm

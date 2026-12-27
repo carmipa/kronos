@@ -600,4 +600,40 @@ class CatalogoIdentidadeObraTest {
         esperado.forEach((pasta, obras) ->
             assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: Legend of the Galactic Heroes tem duas versões com o mesmo título; a pasta de 1988 (OVA,
+     * filmes e Gaiden) leva à lore de 1988, e a de 2018 leva à de Die Neue These.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: "Die Neue These", o ano 2018 ou o nome japonês da temporada vencem o título comum; o
+     * título sem nada disso é a obra de 1988; "Galaxy Heroes", como o Paulo escreve, vale igual a "Galactic Heroes"
+     * dentro do título inteiro; e pedaço solto do nome ("Golden Wings", "Gaiden") não reconhece obra nenhuma.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a mensagem traz a pasta e as obras que a reconheceram.
+     */
+    @Test
+    @DisplayName("Legend of the Galactic Heroes: a de 1988 e a Die Neue These não se confundem")
+    void legendOfTheGalacticHeroesSeparaAsDuasVersoes() {
+        Map<String, Set<String>> esperado = new LinkedHashMap<>();
+        esperado.put("[Grupo] Legend of the Galactic Heroes (1988) [BD 1080p]", Set.of("logh"));
+        esperado.put("Legend of the Galaxy Heroes", Set.of("logh"));
+        esperado.put("[Grupo] Ginga Eiyuu Densetsu - OVA", Set.of("logh"));
+        esperado.put("Legend of the Galactic Heroes Gaiden", Set.of("logh"));
+        esperado.put("Legend of the Galactic Heroes - My Conquest is the Sea of Stars", Set.of("logh"));
+        esperado.put("Legend of the Galactic Heroes - Golden Wings", Set.of("logh"));
+        esperado.put("Ginga Eiyuu Densetsu - Arata Naru Tatakai no Overture", Set.of("logh"));
+        esperado.put("[Grupo] LoGH [DVD]", Set.of("logh"));
+        esperado.put("[Grupo] Legend of the Galactic Heroes - Die Neue These [1080p]", Set.of("logh_die_neue_these"));
+        esperado.put("Legend of the Galaxy Heroes (2018)", Set.of("logh_die_neue_these"));
+        esperado.put("Legend of the Galactic Heroes - Die Neue These Second", Set.of("logh_die_neue_these"));
+        esperado.put("Ginga Eiyuu Densetsu - Die Neue These - Kaikou", Set.of("logh_die_neue_these"));
+        esperado.put("Ginga Eiyuu Densetsu Seiran", Set.of("logh_die_neue_these"));
+        esperado.put("Ginga Eiyuu Densetsu Gekitotsu", Set.of("logh_die_neue_these"));
+        esperado.put("Ginga Eiyuu Densetsu Sakubou", Set.of("logh_die_neue_these"));
+        esperado.put("Golden Wings", Set.of());
+        esperado.put("Galaxy Heroes", Set.of());
+        esperado.put("Gaiden", Set.of());
+        esperado.forEach((pasta, obras) ->
+            assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
+    }
 }

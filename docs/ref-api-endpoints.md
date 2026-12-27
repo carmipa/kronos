@@ -340,10 +340,10 @@ Lista as obras com lore para os seletores das telas, ordenadas por franquia (`gr
 ```json
 [{ "id": "danmachi", "nome": "DanMachi (Geral)", "grupo": "DanMachi", "padrao": true }]
 ```
-São **111** obras: `sem_lore` e `sem_lore_fr` ficam fora da lista (a tradução sem lore tem tela própria, a 2.2). `grupo` vazio = obra sem franquia conhecida.
+São **113** obras: `sem_lore` e `sem_lore_fr` ficam fora da lista (a tradução sem lore tem tela própria, a 2.2). `grupo` vazio = obra sem franquia conhecida.
 
 ### `GET /api/revisao-lore/contextos`
-Lista as obras da [Revisão de Lore](etapa-3.2-revisao-lore.md). É a **mesma lore SQL** do `/api/contextos`, lado da revisão (tabela `lore_revisao`, **112** obras: `macross_dyrl` só existe aqui, e `sem_lore` e `sem_lore_fr` só na tradução). `termoMetadata` é o nome sem o sufixo "Revisao de Lore", usado na busca de metadados.
+Lista as obras da [Revisão de Lore](etapa-3.2-revisao-lore.md). É a **mesma lore SQL** do `/api/contextos`, lado da revisão (tabela `lore_revisao`, **114** obras: `macross_dyrl` só existe aqui, e `sem_lore` e `sem_lore_fr` só na tradução). `termoMetadata` é o nome sem o sufixo "Revisao de Lore", usado na busca de metadados.
 
 ```json
 [{ "id": "gundam_0083", "nome": "Mobile Suit Gundam 0083: Stardust Memory - Revisao de Lore", "termoMetadata": "Mobile Suit Gundam 0083: Stardust Memory" }]
