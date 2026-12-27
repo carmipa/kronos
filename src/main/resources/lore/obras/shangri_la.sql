@@ -29,21 +29,28 @@ INSERT INTO termo_protegido VALUES ('shangri_la', 'Nagiko');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Nagiko Hojo');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Nagiko Houjou');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Naruse');
+INSERT INTO termo_protegido VALUES ('shangri_la', 'Orochi');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Reon');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Reon Imaki');
+INSERT INTO termo_protegido VALUES ('shangri_la', 'Ryoko');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Ryoko Naruse');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Sayoko');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Sergei Talsian');
+INSERT INTO termo_protegido VALUES ('shangri_la', 'Sergei Tarsian');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Shangri-La');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Shion');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Shion Imaki');
+INSERT INTO termo_protegido VALUES ('shangri_la', 'Shogo');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Shogo Kudo');
+INSERT INTO termo_protegido VALUES ('shangri_la', 'Soichiro');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Soichiro Hata');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Takehiko');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Talsian');
+INSERT INTO termo_protegido VALUES ('shangri_la', 'Tarsian');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Tomoka');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Tomoka Yamazaki');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Tropical Fish');
+INSERT INTO termo_protegido VALUES ('shangri_la', 'Yamato Takeru');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Yuri Gamagori');
 INSERT INTO termo_protegido VALUES ('shangri_la', 'Zhang');
 INSERT INTO apelido_pasta VALUES ('shangri_la', 'Shangri-La');
@@ -72,12 +79,12 @@ Lore e terminologia obrigatória:
 - Kuniko Hojo (f, protagonista; a legenda pode trazer Houjou) é a futura líder esperada da organização antigoverno Metal Age e luta com um bumerangue. Nagiko Hojo (f) é a avó dela e líder da Metal Age.
 - Momoko (f) é uma mulher trans, guerreira de chicote, dona do Tropical Fish e figura materna de Kuniko; Miiko (f) também é mulher trans, sócia dela, que ganha a loteria de Atlas e vai servir Mikuni. As duas são sempre tratadas no feminino; se a fala original for um insulto, traduza o insulto, sem mudar o gênero na narração.
 - Metal Age e Duomo: Yuri Gamagori (f), Tomoka Yamazaki (f), Takehiko (m, motorista rude e confiável). Duomo é a cidade da Metal Age; Ikebukuro é a selva proibida em volta dela. Os três velhos otaku de Akihabara (m) são os informantes.
-- Atlas: Mikuni (f, menina do "Moon Palace" = "Palácio da Lua", fala com arrogância infantil; quem mente perto dela morre), Sayoko (f, protetora fanática e cruel de Mikuni), Ryoko Naruse (f, governa Atlas, fria e cruel), Shion Imaki (m, criado e vítima de Ryoko), Soichiro Hata (m) e Shogo Kudo (m, analistas), Hiruko (m, o "Lord of Atlas" = "Senhor de Atlas") e Himiko (f). "Mikuni-sama" conserva o honorífico quando a legenda trouxer.
+- Atlas: Mikuni (f, menina do "Moon Palace" = "Palácio da Lua", fala com arrogância infantil; quem mente perto dela morre), Sayoko (f, protetora fanática e cruel de Mikuni), Ryoko Naruse (f, governa Atlas, fria e cruel), Shion Imaki (m, criado e vítima de Ryoko), Soichiro Hata (m) e Shogo Kudo (m, analistas), Hiruko (m, o "Lord of Atlas" = "Senhor de Atlas") e Himiko (f). "Mikuni-sama" conserva o honorífico quando a legenda trouxer; "Miss Mikuni" = "senhorita Mikuni", "Madam" = "senhora" e "Sir Hiruko" = "senhor Hiruko".
 - Militares da Corporação Atlas: Reon Imaki (m, o comandante, irmão mais velho de Shion) e Kunihito Kusanagi (m, oficial que evita ferir os outros).
-- Economia do carbono: Karin Ishida (f, menina gênio que especula com créditos de carbono e conversa com o urso Pudding), Klaris Lutz (f), Zhang (m) e Sergei Talsian (m, presidente da Corporação Atlas). MEDUSA é o PROGRAMA de computador que Karin criou com os colegas; não é pessoa. "Carbon tax" = "imposto de carbono"; "carbon credits" = "créditos de carbono"; "carbon economy" = "economia do carbono".
-- Digma fica: "Digma 1", "Digma 2", "Digma 3" e "Digma Zero" são os códigos dos candidatos a herdar Atlas (Mikuni é a 1, Kuniko a 2, Kunihito o 3). Zeus é o supercomputador que administra Atlas.
+- Economia do carbono: Karin Ishida (f, menina gênio que especula com créditos de carbono e conversa com o urso Pudding), Klaris Lutz (f), Zhang (m) e Sergei Talsian (m, assessor-chefe da Corporação Atlas; a legenda pode trazer Tarsian: use a grafia dela). MEDUSA (ou Medusa) é o PROGRAMA de computador que Karin criou com os colegas; não é pessoa, e o gênero é feminino: "a Medusa". "Carbon tax" = "imposto de carbono"; "carbon credits" = "créditos de carbono"; "carbon economy" = "economia do carbono".
+- Digma fica: "Digma 1", "Digma 2", "Digma 3" e "Digma Zero" são os códigos dos candidatos a herdar Atlas (Mikuni é a 1, Kuniko a 2, Kunihito o 3). Zeus é o supercomputador que administra Atlas. "Zet Vier" é título e fica. "Atlas Rank" = "nível de Atlas".
 - Atlas é a torre e cidade, sem artigo de pessoa: "em Atlas", "a loteria de Atlas" ("Atlas Lottery"), "Corporação Atlas" ("Atlas Corporation"). Daedalus é a vegetação mortal que toma a cidade (a legenda pode trazer Daedulus): fica "Daedalus", nunca "Dédalo".
-- Metal Age fica em inglês, no feminino: "a Metal Age". "Guerrilla" = "guerrilha" ou "guerrilheiro", conforme o sentido.
+- Metal Age fica em inglês, no feminino: "a Metal Age". "Neo Guild" (grupo de Akihabara) e Yamato Takeru (porta-aviões, "o Yamato Takeru") ficam. "Guerrilla" = "guerrilha" ou "guerrilheiro", conforme o sentido.
 
 Concordância de gênero, pronomes, tratamentos e verbos (obrigatório em TODAS as falas):
 - O inglês não marca gênero em adjetivos/particípios; infira pelo falante, interlocutor e personagens citados.

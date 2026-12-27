@@ -151,11 +151,15 @@ public class CatalogoObras {
         // queen_emeraldas (os quatro OVAs): um contexto por obra, 25/12/2026.
         // last_exile (2003), fafner (Dead Aggressor, 2004), shangri_la (2009), galaxy_railways (2003) e
         // captain_harlock (a série de TV de 1978): um contexto por obra, 26/12/2026.
+        // As continuações e os filmes delas têm elenco próprio, por isso contexto próprio, 27/12/2026.
         "eight_six", "guilty_crown", "megazone_23", "patlabor_early_days",
         "interstella_5555", "under_the_dog", "kabaneri",
         "kill_la_kill", "gurren_lagann", "mahou_shoujo_asuka",
         "gasaraki", "project_ako", "queen_emeraldas",
-        "last_exile", "fafner", "shangri_la", "galaxy_railways", "captain_harlock"
+        "last_exile", "last_exile_fam", "fafner", "fafner_exodus", "shangri_la",
+        "galaxy_railways", "galaxy_railways_ii", "galaxy_railways_filme",
+        "captain_harlock", "arcadia_of_my_youth", "harlock_endless_odyssey", "harlock_2013",
+        "blood_c_last_dark"
     );
 
     private static final Map<String, Integer> ORDEM_POR_ID = new HashMap<>();
@@ -185,7 +189,7 @@ public class CatalogoObras {
      * franquia conhecida (86, Guilty Crown, Megazone 23, Patlabor Early Days, Interstella 5555,
      * Under the Dog, Kabaneri, Kill la Kill, Gurren Lagann, Magical Girl Spec-Ops Asuka,
      * Gasaraki, Project A-Ko, Queen Emeraldas, Last Exile, Fafner, Shangri-La, The Galaxy Railways,
-     * Captain Harlock) devolvem string vazia (viram opção solta).
+     * Captain Harlock e as continuações e filmes deles, Blood-C: The Last Dark) devolvem string vazia (viram opção solta).
      * <p>COMPORTAMENTO EM CASO DE FALHA: nome nulo/vazio devolve "".
      */
     public String grupo(String nome) {

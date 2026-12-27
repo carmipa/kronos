@@ -557,4 +557,47 @@ class CatalogoIdentidadeObraTest {
         esperado.forEach((pasta, obras) ->
             assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a continuação e o filme têm elenco próprio; a pasta deles leva à lore deles, e a
+     * da série de origem continua levando à dela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: cada continuação vence a obra de origem por ter mais palavras no nome; o ano
+     * separa o Harlock de 2013 do de 1978, que têm o mesmo título; os nomes são os das pastas de lançamento,
+     * inclusive com pontuação no meio ("Gin`yoku", "(Movie)"); e Blood-C sem subtítulo, a série de TV, não é
+     * reconhecida como o filme.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a mensagem traz a pasta e as obras que a reconheceram.
+     */
+    @Test
+    @DisplayName("Continuações e filmes de Last Exile, Fafner, Galaxy Railways e Harlock não caem na lore da série")
+    void continuacoesEFilmesDe27DeDezembroPeloTitulo() {
+        Map<String, Set<String>> esperado = new LinkedHashMap<>();
+        esperado.put("Last Exile - Gin`yoku no Fam [BD JP, 1080p, HEVC x265 10-bit, FLAC] [DEXA]", Set.of("last_exile_fam"));
+        esperado.put("[Grupo] Last Exile Fam The Silver Wing", Set.of("last_exile_fam"));
+        esperado.put("[Grupo] Last Exile - Fam The Silver Wing [1080p]", Set.of("last_exile_fam"));
+        esperado.put("[Grupo] LAST EXILE [Ma10p_1080p]", Set.of("last_exile"));
+        esperado.put("[Grupo][Soukyuu_no_Fafner_Exodus][1080P][BDRIP]", Set.of("fafner_exodus"));
+        esperado.put("Fafner in the Azure - Dead Aggressor - Exodus", Set.of("fafner_exodus"));
+        esperado.put("Fafner in the Azure - Dead Aggressor", Set.of("fafner"));
+        esperado.put("The Galaxy Railways II", Set.of("galaxy_railways_ii"));
+        esperado.put("Ginga Tetsudou Monogatari - Eien he no Bunkiten", Set.of("galaxy_railways_ii"));
+        esperado.put("[Grupo] The Galaxy Railways", Set.of("galaxy_railways"));
+        esperado.put("The Galaxy Railways - A Letter from the Abandoned Planet", Set.of("galaxy_railways_filme"));
+        esperado.put("The Galaxy Railways Movie (2006)", Set.of("galaxy_railways_filme"));
+        esperado.put("Space Pirate Captain Herlock - Outside Legend - The Endless Odyssey", Set.of("harlock_endless_odyssey"));
+        esperado.put("Space Pirate Captain Harlock - The Endless Odyssey", Set.of("harlock_endless_odyssey"));
+        esperado.put("Space Pirate Captain Harlock (2013) [BD 1080p]", Set.of("harlock_2013"));
+        esperado.put("Harlock Space Pirate", Set.of("harlock_2013"));
+        esperado.put("[Grupo] Space Pirate Captain Harlock (DVD, 480p)", Set.of("captain_harlock"));
+        esperado.put("Arcadia of My Youth (1982)", Set.of("arcadia_of_my_youth"));
+        esperado.put("Captain Harlock - Arcadia of My Youth", Set.of("arcadia_of_my_youth"));
+        esperado.put("[Grupo] Blood-C (Movie) The Last Dark", Set.of("blood_c_last_dark"));
+        esperado.put("Blood-C The Last Dark (2012)", Set.of("blood_c_last_dark"));
+        esperado.put("Blood-C", Set.of());
+        esperado.put("Arcadia", Set.of());
+        esperado.put("Exodus", Set.of());
+        esperado.forEach((pasta, obras) ->
+            assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
+    }
 }

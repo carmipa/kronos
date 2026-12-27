@@ -2,7 +2,7 @@
 # Formato: <obraId>\t<APELIDO_PASTA|PAR_INCONFUNDIVEL|APARECE_NA_LISTA>\t<item>\t<detalhe>
 # Gerado por BaselineCamposDeLoreIT a partir dos provedores REAIS do CDI.
 # Conjuntos são catraca de um lado só; APARECE_NA_LISTA é igualdade.
-#!total=180
+#!total=188
 break_blade_1	APARECE_NA_LISTA	true	-
 break_blade_2	APARECE_NA_LISTA	true	-
 break_blade_3	APARECE_NA_LISTA	true	-
@@ -183,3 +183,11 @@ fafner	APARECE_NA_LISTA	true	-
 shangri_la	APARECE_NA_LISTA	true	-
 galaxy_railways	APARECE_NA_LISTA	true	-
 captain_harlock	APARECE_NA_LISTA	true	-
+last_exile_fam	APARECE_NA_LISTA	true	-
+fafner_exodus	APARECE_NA_LISTA	true	-
+galaxy_railways_ii	APARECE_NA_LISTA	true	-
+galaxy_railways_filme	APARECE_NA_LISTA	true	-
+harlock_endless_odyssey	APARECE_NA_LISTA	true	-
+harlock_2013	APARECE_NA_LISTA	true	-
+arcadia_of_my_youth	APARECE_NA_LISTA	true	-
+blood_c_last_dark	APARECE_NA_LISTA	true	-

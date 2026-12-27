@@ -2,6 +2,7 @@
 INSERT INTO obra VALUES ('galaxy_railways');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Ai Matsuura');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Alfort');
+INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Annuvun');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Bruce J. Speed');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Cosmo Matrix');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'David Young');
@@ -18,10 +19,15 @@ INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Julia Reinhart');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Kanna');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Kanna Yuki');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Kanna Yuuki');
+INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Kilian');
+INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Kilian Black');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Killian');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Killian Black');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Layla');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Layla Destiny Shura');
+INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Leafle');
+INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Louis');
+INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Louis Fort Drake');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Louise');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Louise Fort Drake');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Maggie Redford');
@@ -31,6 +37,7 @@ INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Mamoru Yuuki');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Manabu');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Manabu Yuki');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Manabu Yuuki');
+INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Morgana');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Moritz Schneider');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Murase');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Percy Shelly');
@@ -39,7 +46,9 @@ INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Schwanhelt');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Schwanhelt Bulge');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Sirius');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Spica');
+INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Treele');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Valdivia');
+INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Wanderung');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Wataru');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Wataru Yuki');
 INSERT INTO termo_protegido VALUES ('galaxy_railways', 'Wataru Yuuki');
@@ -74,14 +83,15 @@ Prioridades de tradução:
 Lore e terminologia obrigatória:
 - Obra: The Galaxy Railways (Ginga Tetsudou Monogatari, 2003, 26 episódios), ópera espacial criada por Leiji Matsumoto: trens cruzam o espaço, protegidos pela "Space Defense Force" (SDF) = "Força de Defesa Espacial" (a sigla SDF fica).
 - "Galaxy Railways" na fala = "Ferrovias Galácticas" (a empresa que opera os trens); no título da obra fica The Galaxy Railways.
-- Pelotão Sirius ("Sirius Platoon"), a bordo do trem Big One: Manabu Yuuki (m, protagonista, recruta impulsivo), Schwanhelt Bulge (m, o capitão, calmo e honrado; "Captain Bulge" = "Capitão Bulge"), Louise Fort Drake (f, recruta de temperamento forte; a legenda pode trazer Louis: é MULHER), David Young (m, brincalhão, aposta em tudo), Bruce J. Speed (m, controle de armas, ríspido; "Toxic Bruce" = "Bruce Tóxico"), Yuki Sexaroid (f, oficial médica, androide do tipo sexaroid, gentil).
+- Pelotão Sirius ("Sirius Platoon"), a bordo do trem Big One: Manabu Yuuki (m, protagonista, recruta impulsivo), Schwanhelt Bulge (m, o capitão, calmo e honrado; "Captain Bulge" = "Capitão Bulge"), Louise Fort Drake (f, recruta de temperamento forte; a legenda pode trazer Louis: é a mesma pessoa, sempre MULHER), David Young (m, brincalhão, aposta em tudo), Bruce J. Speed (m, controle de armas, ríspido; "Toxic Bruce" = "Bruce Tóxico"), Yuki Sexaroid (f, oficial médica, androide do tipo sexaroid, gentil).
 - Não confunda Yuki (f, a médica) com Yuuki, o sobrenome de Manabu; use a grafia da legenda original.
 - Família de Manabu: Wataru Yuuki (m, o pai, antigo capitão do Big One), Mamoru Yuuki (m, o irmão mais velho) e Kanna Yuuki (f, a mãe).
 - Comando: Layla Destiny Shura (f, comandante suprema: "Supreme Commander" = "Comandante Suprema") e Heigoro Todo (m, comandante).
 - Pelotão Spica (só mulheres, trem Flame Swallow): Julia F. Reinhart (f, a capitã), Percy Shelly (f), Maggie Redford (f), Ai Matsuura (f). Pelotão Vega (só homens, trem Iron Berger): Ryusaku Murase (m, o capitão), Edwin Silver (m), José Antonio Valdivia (m), Moritz Schneider (m).
 - "Space Panzer Grenadiers" (SPG) = "Granadeiros Blindados Espaciais" (a sigla SPG fica): Frederick Johannson (m). Alfort é o inimigo.
-- Continuação: Killian Black (m, o novato), Frell (f, menina de uns 10 anos) e Guy Lawrence (m).
+- Continuação: Killian Black (m, o novato; a legenda pode trazer Kilian), Frell (f, menina de uns 10 anos) e Guy Lawrence (m).
 - Trens: Big One fica em inglês e é masculino ("o Big One"); Flame Swallow e Iron Berger ficam. Mas "the big one" em minúsculas pode ser só "o grande": decida pelo contexto.
+- Leafle e Treele (f) são irmãs. Wanderung ("Wanderung Meteor Swarm" = "enxame de meteoros Wanderung") e Annuvun ("Annuvun''s Cauldron" = "Caldeirão de Annuvun") ficam.
 - Termos: "Destiny Station" = "Estação Destiny"; "Cosmo Matrix Cannon" = "Canhão Cosmo Matrix"; "platoon" = "pelotão"; "conductor" = "condutor" (do trem); "departure" = "partida"; "All aboard!" = "Todos a bordo!"; "rail" ou "track" = "trilho" ou "via"; "Big One, departing!" = "Big One, partindo!".
 - Tom: dever, sacrifício e camaradagem; formal entre patentes, informal entre os colegas do Sirius.
 
