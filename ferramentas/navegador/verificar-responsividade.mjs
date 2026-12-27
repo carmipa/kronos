@@ -18,6 +18,8 @@
  *    edição) e axe WCAG 2.2 AA limpos: toda dica com "?" à vista e todo rótulo com ícone;
  *  - tabela que vira cartão no celular (thead escondido): cada célula mostra, em texto, o nome da
  *    coluna do seu <th> — senão quem lê vê "22s" e "100%" sem saber de que coluna são;
+ *  - menu do computador: em janela de 600 a 1300 px de altura, com todos os grupos abertos, o rodapé
+ *    fica inteiro na tela, o "Sair" é alcançado rolando o menu e a barra de rolagem existe;
  *  - cada detector é calibrado por injeção de um defeito conhecido no mesmo navegador: se não acusar,
  *    o roteiro não aprova nada (sai 2).
  *
@@ -206,6 +208,24 @@ const linhasDasTabelas = (page) => page.waitForFunction(() => [...document.query
   .filter((t) => t.tHead && getComputedStyle(t.tHead).display === 'none')
   .every((t) => t.querySelector('tbody td:not([colspan])')), null, { timeout: 5000 }).catch(() => {});
 
+/** Menu do computador com todos os grupos abertos: rodapé na tela, "Sair" alcançável e menu sem invadir o rodapé. */
+const menuCortado = (page) => page.evaluate(() => {
+  document.querySelectorAll('.nav-group.fechado').forEach((g) => g.classList.remove('fechado'));
+  const caixa = (s) => document.querySelector(s).getBoundingClientRect();
+  const menu = document.querySelector('.nav-menu');
+  menu.scrollTop = menu.scrollHeight;
+  const rodape = caixa('.sidebar-footer');
+  const sair = caixa('#btn-menu-sair');
+  const ruins = [];
+  if (rodape.bottom > innerHeight + 0.5) { ruins.push(`rodapé termina em ${Math.round(rodape.bottom)} de ${innerHeight}`); }
+  if (rodape.height < 40) { ruins.push(`rodapé achatado (${Math.round(rodape.height)} px)`); }
+  if (sair.bottom > rodape.top + 0.5) { ruins.push(`"Sair" termina em ${Math.round(sair.bottom)}, rodapé começa em ${Math.round(rodape.top)}`); }
+  if (menu.scrollHeight > menu.clientHeight + 1 && getComputedStyle(menu).scrollbarWidth === 'none') { ruins.push('menu rola sem barra de rolagem à vista'); }
+  menu.scrollTop = 0;
+  return ruins;
+});
+const ALTURAS_DO_MENU = [600, 800, 941, 1050, 1300];
+
 /* ---------- 1. estouro, alvos, dicas, varredura e axe por largura e painel ---------- */
 for (const [largura, toque] of LARGURAS) {
   const { ctx, page, erros } = await abrir(largura, toque);
@@ -285,6 +305,24 @@ for (const [largura, toque] of LARGURAS) {
   e = await estado();
   confere(!e.aberta && !e.inert && e.vis === 'visible' && e.left === 0, '7. gaveta: alargar a janela com ela aberta volta ao menu lateral e libera o conteúdo');
   confere(erros.length === 0, '7. gaveta: nenhum erro de página' + (erros.length ? ' — ' + erros.join(' | ') : ''));
+  await ctx.close();
+}
+
+/* ---------- 9. menu do computador em várias alturas de janela ---------- */
+{
+  const { ctx, page } = await abrir(1366, false);
+  const ruins = [];
+  for (const altura of ALTURAS_DO_MENU) {
+    await page.setViewportSize({ width: 1366, height: altura });
+    await page.waitForTimeout(150);
+    for (const x of await menuCortado(page)) { ruins.push(`altura ${altura}: ${x}`); }
+  }
+  confere(ruins.length === 0, `9. menu do computador: rodapé à vista e "Sair" alcançável em ${ALTURAS_DO_MENU.join(', ')} px de altura` + (ruins.length ? ' — ' + ruins.join(' | ') : ''));
+  // calibração: o CSS de antes de 27/12/2026 (menu sem rolagem acima de 940 px) tem de ser acusado
+  await page.setViewportSize({ width: 1366, height: 1050 });
+  await page.addStyleTag({ content: '.nav-menu { overflow: visible !important; min-height: auto !important; }' });
+  const plantado = await menuCortado(page);
+  (plantado.length ? ok : naoVerificado).push(`0. calibração do detector do menu cortado: ${plantado.length ? 'acusou' : 'NÃO acusou'} o menu sem rolagem (${plantado.join(' | ')})`);
   await ctx.close();
 }
 
