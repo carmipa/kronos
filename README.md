@@ -42,6 +42,8 @@ O **KRONOS CORE** é uma plataforma de automação para **tradução industrial 
 - 📦 **Remuxagem automatizada** com preservação total de qualidade original
 - 🧹 **Renomeação em lote de arquivos** — nomes de tracker viram o padrão `Nome - S01E01`, com dry-run e undo
 - 📊 **Telemetria em tempo real** (SSE) de todas as etapas do pipeline
+- 📚 **Mangás e Novels** — área à parte, para livro: importa novel em japonês (TXT e EPUB), guarda o glossário da série e traduz por capítulo com o mesmo modelo local, com o original ao lado. O texto não sai do computador
+- 🌗 **Tema claro e escuro** no painel inteiro e nas páginas de erro
 
 Tudo rodando sobre **Java 25 + Quarkus** com uma SPA própria (HTML/CSS/JS puro, sem framework de frontend), pensado para operação **desktop-first e 100% offline** — a única dependência de rede é opcional (metadados de anime via Jikan/TMDB).
 
@@ -67,8 +69,8 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | Passo | Módulo | Descrição |
 |---|--------|-----------|
 | — 📐 | [**Arquitetura**](docs/arquitetura.md) | Visão geral, diagramas de componentes e fluxos de dados |
-| — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 1.383 classes**. Gerada do disco e conferida por catraca |
-| — 🚦 | [**Catracas & Fronteiras**](docs/catracas-e-fronteiras.md) | As **54** guardas executáveis que reprovam o build — como a regra sobrevive à troca de IA |
+| — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 1.419 classes**. Gerada do disco e conferida por catraca |
+| — 🚦 | [**Catracas & Fronteiras**](docs/catracas-e-fronteiras.md) | As **55** guardas executáveis que reprovam o build — como a regra sobrevive à troca de IA |
 | — 🚀 | [**Instalação & Configuração**](docs/instalacao.md) | Pré-requisitos, setup local e primeiros passos |
 | **1.1** 🔍 | [**Análise de Mídia**](docs/etapa-1.1-analise-midia.md) | Auditoria ffprobe e classificação de traduzibilidade das legendas (texto/bitmap) |
 | **1.2** ✂️ | [**Extração de Legendas**](docs/etapa-1.2-extracao-legendas.md) | Extração em lote ASS/SRT/PGS via MKVToolNix/ffmpeg, e da legenda de DVD (VobSub) via MKVToolNix |
@@ -156,7 +158,7 @@ graph TD
     PEERS --> CORE
     SLICES --> EXT["🌍 LM Studio (GPU)<br/>MKVToolNix · FFmpeg"]
     PEERS --> EXT
-    GUARD["🚦 54 guardas executáveis<br/>12 fronteiras + 42 catracas<br/><i>reprovam o build, não avisam</i>"] -.->|congela as arestas| SLICES
+    GUARD["🚦 55 guardas executáveis<br/>12 fronteiras + 43 catracas<br/><i>reprovam o build, não avisam</i>"] -.->|congela as arestas| SLICES
 
     classDef a fill:#1e293b,stroke:#3B82F6,color:#F9FAFB
     classDef b fill:#312e81,stroke:#818CF8,color:#F9FAFB
@@ -172,9 +174,9 @@ graph TD
     class GUARD g
 ```
 
-> **116.641 linhas de Java em 733 classes** em `src/main`, cobertas por **5.981 testes** em 664
+> **116.667 linhas de Java em 733 classes** em `src/main`, cobertas por **5.987 testes** em 667
 > classes de teste (28/12/2026: 0 falhas, 82 pulados) — e o teste já pesa mais
-> que o código: 152.816 linhas em `src/test`. Os números acima são contados, não
+> que o código: 153.066 linhas em `src/test`. Os números acima são contados, não
 > estimados; se algum divergir do código, é bug de documentação.
 
 > Diagrama completo com fluxo de dados e decisões de arquitetura em [docs/arquitetura.md](docs/arquitetura.md).
@@ -242,6 +244,8 @@ graph LR
 > aquela fonte. Se isso chega ao LLM, ele traduz mojibake com toda a confiança e o defeito só
 > aparece na tela. É pré-requisito da tradução. Estava em `5.1` até 06/08/2026.
 
+**Novels não passam por aqui.** A área **Mangás e Novels** tem o próprio caminho, `N1 Obras` → `N2 Glossário` → `N3 Tradução`, e divide com os animes só a fila e o modelo. Ver [Mangás e Novels](docs/modulo-novels.md).
+
 Cada etapa é **independente e re-executável** — rode só a que precisar, sem repetir o pipeline
 inteiro. O `2.2 Tradução sem Lore` é rota alternativa ao `2.1`, para obra ainda sem lore
 declarada; escreve em pasta separada e não disputa a saída.
@@ -307,7 +311,7 @@ kronos/
 │
 ├── src/main/resources/static/   ← SPA (HTML/CSS/JS por painel) + img/screenshots
 ├── src/main/resources/application.yml  ← Configuração principal
-├── src/test/                    ← 5.981 testes em 664 classes, incluindo:
+├── src/test/                    ← 5.987 testes em 667 classes, incluindo:
 │   ├── **/arquitetura/          ←   catracas (Catraca*Test) — padrão perigoso não voltou
 │   ├── **/Fronteira*ArchTest    ←   12 fronteiras: quem pode importar quem
 │   └── **/medicao/              ←   harnesses de medição sobre o acervo (desligados por padrão)
@@ -319,7 +323,17 @@ kronos/
 
 ## Navegação Interna (dentro do app)
 
-A barra lateral organiza os painéis em **6 grupos acordeão** (recolhíveis, com estado lembrado entre visitas), espelhando a ordem do pipeline:
+No centro do topo ficam os três botões que trocam de área. O **Início** não tem menu lateral; ele aparece ao entrar numa das outras duas.
+
+| Área | O que tem no menu lateral |
+|------|---------------------------|
+| 🏠 **Início** | Sem menu lateral: situação do sistema e entrada para as áreas |
+| 📺 **Animes** | As etapas do pipeline, nos grupos abaixo |
+| 📚 **Mangás e Novels** | `Início da Leitura` · `N1 Obras` · `N2 Glossário` · `N3 Tradução` |
+
+À direita, o botão de lua ou sol troca entre o **tema escuro** e o **tema claro**, e o navegador lembra a escolha. Enquanto há trabalho rodando, o botão da área dona dele diz `rodando`.
+
+Na área Animes, a barra lateral organiza os painéis em **6 grupos acordeão** (recolhíveis, com estado lembrado entre visitas), espelhando a ordem do pipeline. O grupo **Sistema** aparece também em Mangás e Novels:
 
 | Grupo | Cor | Painéis |
 |-------|-----|---------|

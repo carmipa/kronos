@@ -20,6 +20,105 @@ Editar e aprovar parágrafos, gerar o EPUB em português e mangá (texto dentro 
 
 > **O livro é seu e fica na sua máquina.** O texto vai para a pasta `acervo-novels/`, que está fora do Git, e quem o traduz é o modelo que roda no seu computador. A área não grava telemetria, não envia nada para a internet, não tem função de compartilhar e é recusada inteira na [vitrine pública](ref-docker.md#vitrine-pública-vps). O log guarda o motivo de uma recusa, nunca o título nem um trecho.
 
+![Início da área Mangás e Novels](../src/main/resources/static/img/screenshots/novels-inicio.webp)
+
+> As imagens desta página usam um texto curto escrito para o exemplo, com respostas combinadas. Nenhum livro de terceiro aparece aqui.
+
+---
+
+## Pacote e classes principais
+
+Fatia `novels` (`org.traducao.projeto.novels`), no mesmo desenho das outras ([Arquitetura](arquitetura.md)):
+
+| Classe | Papel |
+|--------|-------|
+| `ExaminarLivroUseCase` (`application`) | Lê o arquivo e devolve a divisão sugerida em capítulos. **Não grava nada**; devolve o SHA-256 do que foi lido |
+| `ImportarObraUseCase` (`application`) | Relê o arquivo, confere que ele é o mesmo do exame e guarda o volume com os capítulos que a pessoa conferiu |
+| `EstanteUseCase` (`application`) | A estante, a retirada de um volume e o glossário da série, com a versão que impede uma aba de apagar o trabalho da outra |
+| `TraduzirNovelUseCase` (`application`) | A rodada: um parágrafo por vez, gravado assim que fica pronto |
+| `RodadaDeNovel` (`application`) | Sabe se há tradução na fila ou rodando. No máximo uma por vez |
+| `AndamentoDaTraducaoUseCase` (`application`) | Conta o estado de cada capítulo e monta a leitura lado a lado. Só lê |
+| `DivisorDeCapitulos`, `Paragrafo`, `Capitulo`, `Obra`, `Estante`, `Glossario`, `Termo`, `NomeDePasta` (`domain`) | O livro, a divisão e o glossário, sem framework |
+| `PromptDeNovel` (`domain/traducao`) | O pedido ao modelo: regras, nomes do parágrafo e contexto |
+| `AvaliadorDeTraducao`, `NumerosDoTexto`, `TermosDoTexto` (`domain/traducao`) | Decidem se a resposta serve e o que a pessoa deve conferir |
+| `CapituloEmTraducao` (`domain/traducao`) | O estado de cada parágrafo, calculado na hora e nunca gravado |
+| `Acabamento` (`domain/traducao`) | Travessão, aspas e o resto da pontuação |
+| `LeitorTxt`, `LeitorEpub`, `ZipDoLivro`, `XmlSeguro` (`infrastructure`) | Leem o arquivo de fora sem confiar no que ele diz: limites de tamanho, caminho que não sai do livro, entidade externa desligada |
+| `AcervoEmJson` (`infrastructure`) | Dono da pasta `acervo-novels/` |
+| `TradutorLocal`, `ConferenciaDasLegendas`, `GrafiasOficiaisLore` (`infrastructure`) | Ligam a fatia ao modelo, às suspeitas de texto que as legendas também usam e às grafias da lore, que ela apenas lê |
+| `NovelsController`, `TraducaoDeNovelController` (`presentation/web`) | As [rotas `/api/novels`](#endpoints-rest) |
+
+A fatia não usa a lore ativa nem o prompt dos animes. O pedido ao modelo vai marcado como **reservado**, e por isso o texto do livro não aparece no log nem quando o modelo falha. As guardas `FronteiraNovelsArchTest` e `CatracaAcervoDeNovelsForaDoGitTest` reprovam o build se ela passar a usar a telemetria ou se o acervo sair do `.gitignore` ([Catracas e Fronteiras](catracas-e-fronteiras.md)).
+
+---
+
+## Fluxo de execução
+
+**Importar (N1).** O exame não grava. A importação relê o arquivo e recusa se ele mudou.
+
+```mermaid
+sequenceDiagram
+    actor Op as Operador
+    participant UI as N1 Obras
+    participant API as NovelsController
+    participant UC as Casos de uso
+    participant AC as acervo-novels/
+
+    Op->>UI: Escolhe o TXT ou o EPUB
+    UI->>API: POST /api/novels/examinar
+    API->>UC: ExaminarLivroUseCase
+    UC-->>UI: Capítulos sugeridos + SHA-256 (nada gravado)
+    Op->>UI: Confere títulos e divisão, dá nome à série e ao volume
+    UI->>API: POST /api/novels/importar
+    API->>UC: ImportarObraUseCase relê e compara o SHA-256
+    UC->>AC: Monta em .montagem, relê, compara e só então põe na estante
+    AC-->>UI: Volume na estante
+```
+
+**Traduzir (N3).** A rodada entra na fila única do KRONOS, a mesma dos animes.
+
+```mermaid
+sequenceDiagram
+    actor Op as Operador
+    participant UI as N3 Tradução
+    participant API as TraducaoDeNovelController
+    participant UC as TraduzirNovelUseCase
+    participant LLM as LM Studio
+    participant AC as acervo-novels/
+
+    Op->>UI: Marca os capítulos e clica em Traduzir
+    UI->>API: POST /api/novels/traducao/iniciar
+    API->>UC: Entra na fila
+    loop cada parágrafo que falta
+        UC->>LLM: Regras + nomes do parágrafo + trechos anteriores
+        LLM-->>UC: Resposta
+        UC->>UC: Avalia: serve, serve com aviso ou não serve
+        Note over UC,LLM: Até três tentativas
+        UC->>AC: Grava o parágrafo
+        UC-->>UI: Andamento (SSE novels-traducao)
+    end
+    UC-->>UI: Quantos ficaram prontos e quantos pendentes
+```
+
+### Os estados de um parágrafo
+
+```mermaid
+stateDiagram-v2
+    [*] --> Falta
+    Falta --> Vale: resposta sem aviso
+    Falta --> ComAviso: resposta com aviso
+    Falta --> Pendente: nenhuma tentativa serviu
+    Pendente --> Vale: traduzir de novo
+    Vale --> OutraVersao: mudou o modelo ou um nome
+    ComAviso --> OutraVersao: mudou o modelo ou um nome
+    OutraVersao --> Vale: você confirma o refazer
+    state "Traduzido" as Vale
+    state "Traduzido, com aviso" as ComAviso
+    state "De outra versão" as OutraVersao
+```
+
+O estado é calculado quando a tela abre. Guardado, ele mentiria assim que o glossário mudasse.
+
 ---
 
 ## Importar um volume
@@ -28,6 +127,8 @@ Editar e aprovar parágrafos, gerar o EPUB em português e mangá (texto dentro 
 2. **Se a tela mostrar duas amostras do texto**, escolha a que dá para ler. Isso acontece com TXT antigo, quando a codificação (UTF-8 ou Shift_JIS) é duvidosa.
 3. **Confira os capítulos.** Mude o título, junte uma parte à anterior, divida uma parte no parágrafo certo ou deixe de fora o que não é história (capa, índice, propaganda).
 4. **Preencha a série e o título do volume** e importe. Volumes da mesma série usam o mesmo glossário; `Hathaway` e `hathaway` são a mesma série.
+
+![N1 Obras: a divisão sugerida, para conferir antes de importar](../src/main/resources/static/img/screenshots/novels-obras.webp)
 
 ### Como os capítulos são achados
 
@@ -63,6 +164,8 @@ O volume vai para `acervo-novels/.removidas/`, com a data no nome da pasta. **Na
 
 Cada linha tem o termo em japonês, a forma em português e o tipo: pessoa, máquina, facção, lugar, patente ou termo geral. Pessoa tem também o gênero, que o português precisa e o japonês quase nunca diz.
 
+![N2 Glossário: o japonês, a forma em português, o tipo e o gênero](../src/main/resources/static/img/screenshots/novels-glossario.webp)
+
 - **Trazer nomes** copia as grafias oficiais que o KRONOS já usa numa obra de anime, como *Mobile Suit Gundam Hathaway*. Só o português vem preenchido: a escrita japonesa é com você. A lore da obra não é alterada.
 - **Japonês repetido** é recusado, e a tela diz em quais linhas.
 - **Linha em branco** não é salva.
@@ -82,6 +185,8 @@ Abra o LM Studio com o modelo carregado e entre na **N3 Tradução**. O botão *
 Cada parágrafo é gravado assim que fica pronto. Se você parar, fechar o KRONOS ou o modelo cair, traduzir de novo continua de onde parou.
 
 A tradução de novel entra na mesma fila dos animes, porque as duas usam o mesmo modelo. O botão **Parar** daqui para só a novel.
+
+![N3 Tradução: o original com furigana ao lado da tradução, um aviso e um pendente](../src/main/resources/static/img/screenshots/novels-traducao.webp)
 
 ### O que o KRONOS confere
 
@@ -132,21 +237,71 @@ A pasta mora na raiz do KRONOS ([`kronos.dir.base`](ref-configuracao.md)). **Fa�
 
 ---
 
-## Arquitetura
+---
 
-Fatia `novels`, no mesmo desenho das outras ([Arquitetura](arquitetura.md)):
+## Especificações
 
-| Camada | O que tem |
-|--------|-----------|
-| `domain` | `Paragrafo`, `Capitulo`, `Obra`, `Estante`, `Glossario`, `Termo`, `DivisorDeCapitulos`, `NomeDePasta` |
-| `domain/traducao` | `CapituloEmTraducao`, `TraducaoDoCapitulo`, `PromptDeNovel`, `AvaliadorDeTraducao`, `Acabamento` |
-| `domain/ports` | `AcervoPort`, `LeitorDeLivroPort`, `GrafiasOficiaisPort`, `TradutorPort`, `ConferenciaPort` |
-| `application` | `ExaminarLivroUseCase`, `ImportarObraUseCase`, `EstanteUseCase`, `TraduzirNovelUseCase`, `AndamentoDaTraducaoUseCase`, `RodadaDeNovel` |
-| `infrastructure` | `AcervoEmJson`, `LeitorTxt`, `LeitorEpub`, `GrafiasOficiaisLore`, `TradutorLocal`, `ConferenciaDasLegendas` |
-| `presentation/web` | `NovelsController` e `TraducaoDeNovelController`: [rotas `/api/novels`](ref-api-endpoints.md) |
+| O quê | Valor |
+|-------|-------|
+| Formatos | `.txt` em UTF-8 ou Shift_JIS; `.epub` sem proteção contra cópia |
+| Tamanho do TXT | até 20 MB |
+| Tamanho do EPUB, já aberto | até 100 MB no total, 20 MB por arquivo de dentro e 20.000 arquivos |
+| Nome da série, título do volume e do capítulo | até 200 letras |
+| Glossário | até 5.000 termos por série, cada nome com até 100 letras |
+| Contexto que acompanha cada pedido | até 3 parágrafos anteriores já traduzidos, somando no máximo 1.200 letras |
+| Parágrafo muito comprido | vai ao modelo em pedaços de até 600 letras e volta como um só |
+| Tentativas | até 3 por pedaço, com temperaturas 0,3, 0,15 e 0,6. Resposta com aviso ganha mais uma tentativa e fica a que tiver menos avisos. Pedido que o modelo recusou não é repetido |
+| Aviso de tamanho | menos de 1 ou mais de 6 letras em português para cada letra japonesa, em parágrafo de 15 letras ou mais |
+| Trabalhos ao mesmo tempo | uma tradução de novel por vez, na fila única do KRONOS |
+| Internet | nenhuma. O modelo é o do LM Studio, neste computador |
 
-A fatia conversa com o `core`, com o catálogo da `lore`, que ela apenas lê, com o `llm`, que fala com o modelo, e com a `qualidadeTraducao`, de onde vêm as suspeitas de texto que as legendas também usam. Ela não usa a lore ativa nem o prompt dos animes. O pedido ao modelo vai marcado como **reservado**, e por isso o texto do livro não aparece no log nem quando o modelo falha. As guardas `FronteiraNovelsArchTest` e `CatracaAcervoDeNovelsForaDoGitTest` reprovam o build se ela passar a usar a telemetria ou se o acervo sair do `.gitignore` ([Catracas e Fronteiras](catracas-e-fronteiras.md)).
+Estes limites estão no código, e não no `application.yml`. O endereço do modelo é o mesmo das legendas ([Configuração](ref-configuracao.md)).
 
 ---
 
-[← Metadados de Anime](modulo-metadados-anime.md) | [Mapa do Projeto →](modulo-mapa-projeto.md)
+## O que a tela mostra
+
+| Onde | O que aparece |
+|------|---------------|
+| **N1**, depois do exame | Capítulos com título, quantidade de parágrafos e começo do texto; quantas anotações de diagramação saíram e quantas letras vieram como imagem |
+| **N1**, estante | As séries, os volumes e os botões **Traduzir ou ler** e **Tirar da estante**. Ficha que não abre vira aviso, e os outros volumes continuam na tela |
+| **N3**, lista de capítulos | Quantos parágrafos estão traduzidos, pendentes, com aviso e de outra versão |
+| **N3**, console | Capítulo, contagem e **motivo** de cada pendência. Nunca o título nem um trecho do livro |
+| **N3**, fim do capítulo no console | `Letras em português para cada letra japonesa`: o valor do meio, o menor e o maior. Um valor muito fora do comum aponta trecho faltando ou sobrando |
+| **Topo da página** | O botão **Mangás e Novels** diz `rodando` enquanto a tradução anda, mesmo em outra tela |
+
+---
+
+## Endpoints REST
+
+Todas as rotas começam com `/api/novels` e respondem na hora; só a tradução entra na fila. O detalhe de cada uma está em [API REST — Mangás e Novels](ref-api-endpoints.md#mangás-e-novels-apinovels).
+
+| Grupo | Rotas |
+|-------|-------|
+| Obras | `GET /obras` · `POST /examinar` · `POST /importar` · `POST /remover` |
+| Glossário | `GET /glossario` · `POST /glossario` · `GET /grafias` · `GET /grafias/nomes` |
+| Tradução | `GET /traducao/modelo` · `GET /traducao/volume` · `GET /traducao/capitulo` · `POST /traducao/iniciar` · `GET /traducao/rodada` · `POST /traducao/parar` |
+
+O andamento chega pelo canal SSE `novels-traducao`.
+
+---
+
+## Problemas comuns
+
+| Sintoma | O que fazer |
+|---------|-------------|
+| A tela mostra duas amostras do texto | Escolha a que dá para ler. O arquivo é antigo e não diz a própria codificação |
+| `O EPUB não tem texto, só imagens.` | O livro é digitalizado. O KRONOS ainda não lê texto dentro de imagem |
+| O livro veio como uma parte só | Os títulos não foram reconhecidos. Divida nos parágrafos certos antes de importar |
+| Muitos parágrafos pendentes com o mesmo motivo | Leia o motivo. Se for a grafia de um nome, confira o glossário; nos outros casos, teste um modelo que leia japonês melhor |
+| `O modelo carregado agora é outro` | O LM Studio trocou de modelo no meio. Volte ao escolhido ou comece uma rodada nova |
+
+A lista completa, com causa e solução, está em [Solução de Problemas](ref-solucao-problemas.md#mangás-e-novels).
+
+---
+
+## Navegação
+
+| Anterior | Próximo |
+|----------|---------|
+| [← Metadados de Anime](modulo-metadados-anime.md) | [Mapa do Projeto →](modulo-mapa-projeto.md) |

@@ -13,8 +13,8 @@ dela, mas porque ninguém a lê no momento em que ela importa.
 Documentação não impõe nada. Um arquivo de instruções pode ser ignorado por qualquer agente que
 abra o projeto amanhã. **Um teste vermelho, não.**
 
-Daí a peça central da arquitetura do KRONOS: **54 guardas executáveis** (42 `Catraca*` + 12
-`Fronteira*`), 225 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
+Daí a peça central da arquitetura do KRONOS: **55 guardas executáveis** (43 `Catraca*` + 12
+`Fronteira*`), 230 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
 verificam comportamento — verificam que **um padrão perigoso não voltou**. Elas leem o
 código-fonte, a estrutura de pacotes ou o HTML, e **reprovam o build** ao encontrar a forma do
 bug.
@@ -48,14 +48,14 @@ graph LR
 
 ```mermaid
 graph TB
-    subgraph A["🧱 Fronteira*ArchTest — 11 guardas, 72 testes"]
+    subgraph A["🧱 Fronteira*ArchTest — 12 guardas, 75 testes"]
         direction TB
         A1["Allowlist por TIPO EXATO,<br/>nunca por prefixo de pacote"]
         A2["Uma dependência nova reprova<br/>listando a aresta que apareceu"]
         A3["Homologar é decisão consciente:<br/>entra na lista, com justificativa"]
     end
 
-    subgraph B["🔒 Catraca*Test — 41 guardas, 146 testes"]
+    subgraph B["🔒 Catraca*Test — 43 guardas, 155 testes"]
         direction TB
         B1["Varre o FONTE atrás da<br/>forma de um defeito conhecido"]
         B2["Sem número congelado<br/>quando o invariante é universal"]
@@ -81,9 +81,9 @@ do código.
 
 ## O inventário completo
 
-Contado em **28/12/2026** nas anotações `@Test` de cada classe: **54 guardas · 225 testes**
-(42 `Catraca*Test` com 150, 12 `Fronteira*` com 75). A suíte completa de 28/12/2026 rodou
-**5.981 testes, 0 falhas, 82 pulados** (os pulados são medições condicionadas: acervo ausente nesta
+Contado em **28/12/2026** nas anotações `@Test` e `@ParameterizedTest` de cada classe: **55 guardas · 230 testes**
+(43 `Catraca*Test` com 155, 12 `Fronteira*` com 75). A suíte completa de 28/12/2026 rodou
+**5.987 testes, 0 falhas, 82 pulados** (os pulados são medições condicionadas: acervo ausente nesta
 máquina ou LM Studio sem modelo carregado).
 
 ### Fronteiras — congelam *quem pode importar quem* (12 guardas, 75 testes)
@@ -115,7 +115,7 @@ catraca é cega fora do próprio prefixo — foi por isso que precisaram ser qua
 | `CatracaEscritaDeFalaVetaMusicaConcordanciaTest` | 3 | Idem na **3.3** |
 | `CatracaFerramentaDeAcervoVetaMusicaTest` | 2 | Idem nas **ferramentas que varrem o acervo** — o caminho que não passa por tela nenhuma, e que reescreveu 103 linhas de romaji antes desta existir |
 
-### Catracas de interface (15 guardas, 60 testes)
+### Catracas de interface (16 guardas, 65 testes)
 
 | Guarda | Testes | O que impede |
 |--------|-------:|--------------|
@@ -134,6 +134,7 @@ catraca é cega fora do próprio prefixo — foi por isso que precisaram ser qua
 | `CatracaPaginasDeErroTest` | 4 | Página de erro sem o código do catálogo ou editada à mão, tooltip apontando para nada, módulo de idioma em versão diferente da do painel, `/q/health` (que o KRONOS não tem) ou `/login` de volta, endereço externo fora do site do autor e do repositório, e o retorno automático aceitando outra origem — no kit de origem, `?from=//outro-site` levava a pessoa para fora do KRONOS |
 | `CatracaBotoesDesligadosNaRevisaoTest` | 2 | Na **3.1**, um segundo clique pôr outra passada na fila no meio da primeira, que regravava as mesmas legendas depois |
 | `CatracaResponsividadeTest` | 6 | O que a responsividade de 14/10/2026 conquistou voltar atrás em silêncio: folha de estilo, script, fonte ou `@import` vindo de fora (sem rede, o ícone virava o nome do glifo e empurrava a tela), `width: 100vw`, `auto-fill`, o balão antigo `[data-tooltip]::after` (invisível, ainda ocupava largura e o celular encolhia o zoom), a gaveta do menu andando por `transform` (a dica canônica abriria fora da tela), dica no HTML vazia ou acima de 160 caracteres, e o painel sem a dica canônica ligada. O comportamento no navegador — estouro de 320 a 1366 px, gaveta, alvos de toque, posição de cada dica, varredura das dicas e axe — é provado por `ferramentas/navegador/verificar-responsividade.mjs` |
+| `CatracaTemaDeCoresTest` | 4 | Um CSS do painel voltar a escrever cor direto, o que deixaria texto claro em fundo claro no outro tema; cor criada no escuro sem par no claro, no painel ou nas páginas de erro; e o tema entrar depois da primeira pintura, o que faz a tela piscar. O contraste no navegador é provado por `ferramentas/navegador/verificar-tema.mjs` |
 
 ### Catracas de lore (6 guardas, 20 testes)
 
@@ -146,7 +147,7 @@ catraca é cega fora do próprio prefixo — foi por isso que precisaram ser qua
 | `CatracaCicatrizNaLoreSqlTest` | 2 | A cicatriz da lore (medição escrita em comentário `--` nos arquivos SQL) ser apagada. Conta fora de literal, sem os comentários `[gerado]`, com piso 673 |
 | `CatracaParidadeDaLoreTest` | 4 | O que é cópia entre obras divergir numa obra só: os 52 pares do núcleo UC nas 23 obras Gundam e as linhas do prompt-base em todos os prompts, com a dispensa do `sem_lore_fr` apontando só linha que existe |
 
-### Catracas de arquitetura e formato (11 guardas, 35 testes)
+### Catracas de arquitetura e formato (11 guardas, 36 testes)
 
 | Guarda | Testes | O que impede |
 |--------|-------:|--------------|
@@ -157,7 +158,7 @@ catraca é cega fora do próprio prefixo — foi por isso que precisaram ser qua
 | `CatracaFonteSemByteNuloTest` | 2 | Byte NUL gravado dentro de um `.java` — compila, mas o arquivo vira "binário" para `grep`, diff e revisão, e o trecho some das buscas |
 | `CatracaOrdemDocumentacaoTest` | 4 | O menu, o nome do arquivo em `docs/` e o índice da documentação contarem histórias diferentes |
 | `CatracaEsqueletoDoProjetoAtualizadoTest` | 2 | O esqueleto desenhado em [Esqueleto do Projeto](ref-esqueleto-projeto.md) deixar de bater com o disco. Ela é o **gerador e a guarda** da página: regrava com `-Dkronos.esqueleto.regravar=true`, compara sem a flag |
-| `CatracaPaginaDeDocumentacaoAbreTest` | 3 | Página existir em `docs/` e **não abrir** na tela. As 14 páginas numeradas passaram 13 dias devolvendo HTTP 400 depois da renomeação para `etapa-G.N-nome.md` — a guarda de ordem conferia o NOME, e nenhuma perguntava se a página carrega |
+| `CatracaPaginaDeDocumentacaoAbreTest` | 4 | Página existir em `docs/` e **não abrir** na tela. As 14 páginas numeradas passaram 13 dias devolvendo HTTP 400 depois da renomeação para `etapa-G.N-nome.md` — a guarda de ordem conferia o NOME, e nenhuma perguntava se a página carrega |
 | `CatracaFronteiraQuebraAssTest` | 2 | Uma fronteira de termo esquecer que `\N` do ASS são **dois caracteres** e o `N` é letra |
 | `CatracaPadraoMusicalTemDonoUnicoTest` | 2 | Um arquivo novo decidir alguma coisa a partir de "palavra musical" em silêncio |
 | `CatracaRegraDuplicadaEntreFatiasTest` | 2 | Duplicação silenciosa. Duplicar é permitido — esconder que duplicou, não |
@@ -202,7 +203,7 @@ classes provam isso, e o portão as roda pelo filtro `org.traducao.projeto.*Vitr
 ### 1. Guarda nasce de prejuízo real, nunca de bug hipotético
 
 Guarda preventiva é cerimônia, e cerimônia é a primeira coisa abandonada na pressa. Cada uma das
-41 catracas carrega, no próprio javadoc, o incidente que a originou. Exemplos verdadeiros:
+43 catracas carrega, no próprio javadoc, o incidente que a originou. Exemplos verdadeiros:
 
 - `CatracaRegraDuplicadaEntreFatiasTest` — *"cópia não declarada foi a causa de três defeitos em
   03/08/2026, um deles vivo por nove dias."*

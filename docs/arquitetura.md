@@ -14,12 +14,12 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 > |---|---|---|
 > | fatias funcionais | **23** | 30 pacotes de topo sob `org.traducao.projeto`, menos 5 peers, `core` e `config` |
 > | peers | **5** | `legenda` · `cachetraducao` · `lore` · `qualidadeTraducao` · `llm` |
-> | classes / linhas em `src/main` | **733** / **116.641** | `find … -name '*.java'` |
-> | classes / linhas em `src/test` | **683** / **152.816** | idem — o teste já pesa mais que o código |
+> | classes / linhas em `src/main` | **733** / **116.667** | `find … -name '*.java'` |
+> | classes / linhas em `src/test` | **686** / **153.066** | idem — o teste já pesa mais que o código |
 > | rotas `/api` | **73** | 63 em **26** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
 > | lore | **116** arquivos SQL, um por obra: **115** do lado da tradução, **114** do lado da revisão; **113** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
-> | guardas executáveis | **54** | 42 `Catraca*Test` + 12 `Fronteira*`, somando 225 testes (contado em 28/12/2026) — mais as 7 classes de guarda da vitrine |
-> | suíte completa | **5.981** testes | `gradlew test`: 0 falhas, 82 pulados (medições condicionadas) |
+> | guardas executáveis | **55** | 43 `Catraca*Test` + 12 `Fronteira*`, somando 230 testes (contado em 28/12/2026) — mais as 7 classes de guarda da vitrine |
+> | suíte completa | **5.987** testes | `gradlew test`: 0 falhas, 82 pulados (medições condicionadas) |
 >
 > Divergência entre um número aqui e o código é bug de documentação, não licença poética.
 > O primeiro número desta página (72 lores) vinha de contagem de classes Java; a lore virou
@@ -61,11 +61,28 @@ parou:
 
 ### Navegação na SPA
 
-A barra do topo troca entre **Início**, **Animes** e **Mangás e Novels** (`js/areas.js`). A home
-(Início) não tem menu lateral; ele aparece ao entrar numa área. O menu é um só: cada grupo declara `data-area` (`inicio`, `animes`, `leitura` ou `comum`) e o CSS esconde os da
+A barra do topo troca entre **Início**, **Animes** e **Mangás e Novels** (`js/areas.js`), com os três
+botões no centro da tela. A home (Início) não tem menu lateral; ele aparece ao entrar numa área. O menu é um só: cada grupo declara `data-area` (`inicio`, `animes`, `leitura` ou `comum`) e o CSS esconde os da
 outra área. Trocar de área não para trabalho nenhum: quando há trabalho na fila, o botão
 da área dona dele (Animes ou Mangás e Novels) diz "rodando". O navegador lembra a área e a última tela de cada uma, e o endereço explícito
 (`/#traducao`) vence a memória. Quem confere as marcas é a `CatracaAreasDoMenuTest`.
+
+Na área Mangás e Novels, o menu tem **Início da Leitura**, `N1 Obras`, `N2 Glossário` e `N3 Tradução`
+([Mangás e Novels](modulo-novels.md)). O grupo **Sistema** aparece nas duas áreas.
+
+#### Tema claro e escuro
+
+O botão no canto direito do topo troca as cores do painel inteiro e das páginas de erro. O escuro é o padrão, e o navegador lembra a escolha.
+
+| Peça | O que faz |
+|------|-----------|
+| `css/tema.css` | Dono único das cores: cada variável tem um valor no escuro e um no claro. Nenhum outro CSS do painel escreve cor direto |
+| `js/tema.js` | Aplica o tema na `<head>`, antes da primeira pintura, e liga o botão. Quem desenha fora do CSS (gráficos da Telemetria e do auditor, diagramas desta documentação) escuta `kronos:tema-trocado` e se redesenha |
+| `errors/assets/kronos-error.css` | As mesmas cores nas páginas de erro, que precisam abrir sozinhas |
+
+Trocar o tema só muda cores: nenhum trabalho para e nenhum formulário se perde. Os consoles e os visores de texto ficam escuros nos dois temas, porque as cores das mensagens foram escolhidas para fundo escuro. A `CatracaTemaDeCoresTest` reprova o build se um CSS voltar a escrever cor direto ou se uma cor ficar sem par no claro. No navegador, quem confere é `ferramentas/navegador/verificar-tema.mjs`: contraste (axe) nas telas, a troca e a lembrança dela.
+
+#### O menu da área Animes
 
 Na área Animes, o menu agrupa os painéis em **6 grupos acordeão** que espelham o fluxo de trabalho, com numeração `GRUPO.POSIÇÃO`:
 
@@ -194,7 +211,7 @@ graph TB
         CFG["config<br/>bootstrap de modo"]
     end
 
-    GUARD["🚦 54 guardas executáveis<br/>12 Fronteira* + 42 Catraca*Test<br/>+ guardas da vitrine<br/><i>reprovam o BUILD ao cruzar a fronteira</i>"]
+    GUARD["🚦 55 guardas executáveis<br/>12 Fronteira* + 43 Catraca*Test<br/>+ guardas da vitrine<br/><i>reprovam o BUILD ao cruzar a fronteira</i>"]
 
     FUNC -->|"importa — arestas congeladas por tipo exato"| PEERS
     FUNC --> BASE
@@ -208,7 +225,7 @@ graph TB
     classDef peer fill:#14532d,stroke:#4ADE80,color:#F9FAFB
     classDef base fill:#1e293b,stroke:#6B7280,color:#F9FAFB
     classDef guard fill:#7c2d12,stroke:#FB923C,color:#F9FAFB,stroke-width:2px
-    class PREP,QUALF,KAR,FIM,SIS func
+    class PREP,QUALF,KAR,FIM,NOV,SIS func
     class TRAD gold
     class LEG,CACHE,CTX,QUAL,LLM peer
     class CORE,CFG base

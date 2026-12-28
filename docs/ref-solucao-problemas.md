@@ -10,6 +10,7 @@
 |---------|------------------|---------|
 | `mkvmerge.exe detectado` não aparece no log de boot | MKVToolNix não está no `PATH` nem no caminho padrão do Windows | Configure `remuxer.mkvmerge-path` / `extrator.mkvmerge-path` explicitamente — ver [Configuração](ref-configuracao.md) |
 | "Servidor LLM indisponível" ao traduzir | LM Studio não está com o servidor local ligado, ou porta diferente de `1234` | LM Studio → Developer → Start Server; ajuste `tradutor.llm.base-url` se necessário |
+| `Não foi possível conectar ao servidor LLM em …: ninguém respondeu nesse endereço.` | O LM Studio está fechado, ou o servidor local dele está desligado | Abra o LM Studio, ligue o servidor local e confira de novo |
 | Diálogo de seleção de pasta não abre | SO não é Windows, ou PowerShell bloqueado por política de execução | Sem diálogo nativo (`GET /api/dialogo/capacidade` responde `nativo: false`), o botão "Procurar..." abre o **navegador de pastas do servidor** (`/api/navegador/pastas`), limitado às raízes de `navegador.raizes` — pasta fora delas é recusada com 403. Ou digite o caminho no campo de texto |
 | Porta **8099** já em uso ao rodar `quarkusDev` | Outra instância do app já está rodando (ex.: aberta em outra sessão/terminal) | Pergunte à guarda antes: `pwsh -NoProfile -File .\pode-compilar.ps1` (0 pode · 1 não pode · **2 NÃO VERIFICOU, que não é permissão**). Ela existe porque reiniciar durante uma tradução mata o episódio em curso sem erro visível |
 | A tradução para com `[ FAIL ] Erro do programa no lote N: …`, ou o arquivo sai com `[FAIL]` e o nome de um erro (`IllegalStateException`, por exemplo) | Defeito do próprio KRONOS, e não do modelo nem do servidor | O que já estava traduzido no episódio fica no cache. Rode de novo; se parar no mesmo ponto, o erro completo está no log da execução, em `logs/execucoes/` — é ele que ajuda a consertar |
@@ -228,6 +229,78 @@ Medido em 17/12/2026 num filme de 1h40 sem legenda inglesa, com o Whisper `large
 - a transcrição também erra. Ouça de novo o trecho duvidoso antes de mudar a legenda.
 
 **Depois de corrigir:** faça a mesma mudança no cache da obra e [marque a revisão](#marcar-de-uma-vez-as-revisões-antigas-do-cache). Se a correção ficar só no arquivo, a próxima geração da legenda desfaz.
+
+---
+
+## Mangás e Novels
+
+Os casos abaixo são da área de livros. O passo a passo dela está em [Mangás e Novels](modulo-novels.md).
+
+### O TXT aparece com letras trocadas
+
+**Sintoma:** a **N1 Obras** mostra duas amostras do mesmo trecho e pede para você escolher, ou recusa o arquivo com `O arquivo está em UTF-16`.
+
+**Causa:** TXT antigo não diz como as letras foram gravadas. UTF-8 e Shift_JIS são os dois jeitos que o KRONOS lê.
+
+**Como resolver:** escolha a amostra que dá para ler. No caso do UTF-16, abra no Bloco de Notas, use **Salvar como** e escolha UTF-8.
+
+### O EPUB não abre
+
+**Sintoma e causa:** a frase diz qual é o caso.
+
+| Mensagem | Causa | O que fazer |
+|----------|-------|-------------|
+| `Este EPUB é protegido contra cópia (DRM).` | A loja vendeu o livro com proteção | O KRONOS não tira proteção. Use um arquivo sem ela |
+| `O EPUB não tem texto, só imagens.` | O livro é digitalizado | O KRONOS ainda não lê texto dentro de imagem |
+| `O EPUB está estragado` ou `incompleto` | O arquivo veio cortado ou com defeito | Baixe de novo e confira se ele abre em outro leitor |
+
+### O livro já está na estante
+
+**Sintoma:** depois do exame, a tela diz em que série e volume o arquivo já está.
+
+**Causa:** é o mesmo arquivo, byte por byte.
+
+**Como resolver:** abra o volume que já existe. Para importar com outra divisão, use antes **Tirar da estante**: o volume vai para `acervo-novels/.removidas/`, e nada é apagado.
+
+### Parágrafos ficam pendentes
+
+**Sintoma:** a rodada termina com `deixou parágrafos pendentes`.
+
+**Causa:** nenhuma das três tentativas serviu. O motivo aparece em cada parágrafo e, somado, no console.
+
+**Como resolver:**
+
+1. **`um nome do glossário não saiu com a grafia escolhida`**: confira o termo na **N2 Glossário**. Um nome japonês muito curto pode aparecer dentro de outra palavra.
+2. **`sobrou japonês na tradução`** ou **`sobrou palavra de outro idioma`**: traduza de novo; só os pendentes são tentados. Se voltar, o modelo lê mal esse japonês, e vale testar outro.
+3. **`o modelo recusou o pedido`**: a causa é o conteúdo do trecho para aquele modelo. Outro modelo pode aceitar.
+
+### A tela diz que há parágrafos de outra versão
+
+**Sintoma:** a contagem do capítulo traz `de outra versão`, e **Traduzir** pergunta antes de refazer.
+
+**Causa:** o modelo carregado mudou, ou mudou no glossário um nome que aparece naqueles parágrafos.
+
+**Como resolver:** refaça se quiser o capítulo inteiro igual. Se não, continue só com os que faltam. A versão de antes fica copiada em `traducao/anteriores/`.
+
+### O glossário mudou em outra aba
+
+**Sintoma:** ao salvar, a tela avisa que o glossário mudou e não grava.
+
+**Causa:** outra aba salvou depois que esta abriu.
+
+**Como resolver:** copie o que você digitou, carregue o salvo pelo botão do aviso e aplique de novo. O glossário anterior fica em `glossario.anterior.json`.
+
+---
+
+## O tema claro não fica guardado
+
+**Sintoma:** a tela volta ao escuro sempre que é aberta.
+
+**Causa:** o tema fica guardado no navegador. Janela anônima, limpeza de dados ao fechar ou outro navegador começam do escuro. O endereço também conta: `localhost:8099` e `127.0.0.1:8099` guardam escolhas separadas.
+
+**Como resolver:** use sempre o mesmo navegador e o mesmo endereço, com o armazenamento do site permitido.
+
+Os consoles e os visores de texto ficam escuros nos dois temas de propósito: as cores das mensagens foram escolhidas para fundo escuro.
 
 ---
 

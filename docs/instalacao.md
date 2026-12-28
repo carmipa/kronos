@@ -126,6 +126,8 @@ Ver [Configuração — Referência Completa](ref-configuracao.md) para todas as
 2. Vá ao painel **Análise de Mídia**, aponte para uma pasta com um `.mkv` de teste e clique em auditar — se o relatório aparecer no console com as faixas de vídeo/áudio/legenda, `ffprobe` está configurado corretamente.
 3. Vá ao painel **Tradução Local**, escolha um contexto (ex.: "DanMachi") e uma pasta com uma legenda `.ass` de teste — se a tradução iniciar sem erro de "Servidor LLM indisponível", o LM Studio está acessível.
 4. Se você vai usar legenda de Blu-ray ou de DVD, vá ao painel **Ler Legenda em Imagem**, escolha uma pasta com um `.sup` (ou um `.idx` com o `.sub` ao lado) e clique em **Procurar legendas**. Nada é gravado nesse passo. Se faltar o OCR ou o dicionário, aparece `Não dá para converter nesta máquina:` com o motivo.
+5. Se você vai traduzir livro, clique em **Mangás e Novels** no topo, abra **N1 Obras**, escolha um `.txt` ou `.epub` em japonês e clique em **Examinar o livro**. A divisão em capítulos aparece e nada é gravado. Em **N3 Tradução**, a tela diz qual modelo o LM Studio tem carregado. Ver [Mangás e Novels](modulo-novels.md).
+6. O botão de lua, no canto direito do topo, troca para o tema claro. O navegador lembra a escolha.
 
 ---
 
@@ -135,6 +137,7 @@ Ver [Configuração — Referência Completa](ref-configuracao.md) para todas as
 |---------|------------------|---------|
 | `mkvmerge.exe detectado` não aparece no log | MKVToolNix não está no `PATH` nem no caminho padrão do Windows | Configure `remuxer.mkvmerge-path` / `extrator.mkvmerge-path` explicitamente |
 | "Servidor LLM indisponível" | LM Studio não está com o servidor local ligado, ou porta diferente de `1234` | Verifique em LM Studio → Developer → Start Server; ajuste `tradutor.llm.base-url` se necessário |
+| `Não foi possível conectar ao servidor LLM em …: ninguém respondeu nesse endereço.` | O LM Studio está fechado, ou o servidor local dele está desligado | Abra o LM Studio, ligue o servidor local e confira de novo |
 | Diálogo de seleção de pasta não abre | SO não é Windows, ou PowerShell bloqueado por política de execução | Sem diálogo nativo, o "Procurar..." usa o navegador de pastas do servidor, limitado a `navegador.raizes` (fora delas: 403). Ou digite o caminho no campo de texto |
 | `Não dá para converter nesta máquina: …` na tela 1.5 | Falta o OCR em inglês do Windows, ou o hunspell com o dicionário `en_US` | A frase diz qual dos dois. Ver [A legenda em imagem não converte](ref-solucao-problemas.md#a-legenda-em-imagem-não-converte) |
 | Porta **8099** já em uso | Outra instância do app já está rodando — e ela pode estar **traduzindo** | Confira o dono da porta ANTES de matar: `Get-NetTCPConnection -LocalPort 8099`. Para mudar, `quarkus.http.port` em `application.properties` |

@@ -27,7 +27,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | peers | **5** |
 | infra transversal | **2** |
 | classes em `src/main` | **733** |
-| classes em `src/test` | **683** |
+| classes em `src/test` | **686** |
 
 ---
 
@@ -1187,7 +1187,7 @@ core/
 
 ---
 
-## Testes — 683 classes
+## Testes — 686 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1238,7 +1238,7 @@ apiDadosAnime/
         └── CatalogoCapaPorObraTest.java
 ```
 
-#### `arquitetura` — 37 classes
+#### `arquitetura` — 38 classes
 
 ```text
 arquitetura/
@@ -1274,6 +1274,7 @@ arquitetura/
 ├── CatracaSeletorDeObraRegistradoTest.java
 ├── CatracaSuiteSemDriveWindowsTest.java
 ├── CatracaTelaDestrutivaNasceEmDryRunTest.java
+├── CatracaTemaDeCoresTest.java
 ├── CatracaTokenDeControleEmTodaPortaLlmTest.java
 ├── ContextoInvalidoC2CaracterizacaoTest.java
 ├── ContratoJsonRecordsE1Test.java
@@ -1896,7 +1897,7 @@ revisaoConcordancia/
     └── FimDaRevisaoConcordanciaTest.java
 ```
 
-#### `revisaoLore` — 40 classes
+#### `revisaoLore` — 41 classes
 
 ```text
 revisaoLore/
@@ -1935,6 +1936,7 @@ revisaoLore/
 │   └── ValidadorCandidatoLoreServiceTest.java
 └── infrastructure/
     ├── adapters/
+    │   ├── MensagemComServidorFechadoLoreTest.java
     │   ├── NormalizadorRespostaRevisaoLoreTest.java
     │   ├── RevisorLoreLlmAdapterCaracterizacaoTest.java
     │   ├── RevisorLoreLlmAdapterInterrupcaoTest.java
@@ -1979,7 +1981,7 @@ telemetria/
 └── TelemetriaServiceRevisaoLoreTest.java
 ```
 
-#### `traducao` — 93 classes
+#### `traducao` — 94 classes
 
 ```text
 traducao/
@@ -2057,6 +2059,7 @@ traducao/
 │   │   ├── LimpezaTokenDeControleTest.java
 │   │   ├── LlmClientAdapterRespostaRevisaoTest.java
 │   │   ├── LoreAtivaContextoAdapterTest.java
+│   │   ├── MensagemComServidorFechadoTest.java
 │   │   ├── RespostaTruncadaNaoEhSucessoTest.java
 │   │   └── RevisaoInterrompidaPreservaParadaTest.java
 │   ├── config/
