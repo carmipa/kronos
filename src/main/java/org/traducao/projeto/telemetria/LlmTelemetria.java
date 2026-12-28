@@ -16,7 +16,8 @@ import java.util.List;
  * {@code falasNumeralCurtoLiberado} conta o numeral de três letras que foi ao modelo pela exceção
  * da regra do texto curto de letreiro; {@code falasLetreiroCurtoBloqueado}, o que a regra ainda barra.
  * {@code versao}, {@code rodada} e {@code execucao} dizem que programa, que pedido e que arquivo de log
- * produziram o registro; nulos antes de 28/12/2026.
+ * produziram o registro; nulos antes de 28/12/2026. {@code pendenciasPorCausa} vazia é arquivo sem fala
+ * pendente, e nula é registro que não trouxe a lista.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: record sem validação própria; campos ausentes no JSON
  * chegam como {@code null} e assim seguem até o CSV (célula vazia), nunca como zero.
@@ -42,7 +43,8 @@ public record LlmTelemetria(
     Integer falasLetreiroCurtoBloqueado,
     String versao,
     String rodada,
-    String execucao
+    String execucao,
+    List<PendenciaTelemetria> pendenciasPorCausa
 ) {
     /** Registro sem identidade: o que foi gravado antes de ela existir. */
     public LlmTelemetria(
@@ -54,7 +56,7 @@ public record LlmTelemetria(
         this(nomeEpisodio, modeloLlm, totalLinhas, falasTraduzidas, falasDoCache, tempoTotalMs,
             errosOcorridos, animeNome, temporada, registradoEm, loreNome, statusFinal, falasItalicoRemovido,
             falasItalicoPreservado, falasMolduraReancorada, falasTagMeioReordenada, falasNumeralCurtoLiberado,
-            falasLetreiroCurtoBloqueado, null, null, null);
+            falasLetreiroCurtoBloqueado, null, null, null, null);
     }
 
     /**

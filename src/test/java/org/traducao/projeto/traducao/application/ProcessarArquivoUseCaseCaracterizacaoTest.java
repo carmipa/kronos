@@ -437,7 +437,8 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
             }
             if (gatilhoTruncar != null && lote.linhasOriginais().stream().anyMatch(l -> l.contains(gatilhoTruncar))) {
                 return TraducaoLote.recusadaPeloServidor(lote.idLote(), "Erro ao traduzir o lote " + lote.idLote()
-                    + " após 3 tentativa(s): Resposta truncada pelo teto de tokens (finish_reason=length)");
+                    + " após 3 tentativa(s): Resposta truncada pelo teto de tokens (finish_reason=length)",
+                    org.traducao.projeto.llm.domain.MotivoDaRecusa.RESPOSTA_TRUNCADA);
             }
             List<String> saida = lote.linhasOriginais().stream()
                 .flatMap(l -> gatilhoPartir != null && l.contains(gatilhoPartir)
@@ -2853,9 +2854,12 @@ class ProcessarArquivoUseCaseCaracterizacaoTest {
         assertFalse(tel.pendenciasPorCausa().isEmpty(),
             "o PARCIAL agora vem ACOMPANHADO da pendência que o justifica — era exatamente isto "
                 + "que faltava: status PARCIAL com KPI causal vazio, sem dizer o que estava errado");
-        assertTrue(tel.errosOcorridos().stream()
-                .anyMatch(a -> a.startsWith("Fala mantida sem tradução (tags corrompidas pelo LLM): ")),
-            "o descarte do marcador precisa deixar rastro em errosOcorridos: " + tel.errosOcorridos());
+        assertEquals(List.of(new org.traducao.projeto.traducao.domain.ResumoPendencia("DIALOGO",
+            "MARCADORES_CORROMPIDOS", 1, "TENTATIVA_DO_MODELO", 3)), tel.pendenciasPorCausa(),
+            "uma fala, uma causa: o texto que voltou igual não conta de novo como eco");
+        assertEquals(List.of("Fala pendente após tentativas do LLM: o modelo perdeu os marcadores de formatação e o"
+            + " sistema manteve o original. Original: Heavy{\\b1}!"), tel.errosOcorridos(),
+            "um aviso por fala, e não um do desmascaramento e outro do fechamento");
 
         // Com pendência declarada, o resolvedor NÃO publica a saída final: o inglês fica contido
         // no .parcial.ass e a versão final anterior permanece intacta.

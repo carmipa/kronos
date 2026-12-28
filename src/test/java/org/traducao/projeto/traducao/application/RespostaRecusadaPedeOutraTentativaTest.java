@@ -7,6 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.llm.domain.LlmPort;
+import org.traducao.projeto.llm.domain.FalhaDaFala;
 import org.traducao.projeto.llm.domain.Lote;
 import org.traducao.projeto.llm.domain.StatusLlm;
 import org.traducao.projeto.llm.domain.TraducaoLote;
@@ -104,8 +105,8 @@ class RespostaRecusadaPedeOutraTentativaTest {
         String causa = saida.causasDoOriginalMantido().get(original);
         assertEquals("identificador numérico alterado pela tradução: original tem [5], tradução tem [8]"
             + " (sumiu: [5], surgiu: [8])", causa);
-        assertEquals(CausaRaizPendencia.IDENTIFICADOR_NUMERICO_ALTERADO,
-            new ClassificadorPendenciaTelemetria(new DetectorEfeitoKaraokeService()).causaDeMotivoFinal(causa));
+        assertEquals(new FalhaDaFala(CausaRaizPendencia.IDENTIFICADOR_NUMERICO_ALTERADO.name(), 3, causa, true),
+            saida.falhasPorFala().get(original));
         assertEquals(0, telemetria.recuperadas);
     }
 
@@ -235,22 +236,27 @@ class RespostaRecusadaPedeOutraTentativaTest {
     /**
      * PROPÓSITO DE NEGÓCIO: o "(a)" não serve de passe: a resposta que também tem outro defeito não é guardada.
      * <p>INVARIANTES DO DOMÍNIO: número trocado, resto em inglês e marcador perdido continuam sendo recusa, com ou
-     * sem "(a)"; a fala fica em inglês, com a causa da última.
+     * sem "(a)"; a fala não sai como traduzida. A causa é a mais grave das três tentativas, e não a da última; com
+     * marcador perdido, segue adiante a resposta sem marcador, que o desmascaramento salva ou recusa.
      * <p>COMPORTAMENTO EM CASO DE FALHA: resposta com outro defeito publicada reprova.
      */
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "I waited 2 hours, tired.|Esperei 3 horas, cansado(a).",
-        "Take the bag, I'm tired.|Take a bolsa, estou cansado(a).",
-        "I'm [[TAG0]]very[[TAG1]] tired.|Estou muito cansado(a)."
+        "I waited 2 hours, tired.|Esperei 3 horas, cansado(a).|IDENTIFICADOR_NUMERICO_ALTERADO",
+        "Take the bag, I'm tired.|Take a bolsa, estou cansado(a).|ESTRUTURA_DIVERGENTE",
+        "I'm [[TAG0]]very[[TAG1]] tired.|Estou muito cansado(a).|MARCADORES_CORROMPIDOS"
     })
-    void alternativaComOutroDefeitoNaoEhGuardada(String original, String ruim) throws Exception {
+    void alternativaComOutroDefeitoNaoEhGuardada(String original, String ruim, String causa) throws Exception {
         llm.responde(ruim, "Estou~cansada.", "Estou~cansada.");
 
         TraducaoLote saida = traduzir(original);
 
-        assertEquals(List.of(original), saida.linhasTraduzidas());
-        assertTrue(saida.causasDoOriginalMantido().get(original).startsWith("Lote 1 retornou 2 linha(s)"));
+        boolean perdeuMarcador = causa.equals("MARCADORES_CORROMPIDOS");
+        assertEquals(List.of(perdeuMarcador ? ruim : original), saida.linhasTraduzidas());
+        FalhaDaFala falha = saida.falhasPorFala().get(original);
+        assertEquals(causa, falha.causa());
+        assertEquals(3, falha.tentativas());
+        assertEquals(!perdeuMarcador, falha.originalMantido());
         assertEquals(0, telemetria.recuperadas);
         assertTrue(console.stream().noneMatch(linha -> linha.startsWith("[ ALTERNATIVA ]")), console::toString);
     }

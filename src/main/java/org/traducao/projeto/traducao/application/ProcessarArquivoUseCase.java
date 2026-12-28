@@ -8,6 +8,8 @@ import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.traducao.domain.CategoriaConteudo;
 import org.traducao.projeto.traducao.domain.CausaRaizPendencia;
 import org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo;
+import org.traducao.projeto.traducao.domain.EtapaPendencia;
+import org.traducao.projeto.traducao.domain.FalhaPendente;
 import org.traducao.projeto.traducao.domain.ResumoPendencia;
 import org.traducao.projeto.traducao.domain.FalaNaoTraduzida;
 import org.traducao.projeto.traducao.domain.StatusArquivoTraducao;
@@ -101,13 +103,6 @@ public class ProcessarArquivoUseCase {
     private final ContextoCongeladoDaExecucao contextoCongelado;
     private final org.traducao.projeto.qualidadeTraducao.application.nomeProprio
         .DetectorNomeProprioTraduzido detectorNomeProprio;
-
-    // Prefixo EXATO do aviso emitido por TradutorLotesService.desmascararComFallback
-    // quando o LLM corrompe os marcadores [[TAGn]]. Usado só para o KPI: identifica
-    // que a causa-raiz da pendência é MARCADORES_CORROMPIDOS (e não o eco que ela
-    // gera em seguida), sem alterar o caminho quente de tradução.
-    private static final String PREFIXO_TAGS_CORROMPIDAS =
-        "Fala mantida sem tradução (tags corrompidas pelo LLM): ";
 
     /**
      * PROPÓSITO DE NEGÓCIO: condensa os nomes perdidos numa linha legível de log.
@@ -1174,16 +1169,6 @@ public class ProcessarArquivoUseCase {
         traducoesCombinadas.putAll(resolvidasSemModelo);
         traducoesCombinadas.putAll(traducoesNovas);
 
-        // KPI de pendência (schemaVersion 1.1): usa o estiloPorTexto já construído
-        // acima para o balde de conteúdo, e o conjunto de falas cuja causa-raiz é
-        // marcador corrompido (extraído dos avisos já emitidos pela via de
-        // desmascaramento). Precedência: MARCADORES_CORROMPIDOS vence o ECO.
-        Set<String> falasComTagCorrompida = new HashSet<>();
-        for (String aviso : avisos) {
-            if (aviso.startsWith(PREFIXO_TAGS_CORROMPIDAS)) {
-                falasComTagCorrompida.add(aviso.substring(PREFIXO_TAGS_CORROMPIDAS.length()));
-            }
-        }
         // 1ª passada: separa o que passou na validação canônica do que ficou pendente.
         // Ainda NÃO emite aviso/KPI: o fallback online (opt-in) pode recuperar algumas
         // pendências antes de a lista final de pendentes ser consolidada.
@@ -1192,7 +1177,7 @@ public class ProcessarArquivoUseCase {
         // do cache, fallback online): ficam fora da contagem "pelo LLM" (auditoria de 28/10/2026).
         Set<String> publicadasSemOModelo = new HashSet<>();
         LinkedHashSet<String> falhasDistintas = new LinkedHashSet<>();
-        Map<String, String> motivoPorFalha = new HashMap<>();
+        Map<String, FalhaPendente> falhaPorFala = new HashMap<>();
         // Itera na ordem ESTÁVEL do documento (textosTraduziveisDistintos é LinkedHashSet), não
         // na ordem de um HashMap — assim os avisos, a fila do fallback Google e o KPI de
         // pendência ficam determinísticos entre execuções.
@@ -1201,8 +1186,8 @@ public class ProcessarArquivoUseCase {
                 continue; // fonte já no idioma-alvo: passthrough, fora da validação/pendência.
             }
             String traduzido = traducoesCombinadas.get(original);
-            String motivoFalha = avaliadorCache.motivoFalhaFinal(original, traduzido);
-            if (motivoFalha == null) {
+            FalhaPendente reprovacao = avaliadorCache.falhaFinal(original, traduzido);
+            if (reprovacao == null) {
                 traducoesValidadas.put(original, traduzido);
                 continue;
             }
@@ -1241,7 +1226,7 @@ public class ProcessarArquivoUseCase {
             if (antigaDoCache != null) {
                 traducoesValidadas.put(original, antigaDoCache);
                 publicadasSemOModelo.add(original);
-                String causaDaRefacao = desfecho.causaDoOriginalMantido().getOrDefault(original, motivoFalha);
+                String causaDaRefacao = desfecho.falhaDe(original, reprovacao).mensagem();
                 String aviso = TextoEmUmaLinha.semControles("A refação não fechou (" + causaDaRefacao
                     + "); mantida a tradução anterior do cache, recusada antes por: " + recusaAntesDoRecuo.get(original)
                     + ". Tradução: \"" + antigaDoCache + "\". Original: " + original);
@@ -1252,7 +1237,7 @@ public class ProcessarArquivoUseCase {
             // Uma falha conhecida nunca volta ao banco como se fosse tradução.
             traducoesValidadas.put(original, "");
             falhasDistintas.add(original);
-            motivoPorFalha.put(original, motivoFalha);
+            falhaPorFala.put(original, reprovacao);
         }
         // Falas já no idioma-alvo entram direto como estão; passam pela mesma consolidação de
         // saída/cache adiante e ainda recebem o reforço determinístico de termos de lore.
@@ -1288,7 +1273,7 @@ public class ProcessarArquivoUseCase {
                 traducoesValidadas.put(original, traducaoMaquina);
                 publicadasSemOModelo.add(original);
                 falhasDistintas.remove(original);
-                motivoPorFalha.remove(original);
+                falhaPorFala.remove(original);
                 telemetriaTraducao.registrarFalhaTraducaoRecuperada();
                 String recuperada = "Fala recuperada via fallback (último recurso): "
                     + TextoEmUmaLinha.semControles(original);
@@ -1309,16 +1294,15 @@ public class ProcessarArquivoUseCase {
         List<ResumoPendencia> pendenciasUnitarias = new ArrayList<>();
         for (String original : falhasDistintas) {
             telemetriaTraducao.registrarFallbackMantido();
-            String motivoFalha = motivoPorFalha.get(original);
             // Quando foi o PIPELINE que desistiu e manteve o original, a causa é a dele, não
-            // o "devolveu o texto original" que o portão final deduz da saída idêntica. O
-            // marcador perdido vem antes das outras, como no indicador logo abaixo.
-            String causaRegistrada = desfecho.causaDoOriginalMantido().get(original);
-            if (falasComTagCorrompida.contains(original)) {
+            // o "devolveu o texto original" que o portão final deduz da saída idêntica.
+            FalhaPendente falha = desfecho.falhaDe(original, falhaPorFala.get(original));
+            String motivoFalha = falha.mensagem();
+            if (falha.causa() == CausaRaizPendencia.MARCADORES_CORROMPIDOS) {
                 motivoFalha = "o modelo perdeu os marcadores de formatação e o sistema manteve o original";
-            } else if (causaRegistrada != null) {
+            } else if (falha.etapa() != EtapaPendencia.CONFERENCIA_FINAL) {
                 motivoFalha = "o LLM não produziu tradução aceitável nas tentativas ("
-                    + causaRegistrada + ") e o sistema manteve o original";
+                    + motivoFalha + ") e o sistema manteve o original";
             }
             // O escape é só da linha exibida: 'avisos' vai para a telemetria com a fala como ela é.
             String aviso = "Fala pendente após tentativas do LLM: " + motivoFalha + ". Original: " + original;
@@ -1327,13 +1311,11 @@ public class ProcessarArquivoUseCase {
             uiLogger.log("[ WARN ] " + linhaDoAviso);
             avisos.add(aviso);
             // O registro do episódio guarda a causa que o console mostrou, e não a do portão final.
-            motivoPorFalha.put(original, motivoFalha);
+            falhaPorFala.put(original, falha.comMensagem(motivoFalha));
 
-            CausaRaizPendencia causa = falasComTagCorrompida.contains(original)
-                ? CausaRaizPendencia.MARCADORES_CORROMPIDOS
-                : classificadorPendencia.causaDeMotivoFinal(motivoFalha);
             CategoriaConteudo categoria = classificadorPendencia.categoria(estiloPorTexto.get(original), original);
-            pendenciasUnitarias.add(new ResumoPendencia(categoria.name(), causa.name(), 1));
+            pendenciasUnitarias.add(new ResumoPendencia(categoria.name(), falha.causa().name(), 1,
+                falha.etapa().name(), falha.tentativas()));
         }
         List<ResumoPendencia> pendenciasPorCausa = classificadorPendencia.consolidar(pendenciasUnitarias);
 
@@ -1667,7 +1649,7 @@ public class ProcessarArquivoUseCase {
             }
             if (semTraducaoUtil) {
                 naoTraduzidas.add(new FalaNaoTraduzida(evento.indice(), instante, evento.estilo(),
-                    FalaNaoTraduzida.Motivo.PENDENTE, motivoPorFalha.get(evento.texto())));
+                    FalaNaoTraduzida.Motivo.PENDENTE, falhaPorFala.get(evento.texto()).mensagem()));
             } else if (textoFinal != null && textoFinal.equals(evento.texto())) {
                 naoTraduzidas.add(new FalaNaoTraduzida(evento.indice(), instante, evento.estilo(),
                     FalaNaoTraduzida.Motivo.TRADUCAO_IGUAL_AO_ORIGINAL,

@@ -485,6 +485,7 @@ function aplicarDadosTelemetria(data, latenciaMs) {
 
         renderizarGraficosTelemetria(data, totalLinhas, cacheHits, cpuVal, heapPercent);
         renderizarRevisaoLore(data.revisaoLore);
+        renderizarPendencias(data.pendencias);
 
         // Atualiza o Historico Operacional (busca + filtros + paginacao)
         historicoCompleto = historico;
@@ -509,6 +510,89 @@ function rotuloExibicaoOperacao(nome) {
         return 'Revisão de Lore';
     }
     return ROTULOS_SEM_ACENTO.reduce((rotulo, [padrao, novo]) => rotulo.replace(padrao, novo), nome);
+}
+
+// Os códigos são os da lista única de causas do programa; código que a tela não conhece aparece como veio.
+const CAUSAS_PENDENCIA = {
+    MARCADORES_CORROMPIDOS: ['Formatação estragada', 'O modelo perdeu ou mudou as marcas de itálico, posição ou cor.'],
+    RESPOSTA_TRUNCADA: ['Resposta cortada', 'O modelo atingiu o limite de tamanho e a fala chegou pela metade.'],
+    IDENTIFICADOR_NUMERICO_ALTERADO: ['Número trocado', 'A tradução mudou ou perdeu um número do original.'],
+    ESTRUTURA_DIVERGENTE: ['Linhas diferentes', 'A resposta veio com outra quantidade de falas ou de quebras.'],
+    CONTEUDO_NAO_ANCORADO: ['Conteúdo inventado', 'O português estava limpo, mas dizia outra coisa.'],
+    RECUSA_DO_MODELO: ['Modelo não traduziu', 'O modelo comentou a tarefa ou se recusou a fazê-la.'],
+    RESIDUO: ['Sobrou outro idioma', 'A tradução ficou com palavras em inglês ou em outro idioma.'],
+    VAZIA: ['Resposta vazia', 'O modelo não devolveu texto.'],
+    ECO: ['Repetiu o original', 'O modelo devolveu a fala em inglês, sem traduzir.'],
+    OUTRA: ['Outra causa', 'Nenhuma das causas conhecidas. Se crescer, falta uma causa nesta lista.']
+};
+
+/**
+ * PROPÓSITO DE NEGÓCIO: mostra por que as falas ficaram sem tradução, da causa que mais pesa para a que menos
+ * pesa, com as obras e os modelos em que ela mais aparece.
+ * INVARIANTES DO DOMÍNIO: "Outra causa" aparece sempre; o que não foi medido é dito em texto, nunca como zero.
+ * COMPORTAMENTO EM CASO DE FALHA: dados sem o resumo (retrato antigo da vitrine) mostram que não há medição.
+ */
+function renderizarPendencias(resumo) {
+    const corpo = document.getElementById('t-pendencias-body');
+    const dica = document.getElementById('t-pendencias-hint');
+    if (!corpo) return;
+    if (!resumo || !Array.isArray(resumo.causas)) {
+        if (dica) dica.textContent = 'Estes dados não trazem as causas.';
+        renderizarLinhaVazia(corpo, 'Causas não medidas.', 4);
+        return;
+    }
+    const total = numeroSeguro(resumo.falasPendentes);
+    if (dica) dica.textContent = descreverPendencias(resumo, total);
+    corpo.innerHTML = '';
+    resumo.causas.forEach((causa) => {
+        const [nome, explica] = CAUSAS_PENDENCIA[causa.causa] ?? [causa.causa, ''];
+        const linha = corpo.insertRow();
+        const celulaCausa = linha.insertCell();
+        const titulo = document.createElement('strong');
+        titulo.textContent = nome;
+        celulaCausa.append(titulo);
+        if (explica) {
+            const texto = document.createElement('span');
+            texto.className = 'pendencia-explica';
+            texto.textContent = explica;
+            celulaCausa.append(texto);
+        }
+        linha.insertCell().textContent = formatarNumero(causa.falas);
+        linha.insertCell().textContent = total > 0
+            ? `${(causa.falas / total * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '—';
+        linha.insertCell().append(listarOrigens(causa.ondeMais));
+        rotularCelulas(linha, ['Causa', 'Falas', 'Parte do total', 'Onde mais acontece']);
+    });
+}
+
+function descreverPendencias(resumo, total) {
+    const partes = [total > 0
+        ? `${formatarNumero(total)} ${total === 1 ? 'fala' : 'falas'} sem tradução na última execução de cada arquivo.`
+        : 'Nenhuma fala sem tradução na última execução de cada arquivo.'];
+    const deduzidas = total - numeroSeguro(resumo.falasComEtapa);
+    if (deduzidas > 0 && deduzidas === total) {
+        partes.push(total === 1
+            ? 'Ela é de antes de 28/12/2026, e a causa foi deduzida do texto do aviso.'
+            : 'Todas são de antes de 28/12/2026, e a causa foi deduzida do texto do aviso.');
+    } else if (deduzidas > 0) {
+        partes.push(`Em ${formatarNumero(deduzidas)}, de antes de 28/12/2026, a causa foi deduzida do texto do aviso.`);
+    }
+    const semMedicao = numeroSeguro(resumo.arquivosSemMedicao);
+    if (semMedicao > 0) partes.push(`Arquivos sem essa medição: ${formatarNumero(semMedicao)}.`);
+    return partes.join(' ');
+}
+
+function listarOrigens(origens) {
+    if (!Array.isArray(origens) || origens.length === 0) return document.createTextNode('—');
+    const lista = document.createElement('ul');
+    lista.className = 'pendencia-onde';
+    origens.forEach((origem) => {
+        const item = document.createElement('li');
+        item.textContent = `${origem.obra || 'Obra não informada'}, ${origem.modelo || 'modelo não informado'}: `
+            + formatarNumero(origem.falas);
+        lista.append(item);
+    });
+    return lista;
 }
 
 function renderizarRevisaoLore(resumo) {
@@ -899,11 +983,11 @@ function rotularCelulas(row, rotulos) {
     });
 }
 
-function renderizarLinhaVazia(tableBody, mensagem) {
+function renderizarLinhaVazia(tableBody, mensagem, colunas = 6) {
     tableBody.innerHTML = '';
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 6;
+    cell.colSpan = colunas;
     cell.className = 'table-empty';
     cell.textContent = mensagem;
     row.appendChild(cell);

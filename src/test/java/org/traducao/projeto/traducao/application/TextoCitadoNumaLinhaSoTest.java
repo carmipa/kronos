@@ -27,6 +27,9 @@ import org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico;
 import org.traducao.projeto.qualidadeTraducao.application.ReparadorMarcadoresLlm;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
 import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
+import org.traducao.projeto.traducao.domain.CausaRaizPendencia;
+import org.traducao.projeto.traducao.domain.EtapaPendencia;
+import org.traducao.projeto.traducao.domain.FalhaPendente;
 import org.traducao.projeto.traducao.domain.TelemetriaTraducao;
 import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
 import org.traducao.projeto.traducao.domain.fallback.ProvedorFallback;
@@ -51,6 +54,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -229,29 +233,34 @@ class TextoCitadoNumaLinhaSoTest {
 
     /**
      * PROPÓSITO DE NEGÓCIO: linha pesada contaminada, itálico descartado e tags corrompidas citam a
-     * fala original no painel e a guardam em avisos, de onde sai a telemetria e a causa da pendência.
-     * <p>INVARIANTES DO DOMÍNIO: no painel e no log, uma linha; em avisos, a fala como está, com a
-     * quebra real (é por esse texto que a pendência é reconhecida depois).
+     * fala original no painel. A fala que ficou em inglês vai para o desfecho com a causa; o aviso dela é um só e
+     * sai no fechamento do arquivo.
+     * <p>INVARIANTES DO DOMÍNIO: no painel e no log, uma linha; no desfecho e em avisos, a fala como está, com a
+     * quebra real.
      * <p>COMPORTAMENTO EM CASO DE FALHA: linha partida ou aviso escapado reprova.
      */
     @Test
-    void falaMantidaPeloDesmascaramentoSaiInteiraEOAvisoGuardaOOriginal() throws Exception {
+    void falaMantidaPeloDesmascaramentoSaiInteiraEODesfechoGuardaOOriginal() throws Exception {
         String pesada = "Sinal de rádio" + PEDACO_FORJADO;
-        assertEquals(List.of("Linha ASS pesada mantida sem tradução por resposta suspeita do LLM: " + pesada),
-            avisosAoTraduzir(pesada, true, t -> "Contaminada" + PEDACO_FORJADO));
+        DesfechoDasFalas desfecho = new DesfechoDasFalas();
+        assertEquals(List.of(), avisosAoTraduzir(pesada, true, t -> "Contaminada" + PEDACO_FORJADO, desfecho));
+        assertEquals(new FalhaPendente(CausaRaizPendencia.CONTEUDO_NAO_ANCORADO, EtapaPendencia.DESMASCARAMENTO, null,
+            "resposta suspeita do LLM em linha ASS pesada"), desfecho.falhaDe(pesada, null));
         conferirLinha("[ WARN ] Linha ASS pesada contaminada");
         conferirLog("LLM contaminou linha ASS pesada");
 
         // O itálico que desliga o do estilo não é retirado antes do envio: é ele que o modelo perde.
         String italica = "{\\i0}Hello there." + PEDACO_FORJADO;
         assertEquals(List.of("Itálico descartado (marcador perdido pelo LLM): " + italica),
-            avisosAoTraduzir(italica, false, t -> "Olá." + PEDACO_FORJADO));
+            avisosAoTraduzir(italica, false, t -> "Olá." + PEDACO_FORJADO, desfecho));
+        assertNull(desfecho.falhaDe(italica, null), "salva sem o itálico não é falha");
         conferirLinha("[ INFO ] Itálico descartado");
         conferirLog("Itálico descartado para salvar");
 
         String corrompida = "Hello {\\b1}there{\\b0}." + PEDACO_FORJADO;
-        assertEquals(List.of("Fala mantida sem tradução (tags corrompidas pelo LLM): " + corrompida),
-            avisosAoTraduzir(corrompida, false, t -> "Olá."));
+        assertEquals(List.of(), avisosAoTraduzir(corrompida, false, t -> "Olá.", desfecho));
+        assertEquals(new FalhaPendente(CausaRaizPendencia.MARCADORES_CORROMPIDOS, EtapaPendencia.DESMASCARAMENTO, null,
+            "marcadores de formatação corrompidos pelo LLM"), desfecho.falhaDe(corrompida, null));
         conferirLinha("[ WARN ] Tags corrompidas pelo LLM");
         conferirLog("Tags corrompidas pelo LLM nesta fala");
     }
@@ -380,7 +389,7 @@ class TextoCitadoNumaLinhaSoTest {
     @Test
     void quebraDaLegendaEAcentoPassamIntactos() throws Exception {
         String fala = "{\\b1}Açaí{\\b0} às três\\Nou às\\nquatro" + (char) 0xA0 + "?";
-        avisosAoTraduzir(fala, true, t -> "Resposta suspeita");
+        avisosAoTraduzir(fala, true, t -> "Resposta suspeita", new DesfechoDasFalas());
 
         assertEquals("[ WARN ] Tags corrompidas pelo LLM — fala mantida sem tradução (revise manualmente): "
             + fala, linhaQueComeca("[ WARN ] Tags corrompidas pelo LLM"));
@@ -452,8 +461,8 @@ class TextoCitadoNumaLinhaSoTest {
      * a resposta do modelo é a função dada, sem passar pela validação da tentativa.
      * <p>COMPORTAMENTO EM CASO DE FALHA: exceção dos lotes propaga.
      */
-    private List<String> avisosAoTraduzir(String fala, boolean suspeita, Function<String, String> modelo)
-            throws Exception {
+    private List<String> avisosAoTraduzir(String fala, boolean suspeita, Function<String, String> modelo,
+            DesfechoDasFalas desfecho) throws Exception {
         ProcessarEpisodioUseCase episodio = new ProcessarEpisodioUseCase(null, null, null, null, null, null, null) {
             @Override
             public List<TraducaoLote> processarEpisodio(List<Lote> lotes, String prompt,
@@ -474,7 +483,8 @@ class TextoCitadoNumaLinhaSoTest {
             new SimplificadorItalicoRedundante(), new DescarteItalicoUltimoRecurso(),
             new DetectorCorrenteFrasePartida(), new GuardaCorrenteTraduzida());
         List<String> avisos = new ArrayList<>();
-        lotes.traduzirPendentes(new LinkedHashSet<>(List.of(fala)), Set.of(), "ep.ass", avisos, null);
+        lotes.traduzirPendentes(new LinkedHashSet<>(List.of(fala)), Set.of(), Set.of(), "ep.ass", avisos, null,
+            desfecho);
         return avisos;
     }
 

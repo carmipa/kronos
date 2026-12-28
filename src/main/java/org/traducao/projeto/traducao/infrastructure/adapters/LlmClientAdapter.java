@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.traducao.projeto.llm.domain.Lote;
 import org.traducao.projeto.llm.domain.StatusLlm;
+import org.traducao.projeto.llm.domain.MotivoDaRecusa;
 import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.traducao.domain.exceptions.RespostaLlmTruncadaException;
 import org.traducao.projeto.traducao.domain.exceptions.RespostaLlmVaziaException;
@@ -431,7 +432,11 @@ public class LlmClientAdapter implements LlmPort {
             recusaDoServidor = true;
         }
         return recusaDoServidor
-            ? TraducaoLote.recusadaPeloServidor(lote.idLote(), mensagemFinal)
+            ? TraducaoLote.recusadaPeloServidor(lote.idLote(), mensagemFinal, switch (ultimaFalha) {
+                case RespostaLlmTruncadaException truncada -> MotivoDaRecusa.RESPOSTA_TRUNCADA;
+                case RespostaLlmVaziaException vazia -> MotivoDaRecusa.RESPOSTA_VAZIA;
+                case null, default -> MotivoDaRecusa.PEDIDO_RECUSADO;
+            })
             : new TraducaoLote(lote.idLote(), null, false, mensagemFinal);
     }
 

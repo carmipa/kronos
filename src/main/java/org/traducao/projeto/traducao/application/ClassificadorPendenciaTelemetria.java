@@ -2,9 +2,12 @@ package org.traducao.projeto.traducao.application;
 
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
+import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
 import org.traducao.projeto.traducao.domain.CategoriaConteudo;
 import org.traducao.projeto.traducao.domain.CausaRaizPendencia;
 import org.traducao.projeto.traducao.domain.ResumoPendencia;
+import org.traducao.projeto.traducao.domain.exceptions.DivergenciaLinhasException;
+import org.traducao.projeto.traducao.domain.exceptions.RequisicaoRecusadaPeloLlmException;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -13,8 +16,8 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * PROPÓSITO DE NEGÓCIO: transforma o motivo final de uma pendência (texto já produzido
- * pelo avaliador) e o estilo/texto do evento em métricas ESTRUTURADAS — causa-raiz e
+ * PROPÓSITO DE NEGÓCIO: transforma a falha de uma fala (em código)
+ * e o estilo/texto do evento em métricas ESTRUTURADAS — causa-raiz e
  * balde de conteúdo — e as consolida no resumo por episódio. Serve para o painel de
  * telemetria medir a Tradução Local sem re-interpretar {@code errosOcorridos} em texto
  * livre (fonte de leituras divergentes).
@@ -23,14 +26,12 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>O balde de conteúdo vem do {@link DetectorEfeitoKaraokeService} (classificador de
  *       karaokê real), NUNCA de densidade de tags — para não confundir diálogo com KFX.</li>
- *   <li>{@link #consolidar} soma FALAS distintas por (categoria, causa); a precedência de
- *       causa (ex.: marcador corrompido vence eco) é aplicada por quem chama, ao decidir a
- *       causa de cada fala, via {@link CausaRaizPendencia#maisGrave}.</li>
+ *   <li>{@link #consolidar} soma FALAS distintas; a precedência de causa (ex.: marcador
+ *       corrompido vence eco) é aplicada antes, em {@link FalhaMaisGrave}.</li>
  * </ul>
  *
  * <h2>Comportamento em caso de falha</h2>
- * Serviço sem estado; motivo nulo/desconhecido classifica como {@link CausaRaizPendencia#ECO}
- * (desfecho mais comum e menos grave), nunca lança. Não faz I/O.
+ * Serviço sem estado; o que não se reconhece é {@link CausaRaizPendencia#OUTRA}. Nunca lança. Não faz I/O.
  */
 @Service
 public class ClassificadorPendenciaTelemetria {
@@ -46,64 +47,34 @@ public class ClassificadorPendenciaTelemetria {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: mapeia o motivo final do avaliador para a causa-raiz estruturada.
+     * PROPÓSITO DE NEGÓCIO: diz a causa de uma resposta perdida a partir do CÓDIGO que a falha carrega. Até
+     * 28/12/2026 a causa era procurada em pedaços da frase do aviso, e reescrever a frase mudava a estatística.
      *
-     * <p>INVARIANTES DO DOMÍNIO: {@link CausaRaizPendencia#MARCADORES_CORROMPIDOS} NÃO é
-     * produzida aqui — vem da via de desmascaramento e é aplicada por quem chama, com
-     * precedência sobre esta. Recusa, preâmbulo e meta-resposta viram
-     * {@link CausaRaizPendencia#RECUSA_DO_MODELO}; resíduo e idioma incorreto seguem em
-     * {@link CausaRaizPendencia#RESIDUO}. Ficaram separados em 2026-09-09: um se conserta no
-     * prompt, o outro na cobertura de idioma, e colados diziam a mesma coisa para os dois.
+     * <p>INVARIANTES DO DOMÍNIO: a mensagem nunca é lida; motivo novo no validador não compila sem uma causa
+     * aqui. Recusa do modelo e resíduo ficam separados: um se conserta no prompt, o outro na cobertura de
+     * idioma.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: motivo nulo ou não reconhecido devolve {@code ECO}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: falha sem código, ou nula, é {@link CausaRaizPendencia#OUTRA}. Não lança.
      */
-    public CausaRaizPendencia causaDeMotivoFinal(String motivoFalha) {
-        if (motivoFalha == null || motivoFalha.isBlank()) {
-            return CausaRaizPendencia.ECO;
-        }
-        String m = motivoFalha.toLowerCase(java.util.Locale.ROOT);
-        if (m.contains("resposta vazia")) {
-            return CausaRaizPendencia.VAZIA;
-        }
-        // Antes da regra de estrutura: a mensagem do verificador numérico é específica e não
-        // pode ser absorvida por um "divergente" genérico.
-        if (m.contains("identificador numérico") || m.contains("identificador numerico")) {
-            return CausaRaizPendencia.IDENTIFICADOR_NUMERICO_ALTERADO;
-        }
-        // Antes da estrutura: a resposta cortada no teto de tokens costuma CHEGAR como estrutura
-        // divergente, e classificá-la assim manda procurar o defeito na formatação em vez de no
-        // transporte. A mensagem vem do adaptador e diz "truncada".
-        if (m.contains("truncad")) {
-            return CausaRaizPendencia.RESPOSTA_TRUNCADA;
-        }
-        // "retornou N linha(s), esperado M" é a DivergenciaLinhasException: o modelo fundiu ou
-        // partiu falas. Até 25/09/2026 esta mensagem nunca chegava aqui — o pipeline devolvia o
-        // original e o portão final relatava eco —, por isso o balde existia e ficava vazio.
-        if (m.contains("divergent") || m.contains("quebras de linha") || m.contains("tags ass/ssa")
-                || m.contains("linha(s), esperado")) {
-            return CausaRaizPendencia.ESTRUTURA_DIVERGENTE;
-        }
-        // As três reprovações de PAR do validador: a tradução é português limpo, mas o original
-        // prova que ela diz outra coisa. Sem balde próprio caíam no ECO, a causa oposta.
-        if (m.contains("entidade trocada") || m.contains("locutor/narração inventado")
-                || m.contains("locutor/narracao inventado") || m.contains("desproporcional")
-                || m.contains("polaridade invertida") || m.contains("pergunta perdida")
-                || m.contains("exemplo do prompt copiado")) {
-            return CausaRaizPendencia.CONTEUDO_NAO_ANCORADO;
-        }
-        // O modelo falando SOBRE a tarefa vem antes do resíduo: as duas coisas apareciam com o
-        // mesmo rótulo e pedem conserto oposto. "Meta-resposta" entra aqui porque é a mensagem
-        // que validarPar produz para a mesma família.
-        if (m.contains("recusa") || m.contains("meta-resposta")
-                || m.contains("preâmbulo") || m.contains("preambulo")) {
-            return CausaRaizPendencia.RECUSA_DO_MODELO;
-        }
-        if (m.contains("resíduo") || m.contains("residuo") || m.contains("palavra de outro idioma")
-                || m.contains("marcador de erro")) {
-            return CausaRaizPendencia.RESIDUO;
-        }
-        // "modelo devolveu o texto original sem tradução" e demais casos.
-        return CausaRaizPendencia.ECO;
+    static CausaRaizPendencia causaDaFalha(RuntimeException falha) {
+        return switch (falha) {
+            case AlucinacaoDetectadaException reprovada -> switch (reprovada.motivo()) {
+                case MARCADOR -> CausaRaizPendencia.MARCADORES_CORROMPIDOS;
+                case ECO -> CausaRaizPendencia.ECO;
+                case RESIDUO -> CausaRaizPendencia.RESIDUO;
+                case RECUSA -> CausaRaizPendencia.RECUSA_DO_MODELO;
+                case NAO_ANCORADO -> CausaRaizPendencia.CONTEUDO_NAO_ANCORADO;
+                case NUMERO -> CausaRaizPendencia.IDENTIFICADOR_NUMERICO_ALTERADO;
+                case OUTRO -> CausaRaizPendencia.OUTRA;
+            };
+            case RequisicaoRecusadaPeloLlmException recusada -> switch (recusada.motivo()) {
+                case RESPOSTA_TRUNCADA -> CausaRaizPendencia.RESPOSTA_TRUNCADA;
+                case RESPOSTA_VAZIA -> CausaRaizPendencia.VAZIA;
+                case PEDIDO_RECUSADO -> CausaRaizPendencia.OUTRA;
+            };
+            case DivergenciaLinhasException linhas -> CausaRaizPendencia.ESTRUTURA_DIVERGENTE;
+            case null, default -> CausaRaizPendencia.OUTRA;
+        };
     }
 
     /**
@@ -134,7 +105,7 @@ public class ClassificadorPendenciaTelemetria {
 
     /**
      * PROPÓSITO DE NEGÓCIO: consolida uma lista de pendências unitárias (uma por fala,
-     * cada uma com {@code quantidade == 1}) no resumo agregado por (categoria, causa).
+     * cada uma com {@code quantidade == 1}) no resumo agregado por categoria, causa, etapa e tentativas.
      *
      * <p>INVARIANTES DO DOMÍNIO: soma as quantidades por combinação; preserva a ordem de
      * primeira aparição; não deduplica falas (isso é responsabilidade de quem monta a
@@ -146,16 +117,14 @@ public class ClassificadorPendenciaTelemetria {
         if (unitarios == null || unitarios.isEmpty()) {
             return List.of();
         }
-        Map<String, Integer> soma = new LinkedHashMap<>();
+        Map<ResumoPendencia, Integer> soma = new LinkedHashMap<>();
         for (ResumoPendencia r : unitarios) {
-            String chave = r.categoria() + "|" + r.causaRaiz();
-            soma.merge(chave, r.quantidade(), (a, b) -> a + b);
+            soma.merge(new ResumoPendencia(r.categoria(), r.causaRaiz(), 0, r.etapa(), r.tentativas()),
+                r.quantidade(), Integer::sum);
         }
         List<ResumoPendencia> resultado = new ArrayList<>(soma.size());
-        for (Map.Entry<String, Integer> e : soma.entrySet()) {
-            String[] partes = e.getKey().split("\\|", 2);
-            resultado.add(new ResumoPendencia(partes[0], partes[1], e.getValue()));
-        }
+        soma.forEach((c, quantidade) -> resultado.add(
+            new ResumoPendencia(c.categoria(), c.causaRaiz(), quantidade, c.etapa(), c.tentativas())));
         return resultado;
     }
 }

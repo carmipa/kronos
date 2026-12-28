@@ -2,11 +2,15 @@ package org.traducao.projeto.traducao.application;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.traducao.projeto.llm.domain.FalhaDaFala;
 import org.traducao.projeto.llm.domain.Lote;
 import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.IsoladorQuebraDialogo;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
+import org.traducao.projeto.traducao.domain.CausaRaizPendencia;
+import org.traducao.projeto.traducao.domain.EtapaPendencia;
+import org.traducao.projeto.traducao.domain.FalhaPendente;
 import org.traducao.projeto.traducao.domain.TelemetriaTraducao;
 import org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException;
 import org.traducao.projeto.traducao.domain.ports.TelemetriaTraducaoPort;
@@ -15,6 +19,7 @@ import org.traducao.projeto.traducao.presentation.ui.ConsoleUILogger;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -60,7 +65,10 @@ class TradutorLotesServiceTest {
             if (aLancar != null) { throw aLancar; }
             List<TraducaoLote> r = new ArrayList<>();
             for (Lote l : lotes) {
-                r.add(new TraducaoLote(l.idLote(), tradutor.apply(l), true, null, List.of(), false, causas.apply(l)));
+                Map<String, FalhaDaFala> falhas = new LinkedHashMap<>();
+                causas.apply(l).forEach((fala, causa) ->
+                    falhas.put(fala, new FalhaDaFala("ESTRUTURA_DIVERGENTE", 3, causa, true)));
+                r.add(TraducaoLote.traduzido(l.idLote(), tradutor.apply(l), List.of(), falhas));
             }
             return r;
         }
@@ -251,6 +259,8 @@ class TradutorLotesServiceTest {
         String causa = desfecho.causaDoOriginalMantido().get(locutores);
         assertTrue(causa != null && causa.contains("\"Right.\"") && causa.contains("linha(s), esperado"),
             "a causa tem de nomear o trecho e carregar a causa dele: " + causa);
+        assertEquals(new FalhaPendente(CausaRaizPendencia.ESTRUTURA_DIVERGENTE, EtapaPendencia.TENTATIVA_DO_MODELO, 3,
+            causa), desfecho.falhaDe(locutores, null), "causa, etapa e tentativas vêm do trecho");
     }
 
     /**
@@ -273,6 +283,8 @@ class TradutorLotesServiceTest {
         String causa = desfecho.causaDoOriginalMantido().get(locutores);
         assertTrue(causa != null && causa.contains("\"Sorry.\"") && causa.contains("marcadores"),
             "a causa nomeia o trecho e diz que foi marcador corrompido: " + causa);
+        assertEquals(new FalhaPendente(CausaRaizPendencia.MARCADORES_CORROMPIDOS, EtapaPendencia.DESMASCARAMENTO, null,
+            causa), desfecho.falhaDe(locutores, null));
     }
 
     private TradutorLotesService servico(TradutorProperties props, FakeEpisodio ep,
@@ -486,13 +498,14 @@ class TradutorLotesServiceTest {
 
     /**
      * PROPÓSITO DE NEGÓCIO: alucinação de tags (marcador perdido) mantém só aquela fala original,
-     * registra aviso e contabiliza na telemetria — sem derrubar o restante.
-     * <p>INVARIANTES DO DOMÍNIO: o texto sem marcador reprova o desmascaramento e cai no fallback.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: fala traduzida à força, aviso ausente ou telemetria não
-     * incrementada reprova.
+     * registra a falha e contabiliza na telemetria — sem derrubar o restante.
+     * <p>INVARIANTES DO DOMÍNIO: o texto sem marcador reprova o desmascaramento e cai no fallback. A falha
+     * vai para o desfecho; o aviso, um por fala, é de quem fecha o arquivo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala traduzida à força, falha sem causa, aviso escrito aqui ou
+     * telemetria não incrementada reprova.
      */
     @Test
-    void alucinacaoDeTagsMantemFalaOriginalRegistraAvisoETelemetria() throws Exception {
+    void alucinacaoDeTagsMantemFalaOriginalRegistraFalhaETelemetria() throws Exception {
         FakeEpisodio ep = new FakeEpisodio();
         ep.tradutor = l -> l.linhasOriginais().stream().map(s -> "Ola").toList();
         FakeTelemetria tele = new FakeTelemetria();
@@ -501,12 +514,16 @@ class TradutorLotesServiceTest {
 
         // Tag de POSIÇÃO: continua valendo a regra histórica — mover a legenda na tela não é
         // detalhe de ênfase, então o original é mantido e a alucinação é contabilizada.
+        DesfechoDasFalas desfecho = new DesfechoDasFalas();
         Map<String, String> r = s.traduzirPendentes(
-            pendentes("{\\pos(10,20)}Oi"), Set.of(), "ep.ass", avisos, null);
+            pendentes("{\\pos(10,20)}Oi"), Set.of(), Set.of(), "ep.ass", avisos, null, desfecho);
 
         assertEquals("{\\pos(10,20)}Oi", r.get("{\\pos(10,20)}Oi"),
             "tag não-itálica corrompida mantém o original");
-        assertEquals(1, avisos.size());
+        assertEquals(List.of(), avisos, "o aviso sai uma vez só, no fechamento do arquivo");
+        FalhaPendente falha = desfecho.falhaDe("{\\pos(10,20)}Oi", null);
+        assertEquals(CausaRaizPendencia.MARCADORES_CORROMPIDOS, falha.causa());
+        assertEquals(EtapaPendencia.DESMASCARAMENTO, falha.etapa());
         assertEquals(1, tele.alucinacoesPrevenidas);
     }
 
@@ -679,7 +696,7 @@ class TradutorLotesServiceTest {
     /**
      * PROPÓSITO DE NEGÓCIO: resposta suspeita numa linha ASS pesada mantém o original, mesmo com
      * desmascaramento bem-sucedido.
-     * <p>INVARIANTES DO DOMÍNIO: proteção suspeita → original preservado + aviso + telemetria.
+     * <p>INVARIANTES DO DOMÍNIO: proteção suspeita → original preservado + falha no desfecho + telemetria.
      * <p>COMPORTAMENTO EM CASO DE FALHA: publicar a resposta suspeita reprova.
      */
     @Test
@@ -691,10 +708,15 @@ class TradutorLotesServiceTest {
         List<String> avisos = new ArrayList<>();
         TradutorLotesService s = servico(props(20), ep, new FakeUiLogger(), protecao, tele);
 
-        Map<String, String> r = s.traduzirPendentes(pendentes("Oi"), Set.of(), "ep.ass", avisos, null);
+        DesfechoDasFalas desfecho = new DesfechoDasFalas();
+        Map<String, String> r = s.traduzirPendentes(pendentes("Oi"), Set.of(), Set.of(), "ep.ass", avisos, null,
+            desfecho);
 
         assertEquals("Oi", r.get("Oi"), "resposta suspeita mantém o original");
-        assertEquals(1, avisos.size());
+        assertEquals(List.of(), avisos, "o aviso sai uma vez só, no fechamento do arquivo");
+        FalhaPendente falha = desfecho.falhaDe("Oi", null);
+        assertEquals(CausaRaizPendencia.CONTEUDO_NAO_ANCORADO, falha.causa());
+        assertEquals(EtapaPendencia.DESMASCARAMENTO, falha.etapa());
         assertEquals(1, tele.alucinacoesPrevenidas);
     }
 

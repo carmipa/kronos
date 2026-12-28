@@ -1,6 +1,7 @@
 package org.traducao.projeto.traducao.domain.exceptions;
 
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
+import org.traducao.projeto.qualidadeTraducao.domain.MotivoReprovacao;
 
 /**
  * PROPÓSITO DE NEGÓCIO: distingue, entre as alucinações do LLM, o caso específico em que a
@@ -34,7 +35,7 @@ public class MarcadorCorrompidoException extends AlucinacaoDetectadaException {
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; mensagem e tentativa nulas são aceitas.
      */
     public MarcadorCorrompidoException(String message, String tentativa) {
-        super(message);
+        super(MotivoReprovacao.MARCADOR, message);
         this.tentativa = tentativa;
     }
 

@@ -10,6 +10,9 @@ import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoServi
 import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
 import org.traducao.projeto.qualidadeTraducao.application.RemovedorItalico;
+import org.traducao.projeto.traducao.domain.CausaRaizPendencia;
+import org.traducao.projeto.traducao.domain.EtapaPendencia;
+import org.traducao.projeto.traducao.domain.FalhaPendente;
 
 /**
  * PROPÓSITO DE NEGÓCIO: avalia a QUALIDADE de uma tradução para o banco bilíngue — decide
@@ -418,23 +421,38 @@ public class AvaliadorTraducaoCache {
      * válida devolve {@code null}.
      */
     public String motivoFalhaFinal(String original, String traduzido) {
+        FalhaPendente falha = falhaFinal(original, traduzido);
+        return falha == null ? null : falha.mensagem();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mesma conferência de {@link #motivoFalhaFinal}, com a causa em código para a
+     * telemetria não precisar ler a frase.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: é o portão único; {@link #motivoFalhaFinal} é só o texto dele. As tentativas
+     * ficam nulas porque aqui ninguém as conta.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: uma tradução válida devolve {@code null}.
+     */
+    FalhaPendente falhaFinal(String original, String traduzido) {
         if (traduzido == null || traduzido.isBlank()) {
-            return "resposta vazia";
+            return reprovada(CausaRaizPendencia.VAZIA, "resposta vazia");
         }
         if (!preservaEstruturaIgnorandoItalico(original, traduzido)) {
-            return "tags ASS/SSA ou quebras de linha divergentes do original";
+            return reprovada(CausaRaizPendencia.ESTRUTURA_DIVERGENTE,
+                "tags ASS/SSA ou quebras de linha divergentes do original");
         }
         // Locutores perdidos NAO reprovam aqui, de proposito (mesmo desenho da alternativa
         // inventada): este e o portao final, e recusar a fala torta a devolveria ao INGLES. Quem
         // recusa e o reaproveitamento do cache, que manda a fala ao modelo POR LOCUTOR.
         if (detectorIdentica.pareceNaoTraduzida(original, traduzido)) {
-            return "modelo devolveu o texto original sem tradução";
+            return reprovada(CausaRaizPendencia.ECO, "modelo devolveu o texto original sem tradução");
         }
         // Invariância numérica: o modelo não tem autoridade para reescrever um identificador
         // da fonte. Roda AQUI porque este portão é o mesmo do LLM e do tradutor de máquina.
         String numeroAlterado = verificadorNumerico.divergencia(original, traduzido);
         if (numeroAlterado != null) {
-            return numeroAlterado;
+            return reprovada(CausaRaizPendencia.IDENTIFICADOR_NUMERICO_ALTERADO, numeroAlterado);
         }
         try {
             validador.validarFala(traduzido, original);
@@ -445,8 +463,12 @@ public class AvaliadorTraducaoCache {
             validador.validarPar(original, traduzido);
             return null;
         } catch (AlucinacaoDetectadaException e) {
-            return e.getMessage();
+            return reprovada(ClassificadorPendenciaTelemetria.causaDaFalha(e), e.getMessage());
         }
+    }
+
+    private static FalhaPendente reprovada(CausaRaizPendencia causa, String motivo) {
+        return new FalhaPendente(causa, EtapaPendencia.CONFERENCIA_FINAL, null, motivo);
     }
 
     /**

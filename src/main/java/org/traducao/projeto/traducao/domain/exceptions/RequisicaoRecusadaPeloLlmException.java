@@ -1,5 +1,7 @@
 package org.traducao.projeto.traducao.domain.exceptions;
 
+import org.traducao.projeto.llm.domain.MotivoDaRecusa;
+
 /**
  * PROPÓSITO DE NEGÓCIO: o servidor LLM respondeu e RECUSOU este pedido — HTTP 4xx permanente,
  * esgotadas as tentativas do adaptador. É problema DESTA fala, não do servidor, e por isso
@@ -26,7 +28,23 @@ package org.traducao.projeto.traducao.domain.exceptions;
  * É a própria sinalização de falha; não lança nada por conta própria.
  */
 public class RequisicaoRecusadaPeloLlmException extends TradutorException {
-    public RequisicaoRecusadaPeloLlmException(String message) {
+
+    private final MotivoDaRecusa motivo;
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a recusa com o motivo em código, para a causa da pendência não sair da frase.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o motivo é o que o adaptador viu na resposta do servidor.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: motivo nulo vira {@link MotivoDaRecusa#PEDIDO_RECUSADO}.
+     */
+    public RequisicaoRecusadaPeloLlmException(String message, MotivoDaRecusa motivo) {
         super(message);
+        this.motivo = motivo == null ? MotivoDaRecusa.PEDIDO_RECUSADO : motivo;
+    }
+
+    /** Por que o servidor não entregou resposta utilizável; nunca nulo. */
+    public MotivoDaRecusa motivo() {
+        return motivo;
     }
 }

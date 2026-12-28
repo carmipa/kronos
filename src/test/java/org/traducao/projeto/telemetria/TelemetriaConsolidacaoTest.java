@@ -114,6 +114,44 @@ class TelemetriaConsolidacaoTest {
         assertEquals(null, traducao.itensCorrigidos());
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: o painel responde o que mais custa e onde, e a conta fecha com as falas pendentes.
+     * <p>INVARIANTES DO DOMÍNIO: a soma das causas é o total; "OUTRA" aparece mesmo com zero; registro sem a
+     * lista não vira zero falas pendentes; a obra e o modelo de maior peso vêm primeiro.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: soma diferente, "OUTRA" ausente ou lugar trocado reprova.
+     */
+    @Test
+    @DisplayName("Pendências somadas por causa, com obra e modelo, e OUTRA sempre visível")
+    void pendenciasPorCausaObraEModelo() throws IOException {
+        Map<String, Object> um = comPendencias("01.ass", "aya", "Obra A", "[{\"causaRaiz\":\"ECO\",\"quantidade\":2},"
+            + "{\"causaRaiz\":\"MARCADORES_CORROMPIDOS\",\"quantidade\":5,\"etapa\":\"DESMASCARAMENTO\","
+            + "\"tentativas\":3,\"campoFuturo\":1}]");
+        Map<String, Object> dois = comPendencias("02.ass", "tower", "Obra B",
+            "[{\"causaRaiz\":\"ECO\",\"quantidade\":4}]");
+        Map<String, Object> limpo = comPendencias("03.ass", "aya", "Obra A", "[]");
+        Map<String, Object> barrado = comPendencias("05.ass", null, "Obra A", "[]");
+        barrado.put("statusFinal", "BLOQUEADO");
+        escreverTraducao(0, 0, 0, 0, List.of(um, dois, limpo, barrado, reg("04.ass", "aya", 9, "2026-02-01T00:00:00Z")));
+
+        PendenciasTelemetriaResumo resumo = new TelemetriaService().gerarResumo(Path.of("cache")).pendencias();
+
+        assertEquals(new PendenciasTelemetriaResumo(11, 5, 2, List.of(
+            new PendenciasTelemetriaResumo.Causa("ECO", 6, List.of(
+                new PendenciasTelemetriaResumo.Origem("Obra B", "tower", 4),
+                new PendenciasTelemetriaResumo.Origem("Obra A", "aya", 2))),
+            new PendenciasTelemetriaResumo.Causa("MARCADORES_CORROMPIDOS", 5, List.of(
+                new PendenciasTelemetriaResumo.Origem("Obra A", "aya", 5))),
+            new PendenciasTelemetriaResumo.Causa("OUTRA", 0, List.of()))), resumo);
+    }
+
+    private Map<String, Object> comPendencias(String nome, String modelo, String obra, String pendencias)
+            throws IOException {
+        Map<String, Object> registro = reg(nome, modelo, 50, "2026-02-01T00:00:00Z");
+        registro.put("animeNome", obra);
+        registro.put("pendenciasPorCausa", mapper.readTree(pendencias));
+        return registro;
+    }
+
     @Test
     @DisplayName("Somente legado existente")
     void somenteLegado() {

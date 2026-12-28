@@ -72,7 +72,9 @@ public class TelemetriaTraducaoAdapter implements TelemetriaTraducaoPort {
     // barra). Mesma regra: registro 1.3 le esses campos como null.
     // 1.5 (28/12/2026): entraram versao, rodada, execucao e contextoHash. Registro 1.4 le os quatro
     // como null.
-    private static final String SCHEMA_VERSION = "1.5";
+    // 1.6 (28/12/2026): pendenciasPorCausa ganha etapa e tentativas, e a causa deixa de ser deduzida do
+    // texto do aviso. Registro 1.5 le as duas como null.
+    private static final String SCHEMA_VERSION = "1.6";
     private static final String NOME_ARQUIVO = "telemetria_traducao.json";
     /** Histórico append-only: uma linha JSON por EXECUÇÃO (o canônico guarda só a última). */
     static final String NOME_ARQUIVO_HISTORICO = "telemetria_execucoes.jsonl";
@@ -294,6 +296,14 @@ public class TelemetriaTraducaoAdapter implements TelemetriaTraducaoPort {
         persistir();
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: grava a foto atual da tradução, que o painel lê.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: troca atômica; o arquivo anterior fica inteiro até a troca.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: NUNCA propaga, seja erro de disco ou de outro tipo. Medir não pode
+     * derrubar a tradução; o erro vai para o log, e o estado em memória tenta de novo na próxima gravação.
+     */
     private void persistir() {
         try {
             Path pasta = pasta();
@@ -309,7 +319,7 @@ public class TelemetriaTraducaoAdapter implements TelemetriaTraducaoPort {
             Path temporario = pasta.resolve(NOME_ARQUIVO + ".tmp");
             objectMapper.writeValue(temporario.toFile(), doc);
             ArquivoAtomicoUtil.substituirAtomico(temporario, arquivo);
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             log.error("Falha ao persistir a telemetria da Traducao Local: {}", e.getMessage(), e);
         }
     }

@@ -74,7 +74,7 @@ class TelemetriaTraducaoAdapterTest {
         assertEquals(1, doc.registros().size(), "Um único episódio consolidado");
         assertEquals("modeloB", doc.registros().get(0).modeloLlm());
         assertEquals(20, doc.registros().get(0).totalLinhas());
-        assertEquals("1.5", doc.schemaVersion());
+        assertEquals("1.6", doc.schemaVersion());
     }
 
     @Test
@@ -93,6 +93,70 @@ class TelemetriaTraducaoAdapterTest {
         assertEquals(7, pendencias.stream()
             .filter(p -> p.categoria().equals("DIALOGO") && p.causaRaiz().equals("MARCADORES_CORROMPIDOS"))
             .findFirst().orElseThrow().quantidade());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: atualizar o programa não pode apagar nem estragar o histórico do acervo.
+     * <p>INVARIANTES DO DOMÍNIO: registro 1.5 continua no arquivo depois da primeira gravação nova; etapa e
+     * tentativas que ele não tem voltam nulas, e não zero.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: registro perdido ou campo inventado reprova.
+     */
+    @Test
+    @DisplayName("Registro 1.5, sem etapa nem tentativas, sobrevive à gravação do 1.6")
+    void registroAntigoContinuaLegivel() throws IOException {
+        java.nio.file.Files.createDirectories(raiz.resolve("logs"));
+        java.nio.file.Files.writeString(raiz.resolve("logs").resolve("telemetria_traducao.json"),
+            "{\"schemaVersion\":\"1.5\",\"registros\":[{\"nomeEpisodio\":\"antigo.ass\",\"modeloLlm\":\"m\","
+                + "\"registradoEm\":\"2026-01-01T00:00:00Z\",\"pendenciasPorCausa\":[{\"categoria\":\"DIALOGO\","
+                + "\"causaRaiz\":\"ECO\",\"quantidade\":3}]}],\"alucinacoesPrevenidas\":7}");
+
+        TelemetriaTraducaoAdapter adapter = new TelemetriaTraducaoAdapter(mapper);
+        adapter.carregar();
+        adapter.registrarTraducao(registro("novo.ass", "m", 10, "2026-12-28T00:00:00Z"));
+
+        TelemetriaTraducaoDocumento doc = lerArquivo();
+        assertEquals("1.6", doc.schemaVersion());
+        assertEquals(7, doc.alucinacoesPrevenidas());
+        var antigo = doc.registros().stream().filter(r -> r.nomeEpisodio().equals("antigo.ass")).findFirst()
+            .orElseThrow();
+        assertEquals(List.of(new org.traducao.projeto.traducao.domain.ResumoPendencia("DIALOGO", "ECO", 3, null, null)),
+            antigo.pendenciasPorCausa());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: medir não pode custar a tradução que está sendo medida.
+     * <p>INVARIANTES DO DOMÍNIO: disco recusando a pasta e erro inesperado ao montar o JSON são engolidos com
+     * log; a gravação seguinte, já sem o defeito, leva também o que ficou em memória.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: exceção que chega a quem traduz reprova.
+     */
+    @Test
+    @DisplayName("Falha ao gravar a telemetria não chega a quem traduz, e o registro não se perde")
+    void falhaAoGravarNaoInterrompe() throws IOException {
+        boolean[] quebrado = {true};
+        ObjectMapper instavel = new ObjectMapper() {
+            @Override
+            public void writeValue(java.io.File arquivo, Object valor) throws IOException {
+                if (quebrado[0]) {
+                    throw new IllegalStateException("defeito simulado");
+                }
+                super.writeValue(arquivo, valor);
+            }
+        };
+        TelemetriaTraducaoAdapter adapter = new TelemetriaTraducaoAdapter(instavel);
+        adapter.registrarTraducao(registro("ep01.ass", "m", 10, "2026-01-01T00:00:00Z"));
+        adapter.registrarAlucinacaoPrevenida();
+        quebrado[0] = false;
+        java.nio.file.Path logs = raiz.resolve("logs");
+        java.nio.file.Path guardada = raiz.resolve("logs-guardada");
+        java.nio.file.Files.move(logs, guardada);
+        java.nio.file.Files.writeString(logs, "um arquivo no lugar da pasta");
+        adapter.registrarTraducao(registro("ep02.ass", "m", 10, "2026-01-02T00:00:00Z"));
+        java.nio.file.Files.delete(logs);
+        java.nio.file.Files.move(guardada, logs);
+        adapter.registrarTraducao(registro("ep03.ass", "m", 10, "2026-01-03T00:00:00Z"));
+
+        assertEquals(3, lerArquivo().registros().size());
+        assertEquals(1, lerArquivo().alucinacoesPrevenidas());
     }
 
     @Test

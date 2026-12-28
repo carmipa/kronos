@@ -3,12 +3,16 @@ package org.traducao.projeto.traducao.application;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.llm.domain.FalhaDaFala;
 import org.traducao.projeto.llm.domain.Lote;
 import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.IsoladorQuebraDialogo;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
+import org.traducao.projeto.traducao.domain.CausaRaizPendencia;
+import org.traducao.projeto.traducao.domain.EtapaPendencia;
+import org.traducao.projeto.traducao.domain.FalhaPendente;
 import org.traducao.projeto.traducao.domain.SaneadorEnfaseDegenerada;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.core.texto.TextoSemTags;
@@ -260,7 +264,6 @@ public class TradutorLotesService {
             Map<String, FalaDeLocutores> locutores, Map<String, String> traduzidos,
             DesfechoDasFalas desfechoDosTrechos, DesfechoDasFalas desfecho) {
         Map<String, String> resultado = new LinkedHashMap<>();
-        Map<String, String> causas = desfechoDosTrechos.causaDoOriginalMantido();
         Set<String> segundaOpiniao = desfechoDosTrechos.traduzidasPorSegundaOpiniao();
         for (String original : textosPendentes) {
             FalaDeLocutores fala = locutores.get(original);
@@ -269,9 +272,7 @@ public class TradutorLotesService {
                 if (traducao != null) {
                     resultado.put(original, traducao);
                 }
-                if (causas.containsKey(original)) {
-                    desfecho.registrarOriginalMantido(original, causas.get(original));
-                }
+                desfechoDosTrechos.repassarFalha(original, desfecho);
                 if (segundaOpiniao.contains(original)) {
                     desfecho.registrarSegundaOpiniao(original);
                 }
@@ -290,19 +291,20 @@ public class TradutorLotesService {
             // inglês ("- This way.\N- Certo."), que o portão final não vê como eco porque a linha
             // inteira não é idêntica. Conta como sem tradução.
             List<String> partes = new ArrayList<>(fala.textos().size());
-            fala.textos().forEach(trecho -> partes.add(causas.containsKey(trecho) ? null : traduzidos.get(trecho)));
+            fala.textos().forEach(trecho -> partes.add(desfechoDosTrechos.manteveOriginal(trecho) ? null : traduzidos.get(trecho)));
             Optional<String> montada = fala.recompor(partes);
             if (montada.isPresent()) {
                 resultado.put(original, montada.get());
             } else {
                 String faltou = fala.textos().stream()
-                    .filter(trecho -> causas.containsKey(trecho)
+                    .filter(trecho -> desfechoDosTrechos.manteveOriginal(trecho)
                         || traduzidos.get(trecho) == null || traduzidos.get(trecho).isBlank())
                     .findFirst().orElse(fala.textos().getFirst());
-                String causaDoTrecho = causas.get(faltou);
-                desfecho.registrarOriginalMantido(original, "fala de dois ou mais locutores: o trecho \""
-                    + faltou + "\" ficou sem traducao"
-                    + (causaDoTrecho != null ? " (" + causaDoTrecho + ")" : ""));
+                String semTraducao = "fala de dois ou mais locutores: o trecho \"" + faltou + "\" ficou sem traducao";
+                FalhaPendente doTrecho = desfechoDosTrechos.falhaDe(faltou, null);
+                desfecho.registrarOriginalMantido(original, doTrecho == null
+                    ? new FalhaPendente(CausaRaizPendencia.VAZIA, EtapaPendencia.TENTATIVA_DO_MODELO, null, semTraducao)
+                    : doTrecho.comMensagem(semTraducao + " (" + doTrecho.mensagem() + ")"));
             }
             if (fala.textos().stream().anyMatch(segundaOpiniao::contains)) {
                 desfecho.registrarSegundaOpiniao(original);
@@ -532,7 +534,8 @@ public class TradutorLotesService {
      */
     private static final class ProcedenciaPorRepresentante {
         private final Map<String, String> textoMascaradoPorOriginal;
-        private final Map<String, String> causaPorRepresentante = new HashMap<>();
+        private final Map<String, FalhaDaFala> falhaPorRepresentante = new HashMap<>();
+        private final Map<String, FalhaPendente> correnteReprovada = new HashMap<>();
         private final Set<String> segundaOpiniaoPorRepresentante = new java.util.HashSet<>();
 
         ProcedenciaPorRepresentante(Map<String, String> textoMascaradoPorOriginal) {
@@ -541,11 +544,11 @@ public class TradutorLotesService {
 
         void registrar(String representante, TraducaoLote lote) {
             String mascarado = textoMascaradoPorOriginal.get(representante);
-            String causa = mascarado != null ? lote.causasDoOriginalMantido().get(mascarado) : null;
-            if (causa != null) {
-                causaPorRepresentante.put(representante, causa);
+            FalhaDaFala falha = mascarado != null ? lote.falhasPorFala().get(mascarado) : null;
+            if (falha != null) {
+                falhaPorRepresentante.put(representante, falha);
             } else {
-                causaPorRepresentante.remove(representante);
+                falhaPorRepresentante.remove(representante);
             }
             if (mascarado != null && lote.mascaradosSegundaOpiniao().contains(mascarado)) {
                 segundaOpiniaoPorRepresentante.add(representante);
@@ -554,8 +557,8 @@ public class TradutorLotesService {
             }
         }
 
-        void registrarCausa(String representante, String causa) {
-            causaPorRepresentante.put(representante, causa);
+        void registrarCorrenteReprovada(String representante, FalhaPendente falha) {
+            correnteReprovada.put(representante, falha);
         }
 
         void transferirPara(DesfechoDasFalas desfecho, Set<String> originais,
@@ -565,9 +568,17 @@ public class TradutorLotesService {
                 if (rep == null) {
                     continue;
                 }
-                String causa = causaPorRepresentante.get(rep);
-                if (causa != null) {
-                    desfecho.registrarOriginalMantido(original, causa);
+                FalhaDaFala falha = falhaPorRepresentante.get(rep);
+                if (correnteReprovada.containsKey(rep)) {
+                    desfecho.registrarOriginalMantido(original, correnteReprovada.get(rep));
+                } else if (falha != null) {
+                    FalhaPendente pendente = new FalhaPendente(CausaRaizPendencia.doCodigo(falha.causa()),
+                        EtapaPendencia.TENTATIVA_DO_MODELO, falha.tentativas(), falha.mensagem());
+                    if (falha.originalMantido()) {
+                        desfecho.registrarOriginalMantido(original, pendente);
+                    } else {
+                        desfecho.registrarTentativasEsgotadas(original, pendente);
+                    }
                 }
                 if (segundaOpiniaoPorRepresentante.contains(rep)) {
                     desfecho.registrarSegundaOpiniao(original);
@@ -642,8 +653,10 @@ public class TradutorLotesService {
                 TextoEmUmaLinha.semControles(e.getMessage()), aRefazer.size());
             for (String representante : aRefazer) {
                 mascaradoPorRepresentante.remove(representante);
-                procedencia.registrarCausa(representante, "corrente de frase partida reprovada pela guarda de"
-                    + " deslocamento e a retradução individual falhou (" + e.getMessage() + ")");
+                procedencia.registrarCorrenteReprovada(representante, new FalhaPendente(
+                    CausaRaizPendencia.ESTRUTURA_DIVERGENTE, EtapaPendencia.FRASE_PARTIDA, null,
+                    "corrente de frase partida reprovada pela guarda de"
+                        + " deslocamento e a retradução individual falhou (" + e.getMessage() + ")"));
             }
             if (e instanceof InterruptedException
                     || (e instanceof TraducaoParcialException p && p.interrompidaPeloUsuario())) {
@@ -787,7 +800,7 @@ public class TradutorLotesService {
             // Os contadores só valem para a fala que SAIU traduzida: se o desmascaramento desistiu
             // dela, quem conta é a causa no desfecho, e somar aqui atribuiria ao re-ancoramento uma
             // fala que voltou em inglês.
-            if (!desfecho.causaDoOriginalMantido().containsKey(original)) {
+            if (!desfecho.manteveOriginal(original)) {
                 if (molduraFoiReancorada) {
                     desfecho.registrarMolduraReancorada(original);
                 } else if (mascarador.marcadoresDoMeioReordenados(mascaradoOriginal, traduzidoMascarado)) {
@@ -864,8 +877,8 @@ public class TradutorLotesService {
      * que vai para a telemetria, recebe a fala como ela é.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: em {@link AlucinacaoDetectadaException} ou resposta
-     * suspeita devolve o texto original (que já contém suas quebras) e acrescenta um aviso;
-     * caso contrário devolve a fala traduzida com o {@code \N} isolado reaplicado.
+     * suspeita devolve o texto original (que já contém suas quebras) e registra a falha no desfecho;
+     * o aviso da fala pendente é um só e sai no fechamento do arquivo. Caso contrário devolve a fala traduzida com o {@code \N} isolado reaplicado.
      */
     private String desmascararComFallback(String original, String traduzidoMascarado, List<String> tags,
             IsoladorQuebraDialogo.FalaIsolada quebrasIsoladas, List<String> avisos, DesfechoDasFalas desfecho) {
@@ -877,11 +890,11 @@ public class TradutorLotesService {
                 log.warn("LLM contaminou linha ASS pesada — mantendo original. Original: \"{}\" Traduzido: \"{}\"",
                     originalCitado, TextoEmUmaLinha.semControles(traduzido));
                 uiLogger.log("[ WARN ] Linha ASS pesada contaminada pelo LLM — mantida sem tradução (revise manualmente): " + originalCitado);
-                avisos.add("Linha ASS pesada mantida sem tradução por resposta suspeita do LLM: " + original);
                 // O PIPELINE desistiu e devolveu o original. Sem a causa no desfecho, a fala de
                 // locutores remontava com este trecho em inglês ("- Vá até lá.\N- Sorry.") e nada
                 // a marcava pendente (auditoria de 28/10/2026).
-                desfecho.registrarOriginalMantido(original, "resposta suspeita do LLM em linha ASS pesada");
+                desfecho.registrarOriginalMantido(original, new FalhaPendente(CausaRaizPendencia.CONTEUDO_NAO_ANCORADO,
+                    EtapaPendencia.DESMASCARAMENTO, null, "resposta suspeita do LLM em linha ASS pesada"));
                 return original;
             }
             return isoladorQuebra.reaplicar(traduzido, quebrasIsoladas);
@@ -902,8 +915,9 @@ public class TradutorLotesService {
             log.warn("Tags corrompidas pelo LLM nesta fala — mantendo o texto original sem tradução. Motivo: {}. Original: \"{}\"",
                 TextoEmUmaLinha.semControles(e.getMessage()), originalCitado);
             uiLogger.log("[ WARN ] Tags corrompidas pelo LLM — fala mantida sem tradução (revise manualmente): " + originalCitado);
-            avisos.add("Fala mantida sem tradução (tags corrompidas pelo LLM): " + original);
-            desfecho.registrarOriginalMantido(original, "marcadores de formatação corrompidos pelo LLM");
+            desfecho.registrarOriginalMantido(original, desfecho.falhaDe(original,
+                new FalhaPendente(CausaRaizPendencia.MARCADORES_CORROMPIDOS, EtapaPendencia.DESMASCARAMENTO, null, ""))
+                .comMensagem("marcadores de formatação corrompidos pelo LLM"));
             return original;
         }
     }

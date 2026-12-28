@@ -61,7 +61,7 @@ class TelemetriaDatasetServiceTest {
         return new TelemetriaResumo(
             10, 1, 900, 444L, 100, List.of(), List.of(traducao), List.of(operacao),
             new RevisaoLoreTelemetriaResumo(0, 0, 0, 0, null), 5, 2, 0.0, 10, 0L, 0L, 3,
-            7, 4, 3);
+            7, 4, 3, null);
     }
 
     @Test
@@ -199,7 +199,7 @@ class TelemetriaDatasetServiceTest {
         TelemetriaResumo resumo = new TelemetriaResumo(
             1, 0, 100, 1000L, 10, List.of(), List.of(traducao), List.of(),
             new RevisaoLoreTelemetriaResumo(0, 0, 0, 0, null), 0, 0, 0.0, 1, 0L, 0L, 0,
-            0, 0, 0);
+            0, 0, 0, null);
 
         ObjectNode dataset = TelemetriaDatasetService.montarDatasetSanitizado(resumo, mapper, limpeza());
         var item = dataset.get("traducoesLlm").get(0);

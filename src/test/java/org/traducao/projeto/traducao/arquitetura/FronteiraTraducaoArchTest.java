@@ -450,6 +450,8 @@ class FronteiraTraducaoArchTest {
      * tipo novo inesperado quanto entrada obsoleta na allowlist.
      */
     private static final Set<String> QUALIDADE_TRADUCAO_TIPOS_CONGELADOS = Set.of(
+        // MotivoReprovacao, 28/12/2026: código da reprovação do validador, usado para dar uma causa à falha.
+        RAIZ + ".qualidadeTraducao.domain.MotivoReprovacao",
         RAIZ + ".qualidadeTraducao.application.DetectorTraducaoIdenticaService",
         // RemovedorItalico, 22/08/2026. Nasceu em traducao.application, junto dos irmaos
         // SimplificadorItalicoRedundante e DescarteItalicoUltimoRecurso, e mudou de casa no
@@ -526,8 +528,11 @@ class FronteiraTraducaoArchTest {
      * quanto entrada obsoleta na allowlist.
      */
     private static final Set<String> LLM_TIPOS_CONGELADOS = Set.of(
+        // FalhaDaFala e MotivoDaRecusa, 28/12/2026: a causa de cada falha vem do lote como código.
+        RAIZ + ".llm.domain.FalhaDaFala",
         RAIZ + ".llm.domain.LlmPort",
         RAIZ + ".llm.domain.Lote",
+        RAIZ + ".llm.domain.MotivoDaRecusa",
         RAIZ + ".llm.domain.StatusLlm",
         RAIZ + ".llm.domain.TraducaoLote"
     );
@@ -984,7 +989,7 @@ class FronteiraTraducaoArchTest {
      * por qualquer divergência da igualdade EXATA {@code tiposUsados == LLM_TIPOS_CONGELADOS}.
      */
     @Test
-    @DisplayName("llm é congelado por tipo com igualdade EXATA: Tradução Local usa exatamente LlmPort, Lote, TraducaoLote e StatusLlm (E8d)")
+    @DisplayName("llm é congelado por tipo com igualdade EXATA: Tradução Local usa exatamente LlmPort, Lote, TraducaoLote, StatusLlm, FalhaDaFala e MotivoDaRecusa (E8d)")
     void llmCongeladoPorTipo() {
         List<String> violacoes = new ArrayList<>();
         Set<String> tiposLlmUsados = new TreeSet<>();

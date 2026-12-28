@@ -25,5 +25,6 @@ public record TelemetriaResumo(
     int arquivosSanitizados,
     int respostasTraducaoRejeitadas,
     int falhasTraducaoRecuperadas,
-    int fallbacksTraducaoMantidos
+    int fallbacksTraducaoMantidos,
+    PendenciasTelemetriaResumo pendencias
 ) {}

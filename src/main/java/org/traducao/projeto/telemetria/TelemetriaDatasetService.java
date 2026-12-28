@@ -207,9 +207,9 @@ public class TelemetriaDatasetService {
     static final List<String> COLUNAS_AVISOS = List.of(
         "registradoEm", "idArquivo", "obra", "tipo", "quantidade");
 
-    /** Uma linha por causa de pendência em cada execução. */
+    /** Falas sem tradução em cada execução, por causa, etapa e tentativas; a soma é o total delas. */
     static final List<String> COLUNAS_PENDENCIAS = List.of(
-        "registradoEm", "idArquivo", "obra", "categoria", "causaRaiz", "quantidade");
+        "registradoEm", "idArquivo", "obra", "categoria", "causaRaiz", "quantidade", "etapa", "tentativas");
 
     /** A ficha técnica do vídeo; {@code idMidia} a liga às traduções, ao karaokê e ao OCR dele. */
     static final List<String> COLUNAS_MIDIAS = List.of(
@@ -1070,8 +1070,12 @@ public class TelemetriaDatasetService {
           `registradoEm` + `idArquivo`.
         - `kronos-avisos.csv` is tidy data: **one row per warning reason in each run**, with `quantidade`.
           `tipo` is a closed code, such as `TAGS_CORROMPIDAS` (the model broke the formatting tags) or
-          `ECO_DO_ORIGINAL` (the model returned the source text). `kronos-pendencias.csv` does the same for
-          lines left untranslated, by category and root cause.
+          `ECO_DO_ORIGINAL` (the model returned the source text). It **counts warnings, not failures**: one
+          line could raise two of them.
+        - `kronos-pendencias.csv` counts the **lines left untranslated**, each one once, by category, root
+          cause, `etapa` (the step that caught it) and `tentativas` (attempts made). To measure failures, use
+          this table, and never add it to `kronos-avisos.csv`. An empty `etapa` means a run recorded before
+          2026-12-28, when the cause was inferred from the warning text.
         - `kronos-midias.csv` is the **technical sheet** of each analyzed video: container, codec, bit depth,
           resolution, aspect ratio, frame rate, duration, size and bitrate, with one table for the audio
           tracks and one for the subtitle tracks. Duration is rounded to the minute, and size and bitrate to
@@ -1271,8 +1275,12 @@ public class TelemetriaDatasetService {
           execução é `registradoEm` + `idArquivo`.
         - `kronos-avisos.csv` é tidy data: **uma linha por motivo de aviso em cada execução**, com
           `quantidade`. `tipo` é um código fechado, como `TAGS_CORROMPIDAS` (o modelo estragou as tags de
-          formatação) ou `ECO_DO_ORIGINAL` (o modelo devolveu o texto de origem). `kronos-pendencias.csv` faz
-          o mesmo com as falas que ficaram sem tradução, por categoria e causa.
+          formatação) ou `ECO_DO_ORIGINAL` (o modelo devolveu o texto de origem). Ela **conta avisos, não
+          falhas**: a mesma fala podia gerar dois.
+        - `kronos-pendencias.csv` conta as **falas que ficaram sem tradução**, cada uma uma vez, por
+          categoria, causa, `etapa` (a que percebeu a falha) e `tentativas`. Para medir falhas, use esta
+          tabela, e nunca a some com `kronos-avisos.csv`. `etapa` vazia é execução anterior a 28/12/2026,
+          quando a causa era deduzida do texto do aviso.
         - `kronos-midias.csv` é a **ficha técnica** de cada vídeo analisado: contêiner, codec, profundidade de
           bits, resolução, proporção, quadros por segundo, duração, tamanho e taxa, com uma tabela para as
           faixas de áudio e outra para as de legenda. A duração vai em minutos inteiros, e tamanho e taxa com

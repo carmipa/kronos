@@ -5,6 +5,7 @@ import org.traducao.projeto.core.texto.FronteiraTermoAss;
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.qualidadeTraducao.application.nomeProprio.PalavraInglesaQueENome;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
+import org.traducao.projeto.qualidadeTraducao.domain.MotivoReprovacao;
 import org.traducao.projeto.qualidadeTraducao.domain.LoreAtivaPort;
 
 import java.util.Comparator;
@@ -548,26 +549,26 @@ public class ValidadorTraducaoService {
 
         String residuo = residuoEmIngles(semTermosDaLore, textoOriginal, textoTraduzido);
         if (residuo != null) {
-            throw new AlucinacaoDetectadaException("Resíduo em inglês (\"" + residuo + "\"): " + textoTraduzido);
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.RESIDUO, "Resíduo em inglês (\"" + residuo + "\"): " + textoTraduzido);
         }
 
         String outroIdioma = palavraDeOutroIdioma(semTermosDaLore, textoOriginal, textoTraduzido);
         if (outroIdioma != null) {
-            throw new AlucinacaoDetectadaException(
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.RESIDUO,
                 "Palavra de outro idioma (\"" + outroIdioma + "\"): " + textoTraduzido);
         }
 
         if (PADRAO_PREAMBULO.matcher(visivel).find()) {
-            throw new AlucinacaoDetectadaException("Preâmbulo detectado: " + textoTraduzido);
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.RECUSA, "Preâmbulo detectado: " + textoTraduzido);
         }
 
         if (PADRAO_RECUSA_META.matcher(visivel).find()) {
-            throw new AlucinacaoDetectadaException("Recusa/meta-resposta do LLM detectada: " + textoTraduzido);
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.RECUSA, "Recusa/meta-resposta do LLM detectada: " + textoTraduzido);
         }
 
         RecusaAmbigua semApoio = recusaSemApoioNoOriginal(visivel, textoOriginal);
         if (semApoio != null) {
-            throw new AlucinacaoDetectadaException(
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.RECUSA,
                 "Recusa/meta-resposta do LLM detectada (\"" + semApoio.rotulo()
                     + "\" sem apoio no original): " + textoTraduzido);
         }
@@ -577,11 +578,11 @@ public class ValidadorTraducaoService {
         // Garante retradução na revisão mesmo quando o conteúdo não dispara
         // o padrão de resíduo em inglês.
         if (visivel.contains("ERRO_TRADUCAO")) {
-            throw new AlucinacaoDetectadaException("Marcador de erro de tradução detectado: " + textoTraduzido);
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.RESIDUO, "Marcador de erro de tradução detectado: " + textoTraduzido);
         }
 
         if (PADRAO_ASTERISCO.matcher(visivel).find()) {
-            throw new AlucinacaoDetectadaException("Censura/markdown com asterisco detectado: " + textoTraduzido);
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.OUTRO, "Censura/markdown com asterisco detectado: " + textoTraduzido);
         }
     }
 
@@ -636,24 +637,21 @@ public class ValidadorTraducaoService {
         // normalizador de aspas (que roda depois do portão) as tirava, e o inglês ia para a tela
         // como tradução — medido no 86 ep 1 em 08/10 (a releitura do arquivo gravado acusou as 2).
         // Aqui o detector já compara sem o envelope de aspas, e a mesma mensagem do portão final.
-        if (detectorIdentica.pareceNaoTraduzida(original, traduzido)) {
-            throw new AlucinacaoDetectadaException("modelo devolveu o texto original sem tradução: \""
-                + traduzido + "\"");
-        }
+        reprovarSeForEco(original, traduzido);
 
         String trocado = trocaDeEntidade(original, traduzido);
         if (trocado != null) {
-            throw new AlucinacaoDetectadaException(trocado);
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.NAO_ANCORADO, trocado);
         }
 
         String termoDoExemplo = exemploDoPromptCopiado(original, traduzido);
         if (termoDoExemplo != null) {
-            throw new AlucinacaoDetectadaException("Exemplo do prompt copiado: a tradução repete um exemplo da lore e traz \""
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.NAO_ANCORADO, "Exemplo do prompt copiado: a tradução repete um exemplo da lore e traz \""
                 + termoDoExemplo + "\", que o original não tem: \"" + traduzido + "\" (original: \"" + original + "\")");
         }
 
         if (PADRAO_META_DE_PAR.matcher(traduzido).find()) {
-            throw new AlucinacaoDetectadaException(
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.RECUSA,
                 "Meta-resposta sobre a tarefa de traduzir: \"" + traduzido + "\" (original: \"" + original + "\")");
         }
 
@@ -662,25 +660,25 @@ public class ValidadorTraducaoService {
         // contra as construções ambíguas, sem depender de ter passado por validarFala antes.
         RecusaAmbigua semApoio = recusaSemApoioNoOriginal(traduzido, original);
         if (semApoio != null) {
-            throw new AlucinacaoDetectadaException(
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.RECUSA,
                 "Meta-resposta sobre a tarefa de traduzir (\"" + semApoio.rotulo()
                     + "\" sem apoio no original): \"" + traduzido + "\" (original: \"" + original + "\")");
         }
 
         if (temLocutorInventado(original, traduzido)) {
-            throw new AlucinacaoDetectadaException(
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.NAO_ANCORADO,
                 "Locutor/narração inventado, ausente no original: \"" + traduzido
                     + "\" (original: \"" + original + "\")");
         }
 
         if (polaridadeInvertida(original, traduzido)) {
-            throw new AlucinacaoDetectadaException(
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.NAO_ANCORADO,
                 "Polaridade invertida: o original responde que não e a tradução responde que sim: \""
                     + traduzido + "\" (original: \"" + original + "\")");
         }
 
         if (perguntaPerdida(original, traduzido)) {
-            throw new AlucinacaoDetectadaException(
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.NAO_ANCORADO,
                 "Pergunta perdida: o original pergunta e a tradução afirma: \""
                     + traduzido + "\" (original: \"" + original + "\")");
         }
@@ -688,11 +686,50 @@ public class ValidadorTraducaoService {
         if (traduzido.length() >= COMPRIMENTO_MINIMO_PARA_DESPROPORCAO
             && original.length() <= COMPRIMENTO_MAXIMO_ORIGINAL_CURTO
             && traduzido.length() >= original.length() * FATOR_DESPROPORCAO) {
-            throw new AlucinacaoDetectadaException(
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.NAO_ANCORADO,
                 "Tradução desproporcional ao original (" + original.length() + " -> "
                     + traduzido.length() + " caracteres), conteúdo não ancorado: \"" + traduzido
                     + "\" (original: \"" + original + "\")");
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz que a resposta reprovada era o próprio original. O inglês copiado também
+     * reprova como "resíduo em inglês", que é outra causa e pede outro conserto; quem já reprovou a resposta
+     * chama este método para dar o nome certo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só vale para resposta que já foi reprovada. Por isso o texto visível igual ao
+     * original é sempre eco, mesmo quando poderia ser nome próprio ("The Legion?"), caso que
+     * {@link #validarPar} aceita de propósito.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto ausente ou vazio não é eco e o método volta em silêncio; eco
+     * lança {@link AlucinacaoDetectadaException} com {@link MotivoReprovacao#ECO}.
+     */
+    public void conferirEco(String textoOriginal, String textoTraduzido) {
+        if (textoOriginal == null || textoTraduzido == null) {
+            return;
+        }
+        String original = visivel(textoOriginal);
+        String traduzido = visivel(textoTraduzido);
+        if (original.isEmpty() || traduzido.isEmpty()) {
+            return;
+        }
+        if (original.equalsIgnoreCase(traduzido)) {
+            throw eco(traduzido);
+        }
+        reprovarSeForEco(original, traduzido);
+    }
+
+    /** O critério de eco do par, sobre textos já visíveis; lança com {@link MotivoReprovacao#ECO}. */
+    private void reprovarSeForEco(String original, String traduzido) {
+        if (detectorIdentica.pareceNaoTraduzida(original, traduzido)) {
+            throw eco(traduzido);
+        }
+    }
+
+    private static AlucinacaoDetectadaException eco(String traduzido) {
+        return new AlucinacaoDetectadaException(MotivoReprovacao.ECO,
+            "modelo devolveu o texto original sem tradução: \"" + traduzido + "\"");
     }
 
     /**

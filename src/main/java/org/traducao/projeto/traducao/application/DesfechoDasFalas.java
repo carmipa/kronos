@@ -1,5 +1,7 @@
 package org.traducao.projeto.traducao.application;
 
+import org.traducao.projeto.traducao.domain.FalhaPendente;
+
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -37,13 +39,60 @@ import java.util.Set;
  */
 public final class DesfechoDasFalas {
 
-    private final Map<String, String> causaDoOriginalMantido = new LinkedHashMap<>();
+    private final Map<String, FalhaPendente> falhaDoOriginalMantido = new LinkedHashMap<>();
+    private final Map<String, FalhaPendente> falhaDasTentativas = new LinkedHashMap<>();
     private final Set<String> traduzidasPorSegundaOpiniao = new LinkedHashSet<>();
     private final Set<String> molduraReancorada = new LinkedHashSet<>();
     private final Set<String> tagMeioReordenada = new LinkedHashSet<>();
 
-    void registrarOriginalMantido(String original, String causa) {
-        causaDoOriginalMantido.put(original, causa);
+    void registrarOriginalMantido(String original, FalhaPendente falha) {
+        falhaDoOriginalMantido.put(original, falha);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda que as tentativas da fala se esgotaram com o marcador estragado, antes de se
+     * saber se a última resposta ainda será salva sem o itálico.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: não é desistência: a fala não entra em {@link #causaDoOriginalMantido}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    void registrarTentativasEsgotadas(String original, FalhaPendente falha) {
+        falhaDasTentativas.put(original, falha);
+    }
+
+    /** O pipeline desistiu desta fala e manteve o original? */
+    boolean manteveOriginal(String original) {
+        return falhaDoOriginalMantido.containsKey(original);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a única falha de uma fala, para ela contar uma vez só no indicador.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a desistência do pipeline vence; depois as tentativas esgotadas, cuja causa
+     * (marcador estragado) é a mais grave da lista; só então vale o que a conferência final viu.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem registro nenhum, devolve {@code daConferencia} como veio.
+     */
+    FalhaPendente falhaDe(String original, FalhaPendente daConferencia) {
+        return falhaDoOriginalMantido.getOrDefault(original,
+            falhaDasTentativas.getOrDefault(original, daConferencia));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: leva a falha desta fala para o desfecho de quem pediu a tradução.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a desistência e as tentativas esgotadas continuam sendo coisas diferentes.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala sem falha não registra nada.
+     */
+    void repassarFalha(String original, DesfechoDasFalas destino) {
+        if (falhaDoOriginalMantido.containsKey(original)) {
+            destino.registrarOriginalMantido(original, falhaDoOriginalMantido.get(original));
+        }
+        if (falhaDasTentativas.containsKey(original)) {
+            destino.registrarTentativasEsgotadas(original, falhaDasTentativas.get(original));
+        }
     }
 
     void registrarSegundaOpiniao(String original) {
@@ -70,7 +119,9 @@ public final class DesfechoDasFalas {
 
     /** Original → causa real de o pipeline ter mantido o original. */
     public Map<String, String> causaDoOriginalMantido() {
-        return Collections.unmodifiableMap(causaDoOriginalMantido);
+        Map<String, String> causas = new LinkedHashMap<>();
+        falhaDoOriginalMantido.forEach((original, falha) -> causas.put(original, falha.mensagem()));
+        return Collections.unmodifiableMap(causas);
     }
 
     /** Originais cuja tradução veio do modelo de recuperação, não do principal. */

@@ -1,14 +1,27 @@
 package org.traducao.projeto.traducao.application;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
+import org.traducao.projeto.llm.domain.FalhaDaFala;
+import org.traducao.projeto.llm.domain.MotivoDaRecusa;
+import org.traducao.projeto.qualidadeTraducao.application.LoreAtivaFake;
+import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
+import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
+import org.traducao.projeto.qualidadeTraducao.domain.MotivoReprovacao;
 import org.traducao.projeto.traducao.domain.CategoriaConteudo;
 import org.traducao.projeto.traducao.domain.CausaRaizPendencia;
 import org.traducao.projeto.traducao.domain.ResumoPendencia;
+import org.traducao.projeto.traducao.domain.exceptions.DivergenciaLinhasException;
+import org.traducao.projeto.traducao.domain.exceptions.RequisicaoRecusadaPeloLlmException;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * PROPÓSITO DE NEGÓCIO: caracteriza a classificação estruturada de pendências que
@@ -35,55 +48,93 @@ class ClassificadorPendenciaTelemetriaTest {
             CausaRaizPendencia.maisGrave(CausaRaizPendencia.ECO, null));
     }
 
-    @Test
-    void mapeiaMotivoFinalParaCausaRaiz() {
-        assertEquals(CausaRaizPendencia.ECO,
-            classificador.causaDeMotivoFinal("modelo devolveu o texto original sem tradução"));
-        assertEquals(CausaRaizPendencia.ESTRUTURA_DIVERGENTE,
-            classificador.causaDeMotivoFinal("tags ASS/SSA ou quebras de linha divergentes do original"));
-        assertEquals(CausaRaizPendencia.VAZIA,
-            classificador.causaDeMotivoFinal("resposta vazia"));
-        assertEquals(CausaRaizPendencia.RESIDUO,
-            classificador.causaDeMotivoFinal("Resíduo em inglês (\"The\"): The Legion?"));
-        assertEquals(CausaRaizPendencia.ECO, classificador.causaDeMotivoFinal(null));
-        // Bug 3: a mensagem do verificador numérico é específica e NÃO pode ser absorvida
-        // pela regra genérica de "divergente" — a causa da pendência é o número alterado.
-        assertEquals(CausaRaizPendencia.IDENTIFICADOR_NUMERICO_ALTERADO,
-            classificador.causaDeMotivoFinal(
-                "identificador numérico alterado pela tradução: original tem [04], "
-                    + "tradução tem [08] (sumiu: [04], surgiu: [08])"));
+    /**
+     * PROPÓSITO DE NEGÓCIO: cada reprovação do validador de verdade chega ao indicador com a causa certa, sem
+     * ninguém ler a frase da mensagem.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: recusa e resíduo ficam separados (um se conserta no prompt, o outro na cobertura
+     * de idioma); sentido invertido, pergunta perdida e exemplo copiado são conteúdo que o original não sustenta,
+     * nunca eco.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala aprovada ou causa trocada reprova.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "The Legion?|The Legion?|ECO",
+        "It's a bit unfair.|Juste um pouco.|RESIDUO",
+        "Take the bag, now.|Take a bolsa agora.|RESIDUO",
+        "Good morning.|Sem tradução.|RECUSA_DO_MODELO",
+        "Good morning.|Aqui está a tradução:|RECUSA_DO_MODELO",
+        "No.|Sim.|CONTEUDO_NAO_ANCORADO",
+    })
+    void reprovacaoDoValidadorChegaComACausa(String original, String traduzido, CausaRaizPendencia esperada) {
+        ValidadorTraducaoService validador = new ValidadorTraducaoService(LoreAtivaFake.vazia());
+
+        AlucinacaoDetectadaException falha = assertThrows(AlucinacaoDetectadaException.class, () -> {
+            validador.conferirEco(original, traduzido);
+            validador.validarFala(traduzido, original);
+            validador.validarPar(original, traduzido);
+        });
+
+        assertEquals(esperada, ClassificadorPendenciaTelemetria.causaDaFalha(falha), falha::getMessage);
     }
 
     /**
-     * Auditoria de 2026-09-09, item 6: o painel atribuía ao MODELO falhas do software, porque
-     * causas de natureza diferente chegavam com o mesmo rótulo. Duas separações entraram.
+     * PROPÓSITO DE NEGÓCIO: a mensagem pode ser reescrita à vontade sem mudar a estatística.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: com a frase de um eco, vale o código; falha sem código é {@code OUTRA}, e não eco.
+     * Truncamento e resposta vazia, que vêm do servidor, têm causa própria.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: causa deduzida do texto reprova.
      */
     @Test
-    void separaTruncamentoERecusaDoRotuloGenerico() {
-        // TRUNCAMENTO: só passou a existir quando o adaptador começou a ler finish_reason.
-        // Vem antes de "divergente" de propósito — a resposta cortada CHEGA parecendo
-        // estrutura quebrada, e classificar assim manda procurar o defeito na formatação.
-        assertEquals(CausaRaizPendencia.RESPOSTA_TRUNCADA,
-            classificador.causaDeMotivoFinal(
-                "Resposta truncada pelo teto de tokens (finish_reason=length) no lote 3"));
+    void valeOCodigoENaoAFrase() {
+        String fraseDeEco = "modelo devolveu o texto original sem tradução";
+        Map<RuntimeException, CausaRaizPendencia> casos = new LinkedHashMap<>();
+        casos.put(new AlucinacaoDetectadaException(MotivoReprovacao.NUMERO, fraseDeEco),
+            CausaRaizPendencia.IDENTIFICADOR_NUMERICO_ALTERADO);
+        casos.put(new AlucinacaoDetectadaException(MotivoReprovacao.MARCADOR, fraseDeEco),
+            CausaRaizPendencia.MARCADORES_CORROMPIDOS);
+        casos.put(new AlucinacaoDetectadaException(fraseDeEco), CausaRaizPendencia.OUTRA);
+        casos.put(new DivergenciaLinhasException(fraseDeEco), CausaRaizPendencia.ESTRUTURA_DIVERGENTE);
+        casos.put(new RequisicaoRecusadaPeloLlmException(fraseDeEco, MotivoDaRecusa.RESPOSTA_TRUNCADA),
+            CausaRaizPendencia.RESPOSTA_TRUNCADA);
+        casos.put(new RequisicaoRecusadaPeloLlmException(fraseDeEco, MotivoDaRecusa.RESPOSTA_VAZIA),
+            CausaRaizPendencia.VAZIA);
+        casos.put(new RequisicaoRecusadaPeloLlmException(fraseDeEco, MotivoDaRecusa.PEDIDO_RECUSADO),
+            CausaRaizPendencia.OUTRA);
+        casos.put(new IllegalStateException(fraseDeEco), CausaRaizPendencia.OUTRA);
 
-        // RECUSA: o modelo falando SOBRE a tarefa. Antes caía em RESIDUO, junto com inglês
-        // vazado — e as duas se consertam em lugares opostos, prompt contra cobertura de idioma.
-        assertEquals(CausaRaizPendencia.RECUSA_DO_MODELO,
-            classificador.causaDeMotivoFinal("Recusa/meta-resposta do LLM detectada: Sem tradução."));
-        assertEquals(CausaRaizPendencia.RECUSA_DO_MODELO,
-            classificador.causaDeMotivoFinal("Preâmbulo detectado: Aqui está a tradução:"));
-        assertEquals(CausaRaizPendencia.RECUSA_DO_MODELO,
-            classificador.causaDeMotivoFinal("Meta-resposta sobre a tarefa de traduzir: Minha tradução é..."));
+        casos.forEach((falha, causa) -> assertEquals(causa, ClassificadorPendenciaTelemetria.causaDaFalha(falha),
+            falha::toString));
+        assertEquals(CausaRaizPendencia.OUTRA, ClassificadorPendenciaTelemetria.causaDaFalha(null));
+        assertEquals(CausaRaizPendencia.OUTRA, CausaRaizPendencia.doCodigo("CAUSA_QUE_NAO_EXISTE"));
+        assertEquals(CausaRaizPendencia.ECO, CausaRaizPendencia.doCodigo("ECO"));
+    }
 
-        // CASO-CONTROLE: resíduo continua resíduo. Sem esta linha, a separação poderia ter
-        // levado tudo junto e o teste ficaria verde igual.
-        assertEquals(CausaRaizPendencia.RESIDUO,
-            classificador.causaDeMotivoFinal("Palavra de outro idioma (\"Juste\"): Juste um pouco."));
+    /**
+     * PROPÓSITO DE NEGÓCIO: a fala que falhou de vários jeitos conta uma vez, pela causa principal.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: marcador perdido vence eco em qualquer ordem; entre causas iguais fica a mensagem
+     * da última; todas as tentativas são contadas; causa desconhecida perde para qualquer conhecida.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: causa da última tentativa no lugar da principal reprova.
+     */
+    @Test
+    void tagQuebradaEEcoContamUmaVezComoMarcador() {
+        AlucinacaoDetectadaException eco = new AlucinacaoDetectadaException(MotivoReprovacao.ECO, "eco");
+        AlucinacaoDetectadaException tag = new AlucinacaoDetectadaException(MotivoReprovacao.MARCADOR, "tag");
+        for (List<AlucinacaoDetectadaException> ordem : List.of(List.of(tag, eco, eco), List.of(eco, eco, tag))) {
+            FalhaMaisGrave falha = new FalhaMaisGrave();
+            ordem.forEach(falha::registrar);
+            assertEquals(new FalhaDaFala("MARCADORES_CORROMPIDOS", 3, "tag", true), falha.daFala(true));
+        }
 
-        // A precedência tem de valer: truncamento é causa-raiz, eco é sintoma dele.
-        assertEquals(CausaRaizPendencia.RESPOSTA_TRUNCADA,
-            CausaRaizPendencia.maisGrave(CausaRaizPendencia.ECO, CausaRaizPendencia.RESPOSTA_TRUNCADA));
+        FalhaMaisGrave iguais = new FalhaMaisGrave();
+        iguais.registrar(new IllegalStateException("sem causa"));
+        iguais.registrar(eco);
+        iguais.registrar(new AlucinacaoDetectadaException(MotivoReprovacao.ECO, "eco da última"));
+        assertEquals(new FalhaDaFala("ECO", 3, "eco da última", true), iguais.daFala(true));
     }
 
     @Test
@@ -123,20 +174,23 @@ class ClassificadorPendenciaTelemetriaTest {
     }
 
     /**
-     * As duas reprovações de SENTIDO de 08/10/2026 são conteúdo não ancorado (português limpo que
-     * o original desmente), nunca eco: sem a palavra-chave no classificador, uma fala com a
-     * polaridade invertida apareceria na telemetria como "o modelo devolveu o original" — a causa
-     * oposta, que manda procurar o defeito no lugar errado.
+     * PROPÓSITO DE NEGÓCIO: o resumo separa quem percebeu a falha e quantas vezes a fala foi tentada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a soma das quantidades é o número de falas; registro sem etapa (anterior a
+     * 28/12/2026) não se mistura com o medido.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fala perdida ou somada na linha errada reprova.
      */
     @Test
-    void sentidoInvertidoEPerguntaPerdidaSaoConteudoNaoAncorado() {
-        assertEquals(CausaRaizPendencia.CONTEUDO_NAO_ANCORADO, classificador.causaDeMotivoFinal(
-            "Polaridade invertida: o original responde que não e a tradução responde que sim: \"Sim.\" (original: \"No.\")"));
-        assertEquals(CausaRaizPendencia.CONTEUDO_NAO_ANCORADO, classificador.causaDeMotivoFinal(
-            "Pergunta perdida: o original pergunta e a tradução afirma: \"Nosso\" (original: \"'Our\"?\")"));
-        assertEquals(CausaRaizPendencia.CONTEUDO_NAO_ANCORADO, classificador.causaDeMotivoFinal(
-            "Exemplo do prompt copiado: a tradução repete um exemplo da lore e traz \"Gundam\", que o original não"
-                + " tem: \"Psyco Gundam?\" (original: \"G3?!\")"));
+    void consolidaSeparandoEtapaETentativas() {
+        ResumoPendencia medida = new ResumoPendencia("DIALOGO", "ECO", 1, "TENTATIVA_DO_MODELO", 3);
+        List<ResumoPendencia> resumo = classificador.consolidar(List.of(medida, medida,
+            new ResumoPendencia("DIALOGO", "ECO", 1, "CONFERENCIA_FINAL", null),
+            new ResumoPendencia("DIALOGO", "ECO", 1)));
+
+        assertEquals(List.of(new ResumoPendencia("DIALOGO", "ECO", 2, "TENTATIVA_DO_MODELO", 3),
+            new ResumoPendencia("DIALOGO", "ECO", 1, "CONFERENCIA_FINAL", null),
+            new ResumoPendencia("DIALOGO", "ECO", 1)), resumo);
     }
 
     @Test

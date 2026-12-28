@@ -26,7 +26,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **22** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **665** |
+| classes em `src/main` | **673** |
 | classes em `src/test` | **660** |
 
 ---
@@ -36,12 +36,12 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (30)<br/>legendasOcr (64)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (89)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (92)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (9)"]:::fatia
-    G5["<b>Sistema</b><br/>telemetria (28)<br/>mapaProjeto (6)<br/>apiDadosAnime (11)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
-    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (19)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (20)"]:::peer
+    G5["<b>Sistema</b><br/>telemetria (30)<br/>mapaProjeto (6)<br/>apiDadosAnime (11)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
+    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (19)<br/>llm (6)<br/>lore (24)<br/>qualidadeTraducao (21)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (46)"]:::base
     G0 --> PEERS
     G1 --> PEERS
@@ -303,7 +303,7 @@ auditorConteudoLegendas/
 
 ### Tradução
 
-#### `traducao` — 89 classes
+#### `traducao` — 92 classes
 
 ```text
 traducao/
@@ -319,6 +319,7 @@ traducao/
 │   ├── EnforcadorGlossarioFala.java
 │   ├── EntradasDeAntes.java
 │   ├── FalaDeLocutores.java
+│   ├── FalhaMaisGrave.java
 │   ├── GerarLegendaDoCacheUseCase.java
 │   ├── GuardaContextoObraTraducao.java
 │   ├── GuardaCorrenteTraduzida.java
@@ -363,7 +364,9 @@ traducao/
 │   │   └── TelemetriaTraducaoPort.java
 │   ├── CategoriaConteudo.java
 │   ├── CausaRaizPendencia.java
+│   ├── EtapaPendencia.java
 │   ├── FalaNaoTraduzida.java
+│   ├── FalhaPendente.java
 │   ├── NormalizadorNomeEpisodio.java
 │   ├── ResultadoTraducaoArquivo.java
 │   ├── ResumoPendencia.java
@@ -774,7 +777,7 @@ renomearArquivos/
 
 ### Sistema
 
-#### `telemetria` — 28 classes
+#### `telemetria` — 30 classes
 
 ```text
 telemetria/
@@ -799,6 +802,8 @@ telemetria/
 ├── NomeDeArquivoTecnico.java
 ├── OperacaoHistorico.java
 ├── OperacaoTelemetria.java
+├── PendenciaTelemetria.java
+├── PendenciasTelemetriaResumo.java
 ├── RevisaoLoreTelemetriaResumo.java
 ├── SanitizadorTelemetria.java
 ├── StatusFluxoTelemetria.java
@@ -943,13 +948,15 @@ legenda/
     └── LeitorLegendaSrt.java
 ```
 
-#### `llm` — 4 classes
+#### `llm` — 6 classes
 
 ```text
 llm/
 └── domain/
+    ├── FalhaDaFala.java
     ├── LlmPort.java
     ├── Lote.java
+    ├── MotivoDaRecusa.java
     ├── StatusLlm.java
     └── TraducaoLote.java
 ```
@@ -990,7 +997,7 @@ lore/
     └── CorrecoesTerminologiaMacrossRevisao.java
 ```
 
-#### `qualidadeTraducao` — 20 classes
+#### `qualidadeTraducao` — 21 classes
 
 ```text
 qualidadeTraducao/
@@ -1016,7 +1023,8 @@ qualidadeTraducao/
     ├── AlucinacaoDetectadaException.java
     ├── ExcecaoQualidadeTraducao.java
     ├── LoreAtivaPort.java
-    └── MarcadorPerdidoException.java
+    ├── MarcadorPerdidoException.java
+    └── MotivoReprovacao.java
 ```
 
 ---

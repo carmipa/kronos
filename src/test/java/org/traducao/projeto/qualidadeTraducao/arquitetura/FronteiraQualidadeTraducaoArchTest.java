@@ -111,7 +111,7 @@ class FronteiraQualidadeTraducaoArchTest {
     }
 
     @Test
-    @DisplayName("inventário nominal EXATO por FQN: exatamente os vinte proprietários top-level do peer qualidadeTraducao (identidade de obra saiu para o peer contexto)")
+    @DisplayName("inventário nominal EXATO por FQN: exatamente os vinte e um proprietários top-level do peer qualidadeTraducao (identidade de obra saiu para o peer contexto)")
     void inventarioNominalExato() {
         TreeSet<String> topLevelsFqn = new TreeSet<>();
         for (JavaClass classe : classesProducao) {
@@ -176,6 +176,9 @@ class FronteiraQualidadeTraducaoArchTest {
                 // a causa no lugar errado, e foi o que aconteceu por dois dias.
                 // Mora no peer, junto da exceção-mãe e de MascaradorTags, que é quem a lança.
                 PKG_QT_DOMAIN + ".MarcadorPerdidoException",
+                // VIGÉSIMO PRIMEIRO, 28/12/2026: o motivo da reprovação sai do validador como código,
+                // para a telemetria não ter de ler a frase do aviso.
+                PKG_QT_DOMAIN + ".MotivoReprovacao",
                 PKG_QT_DOMAIN + ".ExcecaoQualidadeTraducao",
                 PKG_QT_DOMAIN + ".LoreAtivaPort",
                 // DÉCIMO SEGUNDO AO DÉCIMO QUARTO, entraram em 13/08/2026 como o subpacote
@@ -198,7 +201,7 @@ class FronteiraQualidadeTraducaoArchTest {
                 // chama e não guarda nenhum; duas fatias a consomem.
                 PKG_QT_NOME_PROPRIO + ".PalavrasIntocaveisDaFala",
                 PKG_QT_NOME_PROPRIO + ".VeredictoNomeProprio")), topLevelsFqn,
-            "qualidadeTraducao deve conter EXATAMENTE os vinte proprietários top-level homologados, por FQN "
+            "qualidadeTraducao deve conter EXATAMENTE os vinte e um proprietários top-level homologados, por FQN "
                 + "(o nested MascaradorTags$Mascarado normaliza para MascaradorTags e não é um nono top-level). "
                 + "GuardaObraContextoService/VeredictoObraContexto NÃO voltam: identidade de obra é do peer contexto. "
                 + "Encontrado: " + topLevelsFqn);

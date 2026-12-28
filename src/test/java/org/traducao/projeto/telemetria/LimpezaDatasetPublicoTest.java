@@ -147,6 +147,40 @@ class LimpezaDatasetPublicoTest {
         assertEquals(ficha.toString(), limpeza.midia(ficha).toString(), "limpar de novo não muda nada");
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: quem lê o dataset sabe a causa, a etapa e as tentativas de cada grupo de falas.
+     * <p>INVARIANTES DO DOMÍNIO: etapa e tentativas que não foram medidas saem vazias, e não zero; texto no
+     * lugar do código não sai.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: coluna perdida, zero inventado ou texto publicado reprova.
+     */
+    @Test
+    @DisplayName("a pendência chega à tabela com etapa e tentativas, vazias no registro antigo")
+    void pendenciaLevaEtapaETentativas() throws IOException {
+        ObjectNode linha = execucao(VIDEO + "_Track3.ass");
+        linha.set("pendenciasPorCausa", json.readTree("[{\"categoria\":\"DIALOGO\",\"causaRaiz\":\"RESIDUO\","
+            + "\"quantidade\":2,\"etapa\":\"CONFERENCIA_FINAL\",\"tentativas\":3},{\"categoria\":\"DIALOGO\","
+            + "\"causaRaiz\":\"OUTRA\",\"quantidade\":1,\"etapa\":\"fala secreta da legenda\",\"tentativas\":\"x\"},"
+            + "{\"categoria\":\"DIALOGO\",\"causaRaiz\":\"ECO\",\"quantidade\":4}]"));
+        JsonNode limpa = limpeza.execucao(linha);
+        assertEquals("[{\"categoria\":\"DIALOGO\",\"causaRaiz\":\"RESIDUO\",\"quantidade\":2,"
+            + "\"etapa\":\"CONFERENCIA_FINAL\",\"tentativas\":3},{\"categoria\":\"DIALOGO\",\"causaRaiz\":\"OUTRA\","
+            + "\"quantidade\":1,\"etapa\":null,\"tentativas\":null},{\"categoria\":\"DIALOGO\",\"causaRaiz\":\"ECO\","
+            + "\"quantidade\":4,\"etapa\":null,\"tentativas\":null}]", limpa.get("pendenciasPorCausa").toString());
+        assertEquals(limpa, limpeza.execucao(limpa), "limpar de novo não muda nada");
+
+        Path logs = Files.createDirectories(raiz.resolve("logs"));
+        Files.writeString(logs.resolve("telemetria_execucoes.jsonl"), linha + "\n");
+        TelemetriaDatasetService publicador = new TelemetriaDatasetService(null, null, null, null);
+        publicador.acumularExecucoes(metrics);
+        publicador.publicarCsv(metrics, json.createObjectNode());
+        assertTrue(tabela("kronos-pendencias.csv").endsWith(",DIALOGO,ECO,4,,"), tabela("kronos-pendencias.csv"));
+        try (Stream<Path> arquivos = Files.walk(metrics)) {
+            Path csv = arquivos.filter(a -> a.endsWith("kronos-pendencias.csv")).findFirst().orElseThrow();
+            assertTrue(Files.readString(csv).contains(",DIALOGO,RESIDUO,2,CONFERENCIA_FINAL,3"), Files.readString(csv));
+        }
+        GuardaDatasetPublico.conferir(metrics);
+    }
+
     @Test
     @DisplayName("a ficha vai do registro local às três tabelas, com a obra que a tradução conhece")
     void fichaChegaAsTabelas() throws IOException {

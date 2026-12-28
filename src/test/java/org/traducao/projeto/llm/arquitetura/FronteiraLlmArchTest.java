@@ -31,12 +31,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       — outra fatia, outro peer, framework (Spring/Quarkus/Jackson), cliente HTTP ou
  *       qualquer biblioteca externa — é violação. NÃO se admite um destino só porque não
  *       pertence a uma fatia conhecida.</li>
- *   <li>Inventário nominal EXATO por FQN COMPLETO: exatamente os quatro proprietários
+ *   <li>Inventário nominal EXATO por FQN COMPLETO: exatamente os seis proprietários
  *       top-level ({@code llm.domain.LlmPort}, {@code llm.domain.Lote},
  *       {@code llm.domain.TraducaoLote}, {@code llm.domain.StatusLlm}). Congelar por FQN
  *       (não por simple name) impede que uma classe mude de pacote/camada mantendo o mesmo
  *       nome sem reprovar.</li>
- *   <li>Estrutura: todos os quatro tipos ficam em {@code llm.domain}; NÃO existe
+ *   <li>Estrutura: todos os seis tipos ficam em {@code llm.domain}; NÃO existe
  *       {@code llm.infrastructure} nem {@code llm.application}; não há adapter nem
  *       implementação concreta de {@code LlmPort} dentro de {@code llm} (o
  *       {@code LlmClientAdapter} permanece em {@code traducao.infrastructure}).</li>
@@ -98,14 +98,14 @@ class FronteiraLlmArchTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: congela a superfície de produção do peer nos exatos quatro
+     * PROPÓSITO DE NEGÓCIO: congela a superfície de produção do peer nos exatos seis
      * proprietários homologados na E8d.
      * <p>INVARIANTES DO DOMÍNIO: igualdade EXATA por FQN completo; nenhuma quinta classe de
      * produção pode entrar silenciosamente.
      * <p>COMPORTAMENTO EM CASO DE FALHA: qualquer FQN a mais ou a menos reprova.
      */
     @Test
-    @DisplayName("inventário nominal EXATO por FQN: exatamente os quatro proprietários top-level do peer llm")
+    @DisplayName("inventário nominal EXATO por FQN: exatamente os seis proprietários top-level do peer llm")
     void inventarioNominalExato() {
         TreeSet<String> topLevelsFqn = new TreeSet<>();
         for (JavaClass classe : classesProducao) {
@@ -117,9 +117,13 @@ class FronteiraLlmArchTest {
         assertEquals(new TreeSet<>(List.of(
                 PKG_LLM_DOMAIN + ".LlmPort",
                 PKG_LLM_DOMAIN + ".Lote",
+                // FalhaDaFala e MotivoDaRecusa, 28/12/2026: a causa da falha viaja junto do lote, em
+                // vez de ser adivinhada depois pelo texto do aviso. São só dados do contrato.
+                PKG_LLM_DOMAIN + ".FalhaDaFala",
+                PKG_LLM_DOMAIN + ".MotivoDaRecusa",
                 PKG_LLM_DOMAIN + ".StatusLlm",
                 PKG_LLM_DOMAIN + ".TraducaoLote")), topLevelsFqn,
-            "llm deve conter EXATAMENTE os quatro proprietários top-level homologados, por FQN. "
+            "llm deve conter EXATAMENTE os seis proprietários top-level homologados, por FQN. "
                 + "Encontrado: " + topLevelsFqn);
     }
 

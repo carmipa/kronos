@@ -8,12 +8,14 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
+import org.traducao.projeto.llm.domain.FalhaDaFala;
 import org.traducao.projeto.llm.domain.Lote;
 import org.traducao.projeto.llm.domain.TraducaoLote;
 import org.traducao.projeto.qualidadeTraducao.application.MascaradorTags;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
 import org.traducao.projeto.qualidadeTraducao.application.VerificadorIdentificadorNumerico;
 import org.traducao.projeto.qualidadeTraducao.domain.AlucinacaoDetectadaException;
+import org.traducao.projeto.qualidadeTraducao.domain.MotivoReprovacao;
 import org.traducao.projeto.traducao.domain.exceptions.DivergenciaLinhasException;
 import org.traducao.projeto.traducao.domain.exceptions.MarcadorCorrompidoException;
 import org.traducao.projeto.traducao.domain.exceptions.RequisicaoRecusadaPeloLlmException;
@@ -64,8 +66,8 @@ public class ProcessarEpisodioUseCase {
         ThreadLocal.withInitial(ArrayList::new);
 
     /**
-     * Texto MASCARADO enviado → causa REAL, para cada fala em que este caso de uso desistiu e
-     * devolveu o original. Mesmo escopo e mesmo ciclo de vida de {@link #SEGUNDA_OPINIAO_DO_LOTE}.
+     * Texto MASCARADO enviado → a falha em código, para cada fala cujas tentativas se esgotaram.
+     * Mesmo escopo e mesmo ciclo de vida de {@link #SEGUNDA_OPINIAO_DO_LOTE}.
      *
      * <p>O PORQUÊ: devolver o original é decisão DO PIPELINE, não resposta do modelo. Sem o
      * registro, o portão final só enxergava "saída idêntica à entrada" e relatava "o modelo
@@ -75,7 +77,7 @@ public class ProcessarEpisodioUseCase {
      * trocada e desproporção — todos publicados como eco. A causa e a autoria da
      * alteração não podem ser atribuídas à origem.
      */
-    private static final ThreadLocal<java.util.Map<String, String>> CAUSAS_DO_LOTE =
+    private static final ThreadLocal<java.util.Map<String, FalhaDaFala>> FALHAS_DO_LOTE =
         ThreadLocal.withInitial(java.util.LinkedHashMap::new);
 
     /**
@@ -277,7 +279,7 @@ public class ProcessarEpisodioUseCase {
         // thread (os lotes de UMA thread são sequenciais) — uma coleção de instância misturaria a
         // segunda opinião de um episódio com a de outro.
         SEGUNDA_OPINIAO_DO_LOTE.set(new ArrayList<>());
-        CAUSAS_DO_LOTE.set(new java.util.LinkedHashMap<>());
+        FALHAS_DO_LOTE.set(new java.util.LinkedHashMap<>());
         try {
             List<String> traduzidas = traduzirComDivisao(lote, promptSistemaCongelado, disjuntor);
 
@@ -285,8 +287,8 @@ public class ProcessarEpisodioUseCase {
             uiLogger.log("[ OK ] Lote " + lote.idLote() + " traduzido com sucesso.");
             uiLogger.passoConcluido(1);
 
-            return new TraducaoLote(lote.idLote(), traduzidas, true, null,
-                SEGUNDA_OPINIAO_DO_LOTE.get(), false, CAUSAS_DO_LOTE.get());
+            return TraducaoLote.traduzido(lote.idLote(), traduzidas,
+                SEGUNDA_OPINIAO_DO_LOTE.get(), FALHAS_DO_LOTE.get());
         } catch (TradutorException | AlucinacaoDetectadaException e) {
             String causa = TextoEmUmaLinha.semControles(e.getMessage());
             log.error("Falha crítica no lote {}: {}", lote.idLote(), causa);
@@ -306,7 +308,7 @@ public class ProcessarEpisodioUseCase {
             // deixado para trás vaza para a próxima execução — que herdaria a segunda
             // opinião de um episódio que nem está mais rodando.
             SEGUNDA_OPINIAO_DO_LOTE.remove();
-            CAUSAS_DO_LOTE.remove();
+            FALHAS_DO_LOTE.remove();
         }
     }
 
@@ -381,13 +383,14 @@ public class ProcessarEpisodioUseCase {
      * de declará-la pendente, preservando o restante do episódio.
      *
      * <p>INVARIANTES DO DOMÍNIO: cada resposta rejeitada e cada recuperação são
-     * contabilizadas separadamente; o fallback original não representa sucesso. A resposta guardada
+     * contabilizadas separadamente; o fallback original não representa sucesso. A falha registrada é a
+     * mais grave entre as tentativas ({@link FalhaMaisGrave}), e não a última. A resposta guardada
      * por {@link #conferirAlternativaInventada} só sai depois de todas as tentativas e do modelo de
      * recuperação, com aviso {@code [ ALTERNATIVA ]}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: esgotadas as tentativas, e sem resposta guardada, devolve um
      * marcador transitório que {@link ProcessarArquivoUseCase} converte em tradução
-     * vazia no cache e saída explicitamente parcial. Se a causa foi marcador
+     * vazia no cache e saída explicitamente parcial. Se a causa mais grave foi marcador
      * {@code [[TAGn]]} corrompido, o marcador transitório é a TENTATIVA recusada (e não
      * o original), para que o desmascaramento registre a causa-raiz correta em vez de
      * a pendência ser contabilizada como eco — ver {@link MarcadorCorrompidoException}.
@@ -399,6 +402,7 @@ public class ProcessarEpisodioUseCase {
         }
 
         RuntimeException ultimaFalha = null;
+        FalhaMaisGrave maisGrave = new FalhaMaisGrave();
         boolean houveRespostaRejeitada = false;
         for (int tentativa = 1; tentativa <= 1 + MAX_TENTATIVAS_LINHA_UNICA; tentativa++) {
             try {
@@ -414,6 +418,7 @@ public class ProcessarEpisodioUseCase {
             } catch (DivergenciaLinhasException | AlucinacaoDetectadaException
                     | RequisicaoRecusadaPeloLlmException e) {
                 ultimaFalha = e;
+                maisGrave.registrar(e);
                 houveRespostaRejeitada = true;
                 telemetriaTraducao.registrarRespostaTraducaoRejeitada();
             }
@@ -444,6 +449,7 @@ public class ProcessarEpisodioUseCase {
                 // opinião. Nunca silenciosa — sem esta linha, um modelo de recuperação mal
                 // configurado ficaria eternamente "ligado e sem efeito", indistinguível de
                 // desligado.
+                maisGrave.registrar(e);
                 String causa = TextoEmUmaLinha.semControles(e.getMessage());
                 log.warn("Lote {}: segunda opiniao de \"{}\" tambem reprovada ({}). Fala segue pendente.",
                     lote.idLote(), modeloRecuperacao, causa);
@@ -482,17 +488,15 @@ public class ProcessarEpisodioUseCase {
         // Quando a causa foi marcador corrompido, devolve a TENTATIVA recusada em vez do
         // original: o desmascaramento em TradutorLotesService a reprova pela mesma régua
         // (marcadoresPreservados e desmascarar são equivalentes — se um falha, o outro
-        // também) e emite o aviso que classifica a pendência como MARCADORES_CORROMPIDOS.
-        // Devolvendo o original, o desmascaramento passava e a fala era contabilizada como
-        // ECO, escondendo a causa real. O texto publicado é o mesmo nos dois caminhos: o
-        // fallback do desmascaramento mantém o original.
-        if (ultimaFalha instanceof MarcadorCorrompidoException marcador && marcador.tentativa() != null) {
+        // também), ou a salva sem o itálico quando só ele se perdeu. Se não salvar, mantém o
+        // original com a causa registrada aqui.
+        if (maisGrave.falha() instanceof MarcadorCorrompidoException marcador && marcador.tentativa() != null) {
+            FALHAS_DO_LOTE.get().put(original, maisGrave.daFala(false));
             return List.of(marcador.tentativa());
         }
         // A causa vai JUNTO com o original devolvido: sem ela, o portão final só vê "saída igual
-        // à entrada" e relata um eco que o modelo não produziu. Ver CAUSAS_DO_LOTE.
-        CAUSAS_DO_LOTE.get().put(original, ultimaFalha != null && ultimaFalha.getMessage() != null
-            ? ultimaFalha.getMessage() : "motivo desconhecido");
+        // à entrada" e relata um eco que o modelo não produziu. Ver FALHAS_DO_LOTE.
+        FALHAS_DO_LOTE.get().put(original, maisGrave.daFala(true));
         return List.of(original);
     }
 
@@ -525,7 +529,7 @@ public class ProcessarEpisodioUseCase {
         if (!resultado.sucesso() || resultado.linhasTraduzidas() == null) {
             if (resultado.recusaDaRequisicao()) {
                 throw new RequisicaoRecusadaPeloLlmException("Lote " + lote.idLote()
-                    + " foi recusado pelo servidor LLM: " + resultado.mensagemErro());
+                    + " foi recusado pelo servidor LLM: " + resultado.mensagemErro(), resultado.motivoDaRecusa());
             }
             throw new TradutorException("Lote " + lote.idLote() + " falhou na comunicação: " + resultado.mensagemErro());
         }
@@ -570,7 +574,13 @@ public class ProcessarEpisodioUseCase {
             // de partida em mãos, a construção ambígua é absolvida na primeira tentativa.
             // Vai MASCARADO, e isso é indiferente: a âncora procurada é palavra inglesa, e o
             // que a máscara troca são tags ASS, não vocabulário.
-            validador.validarFala(linha, mascaradoOriginal.get(i));
+            try {
+                validador.validarFala(linha, mascaradoOriginal.get(i));
+            } catch (AlucinacaoDetectadaException reprovada) {
+                // O inglês devolvido igual reprova como "resíduo"; se é o próprio original, a causa é eco.
+                validador.conferirEco(mascaradoOriginal.get(i), linha);
+                throw reprovada;
+            }
 
             // VALIDAÇÃO DE PAR TAMBÉM DENTRO DA TENTATIVA. Ela existia só no portão final, então
             // uma troca de entidade ou um locutor inventado só era descoberta DEPOIS do laço de
@@ -706,7 +716,7 @@ public class ProcessarEpisodioUseCase {
     private void conferirNumero(String original, String linha) {
         String numeroTrocado = verificadorNumerico.divergencia(original, linha);
         if (numeroTrocado != null) {
-            throw new AlucinacaoDetectadaException(numeroTrocado);
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.NUMERO, numeroTrocado);
         }
     }
 
@@ -739,7 +749,7 @@ public class ProcessarEpisodioUseCase {
         }
         if (!ultimaTentativa) {
             comAlternativa.putIfAbsent(original, linha);
-            throw new AlucinacaoDetectadaException(alternativa);
+            throw new AlucinacaoDetectadaException(MotivoReprovacao.NAO_ANCORADO, alternativa);
         }
         String aviso = "Lote " + lote.idLote() + ": alternativa mantida na última tentativa ("
             + TextoEmUmaLinha.semControles(alternativa) + ")";

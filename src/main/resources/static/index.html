@@ -46,7 +46,7 @@
     <link rel="stylesheet" href="traducaoKaraoke/traducaoKaraoke.css?v=1.1">
     <!-- 192x192: o Google só mostra no resultado de busca ícone quadrado com lado múltiplo de 48 -->
     <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
-    <link rel="stylesheet" href="telemetria/telemetria.css?v=4.3">
+    <link rel="stylesheet" href="telemetria/telemetria.css?v=4.4">
     <link rel="stylesheet" href="mapa/mapa.css?v=6.0">
     <link rel="stylesheet" href="documentacao/documentacao.css?v=4.1">
     <link rel="stylesheet" href="sobre/sobre.css?v=4.1">
@@ -2308,6 +2308,26 @@
                                 <strong id="t-arquivos-sanitizados">0</strong>
                             </article>
                         </div>
+
+                        <section class="telemetry-pendencias glass-card" aria-labelledby="t-pendencias-titulo">
+                            <div class="lore-strip-title">
+                                <h3 id="t-pendencias-titulo"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">report</span> Por que falas ficaram sem tradução</h3>
+                                <p class="lore-strip-hint" id="t-pendencias-hint">Aguardando dados de tradução.</p>
+                            </div>
+                            <div class="telemetria-details-container" tabindex="0" role="region" aria-labelledby="t-pendencias-titulo">
+                                <table class="telemetria-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">help_center</span> Causa</th>
+                                            <th scope="col"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">format_list_numbered</span> Falas</th>
+                                            <th scope="col"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">pie_chart</span> Parte do total</th>
+                                            <th scope="col"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">movie</span> Onde mais acontece</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="t-pendencias-body"></tbody>
+                                </table>
+                            </div>
+                        </section>
 
                         <section class="telemetry-lore-strip glass-card" aria-label="Métricas de Revisão de Lore">
                             <div class="lore-strip-header">

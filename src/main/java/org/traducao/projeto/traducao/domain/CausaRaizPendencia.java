@@ -13,8 +13,10 @@ package org.traducao.projeto.traducao.domain;
  * <ul>
  *   <li>{@link #MARCADORES_CORROMPIDOS} tem sempre a maior precedência (ordinal 0):
  *       vence {@link #ECO} quando ambos ocorrem na mesma fala.</li>
- *   <li>{@link #ECO} tem a MENOR precedência: qualquer causa concreta vence o eco,
- *       porque o eco costuma ser o desfecho secundário de outra falha.</li>
+ *   <li>{@link #ECO} perde para qualquer outra causa conhecida, porque o eco costuma ser o
+ *       desfecho secundário de outra falha.</li>
+ *   <li>{@link #OUTRA} é a última: recebe o que ninguém soube classificar, e só vence quando não há
+ *       causa conhecida. Causa desconhecida nunca é somada a uma conhecida.</li>
  *   <li>Uma fala pendente recebe EXATAMENTE uma causa-raiz (a mais grave aplicável).</li>
  * </ul>
  *
@@ -64,8 +66,10 @@ public enum CausaRaizPendencia {
     RESIDUO,
     /** O modelo devolveu uma resposta vazia. */
     VAZIA,
-    /** O modelo devolveu o texto original sem traduzir (eco) — menor precedência. */
-    ECO;
+    /** O modelo devolveu o texto original sem traduzir (eco) — perde para as outras causas conhecidas. */
+    ECO,
+    /** Causa que não se enquadra em nenhuma das anteriores; número alto aqui pede causa nova na lista. */
+    OUTRA;
 
     /**
      * PROPÓSITO DE NEGÓCIO: escolhe, entre duas causas aplicáveis à MESMA fala, a de
@@ -84,5 +88,21 @@ public enum CausaRaizPendencia {
             return a;
         }
         return a.ordinal() <= b.ordinal() ? a : b;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: lê de volta o código que esta lista escreveu.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: nunca adivinha uma causa para um código que não existe.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nulo ou desconhecido devolve {@link #OUTRA}.
+     */
+    public static CausaRaizPendencia doCodigo(String codigo) {
+        for (CausaRaizPendencia causa : values()) {
+            if (causa.name().equals(codigo)) {
+                return causa;
+            }
+        }
+        return OUTRA;
     }
 }

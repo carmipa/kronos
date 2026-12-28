@@ -272,7 +272,7 @@ public class TelemetriaService {
             traducao.falasItalicoRemovido(), traducao.falasItalicoPreservado(),
             traducao.falasMolduraReancorada(), traducao.falasTagMeioReordenada(),
             traducao.falasNumeralCurtoLiberado(), traducao.falasLetreiroCurtoBloqueado(),
-            traducao.versao(), traducao.rodada(), traducao.execucao());
+            traducao.versao(), traducao.rodada(), traducao.execucao(), traducao.pendenciasPorCausa());
     }
 
     /**
@@ -551,7 +551,8 @@ public class TelemetriaService {
             arquivosSanitizados.get(),
             respostasTraducaoRejeitadas.get() + traducaoLocal.respostasTraducaoRejeitadas(),
             falhasTraducaoRecuperadas.get() + traducaoLocal.falhasTraducaoRecuperadas(),
-            fallbacksTraducaoMantidos.get() + traducaoLocal.fallbacksTraducaoMantidos()
+            fallbacksTraducaoMantidos.get() + traducaoLocal.fallbacksTraducaoMantidos(),
+            PendenciasTelemetriaResumo.de(traducoes.values())
         );
     }
 
@@ -632,7 +633,7 @@ public class TelemetriaService {
             r.falasItalicoRemovido(), r.falasItalicoPreservado(),
             r.falasMolduraReancorada(), r.falasTagMeioReordenada(),
             r.falasNumeralCurtoLiberado(), r.falasLetreiroCurtoBloqueado(),
-            r.versao(), r.rodada(), r.execucao());
+            r.versao(), r.rodada(), r.execucao(), r.pendenciasPorCausa());
     }
 
     // Duplicação consciente da normalização proprietária da Tradução Local

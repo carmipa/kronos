@@ -47,7 +47,9 @@ public class TelemetriaTraducaoLeitura {
         Integer falasLetreiroCurtoBloqueado,
         String versao,
         String rodada,
-        String execucao
+        String execucao,
+        // null = registro sem a lista de causas; vazia = nenhuma fala ficou sem tradução.
+        List<PendenciaTelemetria> pendenciasPorCausa
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -332,9 +332,12 @@ final class LimpezaDatasetPublico {
     private static ArrayNode pendencias(JsonNode pendencias) {
         ArrayNode limpas = JsonNodeFactory.instance.arrayNode();
         for (JsonNode pendencia : pendencias) {
+            JsonNode tentativas = pendencia.path("tentativas");
             limpas.addObject().put("categoria", casando(CODIGO, texto(pendencia, "categoria")))
                 .put("causaRaiz", casando(CODIGO, texto(pendencia, "causaRaiz")))
-                .put("quantidade", pendencia.path("quantidade").asInt());
+                .put("quantidade", pendencia.path("quantidade").asInt())
+                .put("etapa", casando(CODIGO, texto(pendencia, "etapa")))
+                .put("tentativas", tentativas.isInt() ? Integer.valueOf(tentativas.asInt()) : null);
         }
         return limpas;
     }
