@@ -87,9 +87,10 @@ class SanitizacaoNaFronteiraDoDatasetTest {
             StandardCharsets.UTF_8);
         assertFalse(acervo.contains(marcadorDrive('C')),
             "o caminho da maquina chegou ao acervo PUBLICADO: " + acervo);
-        // Sanitizar nao e apagar: a obra e o arquivo sobrevivem, que e o que serve a pesquisa.
-        assertTrue(acervo.contains("86/ep01.ass"), "a cauda util se perdeu: " + acervo);
-        assertTrue(acervo.contains("BLOQUEADA"), "o diagnostico se perdeu: " + acervo);
+        assertFalse(acervo.contains("ep01"), "o nome do arquivo chegou ao acervo publicado: " + acervo);
+        // Limpar nao e apagar: a obra e o motivo sobrevivem, que e o que serve a pesquisa.
+        assertTrue(acervo.contains("\"obra\":\"86\""), "a obra se perdeu: " + acervo);
+        assertTrue(acervo.contains("OBRA_DIVERGENTE_DO_CONTEXTO"), "o diagnostico se perdeu: " + acervo);
 
         servico.publicarCsv(metrics, new ObjectMapper().createObjectNode());
         String csv = Files.readString(metrics.resolve("csv").resolve("kronos-avisos.csv"),
@@ -131,27 +132,23 @@ class SanitizacaoNaFronteiraDoDatasetTest {
             StandardCharsets.UTF_8);
         assertFalse(acervo.contains(marcadorDrive('C')),
             "o caminho chegou ao acervo de karaoke publicado: " + acervo);
-        assertTrue(acervo.contains("86/op01.ass"),
-            "a cauda util do karaoke se perdeu — sanitizar virou apagar: " + acervo);
+        assertTrue(acervo.contains("MARCADOR_PERDIDO"),
+            "o motivo do karaoke se perdeu — limpar virou apagar: " + acervo);
     }
 
-    /**
-     * Contra-teste indispensável: sem ele, um sanitizador que devolvesse {@code "[redigido]"} para
-     * tudo passaria nos três testes acima. "Limpou" e "destruiu" não podem ficar indistinguíveis.
-     */
+    /** A linha limpa passa de novo a cada publicação: se mudasse, o acervo seria reescrito para sempre. */
     @Test
-    @DisplayName("linha sem nada a limpar atravessa BYTE A BYTE")
-    void linhaLimpaAtravessaIntacta() throws IOException {
-        String limpa = execucao("2026-08-20T10:00:00Z", "ep02.ass",
-            "Fala mantida sem traducao (tags corrompidas pelo LLM): {\\i1}Gundam ZZ:\\N\"Cecilia.\"");
-        gravar("logs", "telemetria_execucoes.jsonl", limpa);
+    @DisplayName("limpar de novo o que já está limpo não muda um byte")
+    void limparDuasVezesDaNoMesmo() throws IOException {
+        gravar("logs", "telemetria_execucoes.jsonl", execucao("2026-08-20T10:00:00Z", "ep02.ass",
+            "Fala mantida sem tradução (tags corrompidas pelo LLM): {\\i1}Gundam ZZ:\\N\"Cecilia.\""));
+        Path acervo = metrics.resolve(TelemetriaDatasetService.NOME_ARQUIVO_EXECUCOES);
+        assertEquals(1, servico.acumularExecucoes(metrics));
+        List<String> primeira = Files.readAllLines(acervo, StandardCharsets.UTF_8);
+        assertFalse(primeira.toString().contains("Cecilia"), "a fala chegou ao acervo publicado");
 
-        servico.acumularExecucoes(metrics);
-
-        List<String> acervo = Files.readAllLines(
-            metrics.resolve(TelemetriaDatasetService.NOME_ARQUIVO_EXECUCOES), StandardCharsets.UTF_8);
-        assertEquals(List.of(limpa), acervo,
-            "linha sem caminho nenhum foi reescrita — sanitizar virou mexer");
+        assertEquals(0, servico.acumularExecucoes(metrics), "a linha local e a publicada são a mesma execução");
+        assertEquals(primeira, Files.readAllLines(acervo, StandardCharsets.UTF_8));
     }
 
     private void gravar(String pasta, String nome, String... linhas) throws IOException {

@@ -44,7 +44,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CatracaTelemetriaOcrCompletaTest {
 
     /** Endereço do campo na linha e por que ele não é publicado. Hoje tudo o que se mede é publicado. */
-    private static final Map<String, String> EXCLUIDOS_POR_DECISAO = Map.of();
+    private static final Map<String, String> EXCLUIDOS_POR_DECISAO = Map.of(
+        "/arquivo", "o nome traz o grupo que distribuiu o vídeo; vira idArquivo, idMidia e os campos técnicos",
+        "/sha256Entrada", "quem tem o mesmo arquivo calcula o mesmo número; vira idArquivo",
+        "/sha256Sub", "o mesmo motivo; o .sub acompanha o .idx, que já tem código");
+
+    /** Colunas que a limpeza tira do nome do arquivo e da impressão digital, e que a fatia não mede. */
+    private static final Set<String> CRIADAS_NA_LIMPEZA = Set.of("formatoPublico", "idArquivo", "idMidia",
+        "temporada", "episodio", "faixa", "resolucaoDeclarada", "codecDeclarado");
 
     @TempDir
     Path raiz;
@@ -114,6 +121,7 @@ class CatracaTelemetriaOcrCompletaTest {
 
         Map<String, String> semMedida = new TreeMap<>(publicados);
         semMedida.entrySet().removeAll(medidos.entrySet());
+        semMedida.keySet().removeAll(CRIADAS_NA_LIMPEZA);
         assertTrue(semMedida.isEmpty(), "coluna de " + tabela + " que ninguém mede, e sairia sempre vazia: " + semMedida);
     }
 

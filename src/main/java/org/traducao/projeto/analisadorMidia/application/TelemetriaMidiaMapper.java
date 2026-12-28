@@ -56,11 +56,17 @@ public class TelemetriaMidiaMapper {
         String codecVideo = "N/A";
         String resolucao = "N/A";
         double fps = 0.0;
+        Integer profundidadeBits = null;
+        String proporcao = null;
+        Long bitrateVideo = null;
         if (!resultado.videos().isEmpty()) {
             VideoInfo v = resultado.videos().getFirst();
             codecVideo = v.codecId();
             resolucao = v.width() + "x" + v.height();
             fps = v.fps();
+            profundidadeBits = v.bitDepth();
+            proporcao = v.displayAspectRatio();
+            bitrateVideo = v.bitrate();
         }
 
         List<MidiaTelemetria.LegendaTelemetria> legTels = new ArrayList<>();
@@ -85,7 +91,13 @@ public class TelemetriaMidiaMapper {
             resolucao,
             fps,
             legTels,
-            registradoEm
+            registradoEm,
+            profundidadeBits,
+            proporcao,
+            bitrateVideo,
+            resultado.audios() == null ? List.of() : resultado.audios().stream()
+                .map(a -> new MidiaTelemetria.AudioTelemetria(a.idioma(), a.format(), a.channels(), a.sampleRateKHz()))
+                .toList()
         );
     }
 }

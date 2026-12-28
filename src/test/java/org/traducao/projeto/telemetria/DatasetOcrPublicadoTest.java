@@ -100,8 +100,13 @@ class DatasetOcrPublicadoTest {
         // Quatro arquivos, duas revisões e as linhas únicas das tabelas de resumo e de ambiente.
         assertEquals(4 + 2 + 2, publicador.publicarCsv(metrics, json.createObjectNode()));
 
-        assertEquals(Files.readAllLines(acervo), Files.readAllLines(publicadas()), "linha limpa sai como entrou");
-        assertEquals(Files.readAllLines(acervoDeRevisoes), Files.readAllLines(revisoesPublicadas()));
+        mesmasMedidas(acervo, publicadas(), "leitura", "tempos", "desfecho", "imagens");
+        mesmasMedidas(acervoDeRevisoes, revisoesPublicadas(), "revisadas", "textoMudado", "pronta");
+        List<Map<String, String>> revisoes = tabela("kronos-ocr-revisoes.csv");
+        assertEquals(tabela("kronos-ocr.csv").getFirst().get("idArquivo").length(), 16);
+        assertTrue(tabela("kronos-ocr.csv").stream().anyMatch(
+            linha -> linha.get("idArquivo").equals(revisoes.getFirst().get("idArquivo"))),
+            "a revisão se liga à conversão pelo código do arquivo");
         assertEquals(4, tabela("kronos-ocr.csv").size());
         assertEquals(2, tabela("kronos-ocr-revisoes.csv").size());
         int falasNoAcervo = 0;
@@ -121,9 +126,8 @@ class DatasetOcrPublicadoTest {
         publicador.publicarCsv(metrics, json.createObjectNode());
 
         List<Map<String, String>> linhas = tabela("kronos-ocr.csv");
-        linhas.forEach(linha -> assertFalse(linha.remove("registradoEm").isBlank()));
-        assertEquals("{schemaVersion=2, arquivo=" + NOME_COM_VIRGULA + ", sha256Entrada=" + SHA_DE_ABC
-            + ", sha256Sub=, tipoImagem=PGS, motor=Windows.Media.Ocr, idioma=en-US, contextoId=obra_x"
+        linhas.forEach(DatasetOcrPublicadoTest::tirarIdentificacao);
+        assertEquals("{schemaVersion=2, tipoImagem=PGS, motor=Windows.Media.Ocr, idioma=en-US, contextoId=obra_x"
             + ", topoComoMusica=true, desfecho=COM_PENDENCIA, causa=, imagens=101"
             + ", falas=90, vazias=11, noTopo=5, emItalico=6, falasComDuvida=8"
             + ", duvidaNaoLida=1, duvidaPalavra=7, duvidaSimbolo=0, duvidaLetraSolta=2, duvidaTinta=3, duvidaReleitura=5"
@@ -132,14 +136,13 @@ class DatasetOcrPublicadoTest {
             + ", consertoExclamacao=17, consertoReticencias=0, consertoEspaco=18, consertoApostrofo=26, consertoDigito=27"
             + ", tinta=NOS_DOIS_SENTIDOS, nomesAceitos=19, correcoesReaproveitadas=20"
             + ", leituraMs=21, ocrMs=22, conferenciaMs=23, escritaMs=24, totalMs=95}", linhas.get(0).toString());
-        assertEquals("{schemaVersion=2, arquivo=ep2.idx, sha256Entrada=" + SHA_DE_ABC + ", sha256Sub=" + SHA_DE_VAZIO
-            + ", tipoImagem=VOBSUB, motor=Windows.Media.Ocr, idioma=en-US, contextoId=sem_lore"
+        assertEquals("{schemaVersion=2, tipoImagem=VOBSUB, motor=Windows.Media.Ocr, idioma=en-US, contextoId=sem_lore"
             + ", topoComoMusica=false, desfecho=CONCLUIDA, causa=, imagens=35"
             + ", falas=35, vazias=0, noTopo=0, emItalico=0, falasComDuvida=0"
             + ", duvidaNaoLida=0, duvidaPalavra=0, duvidaSimbolo=0, duvidaLetraSolta=0, duvidaTinta=0, duvidaReleitura=0"
             + ", duvidaTempo=0"
             + ", falasConsertadas=0, consertoPonto=0, consertoSeta=0, consertoIOuL=0, consertoNomeDaObra=0"
-            + ", consertoExclamacao=0, consertoReticencias=0, consertoEspaco=0, consertoApostrofo=0, consertoDigito=0"
+            + ", consertoExclamacao=0, consertoReticencias=0, consertoEspaco=0, consertoApostrofo=, consertoDigito="
             + ", tinta=DESLIGADA, nomesAceitos=0, correcoesReaproveitadas=0"
             + ", leituraMs=0, ocrMs=2, conferenciaMs=3, escritaMs=4, totalMs=9}", linhas.get(1).toString());
         String semLeitura = ", falas=, vazias=, noTopo=, emItalico=, falasComDuvida=, duvidaNaoLida=, duvidaPalavra="
@@ -147,12 +150,10 @@ class DatasetOcrPublicadoTest {
             + ", consertoPonto="
             + ", consertoSeta=, consertoIOuL=, consertoNomeDaObra=, consertoExclamacao=, consertoReticencias="
             + ", consertoEspaco=, consertoApostrofo=, consertoDigito=, tinta=, nomesAceitos=, correcoesReaproveitadas=";
-        assertEquals("{schemaVersion=2, arquivo=ep3.sup, sha256Entrada=" + SHA_DE_VAZIO
-            + ", sha256Sub=, tipoImagem=PGS, motor=Windows.Media.Ocr, idioma=en-US, contextoId=obra_x"
+        assertEquals("{schemaVersion=2, tipoImagem=PGS, motor=Windows.Media.Ocr, idioma=en-US, contextoId=obra_x"
             + ", topoComoMusica=false, desfecho=FALHOU, causa=OCR_PRAZO_ESGOTADO, imagens=12" + semLeitura
             + ", leituraMs=6, ocrMs=, conferenciaMs=, escritaMs=, totalMs=7}", linhas.get(2).toString());
-        assertEquals("{schemaVersion=2, arquivo=ep4.sup, sha256Entrada="
-            + ", sha256Sub=, tipoImagem=PGS, motor=Windows.Media.Ocr, idioma=en-US, contextoId=obra_x"
+        assertEquals("{schemaVersion=2, tipoImagem=PGS, motor=Windows.Media.Ocr, idioma=en-US, contextoId=obra_x"
             + ", topoComoMusica=false, desfecho=NAO_ALCANCADA, causa=PARADA_PEDIDA, imagens=" + semLeitura
             + ", leituraMs=, ocrMs=, conferenciaMs=, escritaMs=, totalMs=}", linhas.get(3).toString());
     }
@@ -178,6 +179,22 @@ class DatasetOcrPublicadoTest {
     }
 
     @Test
+    @DisplayName("conserto que nasceu sem mudar a versão da linha: ausente é vazio, contado e zerado é zero")
+    void linhaDeAntesDoApostrofoEDoDigito() throws IOException {
+        ObjectNode antiga = umaExecucao();
+        ((ObjectNode) antiga.at("/leitura/consertos")).remove("APOSTROFO");
+        ((ObjectNode) antiga.at("/leitura/consertos")).put("DIGITO", 0);
+        Files.writeString(acervo, antiga + "\n");
+
+        publicador.acumularExecucoesOcr(metrics);
+        publicador.publicarCsv(metrics, json.createObjectNode());
+
+        Map<String, String> linha = tabela("kronos-ocr.csv").getFirst();
+        assertEquals("", linha.get("consertoApostrofo"), "não medido não é zero");
+        assertEquals("0", linha.get("consertoDigito"));
+    }
+
+    @Test
     @DisplayName("a revisão salva tem a tabela dela, uma coluna por número")
     void tabelaDasRevisoes() throws IOException {
         fatia.registrarRevisao(new RevisaoDaLegenda("obra_x", 9, 5, 3, 2, 1, 4, false), arquivo("ep1.sup", "abc"));
@@ -185,8 +202,8 @@ class DatasetOcrPublicadoTest {
         publicador.publicarCsv(metrics, json.createObjectNode());
 
         Map<String, String> linha = tabela("kronos-ocr-revisoes.csv").getFirst();
-        assertFalse(linha.remove("registradoEm").isBlank());
-        assertEquals("{schemaVersion=1, sha256Entrada=" + SHA_DE_ABC + ", contextoId=obra_x, revisadas=9, textoMudado=5"
+        tirarIdentificacao(linha);
+        assertEquals("{schemaVersion=1, contextoId=obra_x, revisadas=9, textoMudado=5"
             + ", confirmadasSemMudar=3, tempoCorrigido=2, naoEramFala=1, pendentesRestantes=4, pronta=false}",
             linha.toString());
     }
@@ -209,14 +226,15 @@ class DatasetOcrPublicadoTest {
         assertEquals(1, publicador.acumularExecucoesOcr(metrics));
         List<String> depois = Files.readAllLines(publicadas());
         assertEquals(antes, depois.subList(0, 4), "as linhas que o acervo local perdeu continuam publicadas");
-        assertEquals("ep5.sup", json.readTree(depois.getLast()).get("arquivo").asText());
+        assertEquals(5, depois.size());
+        assertFalse(depois.getLast().contains("ep5"), "o nome do arquivo não sai: " + depois.getLast());
     }
 
     @Test
     @DisplayName("dois arquivos gravados no mesmo instante são duas linhas")
     void mesmoInstante() throws IOException {
         ObjectNode linha = umaExecucao();
-        ObjectNode outroArquivo = linha.deepCopy().put("arquivo", "outro.sup");
+        ObjectNode outroArquivo = linha.deepCopy().put("arquivo", "outro.sup").put("sha256Entrada", SHA_DE_VAZIO);
         Files.writeString(acervo, linha + "\n" + outroArquivo + "\n" + linha + "\n");
         assertEquals(2, publicador.acumularExecucoesOcr(metrics), "o terceiro é o primeiro repetido");
 
@@ -238,7 +256,7 @@ class DatasetOcrPublicadoTest {
         assertEquals(0, publicador.acumularRevisoesOcr(metrics));
         publicador.publicarCsv(metrics, json.createObjectNode());
         List<Map<String, String>> linhas = tabela("kronos-ocr-revisoes.csv");
-        assertEquals(List.of("", ""), linhas.stream().map(linha -> linha.get("sha256Entrada")).toList());
+        assertEquals(List.of("", ""), linhas.stream().map(linha -> linha.get("idArquivo")).toList());
         assertEquals(List.of("3", "2"), linhas.stream().map(linha -> linha.get("revisadas")).toList());
     }
 
@@ -250,12 +268,12 @@ class DatasetOcrPublicadoTest {
         semArquivo.remove("arquivo");
         ObjectNode semData = boa.deepCopy();
         semData.remove("registradoEm");
-        ObjectNode ultima = boa.deepCopy().put("arquivo", "ultima.sup");
+        ObjectNode ultima = boa.deepCopy().put("arquivo", "ultima.sup").put("sha256Entrada", SHA_DE_VAZIO);
         Files.writeString(acervo, String.join("\n", boa.toString(), "{\"registradoEm\":\"2026", "[1,2]", "",
             semArquivo.toString(), semData.toString(), ultima.toString()) + "\n");
 
         assertEquals(2, publicador.acumularExecucoesOcr(metrics));
-        assertEquals(List.of(boa.toString(), ultima.toString()), Files.readAllLines(publicadas()));
+        assertEquals(2, Files.readAllLines(publicadas()).size());
     }
 
     @Test
@@ -268,10 +286,10 @@ class DatasetOcrPublicadoTest {
         suja.putObject("causa").put("texto", "uma fala");
         ((ObjectNode) suja.get("leitura")).put("texto", "uma fala").put("falas", "uma fala");
         ((ObjectNode) suja.at("/leitura/duvidas")).put("uma fala", 1).put("PALAVRA", "uma fala");
-        ObjectNode semObjeto = limpa.deepCopy().put("arquivo", "ep2.sup").put("leitura", "uma fala");
-        ObjectNode jaPublicada = suja.deepCopy().put("arquivo", "ep0.sup");
+        ObjectNode semObjeto = limpa.deepCopy().put("arquivo", "ep2.sup").put("sha256Entrada", "s2").put("leitura", "uma fala");
+        ObjectNode jaPublicada = suja.deepCopy().put("arquivo", "ep0.sup").put("sha256Entrada", "s0").put("motor", "ok");
         Files.writeString(publicadas(), jaPublicada + "\n");
-        Files.writeString(acervo, limpa.put("arquivo", "limpa.sup") + "\n" + suja + "\n" + semObjeto + " uma fala\n");
+        Files.writeString(acervo, limpa.put("arquivo", "limpa.sup").put("sha256Entrada", "s1") + "\n" + suja + "\n" + semObjeto + " uma fala\n");
         ObjectNode revisao = umaRevisao().put("texto", "uma fala").put("caminho", caminho).put("contextoId", caminho);
         Files.writeString(acervoDeRevisoes, revisao + "\n");
 
@@ -284,15 +302,14 @@ class DatasetOcrPublicadoTest {
             for (Path publicado : arquivos.filter(Files::isRegularFile).toList()) {
                 String texto = Files.readString(publicado);
                 lidos++;
-                for (String proibido : List.of("uma fala", "\"texto\"", "caminho", "reconhecivel", marcadorDrive('C'))) {
+                for (String proibido : List.of("uma fala", "\"texto\"", "caminho", "reconhecivel", ".sup", marcadorDrive('C'))) {
                     assertFalse(texto.contains(proibido), publicado.getFileName() + " traz " + proibido + ": " + texto);
                 }
             }
         }
-        assertTrue(lidos >= 12, "dois acervos e dez tabelas; li " + lidos);
-        assertTrue(Files.readAllLines(publicadas()).contains(limpa.toString()), "a linha limpa sai como entrou");
+        assertTrue(lidos >= 17, "dois acervos, quatorze tabelas e a conferência da chave; li " + lidos);
         Map<String, String> daSuja = tabela("kronos-ocr.csv").stream()
-            .filter(linha -> linha.get("arquivo").equals("ep1.sup")).findFirst().orElseThrow();
+            .filter(linha -> linha.get("motor").isEmpty()).findFirst().orElseThrow();
         assertEquals("", daSuja.get("motor"));
         assertEquals("", daSuja.get("falas"));
         assertEquals("", daSuja.get("duvidaPalavra"), "valor recusado não é zero");
@@ -313,6 +330,26 @@ class DatasetOcrPublicadoTest {
     }
 
     /** Leitura inteira, leitura que deu zero, arquivo que falhou no meio e arquivo que nem foi aberto. */
+    /** A identificação muda a cada chave sorteada: confere a forma dela e deixa só as medidas para comparar. */
+    private static void tirarIdentificacao(Map<String, String> linha) {
+        assertFalse(linha.remove("registradoEm").isBlank());
+        assertEquals("3", linha.remove("formatoPublico"));
+        assertTrue(linha.remove("idArquivo").matches("[0-9a-f]{16}"), linha.toString());
+        List.of("idMidia", "temporada", "episodio", "faixa", "resolucaoDeclarada", "codecDeclarado")
+            .forEach(linha::remove);
+    }
+
+    private void mesmasMedidas(Path local, Path publicado, String... campos) throws IOException {
+        List<String> locais = Files.readAllLines(local);
+        List<String> publicadas = Files.readAllLines(publicado);
+        assertEquals(locais.size(), publicadas.size());
+        for (int i = 0; i < locais.size(); i++) {
+            for (String campo : campos) {
+                assertEquals(json.readTree(locais.get(i)).get(campo), json.readTree(publicadas.get(i)).get(campo), campo);
+            }
+        }
+    }
+
     private void gravarQuatroArquivos() throws IOException {
         fatia.registrarArquivo(boa(), arquivo(NOME_COM_VIRGULA, "abc"));
         arquivo("ep2.sub", "");

@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **22** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **656** |
-| classes em `src/test` | **657** |
+| classes em `src/main` | **661** |
+| classes em `src/test` | **658** |
 
 ---
 
@@ -40,7 +40,7 @@ graph TB
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (9)"]:::fatia
-    G5["<b>Sistema</b><br/>telemetria (23)<br/>mapaProjeto (6)<br/>apiDadosAnime (11)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
+    G5["<b>Sistema</b><br/>telemetria (28)<br/>mapaProjeto (6)<br/>apiDadosAnime (11)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
     PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (19)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (20)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (42)"]:::base
     G0 --> PEERS
@@ -774,7 +774,7 @@ renomearArquivos/
 
 ### Sistema
 
-#### `telemetria` — 23 classes
+#### `telemetria` — 28 classes
 
 ```text
 telemetria/
@@ -791,8 +791,12 @@ telemetria/
 ├── ConsolidadorTelemetriaPorFatia.java
 ├── FatiaTelemetria.java
 ├── FluxoTelemetriaPort.java
+├── GuardaDatasetPublico.java
+├── IdentificadorPublico.java
+├── LimpezaDatasetPublico.java
 ├── LlmTelemetria.java
 ├── MidiaTelemetria.java
+├── NomeDeArquivoTecnico.java
 ├── OperacaoHistorico.java
 ├── OperacaoTelemetria.java
 ├── RevisaoLoreTelemetriaResumo.java
@@ -803,7 +807,8 @@ telemetria/
 ├── TelemetriaDatasetService.java
 ├── TelemetriaResumo.java
 ├── TelemetriaService.java
-└── TelemetriaTraducaoLeitura.java
+├── TelemetriaTraducaoLeitura.java
+└── TipoAviso.java
 ```
 
 #### `mapaProjeto` — 6 classes
@@ -1092,7 +1097,7 @@ core/
 
 ---
 
-## Testes — 657 classes
+## Testes — 658 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1821,7 +1826,7 @@ sistema/
         └── PaginasDeErroNavegadorHttpTest.java
 ```
 
-#### `telemetria` — 17 classes
+#### `telemetria` — 18 classes
 
 ```text
 telemetria/
@@ -1833,6 +1838,7 @@ telemetria/
 ├── DatasetOcrPublicadoTest.java
 ├── FixtureCaminhoWindows.java
 ├── IsolamentoArtefatosTest.java
+├── LimpezaDatasetPublicoTest.java
 ├── PublicacaoNoFluxoPorFatiaTest.java
 ├── SanitizacaoNaFronteiraDoDatasetTest.java
 ├── SanitizadorTelemetriaTest.java

@@ -158,13 +158,19 @@ Botão **"Publicar Dataset"** do painel: publica a telemetria como **dataset pú
 Fluxo do `TelemetriaDatasetService`:
 
 1. **Consolida por fatia antes** (o mesmo `consolidar-fatias` acima), para o snapshot não sair com o retrato da publicação anterior;
-2. **Sanitiza** — nas métricas agregadas os avisos viram `quantidadeAvisos` (nenhum texto de legenda) e nenhum caminho de máquina sai; só as **tabelas de aviso** citam a linha que provocou a falha, porque sem ela a falha não pode ser estudada (declaração no README do dataset);
+2. **Limpa linha a linha** (`LimpezaDatasetPublico`, desde 28/12/2026) — só sai campo declarado. Nome de arquivo, grupo, pasta, SHA-256, fala e letra de música não saem; do nome do arquivo ficam temporada, episódio, faixa, formato, resolução e codec, e cada aviso vira um código de motivo com a quantidade. As linhas que já estavam publicadas passam pela mesma limpeza. Fabricante e modelo da máquina não são publicados;
 3. **Gera**, em `metrics/` no repositório local (clonado/bootstrapado automaticamente, com README e LICENSE na primeira publicação):
    - `kronos-telemetria-dataset.json` (resumo agregado + ambiente de execução);
    - os acervos acumulados `kronos-telemetria-execucoes.jsonl` (tradução), `kronos-karaoke-execucoes.jsonl` (karaokê), `kronos-ocr-execucoes.jsonl` (legendas em imagem convertidas, uma linha por arquivo) e `kronos-ocr-revisoes.jsonl` (uma linha por revisão salva dessas legendas);
+   - `kronos-midias.jsonl`, a ficha técnica dos vídeos analisados na 1.1, com as tabelas `kronos-midias.csv`, `kronos-midias-audios.csv` e `kronos-midias-legendas.csv`;
    - `fatias/kronos-fatia-*.json`, uma por fatia consolidada;
-   - `csv/kronos-*.csv` — resumo, ambiente de execução, traduções LLM, operações, execuções, avisos, karaokê, avisos de karaokê, legendas em imagem (`kronos-ocr.csv`) e revisões delas (`kronos-ocr-revisoes.csv`). No karaokê, `traduzidas` e `reaproveitadasCache` mudaram de sentido em 16/12/2026 ([leitura do resumo](etapa-4.1-traducao-karaoke.md#resultado-no-acervo)). Nas duas tabelas de OCR, vazio é o que não foi medido e `0` é o que foi medido e deu zero; as duas, e os acervos delas, só levam número, código, nome do arquivo e SHA-256, nunca texto de fala;
-4. **Commita e faz push** — cada publicação é um commit; o histórico Git é a linha do tempo dos snapshots.
+   - `csv/kronos-*.csv` — resumo, ambiente de execução, traduções LLM, operações, execuções, avisos, karaokê, avisos de karaokê, legendas em imagem (`kronos-ocr.csv`) e revisões delas (`kronos-ocr-revisoes.csv`). No karaokê, `traduzidas` e `reaproveitadasCache` mudaram de sentido em 16/12/2026 ([leitura do resumo](etapa-4.1-traducao-karaoke.md#resultado-no-acervo)). Nas duas tabelas de OCR, vazio é o que não foi medido e `0` é o que foi medido e deu zero; as duas, e os acervos delas, só levam número e código, nunca nome de arquivo nem texto de fala;
+4. **Confere o resultado** (`GuardaDatasetPublico`) — lê todos os arquivos de `metrics/` e recusa a publicação inteira, antes do commit, se achar nome de arquivo, caminho, endereço, marcação de legenda ou impressão digital;
+5. **Commita e faz push** — cada publicação é um commit; o histórico Git é a linha do tempo dos snapshots.
+
+**A chave dos códigos anônimos.** `idArquivo` e `idMidia` são calculados com a chave de `chaves/dataset-id.chave`, criada na primeira publicação e fora do Git. Ela precisa ser **a mesma no desktop e no notebook**: copie o arquivo à mão. Com outra chave, ou sem ela, a publicação é recusada, porque os mesmos arquivos entrariam em dobro. Guarde uma cópia; quem tem a chave consegue reconhecer os arquivos, então ela não pode ser publicada.
+
+O histórico Git do dataset anterior a 28/12/2026 ainda tem o formato antigo: a limpeza vale para o estado atual dos arquivos, não para os commits que já existem.
 
 Configuração em `application.yml`: `telemetria-dataset.repositorio-local` (padrão `${KRONOS_DATASET_REPO:../kronos-anime-translation-telemetry-dataset}`), `repositorio-remoto` e `telemetria-dataset.hardware.*` (se publica o ambiente de execução e se detecta o hardware automaticamente). Único passo manual, uma vez: criar o repositório vazio no GitHub.
 

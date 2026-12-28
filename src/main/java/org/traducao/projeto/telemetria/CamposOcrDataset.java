@@ -8,13 +8,15 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
  * PROPÓSITO DE NEGÓCIO: diz o que a leitura de legendas em imagem publica no dataset: os campos de cada linha e a
  * coluna da tabela em que cada um cai.
  *
- * <p>INVARIANTES DO DOMÍNIO: só sai o que está nestas listas, e só número, sim ou não, código e nome de arquivo. Os
+ * <p>INVARIANTES DO DOMÍNIO: só sai o que está nestas listas, e só número, sim ou não e código. O nome do arquivo e
+ * a impressão digital dele viram código anônimo em {@link LimpezaDatasetPublico}, antes de chegar aqui. Os
  * nomes nascem na fatia {@code legendasOcr}, que este módulo não importa; {@code CatracaTelemetriaOcrCompletaTest}
  * compara os dois lados. Na tabela, célula vazia é o que não foi medido e zero é o que foi medido e deu zero.
  *
@@ -41,13 +43,19 @@ final class CamposOcrDataset {
      */
     static final Map<String, Integer> MEDIDO_DESDE = Map.of(DUVIDAS + "/RELEITURA", 2);
 
+    /**
+     * Consertos que nasceram sem mudar a versão da linha: as 25 primeiras conversões, de 22/12/2026, não os
+     * mediam e já são da versão 2. A conta sempre grava todos os motivos que conhece; se falta, não foi medido.
+     */
+    static final Set<String> MEDIDO_SE_PRESENTE = Set.of(CONSERTOS + "/APOSTROFO", CONSERTOS + "/DIGITO");
+
     private CamposOcrDataset() {
     }
 
     private static Map<String, String> execucoes() {
         Map<String, String> colunas = new LinkedHashMap<>();
-        comOMesmoNome(colunas, "", "registradoEm", "schemaVersion", "arquivo", "sha256Entrada", "sha256Sub",
-            "tipoImagem", "motor", "idioma", "contextoId", "topoComoMusica", "desfecho", "causa", "imagens");
+        comOMesmoNome(colunas, "", "registradoEm", "schemaVersion", "formatoPublico", "idArquivo", "idMidia",
+            "temporada", "episodio", "faixa", "resolucaoDeclarada", "codecDeclarado", "tipoImagem", "motor", "idioma", "contextoId", "topoComoMusica", "desfecho", "causa", "imagens");
         comOMesmoNome(colunas, "/leitura", "falas", "vazias", "noTopo", "emItalico", "falasComDuvida");
         colunas.put("duvidaNaoLida", DUVIDAS + "/NAO_LIDA");
         colunas.put("duvidaPalavra", DUVIDAS + "/PALAVRA");
@@ -73,7 +81,7 @@ final class CamposOcrDataset {
 
     private static Map<String, String> revisoes() {
         Map<String, String> colunas = new LinkedHashMap<>();
-        comOMesmoNome(colunas, "", "registradoEm", "schemaVersion", "sha256Entrada", "contextoId", "revisadas",
+        comOMesmoNome(colunas, "", "registradoEm", "schemaVersion", "formatoPublico", "idArquivo", "contextoId", "revisadas",
             "textoMudado", "confirmadasSemMudar", "tempoCorrigido", "naoEramFala", "pendentesRestantes", "pronta");
         return Collections.unmodifiableMap(colunas);
     }
@@ -87,7 +95,7 @@ final class CamposOcrDataset {
     /**
      * PROPÓSITO DE NEGÓCIO: a linha como ela pode ficar pública.
      *
-     * <p>INVARIANTES DO DOMÍNIO: mantém a forma e a ordem da linha recebida; de {@code arquivo} fica só o nome.
+     * <p>INVARIANTES DO DOMÍNIO: mantém a forma e a ordem da linha recebida; o que não é número nem código sai nulo.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: linha que não é objeto devolve objeto vazio.
      */
@@ -103,7 +111,7 @@ final class CamposOcrDataset {
             JsonNode valor = campo.getValue();
             String endereco = pai + "/" + nome;
             if (enderecos.contains(endereco)) {
-                para.set(nome, publicavel(endereco, valor));
+                para.set(nome, publicavel(valor));
             } else if (enderecos.stream().anyMatch(declarado -> declarado.startsWith(endereco + "/"))) {
                 if (valor.isObject()) {
                     copiar(valor, endereco, enderecos, para.putObject(nome));
@@ -114,10 +122,7 @@ final class CamposOcrDataset {
         }
     }
 
-    private static JsonNode publicavel(String endereco, JsonNode valor) {
-        if (valor.isTextual() && endereco.equals("/arquivo")) {
-            return JsonNodeFactory.instance.textNode(TelemetriaDatasetService.apenasNomeDeArquivo(valor.textValue()));
-        }
+    private static JsonNode publicavel(JsonNode valor) {
         boolean codigo = valor.isTextual() && CODIGO.matcher(valor.textValue()).matches();
         return valor.isNumber() || valor.isBoolean() || codigo ? valor : JsonNodeFactory.instance.nullNode();
     }
@@ -127,7 +132,7 @@ final class CamposOcrDataset {
      *
      * <p>INVARIANTES DO DOMÍNIO: a linha só traz os motivos que apareceram. O motivo que falta vale zero quando a
      * contagem por motivo está lá; sem ela, o arquivo não chegou a ser medido e a célula fica vazia. Motivo que a
-     * versão da linha ainda não media também fica vazio ({@link #MEDIDO_DESDE}).
+     * versão da linha ainda não media também fica vazio ({@link #MEDIDO_DESDE}, {@link #MEDIDO_SE_PRESENTE}).
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: campo ausente ou nulo devolve texto vazio. Linha sem versão conta como
      * a mais antiga.
@@ -138,6 +143,9 @@ final class CamposOcrDataset {
             return "";
         }
         JsonNode valor = linha.at(endereco);
+        if (valor.isMissingNode() && MEDIDO_SE_PRESENTE.contains(endereco)) {
+            return "";
+        }
         String pai = endereco.substring(0, endereco.lastIndexOf('/'));
         if (valor.isMissingNode() && (pai.equals(DUVIDAS) || pai.equals(CONSERTOS)) && linha.at(pai).isObject()) {
             return "0";

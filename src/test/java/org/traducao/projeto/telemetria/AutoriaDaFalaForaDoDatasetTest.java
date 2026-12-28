@@ -101,7 +101,8 @@ class AutoriaDaFalaForaDoDatasetTest {
         telemetria.registrarOperacao(TelemetriaService.criarOperacao("Tradução", "obra", 10L, 2, 0, 0));
         ObjectMapper json = new ObjectMapper();
         ObjectNode dataset = TelemetriaDatasetService.montarDatasetSanitizado(
-            telemetria.gerarResumo(raiz.resolve("cache")), json);
+            telemetria.gerarResumo(raiz.resolve("cache")), json,
+            new LimpezaDatasetPublico(IdentificadorPublico.abrir(raiz.resolve("metrics"))));
         assertEquals(1, telemetria.gerarResumo(raiz.resolve("cache")).cacheCount(),
             "a telemetria precisa ter enxergado o cache de exemplo");
         Path metrics = Files.createDirectories(raiz.resolve("metrics"));

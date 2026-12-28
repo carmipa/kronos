@@ -74,7 +74,12 @@ class CatracaTelemetriaKaraokeCompletaTest {
      * na tabela tidy, exatamente como o diálogo faz com {@code errosOcorridos}. Espremer N avisos
      * numa célula produz campo que planilha nenhuma abre e {@code group by} nenhum agrega.
      */
-    private static final Map<String, String> COLUNA_DERIVADA = Map.of("avisos", "quantidadeAvisos");
+    private static final Map<String, String> COLUNA_DERIVADA = Map.of("avisos", "quantidadeAvisos",
+        "arquivo", "idArquivo");
+
+    /** O que o nome do arquivo diz de técnico, e o código do vídeo; ver LimpezaDatasetPublico. */
+    private static final Set<String> TIRADAS_DO_NOME = Set.of("idMidia", "temporada", "episodio", "faixa",
+        "formatoLegenda", "resolucaoDeclarada", "codecDeclarado");
 
     @Test
     @DisplayName("todo contador que o karaokê mede por arquivo chega ao dataset")
@@ -137,7 +142,7 @@ class CatracaTelemetriaKaraokeCompletaTest {
         Set<String> derivadas = new LinkedHashSet<>(COLUNA_DERIVADA.values());
         List<String> semCampo = new ArrayList<>();
         for (String coluna : TelemetriaDatasetService.COLUNAS_KARAOKE) {
-            if (!campos.contains(coluna) && !derivadas.contains(coluna)) {
+            if (!campos.contains(coluna) && !derivadas.contains(coluna) && !TIRADAS_DO_NOME.contains(coluna)) {
                 semCampo.add(coluna);
             }
         }

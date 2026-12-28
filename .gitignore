@@ -92,3 +92,7 @@ CONTINUIDADE-TRABALHO*
 # --- Dependências dos roteiros de navegador (ferramentas/navegador) ---
 # O package.json e o package-lock.json são versionados; a pasta instalada, não.
 node_modules/
+
+# Chave que torna anônimos os códigos de arquivo do dataset público. Publicada, ela os desfaz.
+# Precisa ser a MESMA no desktop e no notebook: copie à mão, nunca pelo Git.
+chaves/

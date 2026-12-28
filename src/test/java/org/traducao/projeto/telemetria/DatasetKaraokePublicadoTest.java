@@ -98,7 +98,7 @@ class DatasetKaraokePublicadoTest {
     void geraAsDuasTabelasCsv() throws IOException {
         gravarAcervoLocal(
             linha("2026-08-20T10:00:00Z", "ep01.ass", "TRADUZIDO", 40,
-                "[\"alucinacao detectada; letra mantida\",\"marcador perdido\"]"),
+                "[\"Alucinação detectada (Preâmbulo detectado: Aqui está); letra mantida\",\"Marcador perdido (x)\"]"),
             linha("2026-08-20T10:00:00Z", "ep02.ass", "FALHOU", 0, "[]"));
         servico.acumularExecucoesKaraoke(metrics);
 
@@ -106,22 +106,22 @@ class DatasetKaraokePublicadoTest {
 
         List<String> porArquivo = linhasDe(metrics.resolve("csv").resolve("kronos-karaoke.csv"));
         assertEquals(3, porArquivo.size(), "esperado cabecalho + 2 arquivos: " + porArquivo);
-        assertTrue(porArquivo.get(0).startsWith("registradoEm,origemDoRegistro,arquivo,desfechoArquivo"),
+        assertTrue(porArquivo.get(0).startsWith("registradoEm,origemDoRegistro,idArquivo,idMidia"),
             "cabecalho fora de ordem: " + porArquivo.get(0));
-        assertTrue(porArquivo.stream().anyMatch(l -> l.contains("ep02.ass") && l.contains("FALHOU")),
+        assertTrue(porArquivo.stream().anyMatch(l -> l.contains("FALHOU") && l.endsWith(",0")),
             "o arquivo que FALHOU nao aparece na tabela: " + porArquivo);
         // A tabela principal leva a CONTAGEM, nunca o texto do aviso — regra do dataset.
-        assertTrue(porArquivo.stream().anyMatch(l -> l.contains("ep01.ass") && l.endsWith(",2")),
+        assertTrue(porArquivo.stream().anyMatch(l -> l.contains("TRADUZIDO") && l.endsWith(",2")),
             "quantidadeAvisos nao chegou na linha do ep01: " + porArquivo);
-        assertFalse(String.join("", porArquivo).contains("alucinacao detectada"),
+        assertFalse(String.join("", porArquivo).contains("letra mantida"),
             "texto de aviso vazou para a tabela agregada");
 
         List<String> avisos = linhasDe(metrics.resolve("csv").resolve("kronos-karaoke-avisos.csv"));
         assertEquals(3, avisos.size(), "esperado cabecalho + 2 avisos: " + avisos);
-        assertEquals("registradoEm,arquivo,contextoNome,ordem,aviso", avisos.get(0));
-        assertTrue(avisos.get(1).contains("ep01.ass") && avisos.get(1).contains(",1,"),
-            "a ordem do aviso dentro da execucao se perdeu: " + avisos.get(1));
-        assertTrue(avisos.get(2).contains("marcador perdido"));
+        assertEquals("registradoEm,idArquivo,contextoNome,tipo,quantidade", avisos.get(0));
+        assertTrue(avisos.get(1).endsWith(",MARCADOR_PERDIDO,1"), avisos.get(1));
+        assertTrue(avisos.get(2).endsWith(",PREAMBULO,1"), avisos.get(2));
+        assertFalse(String.join("", avisos).contains("ep01"), "o nome do arquivo chegou à tabela de avisos");
     }
 
     /**

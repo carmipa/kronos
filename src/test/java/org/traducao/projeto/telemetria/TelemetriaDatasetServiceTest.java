@@ -3,6 +3,12 @@ package org.traducao.projeto.telemetria;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
+import java.nio.file.Path;
+import java.io.IOException;
+import org.traducao.projeto.core.io.DiretorioBaseKronos;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 
 import java.util.List;
 
@@ -20,6 +26,29 @@ class TelemetriaDatasetServiceTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
 
+    @TempDir
+    Path raiz;
+    private String baseAnterior;
+
+    @BeforeEach
+    void usarPastaTemporaria() {
+        baseAnterior = System.getProperty(DiretorioBaseKronos.PROPRIEDADE_BASE);
+        System.setProperty(DiretorioBaseKronos.PROPRIEDADE_BASE, raiz.toString());
+    }
+
+    @AfterEach
+    void devolverBase() {
+        if (baseAnterior == null) {
+            System.clearProperty(DiretorioBaseKronos.PROPRIEDADE_BASE);
+        } else {
+            System.setProperty(DiretorioBaseKronos.PROPRIEDADE_BASE, baseAnterior);
+        }
+    }
+
+    private LimpezaDatasetPublico limpeza() throws IOException {
+        return new LimpezaDatasetPublico(IdentificadorPublico.abrir(raiz.resolve("metrics")));
+    }
+
     private TelemetriaResumo resumoDeTeste() {
         LlmTelemetria traducao = new LlmTelemetria(
             c("animes", "86", "legendas", "episodio01.ass"), "tower-7b", 900, 800, 100, 400_000L,
@@ -36,8 +65,8 @@ class TelemetriaDatasetServiceTest {
     }
 
     @Test
-    void datasetNaoContemTextosDeLegendaNemCaminhos() {
-        ObjectNode dataset = TelemetriaDatasetService.montarDatasetSanitizado(resumoDeTeste(), mapper);
+    void datasetNaoContemTextosDeLegendaNemCaminhos() throws IOException {
+        ObjectNode dataset = TelemetriaDatasetService.montarDatasetSanitizado(resumoDeTeste(), mapper, limpeza());
         String json = dataset.toString();
 
         assertFalse(json.contains("errosOcorridos"), "avisos devem virar contagem, nunca texto");
@@ -58,16 +87,17 @@ class TelemetriaDatasetServiceTest {
      * o teste antes da publicação.
      */
     @Test
-    void datasetPreservaMetricasEIdentificacaoPublica() {
-        ObjectNode dataset = TelemetriaDatasetService.montarDatasetSanitizado(resumoDeTeste(), mapper);
+    void datasetPreservaMetricasEIdentificacaoPublica() throws IOException {
+        ObjectNode dataset = TelemetriaDatasetService.montarDatasetSanitizado(resumoDeTeste(), mapper, limpeza());
 
         assertEquals("kronos-anime-translation-telemetry-dataset", dataset.get("dataset").asText());
-        assertEquals(2, dataset.get("versaoFormato").asInt());
+        assertEquals(3, dataset.get("versaoFormato").asInt());
         assertEquals(900, dataset.get("resumo").get("totalLinhasTraduzidas").asInt());
         assertEquals(5, dataset.get("resumo").get("alucinacoesLlmPrevenidas").asInt());
 
         var traducao = dataset.get("traducoesLlm").get(0);
-        assertEquals("episodio01.ass", traducao.get("episodio").asText(), "episódio sem diretórios");
+        assertFalse(dataset.toString().contains("episodio01"), "o nome do arquivo vira código");
+        assertEquals(16, traducao.get("idArquivo").asText().length());
         assertEquals(2, traducao.get("quantidadeAvisos").asInt());
         assertEquals("tower-7b", traducao.get("modeloLlm").asText());
 
@@ -87,7 +117,7 @@ class TelemetriaDatasetServiceTest {
      * contrato do formato antes da publicação.
      */
     @Test
-    void datasetIncluiAmbienteExecucaoSanitizadoQuandoDisponivel() {
+    void datasetIncluiAmbienteExecucaoSanitizadoQuandoDisponivel() throws IOException {
         AmbienteExecucaoDataset ambiente = new AmbienteExecucaoDataset(
             "Avell",
             "560",
@@ -100,11 +130,11 @@ class TelemetriaDatasetServiceTest {
             true
         );
 
-        ObjectNode dataset = TelemetriaDatasetService.montarDatasetSanitizado(resumoDeTeste(), mapper, ambiente);
+        ObjectNode dataset = TelemetriaDatasetService.montarDatasetSanitizado(resumoDeTeste(), mapper, ambiente, limpeza());
         var ambienteJson = dataset.get("ambienteExecucao");
         String json = ambienteJson.toString();
 
-        assertEquals("Avell", ambienteJson.get("fabricante").asText());
+        assertFalse(json.contains("Avell") || ambienteJson.has("modeloMaquina"), "a máquina não é apontada");
         assertEquals("NVIDIA GeForce RTX 5060 Laptop GPU", ambienteJson.get("gpuPrincipal").asText());
         assertEquals(2, ambienteJson.get("gpusDetectadas").size());
         assertEquals(32, ambienteJson.get("ramTotalGb").asInt());
@@ -162,7 +192,7 @@ class TelemetriaDatasetServiceTest {
      * convertido em zero reprovam.
      */
     @Test
-    void contadoresDoReancoramentoChegamAoDatasetEAoCsv() {
+    void contadoresDoReancoramentoChegamAoDatasetEAoCsv() throws IOException {
         LlmTelemetria traducao = new LlmTelemetria(
             "ep01.ass", "aya", 100, 90, 10, 1000L, List.of(), "Kabaneri", "Temporada 1",
             "2026-12-21T10:00:00Z", "kabaneri", "PARCIAL", 0, 0, 2, null, 3, null);
@@ -171,7 +201,7 @@ class TelemetriaDatasetServiceTest {
             new RevisaoLoreTelemetriaResumo(0, 0, 0, 0, null), 0, 0, 0.0, 1, 0L, 0L, 0,
             0, 0, 0);
 
-        ObjectNode dataset = TelemetriaDatasetService.montarDatasetSanitizado(resumo, mapper);
+        ObjectNode dataset = TelemetriaDatasetService.montarDatasetSanitizado(resumo, mapper, limpeza());
         var item = dataset.get("traducoesLlm").get(0);
         assertEquals(2, item.get("falasMolduraReancorada").asInt());
         assertTrue(item.has("falasTagMeioReordenada") && item.get("falasTagMeioReordenada").isNull(),
