@@ -12,12 +12,12 @@ import org.slf4j.LoggerFactory;
 import org.traducao.projeto.core.util.ProcessoExternoUtil;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.Year;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -770,11 +770,20 @@ public class TelemetriaDatasetService {
     }
 
     /**
-     * Bootstrap do repositório na primeira publicação: README com formato dos
-     * dados e declaração de anonimização (LGPD/GDPR) + LICENSE (MIT) — os três
-     * itens que a comunidade procura primeiro num repositório de dataset.
+     * PROPÓSITO DE NEGÓCIO: põe no repositório do dataset os três itens que a comunidade procura
+     * primeiro: formato dos dados, declaração de privacidade (LGPD/GDPR) e licença de uso.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: README e LICENSE são reescritos a cada publicação e dizem a mesma
+     * licença, a CC BY 4.0. Gravar o LICENSE só quando faltasse deixaria a MIT antiga no repositório
+     * enquanto o README anuncia outra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem o texto da licença no programa ou sem permissão de
+     * escrita, lança {@link IOException} e a publicação para antes do commit.
+     *
+     * @param repo cópia local do repositório do dataset
+     * @throws IOException se um dos documentos não puder ser lido ou gravado
      */
-    private void garantirDocumentosBase(Path repo) throws IOException {
+    static void garantirDocumentosBase(Path repo) throws IOException {
         // O README é REESCRITO a cada publicação, não criado só uma vez. Ele descreve o formato
         // dos dados e a política de privacidade — se ficar congelado na primeira publicação,
         // passa a descrever um dataset que não existe mais. Prejuízo real: em 10/08/2026 o README
@@ -782,10 +791,7 @@ public class TelemetriaDatasetService {
         // trecho de fala em 1.238 das 1.547 linhas. Documento gerado que não se atualiza vira
         // afirmação falsa assinada pelo projeto.
         Files.writeString(repo.resolve("README.md"), README_DATASET, StandardCharsets.UTF_8);
-        Path licenca = repo.resolve("LICENSE");
-        if (!Files.exists(licenca)) {
-            Files.writeString(licenca, textoLicencaMit(), StandardCharsets.UTF_8);
-        }
+        Files.write(repo.resolve("LICENSE"), textoDaLicenca());
     }
 
     /**
@@ -973,25 +979,30 @@ public class TelemetriaDatasetService {
         return plano.length() > 180 ? plano.substring(0, 177) + "..." : plano;
     }
 
-    private static String textoLicencaMit() {
-        return "MIT License\n\n"
-            + "Copyright (c) " + Year.now() + " Paulo André Carminati\n\n"
-            + "Permission is hereby granted, free of charge, to any person obtaining a copy\n"
-            + "of this software and associated documentation files (the \"Software\"), to deal\n"
-            + "in the Software without restriction, including without limitation the rights\n"
-            + "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n"
-            + "copies of the Software, and to permit persons to whom the Software is\n"
-            + "furnished to do so, subject to the following conditions:\n\n"
-            + "The above copyright notice and this permission notice shall be included in all\n"
-            + "copies or substantial portions of the Software.\n\n"
-            + "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n"
-            + "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n"
-            + "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n"
-            + "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n"
-            + "LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n"
-            + "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n"
-            + "SOFTWARE.\n";
+    /**
+     * PROPÓSITO DE NEGÓCIO: entrega o texto jurídico da licença do dataset, a Creative Commons
+     * Atribuição 4.0 Internacional.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: são os bytes do texto oficial publicado pela Creative Commons, sem
+     * acréscimo; o crédito ao autor fica no README. Texto alterado deixa de ser reconhecido como CC BY.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: recurso ausente lança {@link IOException}; nunca devolve
+     * licença vazia ou parcial.
+     *
+     * @return conteúdo do arquivo de licença
+     * @throws IOException se o recurso não estiver no programa ou não puder ser lido
+     */
+    private static byte[] textoDaLicenca() throws IOException {
+        try (InputStream texto = TelemetriaDatasetService.class.getResourceAsStream(RECURSO_LICENCA)) {
+            if (texto == null) {
+                throw new IOException("Texto da licença do dataset não encontrado no programa: " + RECURSO_LICENCA);
+            }
+            return texto.readAllBytes();
+        }
     }
+
+    /** Texto oficial, sem edição, de creativecommons.org/licenses/by/4.0/legalcode.txt. */
+    private static final String RECURSO_LICENCA = "/dataset/LICENSE-CC-BY-4.0.txt";
 
     private static final String README_DATASET = """
         # KRONOS CORE — Telemetry Dataset
@@ -1188,7 +1199,12 @@ public class TelemetriaDatasetService {
 
         ### License
 
-        [MIT](LICENSE) — free use with attribution.
+        [Creative Commons Attribution 4.0 International (CC BY 4.0)](LICENSE): free use, including commercial
+        use, as long as you credit the author, link the license and say if you changed the data. Suggested credit:
+
+        > KRONOS CORE Telemetry Dataset, by Paulo André Carminati, https://github.com/carmipa/kronos-anime-translation-telemetry-dataset, CC BY 4.0.
+
+        Copies obtained before 2026-12-28 keep the MIT license they came with.
 
         <a id="portugues"></a>
 
@@ -1367,6 +1383,11 @@ public class TelemetriaDatasetService {
 
         ### Licença
 
-        [MIT](LICENSE) — uso livre com atribuição.
+        [Creative Commons Atribuição 4.0 Internacional (CC BY 4.0)](LICENSE): uso livre, inclusive comercial,
+        desde que você dê crédito ao autor, indique a licença e diga se alterou os dados. Crédito sugerido:
+
+        > KRONOS CORE Telemetry Dataset, de Paulo André Carminati, https://github.com/carmipa/kronos-anime-translation-telemetry-dataset, CC BY 4.0.
+
+        Cópias obtidas antes de 28/12/2026 continuam com a licença MIT que as acompanhava.
         """;
 }

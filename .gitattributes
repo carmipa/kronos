@@ -9,3 +9,7 @@ cache/** text eol=lf
 # quebra de linha na leitura; o literal SQL NAO normaliza. Um core.autocrlf=true enfiaria \r no prompt,
 # trocaria o hash e jogaria fora o cache da obra inteira. LF fixo aqui, e o esquema ainda recusa \r.
 src/main/resources/lore/** text eol=lf
+
+
+# Licença do dataset público: bytes do texto oficial da Creative Commons, sem conversão de fim de linha.
+src/main/resources/dataset/** text eol=lf
