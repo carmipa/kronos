@@ -150,8 +150,21 @@ public class LlmClientAdapter implements LlmPort {
                 + modeloConfigurado + "\" não está no catálogo. Carregue o modelo no LM Studio e tente novamente.");
         } catch (Exception e) {
             return new StatusLlm(false, false,
-                "Não foi possível conectar ao servidor LLM em " + propriedades.baseUrl() + ": " + e.getMessage());
+                "Não foi possível conectar ao servidor LLM em " + propriedades.baseUrl() + ": " + motivoDaFalhaDeConexao(e));
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: diz na tela por que o servidor do modelo não respondeu.
+     * <p>INVARIANTES DO DOMÍNIO: nunca devolve vazio nem "null"; o texto da exceção, quando existe, é mantido.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: conexão recusada chega do Java sem texto nenhum; aí a resposta é o
+     * que a pessoa precisa fazer.
+     */
+    static String motivoDaFalhaDeConexao(Exception e) {
+        String texto = e.getMessage();
+        return texto == null || texto.isBlank()
+            ? "ninguém respondeu nesse endereço. Abra o LM Studio, ligue o servidor local e confira de novo."
+            : texto;
     }
 
     /**
