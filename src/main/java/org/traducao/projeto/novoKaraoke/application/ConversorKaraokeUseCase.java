@@ -4,6 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.novoKaraoke.domain.EventoAss;
 import org.traducao.projeto.novoKaraoke.domain.MedicaoEstiloKaraoke;
 import org.traducao.projeto.novoKaraoke.domain.LinhaSimplesKaraoke;
@@ -171,6 +172,7 @@ public class ConversorKaraokeUseCase {
         int falhas = 0;
         String carimboDaExecucao = carimboAgora();
         for (Path arquivo : arquivos) {
+            RodadaAtual.arquivo(arquivo);
             if (Thread.currentThread().isInterrupted()) {
                 logStream.publicarLog(CANAL_LOG, "[INTERROMPIDO] Conversão cancelada; arquivos já gravados foram preservados.");
                 break;
@@ -184,6 +186,7 @@ public class ConversorKaraokeUseCase {
                 logStream.publicarLog(CANAL_LOG, "[ERRO] " + arquivo.getFileName() + ": " + e.getMessage());
             }
         }
+        RodadaAtual.arquivo(null);
 
         long duracaoMs = System.currentTimeMillis() - inicioMs;
         publicarResumo(resultados, falhas, duracaoMs, gravar);

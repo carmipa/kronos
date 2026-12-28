@@ -1,6 +1,7 @@
 package org.traducao.projeto.legendasOcr.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.legendasOcr.application.ConversorDeLegendaEmImagem.Escolhas;
 import org.traducao.projeto.legendasOcr.domain.CausaFalha;
 import org.traducao.projeto.legendasOcr.domain.ConversaoOcrException;
@@ -96,6 +97,7 @@ public class ConverterPastaUseCase {
         Set<String> nomes = new HashSet<>();
         CausaFalha parou = null;
         for (Path arquivo : arquivos) {
+            RodadaAtual.arquivo(arquivo);
             if (Thread.currentThread().isInterrupted()) {
                 parou = CausaFalha.PARADA_PEDIDA;
             }
@@ -124,6 +126,7 @@ public class ConverterPastaUseCase {
             }
             parou = valeParaTodos(execucao) ? execucao.causa() : null;
         }
+        RodadaAtual.arquivo(null);
         ResumoDaRodada resumo = somar(execucoes, escolhas.idObra(), (System.nanoTime() - comeco) / 1_000_000);
         // O envio ao Redis desiste quando o sinal está ligado: apaga, registra e liga de novo.
         boolean parada = Thread.interrupted();

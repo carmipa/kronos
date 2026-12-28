@@ -15,6 +15,8 @@ import java.util.List;
  * formatação devolvida à borda); {@code falasTagMeioReordenada} é o que ele não alcança.
  * {@code falasNumeralCurtoLiberado} conta o numeral de três letras que foi ao modelo pela exceção
  * da regra do texto curto de letreiro; {@code falasLetreiroCurtoBloqueado}, o que a regra ainda barra.
+ * {@code versao}, {@code rodada} e {@code execucao} dizem que programa, que pedido e que arquivo de log
+ * produziram o registro; nulos antes de 28/12/2026.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: record sem validação própria; campos ausentes no JSON
  * chegam como {@code null} e assim seguem até o CSV (célula vazia), nunca como zero.
@@ -37,8 +39,24 @@ public record LlmTelemetria(
     Integer falasMolduraReancorada,
     Integer falasTagMeioReordenada,
     Integer falasNumeralCurtoLiberado,
-    Integer falasLetreiroCurtoBloqueado
+    Integer falasLetreiroCurtoBloqueado,
+    String versao,
+    String rodada,
+    String execucao
 ) {
+    /** Registro sem identidade: o que foi gravado antes de ela existir. */
+    public LlmTelemetria(
+        String nomeEpisodio, String modeloLlm, Integer totalLinhas, Integer falasTraduzidas,
+        Integer falasDoCache, Long tempoTotalMs, List<String> errosOcorridos, String animeNome,
+        String temporada, String registradoEm, String loreNome, String statusFinal,
+        Integer falasItalicoRemovido, Integer falasItalicoPreservado, Integer falasMolduraReancorada,
+        Integer falasTagMeioReordenada, Integer falasNumeralCurtoLiberado, Integer falasLetreiroCurtoBloqueado) {
+        this(nomeEpisodio, modeloLlm, totalLinhas, falasTraduzidas, falasDoCache, tempoTotalMs,
+            errosOcorridos, animeNome, temporada, registradoEm, loreNome, statusFinal, falasItalicoRemovido,
+            falasItalicoPreservado, falasMolduraReancorada, falasTagMeioReordenada, falasNumeralCurtoLiberado,
+            falasLetreiroCurtoBloqueado, null, null, null);
+    }
+
     /**
      * Compat: construtor antigo (sem lore/status) para chamadas legadas — assume
      * lore desconhecido e status CONCLUIDO. Novos registros usam o construtor

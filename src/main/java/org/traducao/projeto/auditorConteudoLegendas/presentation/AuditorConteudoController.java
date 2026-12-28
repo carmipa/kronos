@@ -11,6 +11,7 @@ import org.traducao.projeto.auditorConteudoLegendas.application.AuditorConteudoU
 import org.traducao.projeto.auditorConteudoLegendas.domain.AuditoriaException;
 import org.traducao.projeto.auditorConteudoLegendas.domain.ModoAuditoria;
 import org.traducao.projeto.auditorConteudoLegendas.domain.RelatorioAuditoriaConteudo;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
 
 @Path("/api/auditoria-conteudo")
@@ -73,7 +74,11 @@ public class AuditorConteudoController {
 
             logStreamService.definirCanalAtual("auditor-conteudo");
             long inicioMs = System.currentTimeMillis();
-            RelatorioAuditoriaConteudo relatorio = auditorConteudoUseCase.auditar(modo, original, traduzido);
+            RelatorioAuditoriaConteudo relatorio;
+            // Fora da fila do pipeline: a rodada abre aqui.
+            try (RodadaAtual _ = RodadaAtual.abrir(RodadaAtual.nova())) {
+                relatorio = auditorConteudoUseCase.auditar(modo, original, traduzido);
+            }
             System.out.println(org.traducao.projeto.core.util.DuracaoUtil.linhaRelatorioFinal(
                 "Análise de Conteúdo de Legendas", inicioMs));
             return Response.ok(relatorio).build();

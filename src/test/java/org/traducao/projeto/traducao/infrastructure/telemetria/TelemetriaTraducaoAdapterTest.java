@@ -74,7 +74,7 @@ class TelemetriaTraducaoAdapterTest {
         assertEquals(1, doc.registros().size(), "Um único episódio consolidado");
         assertEquals("modeloB", doc.registros().get(0).modeloLlm());
         assertEquals(20, doc.registros().get(0).totalLinhas());
-        assertEquals("1.4", doc.schemaVersion());
+        assertEquals("1.5", doc.schemaVersion());
     }
 
     @Test

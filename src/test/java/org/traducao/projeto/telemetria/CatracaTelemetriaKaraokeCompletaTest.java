@@ -81,6 +81,9 @@ class CatracaTelemetriaKaraokeCompletaTest {
     private static final Set<String> TIRADAS_DO_NOME = Set.of("idMidia", "temporada", "episodio", "faixa",
         "formatoLegenda", "resolucaoDeclarada", "codecDeclarado");
 
+    /** Postas em toda linha na hora de gravar, e não pela etapa; ver IdentidadeDaExecucao. */
+    private static final Set<String> CARIMBADAS_AO_GRAVAR = Set.of("versao", "rodada");
+
     @Test
     @DisplayName("todo contador que o karaokê mede por arquivo chega ao dataset")
     void todoContadorDoResultadoChegaAoDataset() {
@@ -142,7 +145,8 @@ class CatracaTelemetriaKaraokeCompletaTest {
         Set<String> derivadas = new LinkedHashSet<>(COLUNA_DERIVADA.values());
         List<String> semCampo = new ArrayList<>();
         for (String coluna : TelemetriaDatasetService.COLUNAS_KARAOKE) {
-            if (!campos.contains(coluna) && !derivadas.contains(coluna) && !TIRADAS_DO_NOME.contains(coluna)) {
+            if (!campos.contains(coluna) && !derivadas.contains(coluna) && !TIRADAS_DO_NOME.contains(coluna)
+                    && !CARIMBADAS_AO_GRAVAR.contains(coluna)) {
                 semCampo.add(coluna);
             }
         }

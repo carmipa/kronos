@@ -47,6 +47,9 @@ final class LimpezaDatasetPublico {
     private static final List<String> DO_ARQUIVO = List.of(
         "temporada", "episodio", "faixa", "formatoLegenda", "resolucaoDeclarada", "codecDeclarado");
 
+    /** Qual programa e qual pedido; o carimbo do log fica só na máquina, onde o log está. */
+    private static final List<String> IDENTIDADE = List.of("versao", "rodada");
+
     private static final List<String> NUMEROS_DA_EXECUCAO = List.of(
         "totalLinhas", "falasTraduzidas", "falasDoCache", "tempoTotalMs", "falasItalicoRemovido",
         "falasItalicoPreservado", "falasMolduraReancorada", "falasTagMeioReordenada",
@@ -104,6 +107,7 @@ final class LimpezaDatasetPublico {
         copiarNumeros(linha, limpa, NUMEROS_DA_EXECUCAO);
         limpa.set("pendenciasPorCausa", pendencias(linha.path("pendenciasPorCausa")));
         limpa.set("avisos", avisos(linha.path(jaLimpa(linha) ? "avisos" : "errosOcorridos")));
+        copiarIdentidade(linha, limpa);
         return limpa;
     }
 
@@ -124,6 +128,7 @@ final class LimpezaDatasetPublico {
         copiarNumeros(linha, limpa, NUMEROS_DO_KARAOKE);
         limpa.put("fontesDaMusica", estadoAntesDoTexto(texto(linha, "fontesDaMusica")));
         limpa.set("avisos", avisos(linha.path("avisos")));
+        copiarIdentidade(linha, limpa);
         return limpa;
     }
 
@@ -171,6 +176,7 @@ final class LimpezaDatasetPublico {
         limpa.put("contextoId", obra.find() ? obra.group(1) : casando(CODIGO, texto(operacao, "contextoId")));
         copiarNumeros(operacao, limpa, NUMEROS_DA_OPERACAO);
         limpa.put("registradoEm", casando(CODIGO, texto(operacao, "registradoEm")));
+        copiarIdentidade(operacao, limpa);
         ObjectNode medidas = limpa.putObject("medidas");
         if (detalhe != null) {
             for (String pedaco : detalhe.split("[;|,]")) {
@@ -361,6 +367,15 @@ final class LimpezaDatasetPublico {
 
     private static boolean jaLimpa(JsonNode linha) {
         return linha.path(MARCA).asInt() >= FORMATO;
+    }
+
+    /** Linha de antes de a identidade existir continua como foi publicada, sem ganhar campo vazio. */
+    private static void copiarIdentidade(JsonNode de, ObjectNode para) {
+        for (String campo : IDENTIDADE) {
+            if (de.has(campo)) {
+                para.put(campo, casando(CODIGO, texto(de, campo)));
+            }
+        }
     }
 
     private static void copiarNumeros(JsonNode de, ObjectNode para, List<String> campos) {

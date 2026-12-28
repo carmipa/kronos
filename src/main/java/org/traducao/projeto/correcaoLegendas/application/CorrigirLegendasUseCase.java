@@ -3,6 +3,7 @@ package org.traducao.projeto.correcaoLegendas.application;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.correcaoLegendas.domain.CorrecaoLegendasRelatorioJson;
 import org.traducao.projeto.correcaoLegendas.domain.LogEventoCorrecaoLegendas;
 import org.traducao.projeto.correcaoLegendas.domain.ResultadoCorrecaoLegendas;
@@ -127,6 +128,7 @@ public class CorrigirLegendasUseCase {
 
         try {
             for (PareadorDeLegendas.Par par : PareadorDeLegendas.parear(pastaOriginal, pastaTraduzida)) {
+                RodadaAtual.arquivo(par.originais().getFirst());
                 // Parada cooperativa (botão "Parar" da UI): arquivos já
                 // corrigidos ficaram salvos; os restantes não são tocados.
                 if (Thread.currentThread().isInterrupted()) {
@@ -140,6 +142,7 @@ public class CorrigirLegendasUseCase {
                         eventos, placar);
                 }
             }
+            RodadaAtual.arquivo(null);
         } catch (IOException e) {
             log.error("Falha ao percorrer as pastas {} e {}", pastaOriginal, pastaTraduzida, e);
             String msg = e.getMessage() + ". Nenhuma legenda foi alterada.";

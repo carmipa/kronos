@@ -312,8 +312,49 @@ sourceSets {
     }
 }
 
+// VERSAO DO PROGRAMA: o commit do Git entra no artefato (core.execucao.VersaoDoPrograma), para cada
+// registro de telemetria dizer qual KRONOS o produziu. Alteracao ainda nao salva em codigo de producao
+// marca '-alterado'. O Git e consultado so quando a tarefa roda, e o arquivo so muda quando a versao
+// muda, para nao refazer o empacotamento a toa. Sem Git (imagem Docker, zip do codigo), vale a variavel
+// KRONOS_VERSAO; sem ela, 'desconhecida'. A compilacao nunca cai por causa disto.
+def pastaDaVersao = layout.buildDirectory.dir('generated/versao')
+def raizDoCodigo = projectDir
+tasks.register('gerarVersao') {
+    description = 'Grava o commit do Git em kronos-versao.properties'
+    outputs.dir(pastaDaVersao)
+    outputs.upToDateWhen { false }
+    doLast {
+        def git = { List<String> argumentos ->
+            try {
+                // --no-optional-locks: a consulta nao disputa o indice com um commit em andamento.
+                def processo = new ProcessBuilder(['git', '--no-optional-locks'] + argumentos)
+                    .directory(raizDoCodigo).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+                def saida = processo.inputStream.getText('UTF-8').trim()
+                return processo.waitFor() == 0 ? saida : null
+            } catch (IOException ignorado) {
+                return null
+            }
+        }
+        def versao = System.getenv('KRONOS_VERSAO')?.trim()
+        if (!versao) {
+            def commit = git(['rev-parse', '--short=10', 'HEAD'])
+            def mudancas = git(['status', '--porcelain', '--', 'src/main', 'build.gradle', 'settings.gradle',
+                                'gradle.properties'])
+            // Status que nao respondeu tambem marca: na duvida, o commit sozinho nao e afirmado.
+            versao = commit ? commit + (mudancas == '' ? '' : '-alterado') : 'desconhecida'
+        }
+        def arquivo = pastaDaVersao.get().file('kronos-versao.properties').asFile
+        def conteudo = "versao=${versao}\n".toString()
+        if (!arquivo.exists() || arquivo.getText('UTF-8') != conteudo) {
+            arquivo.parentFile.mkdirs()
+            arquivo.setText(conteudo, 'UTF-8')
+        }
+    }
+}
+
 processResources {
     from('src/main/resources/static') {
         into 'META-INF/resources'
     }
+    from(tasks.named('gerarVersao'))
 }

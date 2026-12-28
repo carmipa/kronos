@@ -1,5 +1,6 @@
 package org.traducao.projeto.revisaoLore.application;
 
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.lore.domain.PromptRevisaoLore;
 
 import org.slf4j.Logger;
@@ -7,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.FalasRevisadas;
+import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.revisaoLore.domain.LogEventoRevisaoLore;
 import org.traducao.projeto.revisaoLore.domain.RevisaoLoreRelatorioJson;
 import org.traducao.projeto.revisaoLore.domain.EntradaAuditoriaRevisaoLore;
@@ -341,6 +343,7 @@ public class RevisarLoreUseCase {
 
             for (int indiceArquivo = 0; indiceArquivo < originais.size(); indiceArquivo++) {
                 Path arqOriginal = originais.get(indiceArquivo);
+                RodadaAtual.arquivo(arqOriginal);
                 processarArquivo(
                     sessao, arqOriginal, pastaOriginal, pastaTraduzida, contextoId, nomePromptRevisao,
                     revisarTodasFalas, promptSistemaRevisaoLore, loreCanonica, equivalenciasDaObra, nomesDaObra, falaIgual,
@@ -351,6 +354,7 @@ public class RevisarLoreUseCase {
                     falasEncaminhadasOpcao6, falasIguaisAoIngles, revisadas.falas(), falasMantidas, cancelado, erros
                 );
             }
+            RodadaAtual.arquivo(null);
         } catch (IOException e) {
             throw new RevisaoLoreException("Falha ao percorrer pasta original: " + pastaOriginal, e);
         }
@@ -1188,7 +1192,8 @@ public class RevisarLoreUseCase {
             duracaoMs,
             arquivosAnalisados,
             falasSinalizadas,
-            falasCorrigidas
+            falasCorrigidas,
+            ProvenienciaCache.hashDe(gerenciadorPromptRevisaoLore.obterPromptSistema(contextoId))
         );
 
         RevisaoLoreRelatorioJson relatorio = new RevisaoLoreRelatorioJson(

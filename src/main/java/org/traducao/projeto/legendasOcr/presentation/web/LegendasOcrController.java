@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.traducao.projeto.core.exception.BasePipelineException;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.core.io.GuardaCaminhoEntrada;
 import org.traducao.projeto.core.presentation.web.PipelineWebSupport;
 import org.traducao.projeto.core.presentation.web.RespostaPadrao;
@@ -127,8 +128,13 @@ public class LegendasOcrController {
 
     @PostMapping("/revisao/salvar")
     public ResponseEntity<?> salvarRevisao(@RequestBody PedidoSalvar pedido) {
-        return responder(() -> revisar.salvar(conferir(pedido.entrada(), pedido.saida(), pedido.contexto())
-            .revisar(pedido.arquivo()), pedido.versao(), semNulos(pedido.correcoes())));
+        // Fora da fila do pipeline: a rodada abre aqui, porque salvar grava um registro de revisão.
+        return responder(() -> {
+            try (RodadaAtual _ = RodadaAtual.abrir(RodadaAtual.nova())) {
+                return revisar.salvar(conferir(pedido.entrada(), pedido.saida(), pedido.contexto())
+                    .revisar(pedido.arquivo()), pedido.versao(), semNulos(pedido.correcoes()));
+            }
+        });
     }
 
     /**

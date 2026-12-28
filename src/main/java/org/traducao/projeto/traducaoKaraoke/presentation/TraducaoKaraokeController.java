@@ -10,6 +10,7 @@ import jakarta.ws.rs.core.Response;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.traducao.projeto.core.execucao.FilaExecucaoPipeline;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
 import org.traducao.projeto.core.presentation.web.LogStreamService;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
@@ -67,7 +68,8 @@ public class TraducaoKaraokeController {
         java.nio.file.Path pasta = org.traducao.projeto.core.io.GuardaCaminhoEntrada.caminhoDaInterface(
             request.caminhoOrigem());
         CompletableFuture.runAsync(() -> {
-            try {
+            // Fora da fila do pipeline: a rodada abre aqui.
+            try (RodadaAtual _ = RodadaAtual.abrir(RodadaAtual.nova())) {
                 useCase.simular(pasta, request.contextoId());
             } catch (TraducaoKaraokeException e) {
                 logStream.publicarLog(TraduzirKaraokeUseCase.CANAL_LOG, "[ERRO] " + TextoEmUmaLinha.semControles(e.getMessage()));

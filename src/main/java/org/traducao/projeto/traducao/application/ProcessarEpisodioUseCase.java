@@ -1,5 +1,6 @@
 package org.traducao.projeto.traducao.application;
 
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.qualidadeTraducao.application.ReparadorMarcadoresLlm;
 
 import org.slf4j.Logger;
@@ -269,6 +270,7 @@ public class ProcessarEpisodioUseCase {
     private TraducaoLote traduzirEValidar(Lote lote, String promptSistemaCongelado,
             DisjuntorRecusas disjuntor) {
         MDC.put(MDC_LOTE_ID, String.valueOf(lote.idLote()));
+        RodadaAtual.lote(String.valueOf(lote.idLote()));
         // Escopo por lote, no MESMO padrão do MDC acima: a recuperação por segunda opinião
         // acontece no fundo da recursão de traduzirComDivisao, e é aqui em cima que o
         // TraducaoLote é montado. ThreadLocal porque o bean é único e pode servir mais de uma
@@ -299,6 +301,7 @@ public class ProcessarEpisodioUseCase {
             throw new TradutorException(causa, e);
         } finally {
             MDC.remove(MDC_LOTE_ID);
+            RodadaAtual.lote(null);
             // remove(), não set(null): thread de pool sobrevive ao job, e um ThreadLocal
             // deixado para trás vaza para a próxima execução — que herdaria a segunda
             // opinião de um episódio que nem está mais rodando.

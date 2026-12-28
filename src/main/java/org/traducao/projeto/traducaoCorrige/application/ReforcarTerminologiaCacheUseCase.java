@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.traducao.projeto.cachetraducao.domain.AutoriaDaFala;
 import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
 import org.traducao.projeto.cachetraducao.infrastructure.CacheManutencaoService;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
 import org.traducao.projeto.qualidadeTraducao.application.EnforcadorTermosLore;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
@@ -193,11 +194,13 @@ public class ReforcarTerminologiaCacheUseCase {
             aplicar ? cacheService.iniciarSessao(raizCache, OPERACAO) : null;
         try {
             for (Path arquivo : cacheService.listarCachesDaObra(raizCache, contextoFallback)) {
+                RodadaAtual.arquivo(arquivo);
                 if (Thread.currentThread().isInterrupted()) {
                     break;
                 }
                 processarArquivo(arquivo, sessao, contextoFallback, acc);
             }
+            RodadaAtual.arquivo(null);
         } catch (IOException e) {
             acc.falhas++;
             log.error("Falha ao varrer a pasta de cache {}", raizCache, e);

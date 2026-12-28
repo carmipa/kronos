@@ -56,6 +56,26 @@ Para isolar a Tradução Local do módulo `telemetria` (o fence ArchUnit proíbe
 
 ---
 
+## De um episódio ruim à linha de log
+
+Desde 28/12/2026 todo registro de telemetria, de qualquer tela, diz de onde veio:
+
+| Campo | O que é |
+|---|---|
+| `versao` | commit do programa; `-alterado` quando havia mudança local, `desconhecida` quando não deu para saber |
+| `rodada` | código do pedido feito na tela; todos os arquivos do mesmo lote têm o mesmo |
+| `execucao` | carimbo do processo: o log dele é `logs/execucoes/kronos-<execucao>.log` |
+| `contextoHash` | impressão digital do prompt da obra, na tradução, no karaokê e na revisão de lore |
+
+Para investigar, pegue a linha do episódio em `logs/telemetria_execucoes.jsonl`, abra o log da
+`execucao` e procure pela `rodada`. Cada linha do log traz `[rodada=… arquivo=… lote=…]`, então a busca
+pelo código mostra só aquele trabalho.
+
+Registros anteriores ficam com os campos vazios: vazio quer dizer que não se sabia. Só `versao` e
+`rodada` vão para o dataset público.
+
+---
+
 ## Telemetria da tela 1.5
 
 A [1.5 Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md) tem dois registros próprios em `logs/`, com uma linha JSON por acontecimento:

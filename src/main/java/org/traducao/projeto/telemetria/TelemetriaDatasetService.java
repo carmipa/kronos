@@ -189,18 +189,19 @@ public class TelemetriaDatasetService {
         "falasTraduzidas", "falasDoCache", "tempoTotalMs", "quantidadeAvisos", "registradoEm",
         "falasItalicoRemovido", "falasItalicoPreservado",
         "falasMolduraReancorada", "falasTagMeioReordenada",
-        "falasNumeralCurtoLiberado", "falasLetreiroCurtoBloqueado");
+        "falasNumeralCurtoLiberado", "falasLetreiroCurtoBloqueado", "versao", "rodada");
 
     static final List<String> COLUNAS_OPERACOES = List.of(
         "tipo", "tempoTotalMs", "arquivosProcessados", "itensDetectados", "itensCorrigidos",
-        "registradoEm");
+        "registradoEm", "versao", "rodada");
 
     static final List<String> COLUNAS_EXECUCOES = List.of(
         "registradoEm", "obra", "comLore", "idArquivo", "idMidia", "temporada", "episodio", "faixa", "formatoLegenda",
         "resolucaoDeclarada", "codecDeclarado", "modeloLlm",
         "statusFinal", "totalLinhas", "falasTraduzidas", "falasDoCache", "tempoTotalMs",
         "falasItalicoRemovido", "falasItalicoPreservado", "falasMolduraReancorada", "falasTagMeioReordenada",
-        "falasNumeralCurtoLiberado", "falasLetreiroCurtoBloqueado", "quantidadeAvisos");
+        "falasNumeralCurtoLiberado", "falasLetreiroCurtoBloqueado", "quantidadeAvisos",
+        "versao", "rodada");
 
     /** Uma linha por MOTIVO de aviso em cada execução, com quantas vezes ele apareceu. */
     static final List<String> COLUNAS_AVISOS = List.of(
@@ -237,7 +238,8 @@ public class TelemetriaDatasetService {
         "eventosTotais", "efeitosKfxPreservados", "preservadasOriginalJapones", "jaEmPortugues",
         "paraTraduzir", "reaproveitadasCache", "traduzidas", "mantidasSemTraducao",
         "acentosRepostos", "entradasCacheDescartadas", "frasesKfxSoPortugues",
-        "silabasKfxSilenciadas", "linhasComFonteDoDialogo", "fontesDaMusica", "quantidadeAvisos");
+        "silabasKfxSilenciadas", "linhasComFonteDoDialogo", "fontesDaMusica", "quantidadeAvisos",
+        "versao", "rodada");
 
     /** Tidy data do karaokê: uma linha por motivo, ligada por {@code registradoEm + idArquivo}. */
     static final List<String> COLUNAS_KARAOKE_AVISOS = List.of(
@@ -872,6 +874,8 @@ public class TelemetriaDatasetService {
                 item.put("falasTagMeioReordenada", t.falasTagMeioReordenada());
                 item.put("falasNumeralCurtoLiberado", t.falasNumeralCurtoLiberado());
                 item.put("falasLetreiroCurtoBloqueado", t.falasLetreiroCurtoBloqueado());
+                item.set("versao", limpa.get("versao"));
+                item.set("rodada", limpa.get("rodada"));
             }
         }
 
@@ -885,6 +889,8 @@ public class TelemetriaDatasetService {
                 item.put("itensDetectados", op.itensDetectados());
                 item.put("itensCorrigidos", op.itensCorrigidos());
                 item.put("registradoEm", op.registradoEm());
+                item.put("versao", op.versao());
+                item.put("rodada", op.rodada());
             }
         }
         return root;
@@ -1104,6 +1110,9 @@ public class TelemetriaDatasetService {
           `COM_PENDENCIA` (finished, with lines waiting for a person), `FALHOU` (failed) or `NAO_ALCANCADA`
           (not converted: the run stopped first, or someone had already edited that subtitle). `causa` is the
           reason code when no subtitle came out.
+        - `versao` is the commit of the program that produced the row (`-alterado` = it had local changes) and
+          `rodada` is one request made by the operator: every row of the same batch has the same code. Both are
+          empty in rows written before 2026-12-28. Compare versions by grouping on `versao`.
         - In `kronos-ocr.csv`, **empty is not zero**. Empty means nobody measured it: a file that failed
           before being read has no `falas`, and the first conversions, of 2026-12-22, did not count
           `consertoApostrofo` and `consertoDigito`. `0` means it was measured and there was none.
@@ -1168,6 +1177,7 @@ public class TelemetriaDatasetService {
         | `falasTagMeioReordenada` | Lines with a mid-line tag that came back in another order, which the re-anchoring does not reach (null = not measured) |
         | `falasNumeralCurtoLiberado` | Heavily typeset lines whose visible text is a three-letter English cardinal (one, two, six, ten), sent to translation as an exception to the short-sign rule (null = not measured) |
         | `falasLetreiroCurtoBloqueado` | Heavily typeset lines with up to 3 visible characters that the short-sign rule still keeps in the source language (null = not measured) |
+        | `versao` / `rodada` | Program commit and operator request that produced the row (null = before 2026-12-28) |
         | `quantidadeAvisos` | Count of quality warnings, without warning text |
         | `registradoEm` | UTC ISO-8601 timestamp |
 
@@ -1289,6 +1299,9 @@ public class TelemetriaDatasetService {
           (terminou, com falas esperando uma pessoa), `FALHOU` ou `NAO_ALCANCADA` (não convertido: a rodada
           parou antes, ou alguém já tinha editado aquela legenda). `causa` é o código do motivo quando não
           saiu legenda.
+        - `versao` é o commit do programa que produziu a linha (`-alterado` = tinha mudança local) e `rodada` é
+          um pedido de quem opera: todas as linhas do mesmo lote têm o mesmo código. As duas ficam vazias nas
+          linhas de antes de 28/12/2026. Para comparar versões, agrupe por `versao`.
         - Em `kronos-ocr.csv`, **vazio não é zero**. Vazio quer dizer que ninguém mediu: arquivo que falhou
           antes de ser lido não tem `falas`, e as primeiras conversões, de 22/12/2026, não contavam
           `consertoApostrofo` e `consertoDigito`. `0` quer dizer que foi medido e não havia nenhum.
@@ -1352,6 +1365,7 @@ public class TelemetriaDatasetService {
         | `falasTagMeioReordenada` | Falas com tag no meio que voltaram em outra ordem, onde o re-ancoramento não alcança (null = não medido) |
         | `falasNumeralCurtoLiberado` | Falas de letreiro pesado cujo texto visível é numeral inglês de três letras (one, two, six, ten), mandadas à tradução como exceção à regra do texto curto (null = não medido) |
         | `falasLetreiroCurtoBloqueado` | Falas de letreiro pesado com até 3 caracteres visíveis que a regra do texto curto ainda mantém no idioma de origem (null = não medido) |
+        | `versao` / `rodada` | Commit do programa e pedido que produziram a linha (null = antes de 28/12/2026) |
         | `quantidadeAvisos` | Contagem de avisos de qualidade, sem texto dos avisos |
         | `registradoEm` | Timestamp UTC em ISO-8601 |
 

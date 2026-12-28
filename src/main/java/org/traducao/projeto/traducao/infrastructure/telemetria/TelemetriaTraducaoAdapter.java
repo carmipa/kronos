@@ -5,6 +5,7 @@ import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.traducao.projeto.core.execucao.IdentidadeDaExecucao;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.core.util.ArquivoAtomicoUtil;
 import org.traducao.projeto.traducao.domain.FalaNaoTraduzida;
@@ -69,7 +70,9 @@ public class TelemetriaTraducaoAdapter implements TelemetriaTraducaoPort {
     // 1.4 (21/12/2026): entraram falasNumeralCurtoLiberado (numeral ingles de tres letras que a
     // regra do texto curto de letreiro barraria) e falasLetreiroCurtoBloqueado (o que ela ainda
     // barra). Mesma regra: registro 1.3 le esses campos como null.
-    private static final String SCHEMA_VERSION = "1.4";
+    // 1.5 (28/12/2026): entraram versao, rodada, execucao e contextoHash. Registro 1.4 le os quatro
+    // como null.
+    private static final String SCHEMA_VERSION = "1.5";
     private static final String NOME_ARQUIVO = "telemetria_traducao.json";
     /** Histórico append-only: uma linha JSON por EXECUÇÃO (o canônico guarda só a última). */
     static final String NOME_ARQUIVO_HISTORICO = "telemetria_execucoes.jsonl";
@@ -148,13 +151,19 @@ public class TelemetriaTraducaoAdapter implements TelemetriaTraducaoPort {
      * bloqueadas — é ele que responde "quantas vezes esta obra foi barrada", e essa pergunta
      * continua respondível.
      *
+     * <p>A identidade (versão, rodada e log) é carimbada aqui, que é por onde toda medição passa: a do
+     * arquivo traduzido e a do que falhou antes de começar.
+     *
      * <p>COMPORTAMENTO EM CASO DE FALHA: telemetria nula é ignorada sem lançar.
      */
     @Override
-    public synchronized void registrarTraducao(TelemetriaTraducao telemetria) {
-        if (telemetria == null) {
+    public synchronized void registrarTraducao(TelemetriaTraducao medicao) {
+        if (medicao == null) {
             return;
         }
+        IdentidadeDaExecucao identidade = IdentidadeDaExecucao.atual();
+        TelemetriaTraducao telemetria =
+            medicao.daExecucao(identidade.versao(), identidade.rodada(), identidade.execucao());
         String chave = NormalizadorNomeEpisodio.normalizar(telemetria.nomeEpisodio());
         // Grava quando o registro NOVO representa trabalho, ou quando não há trabalho anterior
         // a proteger (chave ausente ou já sem trabalho). Só o caso "registro sem trabalho por cima

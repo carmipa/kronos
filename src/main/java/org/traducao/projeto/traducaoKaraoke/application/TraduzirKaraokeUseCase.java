@@ -5,6 +5,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.core.util.DuracaoUtil;
 import org.traducao.projeto.telemetria.TelemetriaService;
 import org.traducao.projeto.qualidadeTraducao.application.ValidadorTraducaoService;
@@ -281,6 +282,7 @@ public class TraduzirKaraokeUseCase {
             // serve às outras desta execução, e só desta.
             LetrasPorTexto daExecucao = new LetrasPorTexto();
             for (Path arquivo : arquivos) {
+                RodadaAtual.arquivo(arquivo);
                 if (Thread.currentThread().isInterrupted()) {
                     status = StatusExecucaoKaraoke.INTERROMPIDA;
                     motivo = "Execução cancelada entre arquivos; o que já foi gravado está preservado.";
@@ -317,6 +319,7 @@ public class TraduzirKaraokeUseCase {
                     logStream.publicarLog(CANAL_LOG, "[ERRO] " + arquivo.getFileName() + ": " + e.getMessage());
                 }
             }
+            RodadaAtual.arquivo(null);
             if (!gravar) {
                 logStream.publicarLog(CANAL_LOG, "[SIMULAÇÃO] Nada foi gravado, o cache não foi aberto e o modelo não "
                     + "foi chamado. Na tradução, a letra que já está no cache é aproveitada, e só a que falta vai ao "

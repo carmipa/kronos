@@ -1,10 +1,12 @@
 package org.traducao.projeto.traducaoKaraoke.infrastructure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.traducao.projeto.core.execucao.IdentidadeDaExecucao;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.core.util.ArquivoAtomicoUtil;
 import org.traducao.projeto.traducaoKaraoke.domain.TelemetriaKaraoke;
@@ -69,6 +71,7 @@ public class TelemetriaKaraokeDataset {
      *       existe para essa decisão não ficar invisível.</li>
      *   <li>Elemento {@code null} na lista é pulado, nunca vira linha {@code "null"} no JSONL —
      *       linha malformada num acervo é defeito, não ruído tolerável.</li>
+     *   <li>Toda linha sai com a versão do programa, a rodada e o carimbo do log.</li>
      * </ul>
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: erro de I/O ou de serialização vira WARN e retorna; a
@@ -86,13 +89,15 @@ public class TelemetriaKaraokeDataset {
             Files.createDirectories(pasta);
             Path acervo = pasta.resolve(NOME_ARQUIVO);
 
+            IdentidadeDaExecucao identidade = IdentidadeDaExecucao.atual();
             StringBuilder conteudo = new StringBuilder();
             int gravadas = 0;
             for (TelemetriaKaraoke linha : linhas) {
                 if (linha == null) {
                     continue;
                 }
-                conteudo.append(objectMapper.writeValueAsString(linha))
+                ObjectNode identificada = identidade.carimbar(objectMapper.valueToTree(linha));
+                conteudo.append(objectMapper.writeValueAsString(identificada))
                     .append(System.lineSeparator());
                 gravadas++;
             }

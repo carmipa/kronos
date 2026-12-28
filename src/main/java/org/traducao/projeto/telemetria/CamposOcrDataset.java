@@ -76,13 +76,15 @@ final class CamposOcrDataset {
         colunas.put("consertoDigito", CONSERTOS + "/DIGITO");
         comOMesmoNome(colunas, "/leitura", "tinta", "nomesAceitos", "correcoesReaproveitadas");
         comOMesmoNome(colunas, "/tempos", "leituraMs", "ocrMs", "conferenciaMs", "escritaMs", "totalMs");
+        comOMesmoNome(colunas, "", "versao", "rodada");
         return Collections.unmodifiableMap(colunas);
     }
 
     private static Map<String, String> revisoes() {
         Map<String, String> colunas = new LinkedHashMap<>();
         comOMesmoNome(colunas, "", "registradoEm", "schemaVersion", "formatoPublico", "idArquivo", "contextoId", "revisadas",
-            "textoMudado", "confirmadasSemMudar", "tempoCorrigido", "naoEramFala", "pendentesRestantes", "pronta");
+            "textoMudado", "confirmadasSemMudar", "tempoCorrigido", "naoEramFala", "pendentesRestantes", "pronta",
+            "versao", "rodada");
         return Collections.unmodifiableMap(colunas);
     }
 

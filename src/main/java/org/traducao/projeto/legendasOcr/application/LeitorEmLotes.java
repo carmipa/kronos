@@ -1,6 +1,7 @@
 package org.traducao.projeto.legendasOcr.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.legendasOcr.domain.ImagemLegenda;
 import org.traducao.projeto.legendasOcr.domain.TextoLido;
 
@@ -49,7 +50,7 @@ public class LeitorEmLotes {
             List<Future<List<TextoLido>>> andamento = new ArrayList<>();
             for (int i = 0; i < imagens.size(); i += LOTE) {
                 List<ImagemLegenda> lote = imagens.subList(i, Math.min(i + LOTE, imagens.size()));
-                andamento.add(partes.submit(() -> leitor.ler(lote)));
+                andamento.add(partes.submit(RodadaAtual.levar(() -> leitor.ler(lote))));
             }
             for (Future<List<TextoLido>> parte : andamento) {
                 lidos.addAll(parte.get());

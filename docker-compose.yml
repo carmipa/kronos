@@ -22,6 +22,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        # Commit que a telemetria grava em cada registro. Vazio vira "desconhecida".
+        KRONOS_VERSAO: ${KRONOS_VERSAO:-}
     image: kronos-core:local
     container_name: kronos
     restart: unless-stopped

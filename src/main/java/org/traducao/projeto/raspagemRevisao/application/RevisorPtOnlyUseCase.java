@@ -3,6 +3,7 @@ package org.traducao.projeto.raspagemRevisao.application;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
@@ -140,6 +141,7 @@ public class RevisorPtOnlyUseCase {
         List<Path> backups = new ArrayList<>();
 
         for (Path arquivo : arquivos) {
+            RodadaAtual.arquivo(arquivo);
             analisados++;
             try {
                 DocumentoLegenda documento = leitor.ler(arquivo);
@@ -177,6 +179,7 @@ public class RevisorPtOnlyUseCase {
                 log.warn("Revisão PT-only pulou {} por erro: {}", arquivo, e.getMessage());
             }
         }
+        RodadaAtual.arquivo(null);
         telemetria.registrar("Revisão PT-only",
             "Pasta: " + pasta.getFileName() + (aplicar ? " (aplicado)" : " (simulado)"),
             System.currentTimeMillis() - inicioMs, analisados, falasAlteradas, falasAlteradas);

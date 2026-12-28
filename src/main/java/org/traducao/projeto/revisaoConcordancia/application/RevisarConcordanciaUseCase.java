@@ -3,6 +3,7 @@ package org.traducao.projeto.revisaoConcordancia.application;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.core.io.MotivoDaFalha;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
@@ -208,6 +209,7 @@ public class RevisarConcordanciaUseCase {
         List<Path> backups = new ArrayList<>();
 
         for (Path arquivo : arquivos) {
+            RodadaAtual.arquivo(arquivo);
             if (Thread.currentThread().isInterrupted()) {
                 naoVerificados = arquivos.size() - analisados - foraDoAlcance;
                 break;
@@ -360,6 +362,7 @@ public class RevisarConcordanciaUseCase {
                 log.warn("Revisão de concordância pulou {} por erro", arquivo, e);
             }
         }
+        RodadaAtual.arquivo(null);
         // A disponibilidade do revisor viaja com o resultado porque ZERO correcao de acento tem
         // duas causas possiveis — texto limpo, ou motor que nao subiu — e as duas nao podem sair
         // com a mesma cara na tela (invariante 12).

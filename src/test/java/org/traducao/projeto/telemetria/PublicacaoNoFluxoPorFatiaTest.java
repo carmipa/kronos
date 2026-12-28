@@ -1,5 +1,6 @@
 package org.traducao.projeto.telemetria;
 
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -171,5 +172,28 @@ class PublicacaoNoFluxoPorFatiaTest {
         assertEquals(FatiaTelemetria.OUTROS, FatiaTelemetria.de(null));
         assertEquals(FatiaTelemetria.OUTROS, FatiaTelemetria.de(""));
         assertEquals(FatiaTelemetria.OUTROS, FatiaTelemetria.de("   "));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a operação de qualquer etapa leva ao pedido e à versão que a produziram.
+     */
+    @Test
+    @DisplayName("a operação leva a rodada e a versão, e a medição repetida guarda a rodada dela")
+    void operacaoDizDeOndeVeio() {
+        FluxoEspiao espiao = new FluxoEspiao();
+        TelemetriaService servico = new TelemetriaService(espiao);
+        OperacaoTelemetria criada;
+        try (RodadaAtual _ = RodadaAtual.abrir("r1")) {
+            criada = TelemetriaService.criarOperacao("Revisao de Lore (.ass LLM)", "ok", 1L, 1, 0, 0, "abc");
+        }
+        assertEquals("r1", criada.rodada());
+        assertEquals("abc", criada.contextoHash());
+        try (RodadaAtual _ = RodadaAtual.abrir("r2")) {
+            servico.registrarOperacao(criada);
+            servico.registrarOperacao(operacao("Limpeza de Cache", "ok"));
+        }
+        assertEquals("r1", espiao.recebidos.get(0).campos().get("rodada"));
+        assertEquals("r2", espiao.recebidos.get(1).campos().get("rodada"));
+        assertFalse(espiao.recebidos.get(1).campos().get("versao").isBlank());
     }
 }

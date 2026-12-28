@@ -21,6 +21,7 @@ quarkus:
         max-file-size: 50M
         max-backup-index: 3
         rotate-on-boot: false        # quem separa execução é o carimbo no nome
+                                     # Cada linha traz [rodada=… arquivo=… lote=…] do trabalho que a escreveu
 
 kronos:
   log:

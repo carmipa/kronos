@@ -9,6 +9,7 @@ import org.traducao.projeto.analisadorMidia.domain.FalhaAnalise;
 import org.traducao.projeto.analisadorMidia.domain.LegendaInfo;
 import org.traducao.projeto.analisadorMidia.domain.ResultadoAnaliseLote;
 import org.traducao.projeto.analisadorMidia.infrastructure.adapters.FfprobeAdapter;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.core.io.IntegridadeVideo;
 import org.traducao.projeto.telemetria.OperacaoTelemetria;
 import org.traducao.projeto.telemetria.TelemetriaService;
@@ -113,14 +114,15 @@ public class AnalisarMidiaUseCase {
             Semaphore limite = new Semaphore(LIMITE_FFPROBE_PARALELO);
             List<Future<AuditoriaResultado>> futuros = new ArrayList<>(arquivosAnalisar.size());
             for (Path arquivo : arquivosAnalisar) {
-                futuros.add(executor.submit(() -> {
+                futuros.add(executor.submit(RodadaAtual.levar(() -> {
+                    RodadaAtual.arquivo(arquivo);
                     limite.acquire();
                     try {
                         return analisarArquivo(arquivo);
                     } finally {
                         limite.release();
                     }
-                }));
+                })));
             }
             for (int i = 0; i < arquivosAnalisar.size(); i++) {
                 Path arquivo = arquivosAnalisar.get(i);

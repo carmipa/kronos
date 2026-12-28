@@ -1,6 +1,8 @@
 package org.traducao.projeto.traducaoKaraoke.infrastructure;
 
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -83,7 +85,10 @@ class TelemetriaKaraokeDatasetTest {
         acervo.registrar(List.of(linha("2026-08-20T10:00:00Z", "ep01.ass", 33)));
 
         ObjectMapper mapper = new ObjectMapper();
-        TelemetriaKaraoke lida = mapper.readValue(lerAcervo().get(0), TelemetriaKaraoke.class);
+        // O carimbo de quem gravou não é medida da etapa; tem teste próprio abaixo.
+        ObjectNode gravada = (ObjectNode) mapper.readTree(lerAcervo().get(0));
+        gravada.remove(List.of("versao", "rodada", "execucao"));
+        TelemetriaKaraoke lida = mapper.treeToValue(gravada, TelemetriaKaraoke.class);
         assertEquals("ep01.ass", lida.arquivo());
         assertEquals(33, lida.traduzidas());
         assertEquals("TRADUZIDO", lida.desfechoArquivo());
@@ -134,5 +139,17 @@ class TelemetriaKaraokeDatasetTest {
             false, "DISPONIVEL", 1_000L, 1,
             100, 10, 5, 0, 50, 5, traduzidas, 0, 3, 0, 0, 0, 0, "NAO_NECESSARIO",
             List.of("aviso de exemplo"));
+    }
+
+    @Test
+    @DisplayName("a linha do karaokê diz de que versão, pedido e log veio")
+    void aLinhaDizDeOndeVeio() throws IOException {
+        try (RodadaAtual _ = RodadaAtual.abrir("r1")) {
+            acervo.registrar(List.of(linha("2026-08-20T10:00:00Z", "ep01.ass", 33)));
+        }
+        var gravada = new ObjectMapper().readTree(lerAcervo().getFirst());
+        assertEquals("r1", gravada.path("rodada").asText());
+        assertFalse(gravada.path("versao").asText().isBlank());
+        assertFalse(gravada.path("execucao").asText().isBlank());
     }
 }

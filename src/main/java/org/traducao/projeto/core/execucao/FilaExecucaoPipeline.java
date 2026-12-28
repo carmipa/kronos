@@ -41,14 +41,20 @@ public class FilaExecucaoPipeline {
      * PROPÓSITO DE NEGÓCIO: enfileira um job pesado do pipeline na thread única.
      *
      * <p>INVARIANTES DO DOMÍNIO: na vitrine pública nenhum job entra na fila — a recusa vem
-     * antes do {@code submit}, então a tarefa nunca executa.
+     * antes do {@code submit}, então a tarefa nunca executa. Cada pedido ganha a sua
+     * {@link RodadaAtual rodada} aqui, no clique, e não quando a fila chega nele.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: na vitrine lança
      * {@link org.traducao.projeto.core.vitrine.OperacaoBloqueadaNaVitrineException}.
      */
     public Future<?> submeter(Runnable tarefa) {
         ModoVitrine.exigirForaDaVitrine("fila do pipeline");
-        Future<?> future = executor.submit(tarefa);
+        String rodada = RodadaAtual.nova();
+        Future<?> future = executor.submit(() -> {
+            try (RodadaAtual _ = RodadaAtual.abrir(rodada)) {
+                tarefa.run();
+            }
+        });
         registrar(future);
         return future;
     }
@@ -62,11 +68,17 @@ public class FilaExecucaoPipeline {
      * o executor tem uma única thread, então esperar por outra tarefa da
      * mesma fila a partir dela é deadlock garantido.
      * <p>
-     * Na vitrine pública recusa antes do {@code submit}, como {@link #submeter(Runnable)}.
+     * Na vitrine pública recusa antes do {@code submit}, e abre uma rodada, como
+     * {@link #submeter(Runnable)}.
      */
     public <T> T executarEAguardar(Callable<T> tarefa) throws Exception {
         ModoVitrine.exigirForaDaVitrine("fila do pipeline");
-        Future<T> future = executor.submit(tarefa);
+        String rodada = RodadaAtual.nova();
+        Future<T> future = executor.submit(() -> {
+            try (RodadaAtual _ = RodadaAtual.abrir(rodada)) {
+                return tarefa.call();
+            }
+        });
         registrar(future);
         try {
             return future.get();

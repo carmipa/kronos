@@ -9,6 +9,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.novoKaraoke.application.ConversorKaraokeUseCase;
 import org.traducao.projeto.novoKaraoke.domain.NovoKaraokeException;
 import org.traducao.projeto.core.execucao.FilaExecucaoPipeline;
@@ -87,7 +88,11 @@ public class NovoKaraokeController {
         };
         if (!gravar) {
             // Simulação é read-only: segue fora da fila, como a do Passo 1.
-            CompletableFuture.runAsync(trabalho);
+            CompletableFuture.runAsync(() -> {
+                try (RodadaAtual _ = RodadaAtual.abrir(RodadaAtual.nova())) {
+                    trabalho.run();
+                }
+            });
             return Response.ok(Map.of("mensagem",
                 "Simulação de karaokê iniciada. Acompanhe o progresso no console abaixo.")).build();
         }

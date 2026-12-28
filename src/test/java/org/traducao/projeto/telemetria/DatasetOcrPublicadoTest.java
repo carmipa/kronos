@@ -337,6 +337,8 @@ class DatasetOcrPublicadoTest {
         assertTrue(linha.remove("idArquivo").matches("[0-9a-f]{16}"), linha.toString());
         List.of("idMidia", "temporada", "episodio", "faixa", "resolucaoDeclarada", "codecDeclarado")
             .forEach(linha::remove);
+        assertFalse(linha.remove("versao").isBlank());
+        assertEquals("", linha.remove("rodada"), "estes testes gravam fora de um pedido");
     }
 
     private void mesmasMedidas(Path local, Path publicado, String... campos) throws IOException {

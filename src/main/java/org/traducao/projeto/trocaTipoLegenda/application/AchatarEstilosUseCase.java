@@ -4,6 +4,7 @@ import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.core.util.DuracaoUtil;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.trocaTipoLegenda.domain.ResultadoTrocaFonte;
@@ -104,6 +105,7 @@ public class AchatarEstilosUseCase {
         int totalFalhas = 0;
         int naoTratados = arquivos.size();
         for (Path arq : arquivos) {
+            RodadaAtual.arquivo(arq);
             if (Thread.currentThread().isInterrupted()) {
                 break;
             }
@@ -138,6 +140,7 @@ public class AchatarEstilosUseCase {
                 log.error("Erro ao achatar estilos de {}", arq, e);
             }
         }
+        RodadaAtual.arquivo(null);
 
         // Com falha ou parada o fim é AVISO, não SUCESSO: o verde escondia os arquivos não gravados.
         if (naoTratados > 0) {

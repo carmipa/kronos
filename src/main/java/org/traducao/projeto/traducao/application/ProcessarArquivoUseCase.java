@@ -1836,7 +1836,8 @@ public class ProcessarArquivoUseCase {
             falasDoCache, tempoTotalMs, avisos, animeNome, loreNome, status,
             pendenciasPorCausa, falasItalicoRemovido, falasItalicoPreservado,
             falasMolduraReancorada, falasTagMeioReordenada,
-            falasNumeralCurtoLiberado, falasLetreiroCurtoBloqueado));
+            falasNumeralCurtoLiberado, falasLetreiroCurtoBloqueado)
+            .doContexto(resolvedorCache.provenienciaDe(contexto).contextoHash()));
 
         if (status == StatusArquivoTraducao.PARCIAL) {
             if (permitirRetraducao) {

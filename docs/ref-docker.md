@@ -21,12 +21,16 @@ e escreve no acervo de legendas e não tem autenticação nenhuma na frente dela
 
 ```bash
 cp .env.example .env      # confira KRONOS_ACERVO
-docker compose build
+KRONOS_VERSAO=$(git rev-parse --short=10 HEAD) docker compose build
 docker compose up -d
 docker compose logs -f kronos
 ```
 
 A interface fica em <http://127.0.0.1:8099>.
+
+`KRONOS_VERSAO` diz ao programa de qual commit ele nasceu, e esse código sai em cada registro de
+telemetria. O Git não entra na imagem, então sem a variável os registros saem com a versão
+`desconhecida`. No PowerShell: `$env:KRONOS_VERSAO = git rev-parse --short=10 HEAD` antes do build.
 
 Uma tela não converte aqui dentro: a [1.5 Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md) usa o
 leitor de texto do Windows, e o contêiner é Linux.

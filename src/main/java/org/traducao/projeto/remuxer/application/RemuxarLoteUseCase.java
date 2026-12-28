@@ -3,6 +3,7 @@ package org.traducao.projeto.remuxer.application;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.core.texto.FonteVietnamitaLegada;
 import org.traducao.projeto.legendasExtracao.application.ValidadorSaidaExtracao;
 import org.traducao.projeto.legendasExtracao.domain.ExtratorException;
@@ -254,6 +255,7 @@ public class RemuxarLoteUseCase {
                 break;
             }
             RemuxTarefa tarefa = plano.tarefas().get(indice);
+            RodadaAtual.arquivo(tarefa.caminhoLegenda());
             console.info("[REMUX " + (indice + 1) + "/" + plano.tarefas().size() + "] "
                 + tarefa.nomeVideo() + " + " + tarefa.caminhoLegenda().getFileName()
                 + " -> " + tarefa.caminhoSaida().getFileName());
@@ -295,6 +297,7 @@ public class RemuxarLoteUseCase {
                 console.erro("[FALHA INESPERADA] " + tarefa.nomeVideo() + " — " + e.getMessage());
             }
         }
+        RodadaAtual.arquivo(null);
         if (!comLegendaParcial.isEmpty()) {
             console.aviso(comLegendaParcial.size() + " MKV(s) com legenda parcial, com fala sem tradução: "
                 + String.join(", ", comLegendaParcial)

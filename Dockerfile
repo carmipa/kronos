@@ -26,7 +26,11 @@ COPY gradlew gradlew.bat settings.gradle build.gradle gradle.properties ./
 RUN sed -i 's/\r$//' gradlew && chmod +x gradlew
 
 COPY src src
-RUN ./gradlew build -x test --no-daemon -Dquarkus.package.jar.type=fast-jar
+# O .git fica fora do contexto (.dockerignore), entao o commit vem de quem constroi:
+#   KRONOS_VERSAO=$(git rev-parse --short=10 HEAD) docker compose build
+# Sem isso a telemetria grava "desconhecida". Declarado depois do COPY para nao invalidar as camadas acima.
+ARG KRONOS_VERSAO=""
+RUN KRONOS_VERSAO="$KRONOS_VERSAO" ./gradlew build -x test --no-daemon -Dquarkus.package.jar.type=fast-jar
 
 # --------------------------------------------------------------------------
 # Estágio 2 — execução. Base Debian/Ubuntu, não UBI.

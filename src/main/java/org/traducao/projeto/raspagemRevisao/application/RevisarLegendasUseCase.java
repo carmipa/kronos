@@ -1,6 +1,7 @@
 package org.traducao.projeto.raspagemRevisao.application;
 
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.raspagemRevisao.domain.ContextoRevisao;
 import org.traducao.projeto.raspagemRevisao.domain.DecisaoFala;
 import org.traducao.projeto.raspagemRevisao.domain.DetalheRevisao;
@@ -270,6 +271,7 @@ public class RevisarLegendasUseCase {
                 + " (se existir) + cache/ em " + cacheDir.toAbsolutePath());
 
             for (Path arquivoPt : arquivos) {
+                RodadaAtual.arquivo(arquivoPt);
                 // Parada cooperativa (botão "Parar" da UI): arquivos já
                 // revisados ficaram salvos; os restantes não são tocados.
                 if (Thread.currentThread().isInterrupted()) {
@@ -298,6 +300,7 @@ public class RevisarLegendasUseCase {
                     break;
                 }
             }
+            RodadaAtual.arquivo(null);
         } catch (IOException e) {
             out(AnsiCores.RED + "Erro ao listar legendas: " + e.getMessage() + AnsiCores.RESET);
             throw new RaspagemRevisaoException("Falha ao listar legendas em: " + pastaLegendasPt, e);

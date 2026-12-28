@@ -68,10 +68,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       {@code TradutorCLI} não implementa mais {@code ExecucaoCli} e o modo TRADUZIR
  *       ganhou bootstrap próprio ({@code traducao.presentation.bootstrap.TraducaoStartup}),
  *       de modo que {@code config} não conhece nenhuma classe de {@code traducao}.</li>
- *   <li>{@code core} é congelado <b>por tipo</b>: só os doze tipos de
- *       {@link #CORE_TIPOS_CONGELADOS} podem ser usados (5 técnicos + 5 do kernel Web
- *       extraído na C2 + 1 da UI de console migrada na E2 + 1 cliente HTTP da E4a);
- *       nenhum décimo-terceiro tipo de core entra.</li>
+ *   <li>{@code core} é congelado <b>por tipo</b>: só os tipos de
+ *       {@link #CORE_TIPOS_CONGELADOS} podem ser usados; nenhum
+ *       outro tipo de core entra sem ser declarado lá.</li>
  *   <li>Origem e destino são normalizados à respectiva classe de topo (um tipo
  *       aninhado pertence à mesma classe-alvo já catalogada). A granularidade
  *       permanece de <b>classe</b> exata — nunca de fatia.</li>
@@ -154,13 +153,16 @@ class FronteiraTraducaoArchTest {
      * originais somam-se às cinco classes-kernel Web movidas (PipelineWebSupport,
      * OperacaoRequest, RespostaPadrao, AnsiCores, LogStreamService), ao ConsoleEntrada
      * migrado na E2 (core.presentation.ui) e ao JsonHttpClient neutralizado na E4a
-     * (core.infrastructure.http) — exatamente DOZE tipos congelados; nenhum
-     * décimo-terceiro tipo de core pode entrar.
+     * (core.infrastructure.http) — a lista abaixo; nenhum
+     * outro tipo de core pode entrar.
      */
     private static final Set<String> CORE_TIPOS_CONGELADOS = Set.of(
         RAIZ + ".core.util.ArquivoAtomicoUtil",
         RAIZ + ".core.io.DiretorioBaseKronos",
         RAIZ + ".core.execucao.FilaExecucaoPipeline",
+        // 28/12/2026: cada registro e cada linha de log dizem de que pedido e de que versão vieram.
+        RAIZ + ".core.execucao.IdentidadeDaExecucao",
+        RAIZ + ".core.execucao.RodadaAtual",
         RAIZ + ".core.exception.BasePipelineException",
         RAIZ + ".core.presentation.web.PipelineWebSupport",
         RAIZ + ".core.presentation.web.OperacaoRequest",
@@ -625,7 +627,7 @@ class FronteiraTraducaoArchTest {
     }
 
     @Test
-    @DisplayName("core é congelado por tipo: somente os doze tipos homologados (5 técnicos + 5 kernel Web da C2 + 1 UI de console da E2 + 1 cliente HTTP da E4a)")
+    @DisplayName("core é congelado por tipo: somente os tipos homologados")
     void coreCongeladoPorTipo() {
         List<String> violacoes = new ArrayList<>();
         Set<String> tiposCoreUsados = new TreeSet<>();
@@ -647,7 +649,7 @@ class FronteiraTraducaoArchTest {
         assertFalse(tiposCoreUsados.isEmpty(),
             "Esperado uso técnico dos tipos de core congelados pela Tradução Local");
         assertTrue(violacoes.isEmpty(),
-            () -> "Tipo de core fora dos doze homologados:\n" + String.join("\n", new TreeSet<>(violacoes)));
+            () -> "Tipo de core fora dos homologados:\n" + String.join("\n", new TreeSet<>(violacoes)));
         // IGUALDADE, e não só subconjunto (auditoria de 28/10/2026): tipo homologado que ninguém
         // usa é entrada morta, e entrada morta numa lista de permissão é permissão sobrando para a
         // próxima aresta entrar sem revisão. A lista só desce.

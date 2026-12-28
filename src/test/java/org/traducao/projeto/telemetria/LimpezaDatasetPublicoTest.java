@@ -236,4 +236,25 @@ class LimpezaDatasetPublicoTest {
         return json.createObjectNode().put("nomeEpisodio", arquivo).put("animeNome", "[GrupoX] Obra Teste")
             .put("registradoEm", "2026-01-01T00:00:00Z").put("loreNome", "Obra do Catálogo").put("modeloLlm", "aya");
     }
+
+    @Test
+    @DisplayName("versão e rodada saem; o carimbo do log não, e a linha antiga não ganha campo vazio")
+    void identidadePublica() throws IOException {
+        ObjectNode nova = (ObjectNode) json.readTree("{\"registradoEm\":\"2026-12-28T00:00:00Z\","
+            + "\"nomeEpisodio\":\"ep.ass\",\"arquivo\":\"ep.ass\",\"versao\":\"0bcd33be6d\",\"rodada\":\"r1-0a\","
+            + "\"execucao\":\"20261228-101010\"}");
+        for (JsonNode limpa : List.of(limpeza.execucao(nova), limpeza.karaoke(nova), limpeza.operacao(nova),
+                limpeza.ocr(nova, CamposOcrDataset.EXECUCOES, false),
+                limpeza.ocr(nova, CamposOcrDataset.REVISOES, true))) {
+            assertEquals("0bcd33be6d", limpa.path("versao").asText(), limpa.toString());
+            assertEquals("r1-0a", limpa.path("rodada").asText(), limpa.toString());
+            assertFalse(limpa.has("execucao"), limpa.toString());
+        }
+        assertEquals(limpeza.execucao(nova), limpeza.execucao(limpeza.execucao(nova)));
+
+        nova.remove(List.of("versao", "rodada"));
+        assertFalse(limpeza.execucao(nova).has("versao"));
+        nova.put("versao", "pasta do fulano/x");
+        assertTrue(limpeza.execucao(nova).get("versao").isNull());
+    }
 }

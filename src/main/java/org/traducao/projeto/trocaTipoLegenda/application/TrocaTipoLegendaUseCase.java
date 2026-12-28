@@ -6,6 +6,7 @@ import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.core.presentation.ui.AnsiCores;
 // DIVIDA REMANESCENTE: TelemetriaService entra aqui so pelo utilitario estatico
@@ -133,6 +134,7 @@ public class TrocaTipoLegendaUseCase {
         int totalComErroLeitura = 0;
 
         for (Path arq : arquivos) {
+            RodadaAtual.arquivo(arq);
             try {
                 DocumentoLegenda doc = legendaIo.ler(arq);
                 List<AuditoriaFonteInfo> fontes = new ArrayList<>(auditoriaService.analisarCabecalho(doc.cabecalho()));
@@ -165,6 +167,7 @@ public class TrocaTipoLegendaUseCase {
                 ));
             }
         }
+        RodadaAtual.arquivo(null);
 
         return new ResultadoGeralAuditoria(resultados, arquivos.size(), totalComProblemas,
             totalComErroLeitura, LegendasDaPasta.contarEmSubpastas(diretorio));
@@ -219,6 +222,7 @@ public class TrocaTipoLegendaUseCase {
         int naoTratados = arquivos.size();
 
         for (Path arq : arquivos) {
+            RodadaAtual.arquivo(arq);
             if (Thread.currentThread().isInterrupted()) {
                 break;
             }
@@ -316,6 +320,7 @@ public class TrocaTipoLegendaUseCase {
                 auditoriaCache.registrar(entradaErro);
             }
         }
+        RodadaAtual.arquivo(null);
 
         // Com falha ou parada o fim é AVISO: "[SUCESSO]" verde sobre arquivos que não foram gravados fazia
         // quem opera concluir que a pasta inteira estava em Arial.

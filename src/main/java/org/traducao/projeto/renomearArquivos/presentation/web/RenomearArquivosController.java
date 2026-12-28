@@ -9,6 +9,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.core.io.GuardaCaminhoEntrada;
 import org.traducao.projeto.renomearArquivos.application.OperacaoRenomeacaoEmAndamentoException;
 import org.traducao.projeto.renomearArquivos.application.RenomeadorUseCase;
@@ -106,7 +107,8 @@ public class RenomearArquivosController {
             return erro(Response.Status.BAD_REQUEST,
                 "O texto informado não forma um caminho de pasta válido: " + request.caminhoOrigem());
         }
-        try {
+        // Fora da fila do pipeline: a rodada abre aqui.
+        try (RodadaAtual _ = RodadaAtual.abrir(RodadaAtual.nova())) {
             return Response.ok(operacao.apply(pasta)).build();
         } catch (OperacaoRenomeacaoEmAndamentoException e) {
             return erro(Response.Status.CONFLICT, e.getMessage());

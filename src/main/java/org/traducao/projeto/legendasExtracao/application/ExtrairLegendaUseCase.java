@@ -3,6 +3,7 @@ package org.traducao.projeto.legendasExtracao.application;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.core.io.ArquivosDaPasta;
 import org.traducao.projeto.core.io.IntegridadeVideo;
 import org.traducao.projeto.legendasExtracao.application.strategy.ExtratorStrategy;
@@ -119,6 +120,7 @@ public class ExtrairLegendaUseCase {
         // em subpastas (S01/Ep01 e S02/Ep01) dão o mesmo destino (auditoria de 08/10/2026, E6).
         java.util.Map<Path, String> geradoPor = new java.util.HashMap<>();
         for (Path video : videos) {
+            RodadaAtual.arquivo(video);
             // Parada do operador (Parar/Sair): o adaptador religa a flag de interrupção depois de
             // converter o InterruptedException. Sem conferir aqui, cada vídeo restante falhava na
             // hora no Process.waitFor e virava FALHA (auditoria de 08/10/2026, E4).
@@ -190,6 +192,7 @@ public class ExtrairLegendaUseCase {
                 log.error("Erro inesperado em {}: {}", nomeVideo, e.getMessage(), e);
             }
         }
+        RodadaAtual.arquivo(null);
 
         // Telemetria: vídeos processados (arquivosProcessados), faixas encontradas
         // (itensDetectados) e extraídas com sucesso (itensCorrigidos); formato,

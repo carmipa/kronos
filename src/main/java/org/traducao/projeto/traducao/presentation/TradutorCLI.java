@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.lore.domain.SnapshotContexto;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
 import org.traducao.projeto.traducao.application.ConferenciaDoCacheDaObra;
@@ -192,6 +193,7 @@ public class TradutorCLI {
         List<String> arquivosComFalha = new ArrayList<>();
         for (int i = 0; i < arquivos.size(); i++) {
             Path arquivo = arquivos.get(i);
+            RodadaAtual.arquivo(arquivo);
             uiLogger.tituloEpisodio(arquivo.getFileName().toString(), i + 1, arquivos.size());
             try {
                 // O DESFECHO vem no retorno, não só nas exceções: PARCIAL (falas pendentes, saída
@@ -248,6 +250,7 @@ public class TradutorCLI {
                 arquivosComFalha.add(arquivo.getFileName().toString());
             }
         }
+        RodadaAtual.arquivo(null);
 
         log.info("Processamento finalizado: {} sucesso(s), {} falha(s) de {} arquivo(s)", sucesso, falha, arquivos.size());
         imprimirRelatorioFinal(arquivos.size(), sucesso, falha, arquivosComFalha, avisosDoLote);

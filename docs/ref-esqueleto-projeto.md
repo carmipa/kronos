@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **22** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **661** |
-| classes em `src/test` | **659** |
+| classes em `src/main` | **665** |
+| classes em `src/test` | **660** |
 
 ---
 
@@ -42,7 +42,7 @@ graph TB
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (9)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (28)<br/>mapaProjeto (6)<br/>apiDadosAnime (11)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
     PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (19)<br/>llm (4)<br/>lore (24)<br/>qualidadeTraducao (20)"]:::peer
-    BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (42)"]:::base
+    BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (46)"]:::base
     G0 --> PEERS
     G1 --> PEERS
     G2 --> PEERS
@@ -1033,7 +1033,7 @@ config/
 └── ModoExecucaoStartup.java
 ```
 
-#### `core` — 42 classes
+#### `core` — 46 classes
 
 ```text
 core/
@@ -1043,7 +1043,11 @@ core/
 │   └── BasePipelineException.java
 ├── execucao/
 │   ├── ExecucaoCli.java
-│   └── FilaExecucaoPipeline.java
+│   ├── FilaExecucaoPipeline.java
+│   ├── IdentidadeDaExecucao.java
+│   ├── RodadaAtual.java
+│   ├── VersaoDoPrograma.java
+│   └── VersaoNoBoot.java
 ├── infrastructure/
 │   └── http/
 │       └── JsonHttpClient.java
@@ -1097,7 +1101,7 @@ core/
 
 ---
 
-## Testes — 659 classes
+## Testes — 660 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1259,14 +1263,15 @@ config/
 └── ModoExecucaoDispatcherTest.java
 ```
 
-#### `core` — 47 classes
+#### `core` — 48 classes
 
 ```text
 core/
 ├── exception/
 │   └── BasePipelineExceptionTest.java
 ├── execucao/
-│   └── FilaExecucaoPipelineTest.java
+│   ├── FilaExecucaoPipelineTest.java
+│   └── RodadaAtualTest.java
 ├── io/
 │   ├── ArquivosDaPastaTest.java
 │   ├── DiretorioBaseKronosTest.java

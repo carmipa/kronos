@@ -42,7 +42,7 @@ quarkus:
       #      e a aplicacao nao sobe. Se voltar a este caminho, a granularidade minima e o dia
       #      (.yyyy-MM-dd), o que daria um arquivo por DIA, nao por execucao.
       path: "logs/execucoes/kronos-${kronos.log.execucao:manual}.log"
-      format: "%d{yyyy-MM-dd HH:mm:ss,SSS} %-5p [%c{2.}] (%t) %s%e%n"
+      format: "%d{yyyy-MM-dd HH:mm:ss,SSS} %-5p [%c{2.}] (%t)%X{trabalho} %s%e%n"
       level: DEBUG
       rotation:
         # Teto por arquivo: uma execucao de 10h ja produziu 26 MB medidos em 07/08.

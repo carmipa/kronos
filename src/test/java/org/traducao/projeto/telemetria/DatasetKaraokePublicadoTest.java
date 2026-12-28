@@ -108,10 +108,10 @@ class DatasetKaraokePublicadoTest {
         assertEquals(3, porArquivo.size(), "esperado cabecalho + 2 arquivos: " + porArquivo);
         assertTrue(porArquivo.get(0).startsWith("registradoEm,origemDoRegistro,idArquivo,idMidia"),
             "cabecalho fora de ordem: " + porArquivo.get(0));
-        assertTrue(porArquivo.stream().anyMatch(l -> l.contains("FALHOU") && l.endsWith(",0")),
+        assertTrue(porArquivo.stream().anyMatch(l -> l.contains("FALHOU") && l.endsWith(",0,,")),
             "o arquivo que FALHOU nao aparece na tabela: " + porArquivo);
         // A tabela principal leva a CONTAGEM, nunca o texto do aviso — regra do dataset.
-        assertTrue(porArquivo.stream().anyMatch(l -> l.contains("TRADUZIDO") && l.endsWith(",2")),
+        assertTrue(porArquivo.stream().anyMatch(l -> l.contains("TRADUZIDO") && l.endsWith(",2,,")),
             "quantidadeAvisos nao chegou na linha do ep01: " + porArquivo);
         assertFalse(String.join("", porArquivo).contains("letra mantida"),
             "texto de aviso vazou para a tabela agregada");

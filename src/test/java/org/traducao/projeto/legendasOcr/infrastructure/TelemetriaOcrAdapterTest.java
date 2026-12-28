@@ -171,7 +171,7 @@ class TelemetriaOcrAdapterTest {
         linha.fieldNames().forEachRemaining(campos::add);
         assertEquals(new TreeSet<>(List.of("schemaVersion", "registradoEm", "arquivo", "sha256Entrada",
             "tipoImagem", "motor", "idioma", "contextoId", "topoComoMusica", "imagens", "leitura", "tempos",
-            "desfecho", "causa")), campos);
+            "desfecho", "causa", "versao", "rodada", "execucao")), campos);
         TreeSet<String> leitura = new TreeSet<>();
         linha.get("leitura").fieldNames().forEachRemaining(leitura::add);
         assertEquals(new TreeSet<>(List.of("falas", "vazias", "noTopo", "emItalico", "falasComDuvida", "duvidas",
@@ -207,6 +207,9 @@ class TelemetriaOcrAdapterTest {
         assertEquals(2, linhas.size());
         ObjectNode linha = (ObjectNode) new ObjectMapper().readTree(linhas.getFirst());
         assertFalse(linha.remove("registradoEm").asText().isBlank());
+        assertFalse(linha.remove("versao").asText().isBlank());
+        assertFalse(linha.remove("execucao").asText().isBlank());
+        assertTrue(linha.remove("rodada").isNull(), "este teste grava fora de um pedido");
         assertEquals(new ObjectMapper().readTree("{\"schemaVersion\":1,\"sha256Entrada\":\"" + SHA_DE_ABC
             + "\",\"contextoId\":\"obra_x\",\"revisadas\":9,\"textoMudado\":5,\"confirmadasSemMudar\":3,"
             + "\"tempoCorrigido\":2,\"naoEramFala\":1,\"pendentesRestantes\":4,\"pronta\":false}"), linha);

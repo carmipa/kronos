@@ -1,4 +1,6 @@
 package org.traducao.projeto.traducao.presentation.web;
+import org.traducao.projeto.cachetraducao.domain.ProvenienciaCache;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.core.presentation.web.PipelineWebSupport;
 import org.traducao.projeto.core.presentation.web.OperacaoRequest;
 import org.traducao.projeto.core.presentation.web.RespostaPadrao;
@@ -281,6 +283,7 @@ public class TraducaoController {
                 int bloqueadosPorObra = 0;
                 for (int i = 0; i < arquivos.size(); i++) {
                     Path arquivo = arquivos.get(i);
+                    RodadaAtual.arquivo(arquivo);
                     if (Thread.currentThread().isInterrupted()) {
                         // Parada cooperativa: um arquivo anterior foi cancelado (flag setada).
                         // Não reprocessa os restantes nem os marca como falha.
@@ -308,11 +311,11 @@ public class TraducaoController {
                         // nem gravado em cache, e o lote segue para o próximo arquivo.
                         resultados.add(org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo.bloqueado(arquivo.getFileName().toString(), loreNome));
                         bloqueadosPorObra++;
-                        registrarTelemetriaFalhaTraducao(arquivo, loreNome, org.traducao.projeto.traducao.domain.StatusArquivoTraducao.BLOQUEADO, ex.getMessage());
+                        registrarTelemetriaFalhaTraducao(arquivo, contextoDoJob, org.traducao.projeto.traducao.domain.StatusArquivoTraducao.BLOQUEADO, ex.getMessage());
                         System.out.println("[BLOQUEADO] " + arquivo.getFileName() + ": " + ex.getMessage());
                     } catch (org.traducao.projeto.traducao.domain.exceptions.EntradaJaTraduzidaException ex) {
                         resultados.add(org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo.bloqueado(arquivo.getFileName().toString(), loreNome));
-                        registrarTelemetriaFalhaTraducao(arquivo, loreNome, org.traducao.projeto.traducao.domain.StatusArquivoTraducao.BLOQUEADO, ex.getMessage());
+                        registrarTelemetriaFalhaTraducao(arquivo, contextoDoJob, org.traducao.projeto.traducao.domain.StatusArquivoTraducao.BLOQUEADO, ex.getMessage());
                         System.out.println("[BLOQUEADO] " + arquivo.getFileName() + ": " + ex.getMessage());
                     } catch (org.traducao.projeto.traducao.domain.exceptions.TraducaoParcialException ex) {
                         // "N linha(s) salvas" só quando a gravação do progresso deu certo; com ela
@@ -342,7 +345,7 @@ public class TraducaoController {
                         // (nenhum _PT-BR gerado), mesmo que N linhas tenham sido salvas no
                         // cache para retomar depois. Não pode contar como "ok" no lote.
                         resultados.add(org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo.falha(arquivo.getFileName().toString(), loreNome));
-                        registrarTelemetriaFalhaTraducao(arquivo, loreNome, org.traducao.projeto.traducao.domain.StatusArquivoTraducao.FALHOU, ex.getMessage());
+                        registrarTelemetriaFalhaTraducao(arquivo, contextoDoJob, org.traducao.projeto.traducao.domain.StatusArquivoTraducao.FALHOU, ex.getMessage());
                         System.out.println("[FALHA] " + arquivo.getFileName() + " abortado sem gerar saída ("
                             + linhas + ")." + MensagemTraducaoParcial.motivoDepoisDaLinha(ex));
                     } catch (InterruptedException ie) {
@@ -358,10 +361,11 @@ public class TraducaoController {
                         String motivo = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
                         log.error("Falha ao traduzir {}", arquivo.getFileName(), ex);
                         resultados.add(org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo.falha(arquivo.getFileName().toString(), loreNome));
-                        registrarTelemetriaFalhaTraducao(arquivo, loreNome, org.traducao.projeto.traducao.domain.StatusArquivoTraducao.FALHOU, motivo);
+                        registrarTelemetriaFalhaTraducao(arquivo, contextoDoJob, org.traducao.projeto.traducao.domain.StatusArquivoTraducao.FALHOU, motivo);
                         System.out.println("[FAIL] " + arquivo.getFileName() + ": " + motivo);
                     }
                 }
+                RodadaAtual.arquivo(null);
 
                 String tabelaTraducao = org.traducao.projeto.traducao.presentation.ui.TabelaTraducaoRenderer.render(resultados);
                 if (!tabelaTraducao.isBlank()) {
@@ -427,7 +431,7 @@ public class TraducaoController {
      * <p>COMPORTAMENTO EM CASO DE FALHA: motivo nulo é substituído pelo rótulo do
      * status; a origem indeterminada vira {@code "Desconhecido"}.
      */
-    private void registrarTelemetriaFalhaTraducao(Path arquivo, String lore,
+    private void registrarTelemetriaFalhaTraducao(Path arquivo, SnapshotContexto contexto,
             org.traducao.projeto.traducao.domain.StatusArquivoTraducao status, String motivo) {
         String nome = arquivo.getFileName().toString();
         Path pai = arquivo.getParent();
@@ -439,7 +443,8 @@ public class TraducaoController {
             anime, "Temporada Única", java.time.Instant.now().toString(),
             // null, e nao 0: este caminho e a FALHA ANTES DE PROCESSAR. O episodio nao foi
             // varrido, entao "nao medi" nao pode sair com a cara de "medi e nao havia italico".
-            lore, status.name(), java.util.List.of(), null, null, null, null, null, null));
+            contexto.nomeExibicao(), status.name(), java.util.List.of(), null, null, null, null, null, null)
+            .doContexto(ProvenienciaCache.hashDe(contexto.promptSistema())));
     }
 
     /**

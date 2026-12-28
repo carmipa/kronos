@@ -47,7 +47,8 @@ class CatracaTelemetriaOcrCompletaTest {
     private static final Map<String, String> EXCLUIDOS_POR_DECISAO = Map.of(
         "/arquivo", "o nome traz o grupo que distribuiu o vídeo; vira idArquivo, idMidia e os campos técnicos",
         "/sha256Entrada", "quem tem o mesmo arquivo calcula o mesmo número; vira idArquivo",
-        "/sha256Sub", "o mesmo motivo; o .sub acompanha o .idx, que já tem código");
+        "/sha256Sub", "o mesmo motivo; o .sub acompanha o .idx, que já tem código",
+        "/execucao", "é o nome do log desta máquina; fora dela não leva a nada");
 
     /** Colunas que a limpeza tira do nome do arquivo e da impressão digital, e que a fatia não mede. */
     private static final Set<String> CRIADAS_NA_LIMPEZA = Set.of("formatoPublico", "idArquivo", "idMidia",

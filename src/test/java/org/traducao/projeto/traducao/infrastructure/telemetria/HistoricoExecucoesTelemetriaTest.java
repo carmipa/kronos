@@ -1,5 +1,6 @@
 package org.traducao.projeto.traducao.infrastructure.telemetria;
 
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -120,5 +121,29 @@ class HistoricoExecucoesTelemetriaTest {
         assertTrue(linhas.get(0).contains("ep01.ass"));
         assertTrue(linhas.get(1).contains("ep02.ass"));
         assertTrue(linhas.get(2).contains("ep03.ass"));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a linha do histórico leva à versão, ao pedido, ao log e ao prompt.
+     * <p>INVARIANTES DO DOMÍNIO: a linha de antes de 28/12/2026 continua legível, com os quatro vazios.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem os campos, não se acha o log de um episódio ruim.
+     */
+    @Test
+    void aLinhaDizDeOndeVeio() throws Exception {
+        ObjectMapper json = new ObjectMapper();
+        TelemetriaTraducaoAdapter adapter = new TelemetriaTraducaoAdapter(json);
+        try (RodadaAtual _ = RodadaAtual.abrir("r1")) {
+            adapter.registrarTraducao(execucao("ep01.ass", "2026-12-28T00:00:00Z", "PARCIAL").doContexto("abc"));
+        }
+        Path historico = raiz.resolve("logs").resolve(TelemetriaTraducaoAdapter.NOME_ARQUIVO_HISTORICO);
+        TelemetriaTraducao gravada = json.readValue(Files.readString(historico), TelemetriaTraducao.class);
+        assertEquals("r1", gravada.rodada());
+        assertEquals("abc", gravada.contextoHash());
+        assertTrue(!gravada.versao().isBlank() && !gravada.execucao().isBlank(), gravada.toString());
+
+        TelemetriaTraducao antiga = json.readValue(
+            "{\"nomeEpisodio\":\"ep.ass\",\"totalLinhas\":3,\"statusFinal\":\"CONCLUIDO\"}", TelemetriaTraducao.class);
+        assertEquals(3, antiga.totalLinhas());
+        assertTrue(antiga.versao() == null && antiga.rodada() == null && antiga.contextoHash() == null);
     }
 }

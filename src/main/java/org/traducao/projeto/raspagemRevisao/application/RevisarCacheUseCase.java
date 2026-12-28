@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.raspagemRevisao.domain.ResultadoDeteccaoConcordancia;
 import org.traducao.projeto.raspagemRevisao.domain.ports.TelemetriaRevisaoPort;
 import org.traducao.projeto.qualidadeTraducao.application.ProtecaoLegendaAssService;
@@ -126,12 +127,14 @@ public class RevisarCacheUseCase {
         try {
             var arquivos = cacheService.listarCachesDaObra(diretorioCache, contextoFallback);
             for (Path arquivo : arquivos) {
+                RodadaAtual.arquivo(arquivo);
                 if (Thread.currentThread().isInterrupted()) {
                     c.cancelado = true;
                     break;
                 }
                 processarArquivo(arquivo, sessao, contextoFallback, c);
             }
+            RodadaAtual.arquivo(null);
         } catch (IOException e) {
             c.falhas++;
             log.error("Falha ao varrer a pasta de cache {}", diretorioCache, e);

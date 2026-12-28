@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.traducao.projeto.core.execucao.IdentidadeDaExecucao;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.core.util.ArquivoAtomicoUtil;
 import org.traducao.projeto.legendasOcr.domain.ExecucaoOcr;
@@ -154,7 +155,7 @@ public class TelemetriaOcrAdapter implements TelemetriaOcrPort {
     private void acrescentar(String nome, ObjectNode linha) throws IOException {
         Path acervo = DiretorioBaseKronos.resolver("logs").resolve(nome);
         Files.createDirectories(acervo.getParent());
-        Files.writeString(acervo, json.writeValueAsString(linha) + "\n", StandardCharsets.UTF_8,
+        Files.writeString(acervo, json.writeValueAsString(IdentidadeDaExecucao.atual().carimbar(linha)) + "\n", StandardCharsets.UTF_8,
             StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         podar(acervo);
     }

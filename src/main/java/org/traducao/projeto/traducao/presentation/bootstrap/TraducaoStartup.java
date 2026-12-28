@@ -8,6 +8,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.traducao.presentation.TradutorCLI;
 
 /**
@@ -78,7 +79,8 @@ public class TraducaoStartup {
             throw new IllegalStateException("TradutorCLI indisponivel para o modo TRADUZIR");
         }
 
-        try {
+        // Pelo terminal o trabalho não passa pela fila: a rodada abre aqui.
+        try (RodadaAtual rodada = RodadaAtual.abrir(RodadaAtual.nova())) {
             log.info("Iniciando modo CLI: {}", modo);
             tradutorCli.get().executar();
         } catch (Exception e) {

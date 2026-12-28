@@ -271,11 +271,22 @@ public class TelemetriaService {
             traducao.loreNome(), traducao.statusFinal(),
             traducao.falasItalicoRemovido(), traducao.falasItalicoPreservado(),
             traducao.falasMolduraReancorada(), traducao.falasTagMeioReordenada(),
-            traducao.falasNumeralCurtoLiberado(), traducao.falasLetreiroCurtoBloqueado());
+            traducao.falasNumeralCurtoLiberado(), traducao.falasLetreiroCurtoBloqueado(),
+            traducao.versao(), traducao.rodada(), traducao.execucao());
     }
 
-    public synchronized void registrarOperacao(OperacaoTelemetria operacao) {
-        if (operacao != null) {
+    /**
+     * PROPÓSITO DE NEGÓCIO: guarda o que uma operação fez, para o painel e para o dataset. Todas as
+     * fatias passam por aqui.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a operação sai com a versão do programa e a rodada; ficam as mais
+     * recentes, até {@code LIMITE_OPERACOES_HISTORICO}.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: operação nula é ignorada.
+     */
+    public synchronized void registrarOperacao(OperacaoTelemetria medida) {
+        if (medida != null) {
+            OperacaoTelemetria operacao = medida.identificada();
             bancoOperacoes.add(operacao);
             while (bancoOperacoes.size() > LIMITE_OPERACOES_HISTORICO) {
                 bancoOperacoes.remove(0);
@@ -324,6 +335,8 @@ public class TelemetriaService {
         campos.put("itensDetectados", String.valueOf(valorOuZero(operacao.itensDetectados())));
         campos.put("itensCorrigidos", String.valueOf(valorOuZero(operacao.itensCorrigidos())));
         campos.put("registradoEm", textoOuVazio(operacao.registradoEm()));
+        campos.put("versao", textoOuVazio(operacao.versao()));
+        campos.put("rodada", textoOuVazio(operacao.rodada()));
 
         fluxo.publicar(FatiaTelemetria.de(operacao.tipo()), operacao.tipo(), campos);
     }
@@ -618,7 +631,8 @@ public class TelemetriaService {
             r.temporada(), r.registradoEm(), r.loreNome(), r.statusFinal(),
             r.falasItalicoRemovido(), r.falasItalicoPreservado(),
             r.falasMolduraReancorada(), r.falasTagMeioReordenada(),
-            r.falasNumeralCurtoLiberado(), r.falasLetreiroCurtoBloqueado());
+            r.falasNumeralCurtoLiberado(), r.falasLetreiroCurtoBloqueado(),
+            r.versao(), r.rodada(), r.execucao());
     }
 
     // Duplicação consciente da normalização proprietária da Tradução Local
@@ -779,6 +793,26 @@ public class TelemetriaService {
         int itensDetectados,
         int itensCorrigidos
     ) {
+        return criarOperacao(tipo, detalhe, tempoTotalMs, arquivosProcessados, itensDetectados, itensCorrigidos, null);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a medição de uma etapa que usa o prompt da obra, já com a versão e a rodada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: {@code contextoHash} é a impressão digital do prompt, nunca o texto dele;
+     * nulo quer dizer que a etapa não usa prompt.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança; fora de uma rodada ela sai nula.
+     */
+    public static OperacaoTelemetria criarOperacao(
+        String tipo,
+        String detalhe,
+        long tempoTotalMs,
+        int arquivosProcessados,
+        int itensDetectados,
+        int itensCorrigidos,
+        String contextoHash
+    ) {
         return new OperacaoTelemetria(
             tipo,
             detalhe,
@@ -787,7 +821,7 @@ public class TelemetriaService {
             itensDetectados,
             itensCorrigidos,
             Instant.now().toString()
-        );
+        ).doContexto(contextoHash).identificada();
     }
 
     /**
