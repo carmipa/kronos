@@ -1,4 +1,5 @@
 import { mostrarAlerta } from '../js/app.js';
+import { descreverCausa } from '../js/causasPendencia.js?v=1.0';
 // Mesma URL (com a versão) que o app.js usa: o navegador reaproveita a instância do módulo.
 import { rotuloDe } from '../js/dicas.js?v=1.1';
 
@@ -512,20 +513,6 @@ function rotuloExibicaoOperacao(nome) {
     return ROTULOS_SEM_ACENTO.reduce((rotulo, [padrao, novo]) => rotulo.replace(padrao, novo), nome);
 }
 
-// Os códigos são os da lista única de causas do programa; código que a tela não conhece aparece como veio.
-const CAUSAS_PENDENCIA = {
-    MARCADORES_CORROMPIDOS: ['Formatação estragada', 'O modelo perdeu ou mudou as marcas de itálico, posição ou cor.'],
-    RESPOSTA_TRUNCADA: ['Resposta cortada', 'O modelo atingiu o limite de tamanho e a fala chegou pela metade.'],
-    IDENTIFICADOR_NUMERICO_ALTERADO: ['Número trocado', 'A tradução mudou ou perdeu um número do original.'],
-    ESTRUTURA_DIVERGENTE: ['Linhas diferentes', 'A resposta veio com outra quantidade de falas ou de quebras.'],
-    CONTEUDO_NAO_ANCORADO: ['Conteúdo inventado', 'O português estava limpo, mas dizia outra coisa.'],
-    RECUSA_DO_MODELO: ['Modelo não traduziu', 'O modelo comentou a tarefa ou se recusou a fazê-la.'],
-    RESIDUO: ['Sobrou outro idioma', 'A tradução ficou com palavras em inglês ou em outro idioma.'],
-    VAZIA: ['Resposta vazia', 'O modelo não devolveu texto.'],
-    ECO: ['Repetiu o original', 'O modelo devolveu a fala em inglês, sem traduzir.'],
-    OUTRA: ['Outra causa', 'Nenhuma das causas conhecidas. Se crescer, falta uma causa nesta lista.']
-};
-
 /**
  * PROPÓSITO DE NEGÓCIO: mostra por que as falas ficaram sem tradução, da causa que mais pesa para a que menos
  * pesa, com as obras e os modelos em que ela mais aparece.
@@ -545,7 +532,7 @@ function renderizarPendencias(resumo) {
     if (dica) dica.textContent = descreverPendencias(resumo, total);
     corpo.innerHTML = '';
     resumo.causas.forEach((causa) => {
-        const [nome, explica] = CAUSAS_PENDENCIA[causa.causa] ?? [causa.causa, ''];
+        const [nome, explica] = descreverCausa(causa.causa);
         const linha = corpo.insertRow();
         const celulaCausa = linha.insertCell();
         const titulo = document.createElement('strong');

@@ -104,6 +104,10 @@ As duas tabelas também vão para o dataset público, descrito mais abaixo.
 | `OperacaoTelemetria` (genérica) | Tipo, detalhe (pasta), duração, arquivos processados, itens detectados/corrigidos, timestamp ISO — cobre leitura de legenda em imagem, revisão, correção Google, limpeza de cache, remuxer |
 | Contador de alucinações prevenidas | Quantas vezes o `MascaradorTags`/validadores impediram uma tag corrompida de ir parar no arquivo final |
 
+Arquivo que ficou à espera quando o [freio da rodada](etapa-2.1-traducao-llm.md#freio-da-rodada) pausou o lote sai com
+`statusFinal` `PAUSADO`: não é falha, não conta como episódio traduzido, e o registro seguinte do mesmo arquivo diz se ele foi
+traduzido depois. As falas de exemplo da pausa aparecem só na tela, nunca na telemetria.
+
 As operações que chamam `finalizarOperacao` (leitura de legenda em imagem, revisão de legendas, correções, karaokê) também gravam, em `relatorios/<pasta-da-operação>/`, um relatório `.txt` + `.json` individual timestampado, além da cópia no JSON compartilhado. Quem só chama `registrarOperacao` não gera esse relatório.
 
 ---

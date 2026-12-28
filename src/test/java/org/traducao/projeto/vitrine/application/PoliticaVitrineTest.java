@@ -32,6 +32,7 @@ class PoliticaVitrineTest {
         "GET,/api/pipeline/status,PERMITIR",
         "GET,/api/contextos,PERMITIR",
         "GET,/api/revisao-lore/contextos,PERMITIR",
+        "GET,/api/traduzir/pausadas,PERMITIR",
         "GET,/api/docs/etapa-1.1-analise-midia,PERMITIR",
         "GET,/api/docs/arquitetura,PERMITIR",
         // lê disco, rede, LLM ou Redis: vira demonstração
@@ -60,6 +61,8 @@ class PoliticaVitrineTest {
         "POST,/api/sistema/sair,BLOQUEAR",
         "POST,/api/traduzir,BLOQUEAR",
         "POST,/api/traduzir/publicar-do-cache,BLOQUEAR",
+        "POST,/api/traduzir/pausadas/abc/continuar,BLOQUEAR",
+        "POST,/api/traduzir/pausadas/abc/encerrar,BLOQUEAR",
         "POST,/api/pipeline/parar,BLOQUEAR",
         "POST,/api/renomear-arquivos/aplicar,BLOQUEAR",
         "GET,/api/corrigir-cache/pendentes,BLOQUEAR",

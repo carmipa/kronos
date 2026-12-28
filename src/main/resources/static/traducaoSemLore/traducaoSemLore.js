@@ -27,8 +27,10 @@ export function initTraducaoSemLore() {
         // Corpo: "<desfecho>|<veredito do som>" — ver TraducaoController#SEPARADOR_EVENTO.
         const [desfecho = 'ENCERRADO', somDaMaquina = ''] = String(evento.detail.dados || '').split('|');
         const tipo = desfecho.startsWith('CONCLU') && !desfecho.includes('FALHA') ? 'sucesso' : 'aviso';
-        logNoConsole(CONSOLE, `Lote encerrado: ${desfecho}`, tipo);
-        mostrarAlerta(`Tradução sem Lore — lote ${desfecho}`, tipo);
+        const aviso = desfecho === 'PAUSADO'
+            ? 'Rodada pausada: decida no topo da tela 2.2 se ela continua.' : `Tradução sem Lore — lote ${desfecho}`;
+        logNoConsole(CONSOLE, aviso, tipo);
+        mostrarAlerta(aviso, tipo);
         if (somDaMaquina !== 'TOCOU') {
             tocarAvisoSonoro();
         }
@@ -62,7 +64,11 @@ export function initTraducaoSemLore() {
         }
 
         try {
-            const reqBody = { entrada: entrada, contextoId: CONTEXTO_SEM_LORE };
+            const reqBody = {
+                entrada: entrada,
+                contextoId: CONTEXTO_SEM_LORE,
+                pausarSeMuitasFalhas: document.getElementById('traducao-sem-lore-freio')?.checked !== false
+            };
             if (saida) reqBody.saida = saida;
             if (ignorarLoreExistente) reqBody.ignorarLoreExistente = true;
 

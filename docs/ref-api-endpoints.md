@@ -56,6 +56,16 @@ Tradução via LLM local com cache. Ver [Tradução Local](etapa-2.1-traducao-ll
 
 ---
 
+### `GET /api/traduzir/pausadas`
+### `POST /api/traduzir/pausadas/{rodada}/continuar`
+### `POST /api/traduzir/pausadas/{rodada}/encerrar`
+Rodadas que o [freio](etapa-2.1-traducao-llm.md#freio-da-rodada) pausou, e a escolha. O `GET` devolve uma lista (vazia sem
+pausa) com `rodada`, `canal`, `obra`, `pasta`, `arquivosRestantes`, `episodios`, `falas`, `pendentes`, `percentual`, `limite`,
+`causaPrincipal`, `falasDaCausa`, `exemplos` e `pausadaEm`. Os `POST` não têm corpo: `200` quando a escolha vale e `409`
+quando a rodada não está mais pausada.
+
+---
+
 ### `POST /api/traduzir/publicar-do-cache`
 Gera a legenda final de um episódio com o cache e com a cópia da última legenda publicada, sem o modelo. Ver
 [Falas sem tradução](etapa-2.3-correcao-revisao.md#falas-sem-tradução-terminar-um-episódio-parcial).

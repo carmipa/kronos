@@ -448,7 +448,7 @@ class ArquivoComFalhaNaoParaOLoteTest {
         RevisaoLegendasController controlador = new RevisaoLegendasController(
             naHora, useCase, obras, modelo, guardaCaminho);
         capturar(() -> assertEquals(200, controlador.revisarLegendasConcordancia(new OperacaoRequest(
-            pastaPt.toString(), pastaEn.toString(), "danmachi", null, null, "AMBOS", null, null))
+            pastaPt.toString(), pastaEn.toString(), "danmachi", null, null, "AMBOS", null, null, null))
             .getStatusCode().value()));
     }
 

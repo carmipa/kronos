@@ -211,10 +211,11 @@ class ParadaDoOperadorNaoEhFalhaTest {
             new GuardaCaminhoEntrada(),
             espiao,
             new AvisoSonoroMudo(),
-            ConferenciaDoCacheDaObraTest.com(pastas));
+            ConferenciaDoCacheDaObraTest.com(pastas),
+            new RodadasPausadas());
 
         controller.traduzir(new OperacaoRequest(
-            entrada.toString(), null, "parada_teste", null, false, null, null, false));
+            entrada.toString(), null, "parada_teste", null, false, null, null, false, null));
 
         assertTrue(espiao.chegouOFim.await(10, TimeUnit.SECONDS), "o lote nao anunciou o fim");
         return espiao.desfecho();
@@ -265,10 +266,11 @@ class ParadaDoOperadorNaoEhFalhaTest {
             new PipelineWebSupport(new FilaExecucaoPipeline(), espiao), new CasoDeUsoQueConclui(), new LlmNoAr(),
             new GerenciadorContexto(List.of(new ContextoTeste())), pastas, props, new TelemetriaEspia(),
             new GuardaCaminhoEntrada(), espiao, new AvisoSonoroMudo(),
-            ConferenciaDoCacheDaObraTest.com(pastas));
+            ConferenciaDoCacheDaObraTest.com(pastas),
+            new RodadasPausadas());
 
         controller.traduzir(new OperacaoRequest(
-            "\"" + entrada + "\"", "\"" + saida + "\"", "parada_teste", null, false, null, null, false));
+            "\"" + entrada + "\"", "\"" + saida + "\"", "parada_teste", null, false, null, null, false, null));
 
         assertTrue(espiao.chegouOFim.await(10, TimeUnit.SECONDS), "o lote nao anunciou o fim");
         assertEquals("CONCLUÍDO", espiao.desfecho(), "o lote tem de rodar, nao cair em FALHA GERAL");

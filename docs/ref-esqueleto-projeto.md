@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **22** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **673** |
-| classes em `src/test` | **660** |
+| classes em `src/main` | **678** |
+| classes em `src/test` | **662** |
 
 ---
 
@@ -36,7 +36,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 ```mermaid
 graph TB
     G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (30)<br/>legendasOcr (64)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
-    G1["<b>Tradução</b><br/>traducao (92)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
+    G1["<b>Tradução</b><br/>traducao (97)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (9)"]:::fatia
@@ -303,7 +303,7 @@ auditorConteudoLegendas/
 
 ### Tradução
 
-#### `traducao` — 92 classes
+#### `traducao` — 97 classes
 
 ```text
 traducao/
@@ -362,11 +362,14 @@ traducao/
 │   │   ├── FalasOriginaisPort.java
 │   │   ├── FallbackTraducaoMaquinaPort.java
 │   │   └── TelemetriaTraducaoPort.java
+│   ├── AvaliacaoDoFreio.java
 │   ├── CategoriaConteudo.java
 │   ├── CausaRaizPendencia.java
 │   ├── EtapaPendencia.java
 │   ├── FalaNaoTraduzida.java
+│   ├── FalaPendente.java
 │   ├── FalhaPendente.java
+│   ├── FreioDaRodada.java
 │   ├── NormalizadorNomeEpisodio.java
 │   ├── ResultadoTraducaoArquivo.java
 │   ├── ResumoPendencia.java
@@ -410,6 +413,8 @@ traducao/
     │   ├── LlmStatusResponse.java
     │   ├── LogStreamResource.java
     │   ├── PipelineController.java
+    │   ├── RodadaPausada.java
+    │   ├── RodadasPausadas.java
     │   └── TraducaoController.java
     ├── MensagemTraducaoParcial.java
     └── TradutorCLI.java
@@ -1109,7 +1114,7 @@ core/
 
 ---
 
-## Testes — 660 classes
+## Testes — 662 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1864,7 +1869,7 @@ telemetria/
 └── TelemetriaServiceRevisaoLoreTest.java
 ```
 
-#### `traducao` — 91 classes
+#### `traducao` — 93 classes
 
 ```text
 traducao/
@@ -1929,6 +1934,7 @@ traducao/
 │   ├── FronteiraTraducaoArchTest.java
 │   └── GrafoCdiTraducaoIT.java
 ├── domain/
+│   ├── FreioDaRodadaTest.java
 │   ├── NormalizadorNomeEpisodioTest.java
 │   ├── SaneadorEnfaseDegeneradaTest.java
 │   ├── StatusLoteTraducaoTest.java
@@ -1966,6 +1972,7 @@ traducao/
     │   ├── LegendaDoCacheControllerTest.java
     │   ├── LogStreamServiceTest.java
     │   ├── ParadaDoOperadorNaoEhFalhaTest.java
+    │   ├── RodadaPausadaTest.java
     │   └── StatusLlmMostraModeloAtivoTest.java
     ├── MensagemTraducaoParcialTest.java
     └── TradutorCLIAlucinacaoCaracterizacaoTest.java

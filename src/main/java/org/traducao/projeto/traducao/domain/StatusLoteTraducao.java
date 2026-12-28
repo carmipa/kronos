@@ -10,7 +10,8 @@ import java.util.List;
  * bloqueados — {@code BLOQUEADO} (arquivo já traduzido num rerun) é neutro e não conta como
  * falha. Todos os não-bloqueados concluídos (ou lote 100% bloqueado) → {@code CONCLUIDO};
  * nenhum concluído → {@code FALHOU}; mistura com falha real → {@code CONCLUIDO_COM_FALHAS}.
- * {@code CANCELADO} é reservado para interrupção explícita do usuário.
+ * {@code CANCELADO} é reservado para interrupção explícita do usuário. Arquivo {@code PAUSADO} faz o
+ * lote inteiro ser {@link #PAUSADO}: ele ainda não terminou, e isso não é falha.
  *
  * <p>BLOQUEIO POR OBRA NÃO É NEUTRO (28/10/2026). {@code BLOQUEADO} também vem da guarda
  * obra×contexto — lore errada escolhida no combo —, e aí nada foi traduzido: o lote inteiro
@@ -25,7 +26,8 @@ public enum StatusLoteTraducao {
     CONCLUIDO_COM_FALHAS("Concluído com falhas"),
     FALHOU("Falhou"),
     CANCELADO("Cancelado"),
-    BLOQUEADO("Bloqueado — obra não confere com a lore");
+    BLOQUEADO("Bloqueado — obra não confere com a lore"),
+    PAUSADO("Pausado");
 
     private final String rotulo;
 
@@ -48,6 +50,9 @@ public enum StatusLoteTraducao {
     public static StatusLoteTraducao consolidar(List<ResultadoTraducaoArquivo> resultados, int bloqueadosPorObra) {
         if (resultados == null || resultados.isEmpty()) {
             return FALHOU;
+        }
+        if (resultados.stream().anyMatch(r -> r.status() == StatusArquivoTraducao.PAUSADO)) {
+            return PAUSADO;
         }
         // BLOQUEADO por arquivo já traduzido (rerun): não é sucesso novo nem falha; fica FORA do
         // denominador para não contaminar o desfecho do lote. O bloqueio por OBRA fica dentro.

@@ -94,6 +94,8 @@ reservado. É o backend que decide o resto:
 | cache | `cache/<obra>/sem_lore/` |
 | pasta de obra que já tem lore | **bloqueada** por padrão; `ignorarLoreExistente: true` (caixa **"Ignorar lore existente desta obra"**) dispensa o portão de obra — só com `sem_lore` |
 
+O [freio da rodada](etapa-2.1-traducao-llm.md#freio-da-rodada) vale aqui do mesmo jeito.
+
 Canal SSE próprio, e não uma linha no console da 2.1: as duas telas podem estar abertas, e o
 progresso de uma não pode aparecer embaixo da outra. Ver
 [Ref — API e Endpoints](ref-api-endpoints.md).

@@ -97,7 +97,8 @@ public final class PoliticaVitrine {
         "/api/status",
         "/api/pipeline/status",
         "/api/contextos",
-        "/api/revisao-lore/contextos");
+        "/api/revisao-lore/contextos",
+        "/api/traduzir/pausadas");
 
     /** GETs respondidos com dado de demonstração, porque o real lê disco, rede, LLM ou Redis. */
     public static final Map<String, String> GET_DEMONSTRACAO = Map.of(

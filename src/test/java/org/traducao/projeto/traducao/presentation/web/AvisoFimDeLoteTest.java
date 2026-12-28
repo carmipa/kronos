@@ -136,10 +136,11 @@ class AvisoFimDeLoteTest {
             new GuardaCaminhoEntrada(),
             espiao,
             new AvisoSonoroMudo(),
-            null);
+            null,
+            new RodadasPausadas());
 
         controller.traduzir(new OperacaoRequest(
-            entrada.toString(), null, "gundam_unicorn", null, false, null, null, false));
+            entrada.toString(), null, "gundam_unicorn", null, false, null, null, false, null));
 
         assertTrue(espiao.chegouOFim.await(10, TimeUnit.SECONDS),
             "o lote morreu no LLM offline e NAO anunciou o fim: quem esperava ficaria esperando para sempre");

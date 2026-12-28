@@ -5,3 +5,29 @@
    ========================================================================== */
 
 /* Estilos compartilhados: css/base.css (.glass-card, .standard-form, .correcao-actions) */
+
+/* Rodada que o freio pausou: fica no topo das telas 2.1 e 2.2 (js/rodadaPausada.js). */
+.rodada-pausada {
+    border: 1px solid var(--accent-yellow);
+    border-left-width: 4px;
+    border-radius: 0.375rem;
+    padding: 1.1rem 2%;
+    margin-bottom: 1.25rem;
+    background: color-mix(in srgb, var(--accent-yellow) 8%, transparent);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.rodada-pausada h3,
+.rodada-pausada p,
+.rodada-pausada ul {
+    margin: 0 0 0.6rem;
+}
+
+.rodada-pausada ul {
+    padding-left: 1.4rem;
+}
+
+.rodada-pausada button {
+    min-height: 2.75rem;
+}

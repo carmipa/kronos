@@ -76,7 +76,7 @@ class ProximoPassoDoCacheTest {
         ByteArrayOutputStream console = new ByteArrayOutputStream();
         try (PrintStream captura = new PrintStream(console, true, StandardCharsets.UTF_8)) {
             System.setOut(captura);
-            assertEquals(200, rota.apply(new OperacaoRequest("cache", null, null, null, false, null, null, false))
+            assertEquals(200, rota.apply(new OperacaoRequest("cache", null, null, null, false, null, null, false, null))
                 .getStatusCode().value());
             fila.executarEAguardar(() -> null);
         } finally {

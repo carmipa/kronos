@@ -8,10 +8,15 @@ import org.traducao.projeto.core.presentation.web.RespostaPadrao;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.traducao.projeto.traducao.domain.FreioDaRodada;
+import org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo;
+import org.traducao.projeto.traducao.domain.StatusArquivoTraducao;
 import org.traducao.projeto.traducao.domain.TelemetriaTraducao;
 import org.traducao.projeto.traducao.domain.ports.TelemetriaTraducaoPort;
 import org.traducao.projeto.traducao.application.ConferenciaDoCacheDaObra;
@@ -30,6 +35,7 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Future;
 import java.util.stream.Stream;
 
 /**
@@ -46,6 +52,9 @@ import java.util.stream.Stream;
  * proveniência dos arquivos restantes; apenas extensões suportadas
  * ({@code .ass/.ssa/.srt}) são traduzidas; nenhuma URL, código HTTP ou nome de campo de
  * DTO é alterado em relação ao controller monolítico original.
+ *
+ * Rodada com falas demais sem tradução pausa pelo {@link FreioDaRodada} e espera a escolha do
+ * operador, sem segurar a fila.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: entrada em branco ou contexto ausente/
  * inválido retorna HTTP 400; falhas por arquivo são contabilizadas, registradas
@@ -69,6 +78,7 @@ public class TraducaoController {
     private final org.traducao.projeto.core.presentation.web.LogStreamService logStreamService;
     private final org.traducao.projeto.traducao.infrastructure.AvisoSonoroSistema avisoSonoro;
     private final ConferenciaDoCacheDaObra conferenciaDoCache;
+    private final RodadasPausadas rodadasPausadas;
 
     /**
      * Sufixo do canal SSE que anuncia o FIM do lote — {@code traducao-finalizada} e
@@ -97,7 +107,8 @@ public class TraducaoController {
             org.traducao.projeto.core.io.GuardaCaminhoEntrada guardaCaminho,
             org.traducao.projeto.core.presentation.web.LogStreamService logStreamService,
             org.traducao.projeto.traducao.infrastructure.AvisoSonoroSistema avisoSonoro,
-            ConferenciaDoCacheDaObra conferenciaDoCache) {
+            ConferenciaDoCacheDaObra conferenciaDoCache,
+            RodadasPausadas rodadasPausadas) {
         this.pipelineWebSupport = pipelineWebSupport;
         this.processarArquivoUseCase = processarArquivoUseCase;
         this.llmPort = llmPort;
@@ -109,6 +120,7 @@ public class TraducaoController {
         this.logStreamService = logStreamService;
         this.avisoSonoro = avisoSonoro;
         this.conferenciaDoCache = conferenciaDoCache;
+        this.rodadasPausadas = rodadasPausadas;
     }
 
     /**
@@ -158,7 +170,77 @@ public class TraducaoController {
         if (recusa.isPresent()) {
             return ResponseEntity.badRequest().body(new RespostaPadrao(recusa.get().mensagem()));
         }
+        dispararLote(req, RodadaAtual.nova(), null);
+        return ResponseEntity.ok(new RespostaPadrao("Tradução via LLM iniciada no servidor."));
+    }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: rodadas que o freio pausou e que esperam a escolha do operador.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só lê memória; traz falas da obra, então serve apenas ao painel local.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem pausa, lista vazia.
+     */
+    @GetMapping("/traduzir/pausadas")
+    public List<RodadaPausada.NaTela> pausadas() {
+        return rodadasPausadas.aguardando().stream().map(RodadaPausada::naTela).toList();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: "Continuar mesmo assim": traduz os arquivos que faltavam da rodada pausada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: mesma rodada, mesma lore e só os arquivos que faltavam, com o freio
+     * desligado para eles; a escolha fica no log.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pausa inexistente ou já decidida devolve HTTP 409.
+     */
+    @PostMapping("/traduzir/pausadas/{rodada}/continuar")
+    public ResponseEntity<RespostaPadrao> continuar(@PathVariable("rodada") String rodada) {
+        boolean aceita = rodadasPausadas.continuar(rodada, pausa -> {
+            log.info("[FREIO] Rodada {}: o operador escolheu CONTINUAR com {} arquivo(s) restante(s); {}.",
+                pausa.rodada(), pausa.restantes().size(), pausa.avaliacao().resumo());
+            return dispararLote(pausa.pedido(), pausa.rodada(), pausa);
+        });
+        return aceita
+            ? ResponseEntity.ok(new RespostaPadrao("A rodada continua com os arquivos que faltavam."))
+            : semPausa();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: "Encerrar": desiste dos arquivos que faltavam da rodada pausada.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: não apaga nada; os arquivos continuam registrados como pausados, e a
+     * escolha fica no log.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: pausa inexistente ou já decidida devolve HTTP 409.
+     */
+    @PostMapping("/traduzir/pausadas/{rodada}/encerrar")
+    public ResponseEntity<RespostaPadrao> encerrar(@PathVariable("rodada") String rodada) {
+        return rodadasPausadas.encerrar(rodada).map(pausa -> {
+            log.info("[FREIO] Rodada {}: o operador escolheu ENCERRAR; {} arquivo(s) não traduzido(s); {}.",
+                pausa.rodada(), pausa.restantes().size(), pausa.avaliacao().resumo());
+            return ResponseEntity.ok(new RespostaPadrao("Rodada encerrada. O que já foi traduzido continua salvo."));
+        }).orElseGet(TraducaoController::semPausa);
+    }
+
+    private static ResponseEntity<RespostaPadrao> semPausa() {
+        return ResponseEntity.status(409).body(new RespostaPadrao(
+            "Esta rodada não está mais pausada: ela já foi decidida, a pasta foi traduzida de novo ou o KRONOS foi reiniciado."));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: põe na fila uma rodada nova ou o resto de uma rodada pausada. É o único ponto
+     * que dispara a Tradução Local.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: na retomada valem a lista de arquivos, a lore e os resultados guardados na
+     * pausa, e o freio fica desligado. A pausa só é consumida quando o primeiro arquivo vai começar.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: retomada que não chega ao primeiro arquivo (LLM fora do ar, pasta
+     * inacessível) devolve a pausa à tela; o resto é o comportamento de {@link #traduzir}.
+     *
+     * @param retomada rodada pausada a continuar, ou {@code null} para uma rodada nova
+     */
+    private Future<?> dispararLote(OperacaoRequest req, String rodada, RodadaPausada retomada) {
         // O CANAL SSE SEGUE O CONTEXTO, e não pode voltar a ser literal.
         //
         // Esta rota serve DUAS telas: "2.1 Tradução Local" e "2.2 Tradução sem Lore". Enquanto o
@@ -177,7 +259,7 @@ public class TraducaoController {
         boolean semLore = ProvedorContexto.ehSemLore(req.contextoId());
         String canalSse = semLore ? "traducao-sem-lore" : "traducao";
         String nomeOperacao = semLore ? "Tradução sem Lore via LLM" : "Tradução Local via LLM";
-        pipelineWebSupport.submeterJobComRelatorio(canalSse, nomeOperacao, () -> {
+        return pipelineWebSupport.submeterJobComRelatorio(canalSse, nomeOperacao, rodada, () -> {
             // AVISO DE FIM DE LOTE — o operador sai de perto durante um lote que dura de meia
             // hora a duas. O sinal precisa de EVENTO PRÓPRIO: casar a string do banner
             // "[CONCLUÍDO] TRADUÇÃO LOCAL VIA LLM" seria filtrar pela APRESENTAÇÃO, e qualquer
@@ -190,7 +272,15 @@ public class TraducaoController {
             // outra coisa continua esperando por horas. Terminar mal e terminar bem avisam
             // igual; o que muda é o desfecho que vai no evento.
             String desfecho = "ENCERRADO SEM RELATÓRIO";
+            RodadaPausada pausaADevolver = null;
             try {
+                if (retomada != null) {
+                    if (!rodadasPausadas.assumir(rodada)) {
+                        System.out.println("[FREIO] A rodada " + rodada + " não está mais pausada; nada a continuar.");
+                        return;
+                    }
+                    pausaADevolver = retomada;
+                }
                 Path pathEntrada = pipelineWebSupport.normalizarCaminho(req.entrada());
                 if (pathEntrada == null) {
                     log.error("Caminho de entrada inválido informado para tradução: {}", req.entrada());
@@ -246,41 +336,51 @@ public class TraducaoController {
                 // serão traduzidos, validados e carimbados com ESTE valor imutável: se o
                 // operador (ou outra rota: correção, revisão, karaokê) trocar a obra ativa
                 // enquanto o lote roda, os arquivos restantes continuam na obra pedida.
-                SnapshotContexto contextoDoJob = gerenciadorContexto.snapshotPorId(req.contextoId());
+                SnapshotContexto contextoDoJob = retomada != null
+                    ? retomada.contexto() : gerenciadorContexto.snapshotPorId(req.contextoId());
                 // O ativo global continua sendo definido para as rotas legadas que ainda o
                 // leem (revisão de concordância no LlmClientAdapter, fallback do
                 // LoreAtivaContextoAdapter fora de execução). Ele NÃO é a fonte deste lote.
                 gerenciadorContexto.definirContextoAtivo(req.contextoId());
                 System.out.println("\u001B[34m[CONTEXTO] Utilizando contexto: " + contextoDoJob.nomeExibicao() + "\u001B[0m");
 
-                List<Path> arquivos;
-                try (Stream<Path> stream = Files.list(pathEntrada)) {
-                    arquivos = stream
-                            .filter(Files::isRegularFile)
-                            .filter(this::temExtensaoSuportada)
-                            .sorted(Comparator.comparing(p -> p.getFileName().toString()))
-                            .toList();
-                }
+                List<Path> arquivos = retomada != null ? retomada.restantes() : legendasDaPasta(pathEntrada);
 
                 if (arquivos.isEmpty()) {
                     System.out.println("\u001B[33mNenhum arquivo de legenda .ass/.ssa/.srt encontrado.\u001B[0m");
                     return;
                 }
 
+                FreioDaRodada freio = propriedades.freioDaRodada(retomada != null ? Boolean.FALSE : req.pausarSeMuitasFalhas());
+                System.out.println(freio.ligado()
+                    ? "[FREIO] Ligado: depois de " + freio.episodios() + " episódios, a rodada pausa se mais de "
+                        + freio.percentual() + "% das falas ficarem sem tradução."
+                    : "[FREIO] Desligado nesta rodada.");
+                if (retomada == null) {
+                    rodadasPausadas.descartarDaMesmaPasta(pathEntrada, req.contextoId());
+                }
+                pausaADevolver = null;
                 System.out.println("Iniciando tradução de " + arquivos.size() + " arquivo(s)...");
 
-                java.util.List<org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo> resultados = new java.util.ArrayList<>();
+                java.util.List<org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo> resultados =
+                    new java.util.ArrayList<>(retomada != null ? retomada.anteriores() : List.of());
+                // Na retomada a contagem continua de onde parou: "[4/50]", e não "[1/47]".
+                int jaProcessados = resultados.size();
+                int totalDaRodada = jaProcessados + arquivos.size();
                 boolean permitir = Boolean.TRUE.equals(req.permitirRetraducao());
                 // Antes do primeiro arquivo, quando ainda dá para parar sem perder nada, e de novo no fim.
-                List<String> avisosDoLote = conferenciaDoCache.conferir(arquivos, req.contextoId(), permitir);
-                avisosDoLote.forEach(System.out::println);
+                List<String> avisosDoLote = retomada != null
+                    ? retomada.avisosDoLote() : conferenciaDoCache.conferir(arquivos, req.contextoId(), permitir);
+                if (retomada == null) {
+                    avisosDoLote.forEach(System.out::println);
+                }
                 // Rótulo de lore do RELATÓRIO e da telemetria: sai do snapshot do job, não do
                 // ativo global — do contrário uma troca de obra no meio do lote renomearia,
                 // no relatório, arquivos que foram traduzidos com a obra anterior.
                 String loreNome = contextoDoJob.nomeExibicao();
                 boolean parado = false;
                 // Bloqueio por OBRA nao e "ja traduzido": conta como falha no desfecho do lote.
-                int bloqueadosPorObra = 0;
+                int bloqueadosPorObra = retomada != null ? retomada.bloqueadosPorObra() : 0;
                 for (int i = 0; i < arquivos.size(); i++) {
                     Path arquivo = arquivos.get(i);
                     RodadaAtual.arquivo(arquivo);
@@ -293,7 +393,7 @@ public class TraducaoController {
                         break;
                     }
                     System.out.println("\n--------------------------------------------------------------");
-                    System.out.println("Processando arquivo [" + (i + 1) + "/" + arquivos.size() + "]: " + arquivo.getFileName());
+                    System.out.println("Processando arquivo [" + (jaProcessados + i + 1) + "/" + totalDaRodada + "]: " + arquivo.getFileName());
                     System.out.println("--------------------------------------------------------------");
                     try {
                         var resultado = processarArquivoUseCase.processar(
@@ -364,6 +464,26 @@ public class TraducaoController {
                         registrarTelemetriaFalhaTraducao(arquivo, contextoDoJob, org.traducao.projeto.traducao.domain.StatusArquivoTraducao.FALHOU, motivo);
                         System.out.println("[FAIL] " + arquivo.getFileName() + ": " + motivo);
                     }
+                    List<Path> restantes = arquivos.subList(i + 1, arquivos.size());
+                    var avaliacao = freio.avaliar(resultados, totalDaRodada);
+                    if (avaliacao.isPresent() && !restantes.isEmpty() && !Thread.currentThread().isInterrupted()) {
+                        // Guardar vem ANTES de qualquer outra coisa: se o registro dos pausados falhar,
+                        // a decisão continua à espera na tela.
+                        rodadasPausadas.guardar(new RodadaPausada(rodada, canalSse, req, pathEntrada, contextoDoJob,
+                            restantes, resultados, bloqueadosPorObra, avisosDoLote, avaliacao.get(),
+                            java.time.Instant.now()));
+                        String motivo = "Rodada pausada pelo freio: " + avaliacao.get().resumo() + ".";
+                        for (Path restante : restantes) {
+                            RodadaAtual.arquivo(restante);
+                            resultados.add(ResultadoTraducaoArquivo.pausado(restante.getFileName().toString(), loreNome));
+                            registrarTelemetriaFalhaTraducao(restante, contextoDoJob, StatusArquivoTraducao.PAUSADO, motivo);
+                        }
+                        RodadaAtual.arquivo(null); // a pausa é da rodada, não do último arquivo registrado
+                        log.warn("[FREIO] {} {} arquivo(s) esperam decisão no painel.", motivo, restantes.size());
+                        System.out.println("\n[FREIO] " + motivo + " " + restantes.size()
+                            + " arquivo(s) esperam sua decisão no painel. O que já foi traduzido está salvo.");
+                        break;
+                    }
                 }
                 RodadaAtual.arquivo(null);
 
@@ -382,7 +502,8 @@ public class TraducaoController {
                     r.status() == org.traducao.projeto.traducao.domain.StatusArquivoTraducao.CONCLUIDO).count();
                 long parcialCount = resultados.stream().filter(r ->
                     r.status() == org.traducao.projeto.traducao.domain.StatusArquivoTraducao.PARCIAL).count();
-                long falhaCount = resultados.size() - okCount - parcialCount;
+                long pausadoCount = resultados.stream().filter(r -> r.status() == StatusArquivoTraducao.PAUSADO).count();
+                long falhaCount = resultados.size() - okCount - parcialCount - pausadoCount;
                 // Fechamento consolidado: tempo, vazão, destino das falas e pendências por
                 // causa. Os dados já vinham no resultado de cada arquivo e eram descartados
                 // aqui — a contagem de arquivos por status, sozinha, não dizia quanto demorou
@@ -391,8 +512,8 @@ public class TraducaoController {
                 System.out.println(org.traducao.projeto.traducao.presentation.ui.RelatorioLoteRenderer.render(
                     resultados, rotuloStatus, propriedades.tamanhoLote()));
                 ConferenciaDoCacheDaObra.paraOFim(avisosDoLote).forEach(System.out::println);
-                log.info("[{}] Traducao via LLM finalizada. {} concluido(s), {} parcial(is), {} falha/bloqueio de {}.",
-                    statusLote.name(), okCount, parcialCount, falhaCount, resultados.size());
+                log.info("[{}] Traducao via LLM finalizada. {} concluido(s), {} parcial(is), {} falha/bloqueio, {} pausado(s) de {}.",
+                    statusLote.name(), okCount, parcialCount, falhaCount, pausadoCount, resultados.size());
                 desfecho = rotuloStatus;
 
             } catch (Exception e) {
@@ -400,6 +521,10 @@ public class TraducaoController {
                 desfecho = "FALHA GERAL";
                 System.out.println("\u001B[31m[ERRO] Falha geral no tradutor: " + e.getMessage() + "\u001B[0m");
             } finally {
+                if (pausaADevolver != null) {
+                    rodadasPausadas.guardar(pausaADevolver);
+                    System.out.println("[FREIO] A rodada não chegou a continuar e segue pausada no painel.");
+                }
                 // A MÁQUINA avisa primeiro — é ela que continua ali quando o operador fechou o
                 // navegador e foi programar. O evento leva ao frontend o desfecho E o veredito
                 // do som, para a tela só tocar quando a máquina não conseguiu: dois avisos
@@ -415,13 +540,22 @@ public class TraducaoController {
                     desfecho + SEPARADOR_EVENTO + som);
             }
         });
+    }
 
-        return ResponseEntity.ok(new RespostaPadrao("Tradução via LLM iniciada no servidor."));
+    /** Legendas da pasta que a tradução aceita, em ordem de nome. */
+    private List<Path> legendasDaPasta(Path pasta) throws java.io.IOException {
+        try (Stream<Path> stream = Files.list(pasta)) {
+            return stream
+                .filter(Files::isRegularFile)
+                .filter(this::temExtensaoSuportada)
+                .sorted(Comparator.comparing(p -> p.getFileName().toString()))
+                .toList();
+        }
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: registra na telemetria um arquivo que FALHOU/foi
-     * BLOQUEADO na tradução — sem isso, o dataset perdia justamente os casos mais
+     * PROPÓSITO DE NEGÓCIO: registra na telemetria um arquivo que FALHOU, foi
+     * BLOQUEADO ou ficou PAUSADO na tradução — sem isso, o dataset perdia justamente os casos mais
      * úteis (falhas). Carrega o lore e o status final para dar proveniência ao
      * registro.
      *

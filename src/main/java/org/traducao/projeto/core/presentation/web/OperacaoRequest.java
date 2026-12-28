@@ -11,7 +11,9 @@ package org.traducao.projeto.core.presentation.web;
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: campos ausentes chegam como {@code null} e
  * cada endpoint decide o fallback seguro ou responde HTTP 400 antes de enfileirar.
+ *
+ * @param pausarSeMuitasFalhas {@code false} desliga o freio nesta rodada de tradução; ausente vale a configuração
  */
 public record OperacaoRequest(String entrada, String saida, String contextoId, Long syncOffsetMs,
                               Boolean permitirRetraducao, String modoReferencia, String caminhoCache,
-                              Boolean ignorarLoreExistente) {}
+                              Boolean ignorarLoreExistente, Boolean pausarSeMuitasFalhas) {}

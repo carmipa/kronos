@@ -34,7 +34,7 @@
     <link rel="stylesheet" href="analise/analise.css?v=5.0">
     <link rel="stylesheet" href="extracao/extracao.css?v=4.0">
     <link rel="stylesheet" href="legendasOcr/legendasOcr.css?v=1.0">
-    <link rel="stylesheet" href="traducao/traducao.css?v=4.0">
+    <link rel="stylesheet" href="traducao/traducao.css?v=4.1">
     <link rel="stylesheet" href="correcao/correcao.css?v=4.2">
     <link rel="stylesheet" href="auditorConteudoLegendas/auditorConteudoLegendas.css?v=4.2">
     <link rel="stylesheet" href="revisao/revisao.css?v=4.2">
@@ -1112,6 +1112,7 @@
 
                 <!-- 2.1 PAINEL DE TRADUÇÃO LOCAL -->
                 <div class="panel" id="panel-traducao">
+                    <div id="rodadas-pausadas-traducao" aria-live="polite"></div>
                     <div class="glass-card">
                         <h2><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">translate</span> Tradução via LLM Local</h2>
                         <p class="card-desc">Traduz legendas ASS/SSA/SRT do Inglês para Português usando IA local
@@ -1159,6 +1160,13 @@
                                         data-tooltip="Arquiva o cache desta pasta e retraduz tudo, menos as falas que você revisou nele. Atualiza as legendas PT-BR. Cache e legenda antigos ganham backup.">?</span>
                                 </label>
                                 <small>Desativado por padrão. Ative somente para retomar ou substituir uma tradução existente. As falas que você revisou no cache são mantidas.</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="traducao-freio">
+                                    <input type="checkbox" id="traducao-freio" checked>
+                                    <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">pause_circle</span> Pausar a rodada se muitas falas ficarem sem tradução
+                                </label>
+                                <small>Depois dos primeiros episódios, se muitas falas ficarem sem tradução, o KRONOS para e pergunta se deve continuar. O que já foi traduzido fica salvo. Desmarque se for sair de perto.</small>
                             </div>
                             <div class="correcao-actions">
                                 <button type="submit" class="btn btn-primary btn-green"
@@ -1243,6 +1251,7 @@
 
                 <!-- 2.2 PAINEL DE TRADUÇÃO SEM LORE -->
                 <div class="panel" id="panel-traducao-sem-lore">
+                    <div id="rodadas-pausadas-sem-lore" aria-live="polite"></div>
                     <div class="glass-card">
                         <h2><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">bolt</span> Tradução sem Lore (crua)</h2>
                         <p class="card-desc">Para o anime que você acabou de baixar e que <strong>ainda não tem lore
@@ -1297,6 +1306,13 @@
                                 </label>
                                 <small>Desmarcado, pasta de obra com lore declarada é <strong>bloqueada</strong> — e
                                     quase sempre é isso que você quer.</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="traducao-sem-lore-freio">
+                                    <input type="checkbox" id="traducao-sem-lore-freio" checked>
+                                    <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">pause_circle</span> Pausar a rodada se muitas falas ficarem sem tradução
+                                </label>
+                                <small>Depois dos primeiros episódios, se muitas falas ficarem sem tradução, o KRONOS para e pergunta se deve continuar. O que já foi traduzido fica salvo. Desmarque se for sair de perto.</small>
                             </div>
                             <div class="correcao-actions">
                                 <button type="submit" class="btn btn-primary btn-green"

@@ -26,7 +26,7 @@ public record PendenciasTelemetriaResumo(int falasPendentes, int falasComEtapa, 
 
     static final String OUTRA = "OUTRA";
     private static final int ORIGENS_POR_CAUSA = 3;
-    private static final Set<String> STATUS_SEM_TRADUCAO = Set.of("FALHOU", "BLOQUEADO");
+    private static final Set<String> STATUS_SEM_TRADUCAO = Set.of("FALHOU", "BLOQUEADO", "PAUSADO");
 
     /** Uma causa, quantas falas ela deixou sem tradução e as obras e modelos em que ela mais pesa. */
     public record Causa(String causa, int falas, List<Origem> ondeMais) {}

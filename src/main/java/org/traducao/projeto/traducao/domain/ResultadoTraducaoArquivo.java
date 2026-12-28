@@ -21,7 +21,8 @@ import java.util.List;
  * as contagens são zero nesses casos. {@code falasPendentes} conta falas DISTINTAS
  * que sobraram depois do fallback — é o que decide PARCIAL —, enquanto
  * {@code avisos} inclui mensagens meramente informativas e NÃO é a mesma coisa.
- * {@code pendenciasPorCausa} é cópia imutável.
+ * {@code pendenciasPorCausa} é cópia imutável. {@code exemplosPendentes} traz poucas falas da
+ * obra só para a tela local: não vai para a telemetria nem para o dataset.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: record imutável; as fábricas não lançam.
  * Lista nula vira lista vazia.
@@ -37,10 +38,20 @@ public record ResultadoTraducaoArquivo(
     StatusArquivoTraducao status,
     long tempoMs,
     int falasPendentes,
-    List<ResumoPendencia> pendenciasPorCausa
+    List<ResumoPendencia> pendenciasPorCausa,
+    List<FalaPendente> exemplosPendentes
 ) {
     public ResultadoTraducaoArquivo {
+        exemplosPendentes = exemplosPendentes == null ? List.of() : List.copyOf(exemplosPendentes);
         pendenciasPorCausa = pendenciasPorCausa == null ? List.of() : List.copyOf(pendenciasPorCausa);
+    }
+
+    /** Resultado sem falas de exemplo. */
+    public ResultadoTraducaoArquivo(Path arquivoSaida, String arquivo, String lore, int falasTraduziveis,
+            int falasDoCache, int falasTraduzidas, int avisos, StatusArquivoTraducao status, long tempoMs,
+            int falasPendentes, List<ResumoPendencia> pendenciasPorCausa) {
+        this(arquivoSaida, arquivo, lore, falasTraduziveis, falasDoCache, falasTraduzidas, avisos, status,
+            tempoMs, falasPendentes, pendenciasPorCausa, List.of());
     }
 
     public static ResultadoTraducaoArquivo concluido(
@@ -59,5 +70,11 @@ public record ResultadoTraducaoArquivo(
     public static ResultadoTraducaoArquivo bloqueado(String arquivo, String lore) {
         return new ResultadoTraducaoArquivo(null, arquivo, lore, 0, 0, 0, 1,
             StatusArquivoTraducao.BLOQUEADO, 0L, 0, List.of());
+    }
+
+    /** Arquivo que a rodada ainda não tocou porque o freio pausou antes dele. */
+    public static ResultadoTraducaoArquivo pausado(String arquivo, String lore) {
+        return new ResultadoTraducaoArquivo(null, arquivo, lore, 0, 0, 0, 0,
+            StatusArquivoTraducao.PAUSADO, 0L, 0, List.of());
     }
 }

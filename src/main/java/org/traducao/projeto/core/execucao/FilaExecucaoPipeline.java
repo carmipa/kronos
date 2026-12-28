@@ -48,8 +48,20 @@ public class FilaExecucaoPipeline {
      * {@link org.traducao.projeto.core.vitrine.OperacaoBloqueadaNaVitrineException}.
      */
     public Future<?> submeter(Runnable tarefa) {
+        return submeter(RodadaAtual.nova(), tarefa);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: enfileira um job com um código de rodada já escolhido. Serve à rodada que
+     * pausou e continua: os episódios que faltavam pertencem à mesma rodada dos primeiros.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: os de {@link #submeter(Runnable)}, menos o código, que vem de fora.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: na vitrine lança
+     * {@link org.traducao.projeto.core.vitrine.OperacaoBloqueadaNaVitrineException}.
+     */
+    public Future<?> submeter(String rodada, Runnable tarefa) {
         ModoVitrine.exigirForaDaVitrine("fila do pipeline");
-        String rodada = RodadaAtual.nova();
         Future<?> future = executor.submit(() -> {
             try (RodadaAtual _ = RodadaAtual.abrir(rodada)) {
                 tarefa.run();

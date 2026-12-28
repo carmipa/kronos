@@ -10,6 +10,7 @@ import org.traducao.projeto.core.util.DuracaoUtil;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.concurrent.Future;
 
 /**
  * PROPÓSITO DE NEGÓCIO: concentra os utilitários compartilhados pelos
@@ -60,7 +61,24 @@ public class PipelineWebSupport {
      * final com o tempo total seja sempre impressa.
      */
     public void submeterJobComRelatorio(String canal, String nomeOperacao, Runnable corpo) {
-        filaExecucao.submeter(() -> {
+        filaExecucao.submeter(comRelatorio(canal, nomeOperacao, corpo));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: igual a {@link #submeterJobComRelatorio(String, String, Runnable)}, com o
+     * código da rodada escolhido por quem pede e com a tarefa devolvida. É o que permite retomar uma
+     * rodada pausada com o mesmo código e saber se a retomada foi cancelada na fila.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: os do método de três parâmetros.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: idem.
+     */
+    public Future<?> submeterJobComRelatorio(String canal, String nomeOperacao, String rodada, Runnable corpo) {
+        return filaExecucao.submeter(rodada, comRelatorio(canal, nomeOperacao, corpo));
+    }
+
+    private Runnable comRelatorio(String canal, String nomeOperacao, Runnable corpo) {
+        return () -> {
             logStreamService.definirCanalAtual(canal);
             long inicioMs = System.currentTimeMillis();
             try {
@@ -68,7 +86,7 @@ public class PipelineWebSupport {
             } finally {
                 System.out.println(DuracaoUtil.linhaRelatorioFinal(nomeOperacao, inicioMs));
             }
-        });
+        };
     }
 
     /**

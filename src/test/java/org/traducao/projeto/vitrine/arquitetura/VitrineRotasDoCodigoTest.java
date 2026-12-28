@@ -68,6 +68,8 @@ class VitrineRotasDoCodigoTest {
         PERMITIDAS_REVISADAS.put("GET /api/pipeline/status", Acao.PERMITIR);
         PERMITIDAS_REVISADAS.put("GET /api/contextos", Acao.PERMITIR);
         PERMITIDAS_REVISADAS.put("GET /api/revisao-lore/contextos", Acao.PERMITIR);
+        // Só lê a memória do processo; na vitrine nada traduz, então a lista é sempre vazia.
+        PERMITIDAS_REVISADAS.put("GET /api/traduzir/pausadas", Acao.PERMITIR);
         PERMITIDAS_REVISADAS.put("GET /api/docs/{pagina}", Acao.PERMITIR);
         PERMITIDAS_REVISADAS.put("GET /api/telemetria", Acao.DEMONSTRAR);
         PERMITIDAS_REVISADAS.put("GET /api/telemetria/fatias", Acao.DEMONSTRAR);

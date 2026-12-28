@@ -65,7 +65,7 @@ class ContextoInvalidoC2CaracterizacaoTest {
     private static OperacaoRequest requisicaoComContextoInvalido() {
         return new OperacaoRequest(
             Path.of("animes", "entrada").toString(),
-            null, CONTEXTO_INEXISTENTE, null, null, null, null, null);
+            null, CONTEXTO_INEXISTENTE, null, null, null, null, null, null);
     }
 
     @Test

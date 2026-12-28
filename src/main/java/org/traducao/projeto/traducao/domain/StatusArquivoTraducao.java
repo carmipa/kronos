@@ -8,7 +8,8 @@ package org.traducao.projeto.traducao.domain;
  * <p>INVARIANTES DO DOMÍNIO: cada arquivo processado recebe exatamente um status.
  * {@code PARCIAL} = traduziu mas houve avisos (falas mantidas sem tradução para
  * revisão); {@code BLOQUEADO} = entrada aparentava já estar em PT-BR e a
- * retradução não foi confirmada.
+ * retradução não foi confirmada; {@code PAUSADO} = não foi processado, porque o freio pausou a
+ * rodada antes dele: não é falha.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: enum puro; rótulo sempre não-nulo.
  */
@@ -16,7 +17,8 @@ public enum StatusArquivoTraducao {
     CONCLUIDO("Concluído"),
     PARCIAL("Parcial"),
     FALHOU("Falhou"),
-    BLOQUEADO("Bloqueado (já traduzido)");
+    BLOQUEADO("Bloqueado (já traduzido)"),
+    PAUSADO("Pausado");
 
     private final String rotulo;
 

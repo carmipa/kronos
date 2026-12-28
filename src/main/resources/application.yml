@@ -179,6 +179,15 @@ tradutor:
   # Lore diferente CONTINUA invalidando mesmo com esta chave ligada.
   reuso-entre-modelos: false
   # Chaves de idioma gravadas no cache JSON (par original -> traduzido).
+  # Freio da rodada: depois de freio-episodios episodios, se mais de freio-percentual % das falas
+  # ficaram sem traducao, a rodada pausa e o painel pergunta se continua. O que ja foi traduzido fica
+  # salvo. Rodada com ate freio-episodios arquivos, ou com menos de freio-falas-minimas falas, nao e
+  # avaliada. Limites escolhidos em 28/12/2026 sobre os mesmos dados que ele julga: rever depois de 20
+  # rodadas novas. A CLI nao tem freio, porque nao ha tela para decidir.
+  freio-ligado: true
+  freio-episodios: 3
+  freio-percentual: 5
+  freio-falas-minimas: 150
   idioma-original: "en"
   idioma-traduzido: "pt-br"
   # Fallback online de ULTIMO RECURSO (Google Translate) para as falas de dialogo

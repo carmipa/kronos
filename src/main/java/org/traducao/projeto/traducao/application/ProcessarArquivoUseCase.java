@@ -6,7 +6,9 @@ import org.springframework.stereotype.Service;
 import org.traducao.projeto.traducao.domain.fallback.ResultadoRecuperacao;
 import org.traducao.projeto.core.texto.TextoEmUmaLinha;
 import org.traducao.projeto.traducao.domain.CategoriaConteudo;
+import org.traducao.projeto.traducao.domain.AvaliacaoDoFreio;
 import org.traducao.projeto.traducao.domain.CausaRaizPendencia;
+import org.traducao.projeto.traducao.domain.FalaPendente;
 import org.traducao.projeto.traducao.domain.ResultadoTraducaoArquivo;
 import org.traducao.projeto.traducao.domain.EtapaPendencia;
 import org.traducao.projeto.traducao.domain.FalhaPendente;
@@ -1292,6 +1294,7 @@ public class ProcessarArquivoUseCase {
 
         // 2ª passada: consolida avisos e KPI só das falas que SOBRARAM pendentes.
         List<ResumoPendencia> pendenciasUnitarias = new ArrayList<>();
+        List<FalaPendente> exemplosPendentes = new ArrayList<>();
         for (String original : falhasDistintas) {
             telemetriaTraducao.registrarFallbackMantido();
             // Quando foi o PIPELINE que desistiu e manteve o original, a causa é a dele, não
@@ -1316,6 +1319,9 @@ public class ProcessarArquivoUseCase {
             CategoriaConteudo categoria = classificadorPendencia.categoria(estiloPorTexto.get(original), original);
             pendenciasUnitarias.add(new ResumoPendencia(categoria.name(), falha.causa().name(), 1,
                 falha.etapa().name(), falha.tentativas()));
+            if (exemplosPendentes.size() < AvaliacaoDoFreio.MAXIMO_EXEMPLOS) {
+                exemplosPendentes.add(new FalaPendente(original, falha.causa().name()));
+            }
         }
         List<ResumoPendencia> pendenciasPorCausa = classificadorPendencia.consolidar(pendenciasUnitarias);
 
@@ -1838,7 +1844,8 @@ public class ProcessarArquivoUseCase {
         return new ResultadoTraducaoArquivo(
             arquivoSaida, arquivoEntrada.getFileName().toString(), loreNome,
             eventosTraduziveis.size(), falasDoCache, traducoesNovasValidas,
-            avisos.size(), status, tempoTotalMs, falhasDistintas.size(), pendenciasPorCausa);
+            avisos.size(), status, tempoTotalMs, falhasDistintas.size(), pendenciasPorCausa,
+            exemplosPendentes);
     }
 
 

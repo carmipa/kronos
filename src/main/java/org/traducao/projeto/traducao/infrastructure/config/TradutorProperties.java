@@ -4,6 +4,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 
 import java.nio.file.Path;
+import org.traducao.projeto.traducao.domain.FreioDaRodada;
+
 import java.util.List;
 
 @ConfigurationProperties(prefix = "tradutor")
@@ -70,8 +72,40 @@ public class TradutorProperties {
      */
     private boolean reusoEntreModelos = false;
 
+    /** Freio da rodada: ver {@link FreioDaRodada}. */
+    private boolean freioLigado = true;
+    private int freioEpisodios = 3;
+    private double freioPercentual = 5.0;
+    private int freioFalasMinimas = 150;
+
     public TradutorProperties() {
     }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: monta o freio de uma rodada com os limites da configuração e a escolha feita
+     * na tela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a tela só consegue desligar; freio desligado na configuração não volta a
+     * ligar por causa da caixa marcada.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: escolha ausente vale a configuração.
+     */
+    public FreioDaRodada freioDaRodada(Boolean pedido) {
+        return new FreioDaRodada(freioLigado && !Boolean.FALSE.equals(pedido),
+            freioEpisodios, freioPercentual, freioFalasMinimas);
+    }
+
+    public boolean isFreioLigado() { return freioLigado; }
+    public void setFreioLigado(boolean freioLigado) { this.freioLigado = freioLigado; }
+
+    public int getFreioEpisodios() { return freioEpisodios; }
+    public void setFreioEpisodios(int freioEpisodios) { if (freioEpisodios > 0) this.freioEpisodios = freioEpisodios; }
+
+    public double getFreioPercentual() { return freioPercentual; }
+    public void setFreioPercentual(double freioPercentual) { if (freioPercentual >= 0) this.freioPercentual = freioPercentual; }
+
+    public int getFreioFalasMinimas() { return freioFalasMinimas; }
+    public void setFreioFalasMinimas(int freioFalasMinimas) { if (freioFalasMinimas >= 0) this.freioFalasMinimas = freioFalasMinimas; }
 
     public boolean reusoEntreModelos() { return reusoEntreModelos; }
     public boolean isReusoEntreModelos() { return reusoEntreModelos; }

@@ -1,6 +1,7 @@
 import { logNoConsole, mostrarAlerta } from '../js/app.js';
 import { montarOpcoesContextos } from '../js/selectContextos.js';
 import { travarAteEscolherLore } from '../js/travaLore.js?v=1.1';
+import { iniciarRodadasPausadas } from '../js/rodadaPausada.js?v=1.0';
 // O aviso sonoro mora em js/avisoSonoro.js desde 17/08/2026, quando a Revisao de Lore passou a
 // usa-lo tambem: componente repetido vira compartilhado (invariante 10), e duas copias do mesmo
 // audio divergiriam no dia em que uma ganhasse ajuste e a outra nao.
@@ -21,6 +22,7 @@ let contextosCarregados = false;
 export function initTraducao() {
     const form = document.getElementById('form-traducao');
     carregarContextos();
+    iniciarRodadasPausadas();
 
     // Recarregar a página no meio do lote perde o gesto que liberou o áudio, e o operador não
     // tem como saber disso. Este ouvinte devolve o aviso no primeiro clique em qualquer lugar.
@@ -40,8 +42,10 @@ export function initTraducao() {
         // não estar no mudo. Se o aviso sonoro fosse a única rede, o lote terminaria em
         // silêncio absoluto nos casos em que o navegador recusa — e "terminou" ficaria
         // indistinguível de "ainda rodando".
-        logNoConsole('console-traducao', `Lote encerrado: ${desfecho}`, tipo);
-        mostrarAlerta(`Tradução Local — lote ${desfecho}`, tipo);
+        const aviso = desfecho === 'PAUSADO'
+            ? 'Rodada pausada: decida no topo da tela 2.1 se ela continua.' : `Tradução Local — lote ${desfecho}`;
+        logNoConsole('console-traducao', aviso, tipo);
+        mostrarAlerta(aviso, tipo);
 
         // SEGUNDA VIA, não via paralela: a máquina é quem avisa, e a tela só assume quando ela
         // não conseguiu. Tocar nos dois faria dois avisos sobrepostos no caso normal.
@@ -88,7 +92,11 @@ export function initTraducao() {
             estadoAviso === 'armado' ? 'info' : 'aviso');
 
         try {
-            const reqBody = { entrada: entrada, permitirRetraducao: permitirRetraducao };
+            const reqBody = {
+                entrada: entrada,
+                permitirRetraducao: permitirRetraducao,
+                pausarSeMuitasFalhas: document.getElementById('traducao-freio')?.checked !== false
+            };
             if (saida) reqBody.saida = saida;
             if (contextoId) reqBody.contextoId = contextoId;
 

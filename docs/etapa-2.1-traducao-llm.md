@@ -550,6 +550,28 @@ Palavra capitalizada comum **não** obriga. A regra anterior — qualquer maiús
 
 ---
 
+## Freio da rodada
+
+Depois de 3 episódios, se mais de 5% das falas ficaram sem tradução, o KRONOS pausa a rodada em vez de gastar horas com o
+resto da temporada. Vale também na [tela 2.2](etapa-2.2-traducao-sem-lore.md).
+
+- **O que já foi traduzido fica salvo.** Os arquivos que faltam saem como `PAUSADO`, que não é falha.
+- **A tela mostra** a taxa, a causa principal, até 5 falas de exemplo e o que fazer, e o aviso sonoro toca.
+- **Continuar mesmo assim** traduz só os arquivos que faltavam, na mesma rodada e com a mesma lore, sem pausar de novo.
+- **Encerrar** desiste do resto. Nada é apagado. A escolha fica no log.
+- **Para sair de perto,** desmarque "Pausar a rodada se muitas falas ficarem sem tradução" antes de iniciar.
+
+A conta é refeita depois de cada episódio, e só com os que usaram o modelo: o que veio inteiro do cache, foi bloqueado ou
+falhou não entra. Rodada com até 3 arquivos, ou com menos de 150 falas medidas, não é avaliada. Pausado não segura a fila.
+
+A pausa fica na memória. Se o KRONOS for reiniciado, rode a pasta de novo. Rodar a mesma pasta com a mesma obra também
+descarta a pausa antiga. A linha de comando não tem freio, porque não há tela para decidir.
+
+Os limites ficam em [`tradutor.freio-*`](ref-configuracao.md). Eles foram escolhidos em 28/12/2026 sobre os mesmos dados
+que julgam, e devem ser revistos depois de 20 rodadas novas.
+
+---
+
 ## Endpoint REST
 
 ### `POST /api/traduzir`
@@ -570,6 +592,7 @@ Palavra capitalizada comum **não** obriga. A regra anterior — qualquer maiús
 | `contextoId` | ✅ | Id de um dos contextos/lore cadastrados (ver [Contextos & Lore](modulo-contextos-lore.md)). **Não há obra padrão**: vazio ou desconhecido responde `400` |
 | `permitirRetraducao` | ⚪ | Retradução integral: o cache anterior é arquivado e não é reaproveitado (menos as falas que você revisou nele), a saída é substituída (com backup) sem mescla, e entrada que parece já traduzida deixa de ser bloqueada |
 | `ignorarLoreExistente` | ⚪ | Só vale com `contextoId = sem_lore` ([2.2](etapa-2.2-traducao-sem-lore.md)): dispensa o portão de obra. Com outro contexto é recusado e o portão confere normalmente |
+| `pausarSeMuitasFalhas` | ⚪ | `false` desliga o [freio da rodada](#freio-da-rodada) só neste lote. Ausente ou `true`: vale a configuração |
 
 A resposta imediata é `200 OK` (job assíncrono); o progresso e o relatório de cada lote chegam via **SSE** no canal `traducao`. Arquivo cuja pasta é reconhecida como de outra obra sai `[BLOQUEADO]` e o lote segue. No fim do lote, o canal `traducao-finalizada` recebe `<desfecho>|<som>`: a máquina toca 3 bipes, e a tela só toca o próprio aviso se a máquina não conseguiu.
 
@@ -581,6 +604,7 @@ A resposta imediata é `200 OK` (job assíncrono); o progresso e o relatório de
 |----------|----------------|
 | "Lista de contextos de tradução ainda não carregou. Aguarde ou recarregue a página antes de iniciar." | A lista de obras ainda não chegou do servidor (ou falhou ao carregar) |
 | "Escolha a obra (lore) no seletor antes de iniciar a tradução." | A lista carregou, mas nenhuma obra foi escolhida |
+| "Rodada pausada: decida no topo da tela 2.1 se ela continua." | O [freio](#freio-da-rodada) pausou o lote |
 
 ---
 

@@ -60,7 +60,8 @@ public final class RelatorioLoteRenderer {
 
         long concluidos = contar(resultados, StatusArquivoTraducao.CONCLUIDO);
         long parciais = contar(resultados, StatusArquivoTraducao.PARCIAL);
-        long naoProcessados = resultados.size() - concluidos - parciais;
+        long pausados = contar(resultados, StatusArquivoTraducao.PAUSADO);
+        long naoProcessados = resultados.size() - concluidos - parciais - pausados;
 
         int traduziveis = somar(resultados, ResultadoTraducaoArquivo::falasTraduziveis);
         int peloLlm = somar(resultados, ResultadoTraducaoArquivo::falasTraduzidas);
@@ -76,7 +77,8 @@ public final class RelatorioLoteRenderer {
         sb.append(LARGURA).append('\n');
 
         sb.append(linha("LOTE", resultados.size() + " arquivo(s) — " + concluidos + " concluído(s), "
-            + parciais + " parcial(is), " + naoProcessados + " falha/bloqueio"));
+            + parciais + " parcial(is), " + naoProcessados + " falha/bloqueio"
+            + (pausados > 0 ? ", " + pausados + " pausado(s)" : "")));
 
         if (tempoTotalMs > 0) {
             StringBuilder tempo = new StringBuilder(TabelaTraducaoRenderer.formatarDuracao(tempoTotalMs)).append(" total");

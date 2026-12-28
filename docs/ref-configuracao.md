@@ -51,6 +51,10 @@ tradutor:
     - "OPL2"                         # camada de karaokê do Unicorn que escapa do veto de música
   protecao-romaji-pareamento: false  # Proteção de romaji pelo pareamento das duas camadas de karaokê
   reuso-entre-modelos: false         # Um modelo NÃO reaproveita cache de outro (preserva a proveniência)
+  freio-ligado: true                 # Pausa a rodada quando muitas falas ficam sem tradução
+  freio-episodios: 3                 # Episódios medidos antes da primeira conta
+  freio-percentual: 5                # Maior porcentagem aceita de falas sem tradução
+  freio-falas-minimas: 150           # Com menos falas medidas, não avalia
   idioma-original: "en"              # Chave gravada no cache JSON para o texto original
   idioma-traduzido: "pt-br"          # Chave gravada no cache JSON para o texto traduzido
   fallback-online:
@@ -163,6 +167,10 @@ quarkus.http.static-resources.caching-enabled=false
 | `tradutor.estilos-ignorados` | lista de karaokê/romaji (inclui `OPL2`) | Estilos ASS nunca traduzidos |
 | `tradutor.protecao-romaji-pareamento` | `false` | Protege o romaji pelo pareamento das duas camadas de karaokê; desligada, a decisão do que traduzir não muda |
 | `tradutor.reuso-entre-modelos` | `false` | Ligada, um modelo reaproveita o cache de outro (mesma lore, prompt, idiomas e schema) e o cache é carimbado com `modeloHerdado` |
+| `tradutor.freio-ligado` | `true` | Liga o [freio da rodada](etapa-2.1-traducao-llm.md#freio-da-rodada). `false` desliga em todo lote, mesmo com a caixa da tela marcada |
+| `tradutor.freio-episodios` | `3` | Episódios medidos antes da primeira conta; rodada com até esse número de arquivos não é avaliada |
+| `tradutor.freio-percentual` | `5` | A rodada pausa ACIMA dessa porcentagem de falas sem tradução |
+| `tradutor.freio-falas-minimas` | `150` | Com menos falas medidas, a porcentagem não é avaliada |
 | `tradutor.llm.base-url` (env `KRONOS_LLM_BASE_URL`) | `http://127.0.0.1:1234/v1` | Endpoint do LM Studio. O compose injeta `host.docker.internal` — ver [Contêiner](ref-docker.md) |
 | `tradutor.llm.model` | `"current"` | **Nunca alterar para um id fixo** |
 | `tradutor.llm.modelo-recuperacao` | `""` (desligado) | Segunda opinião: id EXPLÍCITO de outro modelo, consultado só na fala que o principal não traduziu depois das retentativas |

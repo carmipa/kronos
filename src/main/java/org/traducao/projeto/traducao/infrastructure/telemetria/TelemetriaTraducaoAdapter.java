@@ -182,8 +182,8 @@ public class TelemetriaTraducaoAdapter implements TelemetriaTraducaoPort {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: um registro representa trabalho de tradução ou apenas a recusa do
-     * portão de obra×contexto?
+     * PROPÓSITO DE NEGÓCIO: um registro representa trabalho de tradução, ou só a recusa do portão de
+     * obra×contexto ou a espera de uma rodada pausada pelo freio?
      *
      * <p>INVARIANTES DO DOMÍNIO: {@code null} conta como bloqueado — assim a primeira medição de
      * um episódio, bloqueada ou não, sempre entra (não há trabalho anterior para proteger).
@@ -192,7 +192,8 @@ public class TelemetriaTraducaoAdapter implements TelemetriaTraducaoPort {
      * na dúvida, o registro é considerado trabalho e preservado.
      */
     private static boolean ehBloqueado(TelemetriaTraducao t) {
-        return t == null || StatusArquivoTraducao.BLOQUEADO.name().equals(t.statusFinal());
+        return t == null || StatusArquivoTraducao.BLOQUEADO.name().equals(t.statusFinal())
+            || StatusArquivoTraducao.PAUSADO.name().equals(t.statusFinal());
     }
 
     /**
