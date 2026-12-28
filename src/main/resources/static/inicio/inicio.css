@@ -651,4 +651,6 @@
 
 /* SISTEMA — índigo, fora da sequência de propósito */
 #panel-inicio .card-mapa               { --card-rgb: 129, 140, 248; }
+#panel-inicio .card-documentacao       { --card-rgb: 56, 189, 248; }
+#panel-inicio .card-sobre              { --card-rgb: 45, 212, 191; }
 #panel-inicio .card-telemetria         { --card-rgb: 129, 140, 248; }

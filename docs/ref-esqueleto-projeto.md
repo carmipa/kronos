@@ -27,7 +27,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | peers | **5** |
 | infra transversal | **2** |
 | classes em `src/main` | **678** |
-| classes em `src/test` | **662** |
+| classes em `src/test` | **663** |
 
 ---
 
@@ -1114,7 +1114,7 @@ core/
 
 ---
 
-## Testes — 662 classes
+## Testes — 663 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1165,10 +1165,11 @@ apiDadosAnime/
         └── CatalogoCapaPorObraTest.java
 ```
 
-#### `arquitetura` — 35 classes
+#### `arquitetura` — 36 classes
 
 ```text
 arquitetura/
+├── CatracaAreasDoMenuTest.java
 ├── CatracaAvisoSonoroNasTelasLongasTest.java
 ├── CatracaBannerNomeiaOAlvoTest.java
 ├── CatracaBordaAssincronaConfereCaminhoTest.java

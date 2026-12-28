@@ -29,8 +29,8 @@
     <!-- Dica (tooltip) canônica, sem edição; antes do CSS do projeto para as regras dele vencerem empates -->
     <link rel="stylesheet" href="dica/dica.css?v=1.0">
     <link rel="stylesheet" href="fontes/fontes.css?v=1.0">
-    <link rel="stylesheet" href="css/base.css?v=5.9">
-    <link rel="stylesheet" href="inicio/inicio.css?v=4.2">
+    <link rel="stylesheet" href="css/base.css?v=6.0">
+    <link rel="stylesheet" href="inicio/inicio.css?v=4.3">
     <link rel="stylesheet" href="analise/analise.css?v=5.0">
     <link rel="stylesheet" href="extracao/extracao.css?v=4.0">
     <link rel="stylesheet" href="legendasOcr/legendasOcr.css?v=1.0">
@@ -48,23 +48,41 @@
     <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
     <link rel="stylesheet" href="telemetria/telemetria.css?v=4.4">
     <link rel="stylesheet" href="mapa/mapa.css?v=6.0">
-    <link rel="stylesheet" href="documentacao/documentacao.css?v=4.1">
+    <link rel="stylesheet" href="documentacao/documentacao.css?v=4.2">
     <link rel="stylesheet" href="sobre/sobre.css?v=4.1">
-    <link rel="stylesheet" href="i18n/i18n.css?v=1.3">
+    <link rel="stylesheet" href="i18n/i18n.css?v=1.4">
 </head>
 
-<body>
+<body data-area="inicio">
     <div class="app-container">
-        <!-- Barra do topo em tela estreita (até 992 px): o botão abre o menu lateral como gaveta
-             por cima do conteúdo (js/gaveta.js). No computador ela não aparece. -->
-        <div class="barra-movel">
+        <!-- Barra do topo: troca entre as áreas (js/areas.js). Até 992 px traz também o botão que
+             abre o menu lateral como gaveta por cima do conteúdo (js/gaveta.js). -->
+        <div class="barra-topo">
             <button type="button" class="barra-movel-menu" id="btn-menu-movel" aria-controls="menu-lateral"
                 aria-expanded="false"
-                data-tooltip="Abre o menu com todas as telas do KRONOS por cima do conteúdo.">
+                data-tooltip="Abre o menu com as telas da área aberta por cima do conteúdo.">
                 <span class="material-symbols-outlined" aria-hidden="true" translate="no">menu</span>
                 <span>Menu</span>
             </button>
             <span class="barra-movel-marca" translate="no">KRONOS CORE</span>
+            <div class="seletor-area" role="group" aria-label="Área do KRONOS">
+                <button type="button" class="seletor-area-botao" data-abrir-area="inicio" aria-pressed="true">
+                    <span class="material-symbols-outlined" aria-hidden="true" translate="no">home</span>
+                    <span>Início</span>
+                </button>
+                <button type="button" class="seletor-area-botao" data-abrir-area="animes" aria-pressed="false">
+                    <span class="material-symbols-outlined" aria-hidden="true" translate="no">live_tv</span>
+                    <span>Animes</span>
+                    <span class="seletor-area-rodando" id="area-animes-rodando" hidden>
+                        <span class="material-symbols-outlined" aria-hidden="true" translate="no">progress_activity</span>
+                        <span class="seletor-area-rodando-texto">rodando</span>
+                    </span>
+                </button>
+                <button type="button" class="seletor-area-botao" data-abrir-area="leitura" aria-pressed="false">
+                    <span class="material-symbols-outlined" aria-hidden="true" translate="no">import_contacts</span>
+                    <span>Mangás e Novels</span>
+                </button>
+            </div>
         </div>
 
         <!-- Sidebar de Navegação -->
@@ -85,34 +103,21 @@
                 </div>
             </div>
 
-            <div class="seletor-idioma-wrapper" translate="no">
-                <div class="seletor-idioma" role="group" aria-label="Idioma da interface">
-                    <button type="button" class="seletor-idioma-botao" data-idioma="pt-BR"
-                        aria-label="Português (Brasil)" aria-pressed="false">
-                        <img src="i18n/flags/br.svg" width="26" height="18" alt="" aria-hidden="true" draggable="false">
-                    </button>
-                    <button type="button" class="seletor-idioma-botao" data-idioma="en-US"
-                        aria-label="English (United States)" aria-pressed="false">
-                        <img src="i18n/flags/us.svg" width="26" height="18" alt="" aria-hidden="true" draggable="false">
-                    </button>
-                    <button type="button" class="seletor-idioma-botao" data-idioma="es-ES"
-                        aria-label="Español (España)" aria-pressed="false">
-                        <img src="i18n/flags/es.svg" width="26" height="18" alt="" aria-hidden="true" draggable="false">
-                    </button>
-                </div>
-                <div id="idioma-status" class="idioma-status" role="status" aria-live="polite"></div>
-            </div>
-
             <nav class="nav-menu">
-                <button class="nav-item active" data-target="inicio" id="btn-menu-inicio"
-                    data-tooltip="Acesse o painel principal com informações gerais do repositório, shields e documentação.">
+                <!-- A home não mostra o menu lateral: este item existe para a navegação e quem o aciona
+                     é o botão Início do topo (js/areas.js). -->
+                <button class="nav-item active" data-target="inicio" id="btn-menu-inicio" data-area="inicio">
                     <span class="material-symbols-outlined nav-icon">dashboard</span>
                     <span>Painel Inicial</span>
+                </button>
+                <button class="nav-item" data-target="leitura-inicio" id="btn-menu-leitura-inicio" data-area="leitura">
+                    <span class="material-symbols-outlined nav-icon">import_contacts</span>
+                    <span>Início da Leitura</span>
                 </button>
 
                 <!-- Cabeçalhos de grupo: só rótulo uppercase + chevron (sem ícone, sem fundo).
                      "Preparação" inicia colapsada (classe .fechado; padrão também semeado no app.js). -->
-                <div class="nav-group fechado" data-grupo="preparacao">
+                <div class="nav-group fechado" data-grupo="preparacao" data-area="animes">
                     <button type="button" class="nav-group-header" aria-expanded="false">
                         <span class="nav-group-titulo">Preparação</span>
                         <span class="material-symbols-outlined nav-group-seta">expand_more</span>
@@ -151,7 +156,7 @@
                     </div>
                 </div>
 
-                <div class="nav-group" data-grupo="traducao">
+                <div class="nav-group" data-grupo="traducao" data-area="animes">
                     <button type="button" class="nav-group-header" aria-expanded="true">
                         <span class="nav-group-titulo">Tradução</span>
                         <span class="material-symbols-outlined nav-group-seta">expand_more</span>
@@ -175,7 +180,7 @@
                     </div>
                 </div>
 
-                <div class="nav-group" data-grupo="qualidade">
+                <div class="nav-group" data-grupo="qualidade" data-area="animes">
                     <button type="button" class="nav-group-header" aria-expanded="true">
                         <span class="nav-group-titulo">Qualidade</span>
                         <span class="material-symbols-outlined nav-group-seta">expand_more</span>
@@ -199,7 +204,7 @@
                     </div>
                 </div>
 
-                <div class="nav-group" data-grupo="karaoke">
+                <div class="nav-group" data-grupo="karaoke" data-area="animes">
                     <button type="button" class="nav-group-header" aria-expanded="true">
                         <span class="nav-group-titulo">Karaokê</span>
                         <span class="material-symbols-outlined nav-group-seta">expand_more</span>
@@ -221,7 +226,7 @@
                     </div>
                 </div>
 
-                <div class="nav-group" data-grupo="finalizacao">
+                <div class="nav-group" data-grupo="finalizacao" data-area="animes">
                     <button type="button" class="nav-group-header" aria-expanded="true">
                         <span class="nav-group-titulo">Finalização</span>
                         <span class="material-symbols-outlined nav-group-seta">expand_more</span>
@@ -240,7 +245,7 @@
                     </div>
                 </div>
 
-                <div class="nav-group" data-grupo="sistema">
+                <div class="nav-group" data-grupo="sistema" data-area="comum">
                     <button type="button" class="nav-group-header" aria-expanded="true">
                         <span class="nav-group-titulo">Sistema</span>
                         <span class="material-symbols-outlined nav-group-seta">expand_more</span>
@@ -294,10 +299,33 @@
                     <p id="page-subtitle">Orquestrador automatizado e pipeline industrial de processamento de animes</p>
                 </div>
                 <div class="quick-stats">
-                    <div class="stat-card">
+                    <div class="seletor-idioma-wrapper" translate="no">
+                        <div class="seletor-idioma" role="group" aria-label="Idioma da interface">
+                            <button type="button" class="seletor-idioma-botao" data-idioma="pt-BR"
+                                aria-label="Português (Brasil)" aria-pressed="false">
+                                <img src="i18n/flags/br.svg" width="26" height="18" alt="" aria-hidden="true" draggable="false">
+                            </button>
+                            <button type="button" class="seletor-idioma-botao" data-idioma="en-US"
+                                aria-label="English (United States)" aria-pressed="false">
+                                <img src="i18n/flags/us.svg" width="26" height="18" alt="" aria-hidden="true" draggable="false">
+                            </button>
+                            <button type="button" class="seletor-idioma-botao" data-idioma="es-ES"
+                                aria-label="Español (España)" aria-pressed="false">
+                                <img src="i18n/flags/es.svg" width="26" height="18" alt="" aria-hidden="true" draggable="false">
+                            </button>
+                        </div>
+                        <div id="idioma-status" class="idioma-status" role="status" aria-live="polite"></div>
+                    </div>
+                    <div class="stat-card" data-area="animes">
                         <span class="stat-label">Cache Local</span>
                         <span class="stat-value" id="stat-cache-count">Carregando...</span>
                     </div>
+                    <!-- A home não tem menu lateral: sem este botão não haveria como encerrar por ela -->
+                    <button type="button" class="btn btn-secondary" data-area="inicio"
+                        onclick="document.getElementById('btn-menu-sair').click()">
+                        <span class="material-symbols-outlined btn-icon" aria-hidden="true" translate="no">logout</span>
+                        <span>Sair</span>
+                    </button>
                 </div>
             </header>
 
@@ -615,7 +643,42 @@
                                 <span class="card-action-link">Acessar Painel →</span>
                             </div>
 
+                            <div class="pipeline-card card-documentacao" role="button" tabindex="0"
+                                onclick="document.getElementById('btn-menu-documentacao').click()">
+                                <div class="card-glow-bg"></div>
+                                <div class="card-step-num">—</div>
+                                <div class="card-icon-container">
+                                    <span class="material-symbols-outlined">description</span>
+                                </div>
+                                <span class="card-titulo">Documentação</span>
+                                <p>Leia como cada etapa funciona, com a arquitetura e a API do sistema.</p>
+                                <span class="card-action-link">Acessar Painel →</span>
+                            </div>
+
+                            <div class="pipeline-card card-sobre" role="button" tabindex="0"
+                                onclick="document.getElementById('btn-menu-sobre').click()">
+                                <div class="card-glow-bg"></div>
+                                <div class="card-step-num">—</div>
+                                <div class="card-icon-container">
+                                    <span class="material-symbols-outlined">person</span>
+                                </div>
+                                <span class="card-titulo">Sobre</span>
+                                <p>Conheça o autor do KRONOS CORE, com contatos e repositórios.</p>
+                                <span class="card-action-link">Acessar Painel →</span>
+                            </div>
+
                         </div>
+                    </div>
+                </div>
+
+                <!-- MANGÁS E NOVELS — início da área -->
+                <div class="panel" id="panel-leitura-inicio">
+                    <div class="glass-card">
+                        <h2><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">import_contacts</span> Mangás e Novels</h2>
+                        <p class="card-desc">Esta área vai traduzir livros do japonês para o português com a IA que
+                            roda no seu computador.</p>
+                        <p>Ainda não há obra para abrir: a importação de arquivos está em construção. As telas entram
+                            no menu ao lado conforme ficam prontas.</p>
                     </div>
                 </div>
 

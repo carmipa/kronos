@@ -35,6 +35,9 @@
     --font-code: 'JetBrains Mono', monospace;
     
     --transition-fast: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* Barra das áreas, fixa no topo: o menu lateral e as telas de altura cheia descontam isto */
+    --altura-barra-topo: 3.5rem;
 }
 
 /* ============================================================================
@@ -120,6 +123,9 @@ body {
 
 .app-container {
     display: flex;
+    /* a barra do topo ocupa a primeira linha inteira; menu e conteúdo dividem a segunda */
+    flex-wrap: wrap;
+    align-content: flex-start;
     width: 100%;
     min-height: 100vh;
 }
@@ -136,9 +142,9 @@ body {
     border-right: 1px solid var(--border-color);
     display: flex;
     flex-direction: column;
-    height: 100vh;
+    height: calc(100vh - var(--altura-barra-topo));
     position: sticky;
-    top: 0;
+    top: var(--altura-barra-topo);
     align-self: flex-start;
 }
 
@@ -347,7 +353,7 @@ span.console-action-icon.material-symbols-outlined {
     flex: 1;
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    min-height: calc(100vh - var(--altura-barra-topo));
     min-width: 0;
     background-color: var(--bg-primary);
 }
@@ -369,6 +375,13 @@ span.console-action-icon.material-symbols-outlined {
 .header-title p {
     font-size: 0.8rem;
     color: var(--text-secondary);
+}
+
+.quick-stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
 }
 
 .quick-stats .stat-card {
@@ -1888,15 +1901,170 @@ span.icone-rotulo.material-symbols-outlined {
 }
 
 /* ==========================================================================
+   BARRA DO TOPO E ÁREAS — comportamento em js/areas.js
+   Quem decide o que aparece é o data-area do <body>: o menu é um só, filtrado aqui.
+   ========================================================================== */
+.barra-topo {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    position: sticky;
+    top: 0;
+    z-index: 900;
+    width: 100%;
+    min-height: var(--altura-barra-topo);
+    padding: 0.25rem 1.5%;
+    background: linear-gradient(180deg, #0a0f1b, #070a12);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.seletor-area {
+    display: flex;
+    gap: 0.375rem;
+    min-width: 0;
+}
+
+.seletor-area-botao {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.25rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 0.625rem;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-main);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: left;
+    cursor: pointer;
+}
+
+.seletor-area-botao:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.seletor-area-botao[aria-pressed="true"] {
+    color: var(--text-primary);
+    background: rgba(45, 212, 191, 0.12);
+    border-color: var(--accent-cyan);
+}
+
+.seletor-area-botao:focus-visible {
+    outline: 2px solid var(--accent-cyan);
+    outline-offset: 2px;
+}
+
+.seletor-area-botao .material-symbols-outlined {
+    font-size: 1.25rem;
+}
+
+.seletor-area-rodando:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--accent-yellow);
+    font-size: 0.75rem;
+}
+
+.seletor-area-rodando .material-symbols-outlined {
+    font-size: 1rem;
+}
+
+/* O envoltório da dica some junto com o item, senão sobra um vão no menu */
+body[data-area="inicio"] .app-container [data-area]:not([data-area="inicio"]):not([data-area="comum"]),
+body[data-area="inicio"] .app-container .dica:has(> [data-area]:not([data-area="inicio"]):not([data-area="comum"])),
+body[data-area="animes"] .app-container [data-area]:not([data-area="animes"]):not([data-area="comum"]),
+body[data-area="animes"] .app-container .dica:has(> [data-area]:not([data-area="animes"]):not([data-area="comum"])),
+body[data-area="leitura"] .app-container [data-area]:not([data-area="leitura"]):not([data-area="comum"]),
+body[data-area="leitura"] .app-container .dica:has(> [data-area]:not([data-area="leitura"]):not([data-area="comum"])) {
+    display: none;
+}
+
+/* A home ocupa a tela toda: o menu lateral pertence às áreas */
+body[data-area="inicio"] .sidebar,
+body[data-area="inicio"] .barra-topo .barra-movel-menu,
+body[data-area="inicio"] .barra-topo .dica:has(> .barra-movel-menu) {
+    display: none;
+}
+/* Sem o menu para quebrar a linha, o conteúdo dividiria a linha da barra do topo */
+body[data-area="inicio"] .main-content {
+    flex-basis: 100%;
+}
+
+@media (max-width: 992px) {
+    .barra-topo {
+        padding: 0.25rem 4%;
+    }
+    .seletor-area {
+        margin-left: auto;
+    }
+}
+
+/* No celular os botões viram ícone em cima e nome embaixo: quatro lado a lado não cabem em 320 px */
+@media (max-width: 640px) {
+    .barra-topo {
+        gap: 0.25rem;
+        padding: 0.25rem 2%;
+    }
+    .barra-topo .barra-movel-marca {
+        display: none;
+    }
+    .seletor-area {
+        flex: 1 1 auto;
+        gap: 0.25rem;
+        margin-left: 0;
+    }
+    .barra-topo .barra-movel-menu,
+    .seletor-area-botao {
+        position: relative;
+        flex-direction: column;
+        justify-content: center;
+        gap: 0.125rem;
+        min-width: 0;
+        padding: 0.25rem;
+        font-size: 0.75rem;
+        line-height: 1.1;
+        text-align: center;
+    }
+    .barra-topo .barra-movel-menu {
+        padding: 0.25rem 0.5rem;
+    }
+    .seletor-area-botao {
+        flex: 1 1 auto;
+    }
+    /* o aviso é só o ícone, no canto; o texto continua para o leitor de tela */
+    .seletor-area-rodando:not([hidden]) {
+        position: absolute;
+        top: 0.125rem;
+        right: 0.125rem;
+    }
+    .seletor-area-rodando-texto {
+        position: absolute;
+        width: 0.0625rem;
+        height: 0.0625rem;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+/* ==========================================================================
    GAVETA DO MENU (até 992 px) — comportamento em js/gaveta.js
    Antes, nesta largura o menu virava um bloco de mais de 1.100 px empilhado ANTES do painel.
    A gaveta anda por `left`, nunca por `transform`: transform num ancestral muda a referência do
    position:fixed, e o tooltip canônico (dica.css) abriria fora da tela.
    Camadas: barra 900 < sombra 950 < gaveta 960 < dica 1000 < modais 9999+.
    ========================================================================== */
-.barra-movel,
+.barra-movel-menu,
+.barra-movel-marca,
 .gaveta-sombra,
 .gaveta-fechar,
+.dica:has(> .barra-movel-menu),
 .dica:has(> .gaveta-fechar) {
     display: none; /* fora do celular não há gaveta: o envoltório some junto, senão a marca "?" sobra no canto */
 }
@@ -1904,19 +2072,10 @@ span.icone-rotulo.material-symbols-outlined {
 @media (max-width: 992px) {
     .app-container {
         flex-direction: column;
+        flex-wrap: nowrap;
     }
-    .barra-movel {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        position: sticky;
-        top: 0;
-        z-index: 900;
-        width: 100%;
-        min-height: 3.5rem;
-        padding: 0.375rem 4%;
-        background: linear-gradient(180deg, #0a0f1b, #070a12);
-        border-bottom: 1px solid var(--border-color);
+    .dica:has(> .barra-movel-menu) {
+        display: inline-flex;
     }
     .barra-movel-menu,
     .gaveta-fechar {
@@ -1948,6 +2107,7 @@ span.icone-rotulo.material-symbols-outlined {
         font-size: 1.25rem;
     }
     .barra-movel-marca {
+        display: inline;
         font-family: var(--font-title);
         font-size: 0.85rem;
         font-weight: 600;

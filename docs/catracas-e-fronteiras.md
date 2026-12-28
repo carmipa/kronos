@@ -13,8 +13,8 @@ dela, mas porque ninguém a lê no momento em que ela importa.
 Documentação não impõe nada. Um arquivo de instruções pode ser ignorado por qualquer agente que
 abra o projeto amanhã. **Um teste vermelho, não.**
 
-Daí a peça central da arquitetura do KRONOS: **51 guardas executáveis** (40 `Catraca*` + 11
-`Fronteira*`), 215 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
+Daí a peça central da arquitetura do KRONOS: **52 guardas executáveis** (41 `Catraca*` + 11
+`Fronteira*`), 218 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
 verificam comportamento — verificam que **um padrão perigoso não voltou**. Elas leem o
 código-fonte, a estrutura de pacotes ou o HTML, e **reprovam o build** ao encontrar a forma do
 bug.
@@ -55,7 +55,7 @@ graph TB
         A3["Homologar é decisão consciente:<br/>entra na lista, com justificativa"]
     end
 
-    subgraph B["🔒 Catraca*Test — 40 guardas, 143 testes"]
+    subgraph B["🔒 Catraca*Test — 41 guardas, 146 testes"]
         direction TB
         B1["Varre o FONTE atrás da<br/>forma de um defeito conhecido"]
         B2["Sem número congelado<br/>quando o invariante é universal"]
@@ -81,9 +81,9 @@ do código.
 
 ## O inventário completo
 
-Contado em **21/12/2026** nas anotações `@Test` de cada classe: **51 guardas · 215 testes**
-(40 `Catraca*Test` com 143, 11 `Fronteira*` com 72). A suíte completa de 21/12/2026 rodou
-**5.583 testes, 0 falhas, 80 pulados** (os pulados são medições condicionadas: acervo ausente nesta
+Contado em **28/12/2026** nas anotações `@Test` de cada classe: **52 guardas · 218 testes**
+(41 `Catraca*Test` com 146, 11 `Fronteira*` com 72). A suíte completa de 28/12/2026 rodou
+**5.758 testes, 0 falhas, 82 pulados** (os pulados são medições condicionadas: acervo ausente nesta
 máquina ou LM Studio sem modelo carregado).
 
 ### Fronteiras — congelam *quem pode importar quem* (11 guardas, 72 testes)
@@ -114,11 +114,12 @@ catraca é cega fora do próprio prefixo — foi por isso que precisaram ser qua
 | `CatracaEscritaDeFalaVetaMusicaConcordanciaTest` | 3 | Idem na **3.3** |
 | `CatracaFerramentaDeAcervoVetaMusicaTest` | 2 | Idem nas **ferramentas que varrem o acervo** — o caminho que não passa por tela nenhuma, e que reescreveu 103 linhas de romaji antes desta existir |
 
-### Catracas de interface (14 guardas, 57 testes)
+### Catracas de interface (15 guardas, 60 testes)
 
 | Guarda | Testes | O que impede |
 |--------|-------:|--------------|
 | `CatracaMenuPadronizadoTest` | 6 | Item de menu sem painel, etapa numerada `N.M` sem `docs/etapa-N.M-*.md`, página de `docs/` fora do painel de documentação e ícone repetido entre itens |
+| `CatracaAreasDoMenuTest` | 3 | Grupo do menu sem a área (`data-area`), grupo de anime marcado na outra área e home com menu lateral |
 | `CatracaAvisoSonoroNasTelasLongasTest` | 11 | Tela que espera a fila terminar em silêncio, tela que diz que acabou sem ter visto a fila livre (com o servidor respondendo erro ou fora do ar), o “Aplicar” da 2.3 destravado por um ensaio que não terminou — e o aviso virar uma segunda cópia do áudio em vez do módulo compartilhado |
 | `CatracaCartaoDoAlvoTemDonoUnicoTest` | 4 | Cada tela montar o próprio cartão de "para onde vou escrever". Três cópias já tinham divergido |
 | `CatracaConsoleOrfaoNaUiTest` | 3 | Console que nunca recebe nada — o defeito que faz job saudável parecer travado e leva o operador a matar o processo |
@@ -199,7 +200,7 @@ classes provam isso, e o portão as roda pelo filtro `org.traducao.projeto.*Vitr
 ### 1. Guarda nasce de prejuízo real, nunca de bug hipotético
 
 Guarda preventiva é cerimônia, e cerimônia é a primeira coisa abandonada na pressa. Cada uma das
-40 catracas carrega, no próprio javadoc, o incidente que a originou. Exemplos verdadeiros:
+41 catracas carrega, no próprio javadoc, o incidente que a originou. Exemplos verdadeiros:
 
 - `CatracaRegraDuplicadaEntreFatiasTest` — *"cópia não declarada foi a causa de três defeitos em
   03/08/2026, um deles vivo por nove dias."*

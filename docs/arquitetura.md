@@ -18,7 +18,7 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 > | classes / linhas em `src/test` | **652** / **146.357** | idem — o teste já pesa mais que o código |
 > | rotas `/api` | **56** | 46 em **24** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
 > | lore | **116** arquivos SQL, um por obra: **115** do lado da tradução, **114** do lado da revisão; **113** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
-> | guardas executáveis | **51** | 40 `Catraca*Test` + 11 `Fronteira*`, somando 215 testes (contado em 21/12/2026) — mais as 7 classes de guarda da vitrine |
+> | guardas executáveis | **52** | 41 `Catraca*Test` + 11 `Fronteira*`, somando 218 testes (contado em 28/12/2026) — mais as 7 classes de guarda da vitrine |
 > | suíte completa | **5.583** testes | `gradlew test`: 0 falhas, 80 pulados (medições condicionadas) |
 >
 > Divergência entre um número aqui e o código é bug de documentação, não licença poética.
@@ -61,7 +61,13 @@ parou:
 
 ### Navegação na SPA
 
-O menu lateral agrupa os painéis em **6 grupos acordeão** que espelham o fluxo de trabalho, com numeração `GRUPO.POSIÇÃO`:
+A barra do topo troca entre **Início**, **Animes** e **Mangás e Novels** (`js/areas.js`). A home
+(Início) não tem menu lateral; ele aparece ao entrar numa área. O menu é um só: cada grupo declara `data-area` (`inicio`, `animes`, `leitura` ou `comum`) e o CSS esconde os da
+outra área. Trocar de área não para trabalho nenhum: quando a fila de anime está ocupada, o botão
+Animes diz "rodando". O navegador lembra a área e a última tela de cada uma, e o endereço explícito
+(`/#traducao`) vence a memória. Quem confere as marcas é a `CatracaAreasDoMenuTest`.
+
+Na área Animes, o menu agrupa os painéis em **6 grupos acordeão** que espelham o fluxo de trabalho, com numeração `GRUPO.POSIÇÃO`:
 
 | Grupo | Painéis |
 |-------|---------|
@@ -111,7 +117,7 @@ As três bandeiras no topo da barra lateral (Brasil, Estados Unidos, Espanha) tr
 
 O painel serve do celular de 320 px ao computador. Medido em 14/10/2026: antes, os 19 painéis passavam da largura de 360 px e, até 992 px, o menu empilhava mais de 1.100 px antes do painel.
 
-- **Menu em gaveta até 992 px** (`js/gaveta.js`): uma barra fina no topo traz o botão Menu; o menu abre por cima do conteúdo, fecha ao escolher uma tela (o foco vai para o título do painel), com Esc, com o botão Fechar ou tocando fora, e o conteúdo atrás fica inerte. A gaveta anda por `left`, nunca por `transform` — `transform` num ancestral desloca a dica. Acima de 992 px o menu lateral é o de sempre.
+- **Menu em gaveta até 992 px** (`js/gaveta.js`): a barra do topo, que tem os botões das áreas, ganha o botão Menu; o menu abre por cima do conteúdo, fecha ao escolher uma tela (o foco vai para o título do painel), com Esc, com o botão Fechar ou tocando fora, e o conteúdo atrás fica inerte. A gaveta anda por `left`, nunca por `transform` — `transform` num ancestral desloca a dica. Acima de 992 px o menu lateral é o de sempre.
 - **Nada passa da borda:** cabeçalho de console que quebra linha, margem lateral em `%`, grades com `minmax(0, 1fr)` e `auto-fit`, textos longos que quebram.
 - **Alvo de toque:** com o dedo (`pointer: coarse`), botão, seletor e campo têm 44 px de altura e nada fica abaixo de 24 px; o mouse do computador não muda.
 - **Dicas:** todo botão, campo, título e cabeçalho de coluna tem dica pelo componente canônico da regra de tooltip (`/dica/`, sem edição). O HTML continua escrevendo o texto em `data-tooltip`; `js/dicas.js` o converte na marcação acessível — abre no foco, no toque e no hover, fecha com Esc e é lida pelo leitor de tela —, dá a mesma dica aos controles repetidos (`registrarDicaPadrao`) e converte o que aparece depois. O balão antigo, só de CSS, saiu: não abria pelo teclado e, mesmo invisível, ocupava largura (o celular encolhia o zoom da página).
@@ -187,7 +193,7 @@ graph TB
         CFG["config<br/>bootstrap de modo"]
     end
 
-    GUARD["🚦 51 guardas executáveis<br/>11 Fronteira* + 40 Catraca*Test<br/>+ guardas da vitrine<br/><i>reprovam o BUILD ao cruzar a fronteira</i>"]
+    GUARD["🚦 52 guardas executáveis<br/>11 Fronteira* + 41 Catraca*Test<br/>+ guardas da vitrine<br/><i>reprovam o BUILD ao cruzar a fronteira</i>"]
 
     FUNC -->|"importa — arestas congeladas por tipo exato"| PEERS
     FUNC --> BASE

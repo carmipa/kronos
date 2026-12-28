@@ -108,6 +108,8 @@ async function abrir(largura, toque) {
   await page.waitForTimeout(1500);
   return { ctx, page, erros };
 }
+/** A home não tem menu lateral: quem mede o menu entra antes numa área. */
+const entrarEmAnimes = async (page) => { await page.click('[data-abrir-area="animes"]'); await page.waitForTimeout(250); };
 const paineis = (page) => page.evaluate(() => [...document.querySelectorAll('.nav-item[data-target]')]
   .filter((b) => b.id !== 'btn-menu-sair').map((b) => b.getAttribute('data-target')));
 const mostrar = async (page, alvo) => {
@@ -119,7 +121,7 @@ const mostrar = async (page, alvo) => {
 const estouro = (page) => page.evaluate(() => ({ sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth }));
 const alvosPequenos = (page) => page.evaluate(() => {
   const SEL = 'button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=tab]';
-  const raizes = [document.querySelector('.barra-movel'), document.querySelector('.main-header'), document.querySelector('.panel.active'), document.querySelector('.app-footer')].filter(Boolean);
+  const raizes = [document.querySelector('.barra-topo'), document.querySelector('.main-header'), document.querySelector('.panel.active'), document.querySelector('.app-footer')].filter(Boolean);
   const out = [];
   for (const raiz of raizes) {
     for (const el of raiz.querySelectorAll(SEL)) {
@@ -273,6 +275,9 @@ for (const [largura, toque] of LARGURAS) {
 /* ---------- 7. gaveta do menu (390 px, toque) ---------- */
 {
   const { ctx, page, erros } = await abrir(390, true);
+  const semMenu = await page.evaluate(() => ['.sidebar', '#btn-menu-movel'].every((s) => document.querySelector(s).getClientRects().length === 0));
+  confere(semMenu, '7. home: sem menu lateral e sem o botão Menu');
+  await entrarEmAnimes(page);
   const estado = () => page.evaluate(() => {
     const s = document.querySelector('.sidebar');
     return { aberta: s.classList.contains('aberta'), left: Math.round(s.getBoundingClientRect().left), vis: getComputedStyle(s).visibility,
@@ -311,6 +316,7 @@ for (const [largura, toque] of LARGURAS) {
 /* ---------- 9. menu do computador em várias alturas de janela ---------- */
 {
   const { ctx, page } = await abrir(1366, false);
+  await entrarEmAnimes(page);
   const ruins = [];
   for (const altura of ALTURAS_DO_MENU) {
     await page.setViewportSize({ width: 1366, height: altura });

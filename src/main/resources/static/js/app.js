@@ -19,7 +19,8 @@ import { initTrocaTipoLegenda } from '../trocaTipoLegenda/trocaTipoLegenda.js?v=
 import { initRemuxer } from '../remuxer/remuxer.js?v=3.5';
 import { montarOpcoesContextos } from './selectContextos.js';
 import { travarAteEscolherLore } from './travaLore.js?v=1.1';
-import { inicializarGaveta } from './gaveta.js?v=1.1';
+import { inicializarGaveta } from './gaveta.js?v=1.2';
+import { abrirTelaLembrada, inicializarAreas } from './areas.js?v=1.0';
 import { inicializarDicas, registrarDicaPadrao, rotuloDe } from './dicas.js?v=1.1';
 import { initMapa } from '../mapa/mapa.js?v=5.1';
 import { initTelemetria } from '../telemetria/telemetria.js?v=3.6';
@@ -111,6 +112,12 @@ const CONFIG_SECOES = {
         subtitulo: "Limpeza de nomes de arquivo usando regex e metadados S01E01"
     },
 
+    // --- MANGÁS E NOVELS --- (a outra área, ver js/areas.js)
+    "leitura-inicio": {
+        titulo: "Mangás e Novels",
+        subtitulo: "Tradução de livros do japonês para o português com a IA deste computador"
+    },
+
     // --- SISTEMA --- (fora da sequência: não são passos do pipeline)
     mapa: {
         titulo: "Mapeamento do Projeto",
@@ -156,6 +163,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     inicializarNavegacao();
     inicializarGruposMenu();
     inicializarGaveta();
+    inicializarAreas(abrirItemDoMenu);
     await inicializarModulos();
     atualizarStatusConexao();
     buscarContadoresGlobais();
@@ -168,6 +176,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     inicializarBotoesProcurarCaminho();
     inicializarBotaoSair();
     abrirPainelDoEndereco();
+    abrirTelaLembrada();
     window.addEventListener('hashchange', abrirPainelDoEndereco);
 });
 
@@ -212,7 +221,17 @@ function abrirPainelDoEndereco() {
     if (!alvo) return;
     const botao = [...document.querySelectorAll('.nav-item[data-target]')]
         .find(b => b.getAttribute('data-target') === alvo && b.id !== 'btn-menu-sair');
-    if (!botao) return;
+    if (botao) abrirItemDoMenu(botao);
+}
+
+/**
+ * PROPÓSITO DE NEGÓCIO: abre uma tela sem a pessoa ter clicado no menu (pelo endereço ou pela troca
+ * de área), com o item dela à vista.
+ * INVARIANTES DO DOMÍNIO: passa pelo mesmo clique do menu, para título, painel e área mudarem juntos;
+ * expandir o grupo aqui não altera a escolha de grupos fechados que o navegador lembra.
+ * COMPORTAMENTO EM CASO DE FALHA: item fora de grupo abre do mesmo jeito.
+ */
+function abrirItemDoMenu(botao) {
     const grupo = botao.closest('.nav-group');
     if (grupo && grupo.classList.contains('fechado')) {
         grupo.classList.remove('fechado');

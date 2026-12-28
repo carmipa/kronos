@@ -12,7 +12,7 @@
     display: grid;
     grid-template-columns: 16.25rem 1fr;
     gap: 0;
-    min-height: calc(100vh - 13.75rem);
+    min-height: calc(100vh - 13.75rem - var(--altura-barra-topo));
     border-radius: 0.75rem;
     overflow: hidden;
     border: 1px solid var(--border-color);
@@ -25,7 +25,7 @@
     display: flex;
     flex-direction: column;
     overflow-y: auto;
-    max-height: calc(100vh - 13.75rem);
+    max-height: calc(100vh - 13.75rem - var(--altura-barra-topo));
 }
 
 #panel-documentacao .doc-sidebar-header {
@@ -399,6 +399,7 @@
     #panel-documentacao .doc-sidebar,
     #panel-documentacao .doc-content-toolbar,
     .sidebar,
+    .barra-topo,
     .main-header { display: none !important; }
     #panel-documentacao .doc-layout { display: block; border: none; }
     #panel-documentacao .doc-content-area { overflow: visible; }

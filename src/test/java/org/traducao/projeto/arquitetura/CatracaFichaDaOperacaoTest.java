@@ -64,6 +64,7 @@ class CatracaFichaDaOperacaoTest {
      */
     private static final Map<String, String> SEM_OPERACAO = Map.ofEntries(
         Map.entry("inicio", "é o painel de entrada: só navega para as outras"),
+        Map.entry("leitura-inicio", "é a entrada da área Mangás e Novels: só diz o que ela faz"),
         Map.entry("mapa", "gera o índice do próprio código; não toca em legenda"),
         Map.entry("telemetria", "observabilidade, somente leitura"),
         Map.entry("documentacao", "exibe as páginas de docs"),
