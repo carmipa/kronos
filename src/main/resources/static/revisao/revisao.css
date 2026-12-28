@@ -31,7 +31,7 @@
     font-size: 0.82rem;
     font-weight: 600;
     border: 1px solid var(--border-color);
-    background: rgba(255, 255, 255, 0.03);
+    background: rgb(var(--realce-rgb) / 0.03);
     color: var(--text-secondary);
     cursor: pointer;
     transition: var(--transition-fast);
@@ -44,14 +44,14 @@
 
 #panel-revisao .revisao-modo-tab:hover {
     color: var(--text-primary);
-    border-color: rgba(167, 139, 250, 0.4);
+    border-color: rgb(var(--lilas-rgb) / 0.4);
 }
 
 #panel-revisao .revisao-modo-tab.ativo {
     color: var(--accent-purple);
-    background: rgba(167, 139, 250, 0.12);
-    border-color: rgba(167, 139, 250, 0.5);
-    box-shadow: 0 0 14px rgba(167, 139, 250, 0.14);
+    background: rgb(var(--lilas-rgb) / 0.12);
+    border-color: rgb(var(--lilas-rgb) / 0.5);
+    box-shadow: 0 0 14px rgb(var(--lilas-rgb) / 0.14);
 }
 
 #panel-revisao .revisao-modo-desc {

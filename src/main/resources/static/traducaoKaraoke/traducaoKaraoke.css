@@ -1,11 +1,11 @@
 /* Estilos próprios do painel Tradução de Karaokê (romaji + PT-BR juntos). */
 
 #panel-traducao-karaoke .card-desc strong {
-    color: var(--accent-green, #4caf50);
+    color: var(--accent-green);
 }
 
 #panel-traducao-karaoke .card-desc code {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgb(var(--realce-rgb) / 0.08);
     border-radius: 0.25rem;
     padding: 0.0625rem 0.3125rem;
     font-size: 0.9em;

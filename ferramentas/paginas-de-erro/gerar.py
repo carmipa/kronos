@@ -34,9 +34,10 @@ import unicodedata
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SAIDA = os.path.join(RAIZ, "src", "main", "resources", "static", "errors")
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 VERSAO_I18N = "2.2"      # tem de ser a mesma do import em static/js/app.js
-VERSAO_CSS_I18N = "1.3"  # tem de ser a mesma do <link> em static/index.html
+VERSAO_CSS_I18N = "1.5"  # tem de ser a mesma do <link> em static/index.html
+VERSAO_TEMA = "1.0"      # tem de ser a mesma do <script> em static/index.html
 AUTHOR = "Paulo André Carminati"
 SITE = "https://carminati.dev.br/"  # página do autor (Paulo, 14/10/2026)
 REPO = "https://github.com/carmipa/kronos"
@@ -53,6 +54,8 @@ ICONS = {
     "key":       svg('<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="M17 6l3 3"/><path d="M14 9l2 2"/>'),
     "lock":      svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1" fill="currentColor"/>'),
     "search-x":  svg('<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16" y2="16"/><line x1="9" y1="9" x2="13" y2="13"/><line x1="13" y1="9" x2="9" y2="13"/>'),
+    "moon":      svg('<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>'),
+    "sun":       svg('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>'),
     "ban":       svg('<circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/>'),
     "clock":     svg('<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>'),
     "merge":     svg('<circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7"/><path d="M12 13v4"/>'),
@@ -106,12 +109,13 @@ UI = {
     "tip.status.ok": "O orquestrador Java Quarkus respondeu à consulta de estado",
     "tip.status.bad": "O orquestrador não respondeu à consulta de estado (/api/status)",
     "btn.home": "Painel Inicial", "btn.back": "Voltar", "btn.reload": "Recarregar", "btn.retry": "Tentar novamente",
-    "btn.telemetry": "Ver telemetria", "btn.copy": "Copiar diagnóstico", "btn.copied": "Copiado!",
+    "btn.telemetry": "Ver telemetria", "btn.copy": "Copiar diagnóstico", "btn.copied": "Copiado!", "btn.tema": "Tema escuro",
     "btn.now": "Tentar agora", "btn.pause": "Pausar", "btn.resume": "Retomar",
     "tip.back": "Retornar à tela anterior do navegador",
     "tip.reload": "Recarregar esta página e tentar de novo",
     "tip.retry": "Verificar o backend e voltar à rota de origem se ele responder",
     "tip.telemetry": "Abrir o painel de telemetria (operações, cache e tokens)",
+    "tip.tema": "Troca as cores da página entre o tema escuro e o tema claro.",
     "tip.copy": "Copiar todos os campos do diagnóstico para a área de transferência",
     "tip.now": "Pular a contagem e verificar o backend imediatamente",
     "tip.pause": "Interromper as tentativas automáticas de reconexão",
@@ -429,6 +433,12 @@ def pagina(e, dinamica=False):
     repo = ('<a class="kc-gh" href="%s" data-action="repo" target="_blank" rel="noopener" aria-describedby="d-repo">%s'
             '<span translate="no">%s</span></a>') % (REPO, ICONS["github"], esc(UI["foot.repo"]))
 
+    # só ícone: a dica é o nome do botão, por isso sem a marca "?"
+    tema = dica_controle(
+        '<button type="button" class="kc-tema" data-trocar-tema aria-label="%s" aria-pressed="true" '
+        'aria-describedby="d-tema"><span class="kc-lua">%s</span><span class="kc-sol">%s</span></button>'
+        % (esc(UI["btn.tema"]), ICONS["moon"], ICONS["sun"]), "d-tema", UI["tip.tema"], marca=False)
+
     return '''<!DOCTYPE html>
 <html lang="pt-BR" %(data_attr)s>
 <head>
@@ -437,6 +447,7 @@ def pagina(e, dinamica=False):
 <meta name="robots" content="noindex, nofollow">
 <meta name="kc-rid" content="">
 <title>%(titulo_aba)s</title>
+<script src="/js/tema.js?v=%(v_tema)s"></script>
 <link rel="stylesheet" href="/dica/dica.css">
 <link rel="stylesheet" href="/i18n/i18n.css?v=%(v_css_i18n)s">
 <link rel="stylesheet" href="/errors/assets/kronos-error.css?v=%(v)s">
@@ -456,6 +467,7 @@ def pagina(e, dinamica=False):
     %(dica_status)s
     <time class="kc-clock" translate="no">—</time>
     %(dica_relogio)s
+    %(tema)s
   </div>
 </header>
 
@@ -501,7 +513,7 @@ def pagina(e, dinamica=False):
 </body>
 </html>
 ''' % dict(
-        data_attr=data_attr, titulo_aba=esc(titulo_aba), v=VERSION, v_i18n=VERSAO_I18N, v_css_i18n=VERSAO_CSS_I18N,
+        data_attr=data_attr, titulo_aba=esc(titulo_aba), v=VERSION, v_i18n=VERSAO_I18N, v_css_i18n=VERSAO_CSS_I18N, v_tema=VERSAO_TEMA, tema=tema,
         comentario=comentario, repo_url=REPO, mark=mark, marca=dica_controle(marca, "d-brand", UI["tip.brand"]),
         aria_lang=esc(UI["aria.lang"]), bandeiras=bandeiras_html(), status_wait=esc(UI["status.wait"]),
         dica_status=dica_ajuda("d-status", "o estado do backend", UI["tip.status.wait"]),

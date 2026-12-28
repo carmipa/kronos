@@ -1,10 +1,11 @@
 /* ============================================================================
    KRONOS CORE — Páginas de erro — kronos-error.css
-   Versão: 1.2.0 (adaptação ao KRONOS do kit v1.0.0; 1.2.0 = página da vitrine) | Autor: Paulo André Carminati
-   Tema escuro, mesmo sistema visual do painel. Sem dependências externas.
+   Versão: 1.4.0 (adaptação ao KRONOS do kit v1.0.0; 1.2.0 = página da vitrine; 1.4.0 = tema claro) | Autor: Paulo André Carminati
+   Tema escuro e claro, mesmo sistema visual do painel. Sem dependências externas.
    ----------------------------------------------------------------------------
    Como funciona a cor: cada página declara <html data-code="404"> e o bloco
-   "MAPA DE CORES" abaixo define --accent para aquele código. Todo o restante
+   "MAPA DE CORES" abaixo define --accent-base para aquele código; --accent é ela
+   no escuro e a mesma cor escurecida no claro. Todo o restante
    (glow, botão primário, marca d'água, ícone, barra de retry) deriva de
    --accent via color-mix(), então uma nova cor = uma linha nova no mapa.
 
@@ -12,11 +13,13 @@
    - medidas em rem e laterais em %, px só em borda, sombra e breakpoint, e o
      conteúdo ocupa a largura toda (sem coluna central de max-width);
    - o tooltip é o componente canônico (/dica/dica.css): o .kc-tip do kit saiu,
-     e aqui só se ajustam os tokens dele ao tema escuro;
+     e aqui só se ajustam os tokens dele ao tema;
    - o seletor de idioma usa as bandeiras do painel (/i18n/i18n.css), que leem
      os tokens --border-color, --accent-purple etc. mapeados no :root abaixo;
    - o topo quebra linha em tela estreita: no kit, a 390 px, o chip de status
-     saía cortado para fora da tela.
+     saía cortado para fora da tela;
+   - o tema é o que a pessoa escolheu no painel (/js/tema.js, atributo data-tema);
+     sem escolha, escuro. Toda cor do :root tem a sua no bloco do tema claro.
    ========================================================================== */
 
 :root {
@@ -40,7 +43,8 @@
   --bad: #ef4444;
 
   /* Cor de destaque padrão (sobrescrita pelo mapa de cores) */
-  --accent: #2dd4bf;
+  --accent-base: #2dd4bf;
+  --accent: var(--accent-base);
   --accent-ink: #0a0e16; /* texto sobre botão de destaque */
 
   --font: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
@@ -59,48 +63,93 @@
   --bg-card-solid: var(--panel);
   --font-code: var(--mono);
   --font-main: var(--font);
+  --realce-rgb: 255 255 255;
+  --lilas-rgb: 167 139 250;
+  --sombra-rgb: 0 0 0;
+  --sombra-forca: 1;
 
-  /* Tokens do tooltip canônico (/dica/dica.css), no tema escuro */
+  /* Tokens do tooltip canônico (/dica/dica.css) */
   --dica-bg: #161e2b;
   --dica-fg: var(--text);
   --dica-gatilho: var(--muted);
+
+  color-scheme: dark;
+}
+
+:root[data-tema="claro"] {
+  --bg: #eef2f7;
+  --bg-2: #f7f9fc;
+  --panel: #ffffff;
+  --panel-2: #f3f6fb;
+  --line: #d9e0ea;
+  --line-2: #c3cddb;
+
+  --text: #0f172a;
+  --text-2: #475569;
+  --muted: #56637a;
+  --faint: #8793a6;
+
+  --ok: #15803d;
+  --warn: #b45309;
+  --bad: #dc2626;
+
+  /* A mesma cor do erro, escura o bastante para ser lida no fundo claro */
+  --accent: color-mix(in srgb, var(--accent-base) 45%, #0a0e16);
+  --accent-ink: #ffffff;
+
+  --shadow: 0 20px 60px rgba(15, 23, 42, .12);
+
+  --realce-rgb: 15 23 42;
+  --lilas-rgb: 109 40 217;
+  --sombra-rgb: 15 23 42;
+  --sombra-forca: 0.3;
+
+  --dica-bg: #1f2937;
+  --dica-fg: #ffffff;
+
+  color-scheme: light;
+}
+
+/* Navegador atual: fixa a luminosidade e preserva o tom, em vez de misturar com preto */
+@supports (color: oklch(from red 0.48 c h)) {
+  :root[data-tema="claro"] { --accent: oklch(from var(--accent-base) 0.48 c h); }
 }
 
 /* ---------------------------------------------------------------------------
    MAPA DE CORES — uma cor de destaque por erro, agrupadas por família
    --------------------------------------------------------------------------- */
 /* Navegação */
-html[data-code="404"]     { --accent: #2dd4bf; } /* teal          */
-html[data-code="410"]     { --accent: #67e8f9; } /* ciano claro   */
+html[data-code="404"]     { --accent-base: #2dd4bf; } /* teal          */
+html[data-code="410"]     { --accent-base: #67e8f9; } /* ciano claro   */
 /* Validação */
-html[data-code="400"]     { --accent: #a3e635; } /* lima          */
-html[data-code="405"]     { --accent: #10b981; } /* esmeralda     */
-html[data-code="409"]     { --accent: #fb923c; } /* laranja claro */
-html[data-code="413"]     { --accent: #fde047; } /* amarelo claro */
-html[data-code="415"]     { --accent: #86efac; } /* verde claro   */
-html[data-code="422"]     { --accent: #e879f9; } /* fúcsia        */
+html[data-code="400"]     { --accent-base: #a3e635; } /* lima          */
+html[data-code="405"]     { --accent-base: #10b981; } /* esmeralda     */
+html[data-code="409"]     { --accent-base: #fb923c; } /* laranja claro */
+html[data-code="413"]     { --accent-base: #fde047; } /* amarelo claro */
+html[data-code="415"]     { --accent-base: #86efac; } /* verde claro   */
+html[data-code="422"]     { --accent-base: #e879f9; } /* fúcsia        */
 /* Acesso */
-html[data-code="401"]     { --accent: #f43f5e; } /* rosa-vermelho */
-html[data-code="403"]     { --accent: #ec4899; } /* pink          */
-html[data-code="vitrine"] { --accent: #38bdf8; } /* azul KRONOS (recusa da vitrine pública) */
+html[data-code="401"]     { --accent-base: #f43f5e; } /* rosa-vermelho */
+html[data-code="403"]     { --accent-base: #ec4899; } /* pink          */
+html[data-code="vitrine"] { --accent-base: #38bdf8; } /* azul KRONOS (recusa da vitrine pública) */
 /* Limites & Tempo */
-html[data-code="408"]     { --accent: #f59e0b; } /* âmbar         */
-html[data-code="429"]     { --accent: #ea580c; } /* laranja queimado */
+html[data-code="408"]     { --accent-base: #f59e0b; } /* âmbar         */
+html[data-code="429"]     { --accent-base: #ea580c; } /* laranja queimado */
 /* Servidor */
-html[data-code="500"]     { --accent: #ef4444; } /* vermelho      */
-html[data-code="502"]     { --accent: #8b5cf6; } /* violeta       */
-html[data-code="503"]     { --accent: #3b82f6; } /* azul          */
-html[data-code="504"]     { --accent: #a5b4fc; } /* índigo claro  */
+html[data-code="500"]     { --accent-base: #ef4444; } /* vermelho      */
+html[data-code="502"]     { --accent-base: #8b5cf6; } /* violeta       */
+html[data-code="503"]     { --accent-base: #3b82f6; } /* azul          */
+html[data-code="504"]     { --accent-base: #a5b4fc; } /* índigo claro  */
 /* Cliente */
-html[data-code="offline"] { --accent: #0ea5e9; } /* azul-céu      */
-html[data-code="crash"]   { --accent: #e2e8f0; } /* neutro claro  */
+html[data-code="offline"] { --accent-base: #0ea5e9; } /* azul-céu      */
+html[data-code="crash"]   { --accent-base: #e2e8f0; } /* neutro claro  */
 
 /* ---------------------------------------------------------------------------
    BASE
    --------------------------------------------------------------------------- */
 *, *::before, *::after { box-sizing: border-box; }
 
-html { color-scheme: dark; overflow-x: hidden; max-width: 100%; }
+html { overflow-x: hidden; max-width: 100%; }
 
 /* O atributo hidden vence qualquer display de classe (ex.: .kc-btn, .dica) */
 [hidden] { display: none !important; }
@@ -228,6 +277,24 @@ a { color: var(--accent); }
   border-radius: 62.4375rem;
   background: var(--panel);
 }
+
+/* Tema claro/escuro (/js/tema.js): lua no escuro, sol no claro */
+.kc-tema {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: .625rem;
+  background: var(--panel);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.kc-tema:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, var(--line-2)); }
+.kc-tema svg { width: 1.25rem; height: 1.25rem; }
+.kc-tema .kc-sol, :root[data-tema="claro"] .kc-tema .kc-lua { display: none; }
+:root[data-tema="claro"] .kc-tema .kc-sol { display: inline-grid; }
 
 .kc-status {
   display: inline-flex;

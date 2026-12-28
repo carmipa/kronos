@@ -6,7 +6,7 @@
 
 import { initAnalise } from '../analise/analise.js?v=4.1';
 import { initExtracao } from '../extracao/extracao.js?v=3.1';
-import { initAuditorConteudo } from '../auditorConteudoLegendas/auditorConteudoLegendas.js?v=4.3';
+import { initAuditorConteudo } from '../auditorConteudoLegendas/auditorConteudoLegendas.js?v=4.4';
 import { initLegendasOcr } from '../legendasOcr/legendasOcr.js?v=1.0';
 import { initNovelsObras } from '../novels/obras.js?v=1.1';
 import { initNovelsGlossario } from '../novels/glossario.js?v=1.1';
@@ -26,8 +26,8 @@ import { inicializarGaveta } from './gaveta.js?v=1.2';
 import { abrirTelaLembrada, inicializarAreas } from './areas.js?v=1.1';
 import { inicializarDicas, registrarDicaPadrao, rotuloDe } from './dicas.js?v=1.1';
 import { initMapa } from '../mapa/mapa.js?v=5.1';
-import { initTelemetria } from '../telemetria/telemetria.js?v=3.6';
-import { initDocumentacao } from '../documentacao/documentacao.js?v=3.1';
+import { initTelemetria } from '../telemetria/telemetria.js?v=3.7';
+import { initDocumentacao } from '../documentacao/documentacao.js?v=3.2';
 import { initSobre } from '../sobre/sobre.js?v=3.3';
 import { initRenomearArquivos } from '../renomearArquivos/renomearArquivos.js?v=3.2';
 // 4.3 Karaokê Simples foi ABSORVIDO pela tela única 4.1 Karaokê em 21/09/2026: o achatamento virou

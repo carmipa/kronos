@@ -1,8 +1,8 @@
-/* KRONOS CORE — kronos-error-catalog.js v1.3.0 — DADOS das páginas de erro
+/* KRONOS CORE — kronos-error-catalog.js v1.4.0 — DADOS das páginas de erro
    Gerado por ferramentas/paginas-de-erro/gerar.py. Mude os textos no gerador e regere;
    nunca aqui nem nos HTMLs (eles são renderizações deste catálogo). */
 window.KC_CATALOG = {
- "version": "1.3.0",
+ "version": "1.4.0",
  "ui": {
   "brand.sub": "Pipeline Industrial",
   "aria.lang": "Idioma da página",
@@ -22,6 +22,7 @@ window.KC_CATALOG = {
   "btn.telemetry": "Ver telemetria",
   "btn.copy": "Copiar diagnóstico",
   "btn.copied": "Copiado!",
+  "btn.tema": "Tema escuro",
   "btn.now": "Tentar agora",
   "btn.pause": "Pausar",
   "btn.resume": "Retomar",
@@ -29,6 +30,7 @@ window.KC_CATALOG = {
   "tip.reload": "Recarregar esta página e tentar de novo",
   "tip.retry": "Verificar o backend e voltar à rota de origem se ele responder",
   "tip.telemetry": "Abrir o painel de telemetria (operações, cache e tokens)",
+  "tip.tema": "Troca as cores da página entre o tema escuro e o tema claro.",
   "tip.copy": "Copiar todos os campos do diagnóstico para a área de transferência",
   "tip.now": "Pular a contagem e verificar o backend imediatamente",
   "tip.pause": "Interromper as tentativas automáticas de reconexão",
@@ -61,7 +63,7 @@ window.KC_CATALOG = {
   "retry.exhausted": "Tentativas automáticas esgotadas. Use “Tentar agora” ou volte ao painel.",
   "foot.by": "Desenvolvido por",
   "foot.repo": "Quarkus Repo",
-  "foot.page": "Página de erro v1.3.0",
+  "foot.page": "Página de erro v1.4.0",
   "tip.foot.repo": "Abrir o repositório do projeto no GitHub",
   "tip.foot.autor": "Abre carminati.dev.br, a página do autor, em uma nova aba",
   "tip.foot.ref": "Versão das páginas de erro e código de referência desta tela",
@@ -80,6 +82,8 @@ window.KC_CATALOG = {
   "key": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M10.8 12.2 20 3\"/><path d=\"M17 6l3 3\"/><path d=\"M14 9l2 2\"/></svg>",
   "lock": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"4\" y=\"11\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/><circle cx=\"12\" cy=\"16\" r=\"1\" fill=\"currentColor\"/></svg>",
   "search-x": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><line x1=\"21\" y1=\"21\" x2=\"16\" y2=\"16\"/><line x1=\"9\" y1=\"9\" x2=\"13\" y2=\"13\"/><line x1=\"13\" y1=\"9\" x2=\"9\" y2=\"13\"/></svg>",
+  "moon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z\"/></svg>",
+  "sun": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4\"/></svg>",
   "ban": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><line x1=\"5.6\" y1=\"5.6\" x2=\"18.4\" y2=\"18.4\"/></svg>",
   "clock": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><polyline points=\"12 7 12 12 15.5 14\"/></svg>",
   "merge": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"6\" cy=\"5\" r=\"2\"/><circle cx=\"18\" cy=\"5\" r=\"2\"/><circle cx=\"12\" cy=\"19\" r=\"2\"/><path d=\"M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7\"/><path d=\"M12 13v4\"/></svg>",

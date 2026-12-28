@@ -15,36 +15,42 @@ let termoBuscaTabela = '';
 let paginaAtualTabela = 1;
 
 const CORES_ORIGEM = {
-    LLM: '#8b5cf6',
-    LORE: '#ec4899',
-    GOOGLE: '#3b82f6',
-    CACHE: '#06b6d4',
-    SISTEMA: '#8b97ad'
+    LLM: 'var(--serie-llm)',
+    LORE: 'var(--serie-lore)',
+    GOOGLE: 'var(--serie-google)',
+    CACHE: 'var(--serie-cache)',
+    SISTEMA: 'var(--serie-sistema)'
 };
 
 const NOME_OPERACAO_LORE = 'Revisao de Lore (.ass LLM)';
 
-// Configuração de tema dark global do Chart.js
-function configurarTemaDarkChart() {
+/**
+ * PROPÓSITO DE NEGÓCIO: dá aos gráficos do Chart.js as cores do tema em uso.
+ * INVARIANTES DO DOMÍNIO: vale para todo gráfico criado depois; refeito a cada troca de tema.
+ * COMPORTAMENTO EM CASO DE FALHA: sem o Chart.js na página, não faz nada.
+ */
+function configurarTemaChart() {
     if (typeof Chart === 'undefined') return;
+    const { cor, corComForca } = window.kronosTema;
+    const texto = cor('--text-secondary');
 
-    Chart.defaults.color = '#8b97ad';
+    Chart.defaults.color = texto;
     Chart.defaults.font.family = "'Outfit', 'Inter', sans-serif";
     Chart.defaults.font.size = 10;
-    Chart.defaults.plugins.tooltip.backgroundColor = '#0c1422';
-    Chart.defaults.plugins.tooltip.borderColor = 'rgba(255, 255, 255, 0.08)';
+    Chart.defaults.plugins.tooltip.backgroundColor = cor('--dica-grafico');
+    Chart.defaults.plugins.tooltip.borderColor = corComForca('--realce-rgb', 0.08);
     Chart.defaults.plugins.tooltip.borderWidth = 1;
     Chart.defaults.plugins.tooltip.cornerRadius = 6;
-    Chart.defaults.plugins.tooltip.titleColor = '#eef2f8';
-    Chart.defaults.plugins.tooltip.bodyColor = '#8b97ad';
+    Chart.defaults.plugins.tooltip.titleColor = cor('--dica-grafico-titulo');
+    Chart.defaults.plugins.tooltip.bodyColor = cor('--dica-grafico-texto');
     Chart.defaults.plugins.tooltip.usePointStyle = true;
     Chart.defaults.plugins.legend.labels.boxWidth = 8;
     Chart.defaults.plugins.legend.labels.usePointStyle = true;
     Chart.defaults.plugins.legend.labels.pointStyle = 'circle';
-    Chart.defaults.plugins.legend.labels.color = '#8b97ad';
-    Chart.defaults.scale.grid.color = 'rgba(255, 255, 255, 0.04)';
+    Chart.defaults.plugins.legend.labels.color = texto;
+    Chart.defaults.scale.grid.color = corComForca('--realce-rgb', 0.04);
     Chart.defaults.scale.border = { display: false };
-    Chart.defaults.scale.ticks.color = '#8b97ad';
+    Chart.defaults.scale.ticks.color = texto;
 }
 
 /**
@@ -173,7 +179,8 @@ async function mostrarFatia(fatia) {
 }
 
 export function initTelemetria() {
-    configurarTemaDarkChart();
+    configurarTemaChart();
+    document.addEventListener('kronos:tema-trocado', configurarTemaChart);
 
     const btnConsolidar = document.getElementById('btn-consolidar-fatias');
     if (btnConsolidar) {
@@ -811,9 +818,9 @@ function somarFunil(traducoes) {
 function renderizarGraficosTelemetria(data, totalLinhas, cacheHits, cpuVal, heapPercent) {
     const funil = somarFunil(data.traducoesLlm);
     renderizarFunil([
-        { label: 'Traduzíveis', valor: funil.traduziveis, cor: '#818cf8' },
-        { label: 'Do cache', valor: funil.cache, cor: '#2dd4bf' },
-        { label: 'Pelo LLM', valor: funil.llm, cor: '#6366f1' }
+        { label: 'Traduzíveis', valor: funil.traduziveis, cor: 'var(--serie-anil)' },
+        { label: 'Do cache', valor: funil.cache, cor: 'var(--accent-cyan)' },
+        { label: 'Pelo LLM', valor: funil.llm, cor: 'var(--serie-indigo)' }
     ]);
 
     const contagemModelos = {};
@@ -851,7 +858,7 @@ function renderizarFunil(itens) {
         return `
             <div class="telemetry-bar-item" style="min-width:0;height:100%;display:grid;grid-template-rows:16px 1fr 18px;justify-items:center;align-items:end;">
                 <span class="telemetry-bar-value" style="color:var(--text-muted);font-size:.64rem;line-height:1;">${formatarNumero(item.valor)}</span>
-                <span class="telemetry-bar" style="display:block;width:min(28px,58%);min-height:6px;height:${altura}px;background:${item.cor};border-radius:5px 5px 2px 2px;box-shadow:0 0 16px ${hexParaRgba(item.cor, 0.25)};"></span>
+                <span class="telemetry-bar" style="display:block;width:min(28px,58%);min-height:6px;height:${altura}px;background:${item.cor};border-radius:5px 5px 2px 2px;box-shadow:0 0 16px color-mix(in srgb, ${item.cor} 25%, transparent);"></span>
                 <span class="telemetry-bar-label" style="width:100%;color:var(--text-muted);font-size:.62rem;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.label}</span>
             </div>
         `;
@@ -865,7 +872,7 @@ function renderizarDonut(contagemModelos) {
     const entradas = Object.entries(contagemModelos);
     if (entradas.length === 0) {
         alvo.innerHTML = `
-            <div class="telemetry-donut empty" style="width:92px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;position:relative;background:conic-gradient(rgba(139,151,173,.28) 0% 100%);">
+            <div class="telemetry-donut empty" style="width:92px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;position:relative;background:conic-gradient(rgb(var(--cinza-rgb) / .28) 0% 100%);">
                 <span style="position:relative;z-index:1;color:var(--text-primary);font-size:.9rem;font-weight:800;">0</span>
             </div>
             <div class="telemetry-donut-label">Sem chamadas LLM</div>
@@ -876,7 +883,7 @@ function renderizarDonut(contagemModelos) {
     // Do mais usado para o menos usado: antes o rótulo era o PRIMEIRO da ordem de inserção,
     // não o modelo mais frequente, e as outras cores não tinham legenda.
     entradas.sort((a, b) => b[1] - a[1]);
-    const cores = ['#2dd4bf', '#818cf8', '#f59e0b', '#f43f5e', '#3b82f6'];
+    const cores = ['var(--accent-cyan)', 'var(--serie-anil)', 'var(--accent-yellow)', 'var(--accent-red)', 'var(--serie-google)'];
     const total = entradas.reduce((acc, [, valor]) => acc + valor, 0);
     let inicio = 0;
     const fatias = entradas.map(([, valor], idx) => {
@@ -894,7 +901,7 @@ function renderizarDonut(contagemModelos) {
     const resto = entradas.length > 5 ? `<li style="color:var(--text-muted);">+${entradas.length - 5} modelo(s)</li>` : '';
 
     alvo.innerHTML = `
-        <div class="telemetry-donut" style="width:92px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;position:relative;background:conic-gradient(${fatias});box-shadow:0 0 22px rgba(45,212,191,.12);">
+        <div class="telemetry-donut" style="width:92px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;position:relative;background:conic-gradient(${fatias});box-shadow:0 0 22px rgb(var(--ciano-rgb) / .12);">
             <span style="position:relative;z-index:1;color:var(--text-primary);font-size:.9rem;font-weight:800;">${formatarNumero(total)}</span>
         </div>
         <ul class="telemetry-donut-legenda" aria-label="Episódios por modelo">${legenda}${resto}</ul>
@@ -915,11 +922,11 @@ function renderizarLinhasJvm(cpuHistory, heapHistory) {
     const heapPoints = montarPolyline(heapSeries);
     alvo.innerHTML = `
         <svg class="telemetry-line-chart" viewBox="0 0 240 90" preserveAspectRatio="none" aria-hidden="true" style="width:100%;height:100%;display:block;">
-            <line x1="0" y1="15" x2="240" y2="15" stroke="rgba(255,255,255,.045)" stroke-width="1"></line>
-            <line x1="0" y1="45" x2="240" y2="45" stroke="rgba(255,255,255,.045)" stroke-width="1"></line>
-            <line x1="0" y1="75" x2="240" y2="75" stroke="rgba(255,255,255,.045)" stroke-width="1"></line>
-            <polyline class="line-heap" points="${heapPoints}" fill="none" stroke="#06b6d4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>
-            <polyline class="line-cpu" points="${cpuPoints}" fill="none" stroke="#8b5cf6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            <line x1="0" y1="15" x2="240" y2="15" style="stroke:rgb(var(--realce-rgb) / .045)" stroke-width="1"></line>
+            <line x1="0" y1="45" x2="240" y2="45" style="stroke:rgb(var(--realce-rgb) / .045)" stroke-width="1"></line>
+            <line x1="0" y1="75" x2="240" y2="75" style="stroke:rgb(var(--realce-rgb) / .045)" stroke-width="1"></line>
+            <polyline class="line-heap" points="${heapPoints}" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            <polyline class="line-cpu" points="${cpuPoints}" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>
         </svg>
     `;
 }
@@ -934,16 +941,6 @@ function montarPolyline(valores) {
         const y = baseY - (Math.min(100, Math.max(0, valor)) / 100) * altura;
         return `${x.toFixed(1)},${y.toFixed(1)}`;
     }).join(' ');
-}
-
-function hexParaRgba(hex, alpha) {
-    const normalizado = hex.replace('#', '');
-    const numero = Number.parseInt(normalizado, 16);
-    if (!Number.isFinite(numero)) return `rgba(255,255,255,${alpha})`;
-    const r = (numero >> 16) & 255;
-    const g = (numero >> 8) & 255;
-    const b = numero & 255;
-    return `rgba(${r},${g},${b},${alpha})`;
 }
 
 /**

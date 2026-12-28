@@ -35,11 +35,9 @@ const CONFIG_SEVERIDADE = {
 
 // Cor por severidade, usada no gráfico. Mantida ao lado de CONFIG_SEVERIDADE de propósito:
 // são a MESMA decisão visual, e separá-las é como duas paletas divergem.
-const COR_SEVERIDADE = {
-    CRITICAL: { fundo: 'rgba(239, 68, 68, 0.75)', borda: '#EF4444' },
-    ERROR: { fundo: 'rgba(249, 115, 22, 0.75)', borda: '#F97316' },
-    WARNING: { fundo: 'rgba(234, 179, 8, 0.75)', borda: '#EAB308' }
-};
+// O canvas não entende var(--…): a cor é lida do tema na hora de desenhar.
+const COR_SEVERIDADE = { CRITICAL: '--sev-critica', ERROR: '--sev-erro', WARNING: '--sev-aviso' };
+const OPACIDADE_BARRA = 'bf'; // 75%, no fim do #rrggbb
 
 let ultimoRelatorio = null;
 let filtroAtual = 'TODOS';
@@ -66,6 +64,10 @@ export async function initAuditorConteudo() {
     try {
         await carregarPainelHtml();
         vincularEventos();
+        // Espera um quadro: a telemetria atualiza os padrões do Chart.js no mesmo aviso
+        document.addEventListener('kronos:tema-trocado', () => requestAnimationFrame(() => {
+            if (ultimoRelatorio && graficoAnomalias) renderizarGrafico(ultimoRelatorio);
+        }));
     } catch (err) {
         console.error('[Análise de Conteúdo] Erro ao carregar painel:', err);
         const painel = document.getElementById('panel-auditor-conteudo');
@@ -578,11 +580,12 @@ function renderizarGrafico(relatorio) {
         .map(sev => ({
             label: CONFIG_SEVERIDADE[sev]?.rotulo || sev,
             data: regras.map(r => anomalias.filter(a => (a.regra || '—') === r && a.severidade === sev).length),
-            backgroundColor: COR_SEVERIDADE[sev].fundo,
-            borderColor: COR_SEVERIDADE[sev].borda,
+            backgroundColor: window.kronosTema.cor(COR_SEVERIDADE[sev]) + OPACIDADE_BARRA,
+            borderColor: window.kronosTema.cor(COR_SEVERIDADE[sev]),
             borderWidth: 1
         }));
 
+    const corTexto = window.kronosTema.cor('--texto-cinza');
     if (graficoAnomalias) graficoAnomalias.destroy();
     graficoAnomalias = new Chart(canvas.getContext('2d'), {
         type: 'bar',
@@ -592,11 +595,11 @@ function renderizarGrafico(relatorio) {
             responsive: true,
             maintainAspectRatio: false,
             scales: {
-                x: { stacked: true, ticks: { precision: 0, color: '#9CA3AF' }, grid: { color: 'rgba(255,255,255,0.06)' } },
-                y: { stacked: true, ticks: { color: '#D1D5DB' }, grid: { display: false } }
+                x: { stacked: true, ticks: { precision: 0, color: window.kronosTema.corComForca('--prata-rgb', 1) }, grid: { color: window.kronosTema.corComForca('--realce-rgb', 0.06) } },
+                y: { stacked: true, ticks: { color: corTexto }, grid: { display: false } }
             },
             plugins: {
-                legend: { labels: { color: '#D1D5DB' } },
+                legend: { labels: { color: corTexto } },
                 tooltip: { callbacks: { footer: itens => `total na regra: ${itens.reduce((s, i) => s + i.parsed.x, 0)}` } }
             }
         }

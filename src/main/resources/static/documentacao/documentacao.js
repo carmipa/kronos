@@ -1,6 +1,49 @@
 import { mostrarAlerta } from '../js/app.js';
 
 /**
+ * PROPÓSITO DE NEGÓCIO: dá aos diagramas as cores do tema em uso.
+ * INVARIANTES DO DOMÍNIO: as cores vêm de css/tema.css (`--diagrama-…`); vale para os próximos
+ * desenhos, os que já estão na tela só mudam quando redesenhados.
+ * COMPORTAMENTO EM CASO DE FALHA: lança o erro do próprio Mermaid; quem chama já conferiu que ele
+ * carregou.
+ */
+function configurarMermaid() {
+    const { atual, cor } = window.kronosTema;
+    const texto = cor('--diagrama-texto');
+    const no = cor('--diagrama-no');
+    const borda = cor('--diagrama-borda');
+    const grupo = cor('--diagrama-grupo');
+    const fundo = cor('--diagrama-fundo');
+    const nota = cor('--diagrama-nota');
+    mermaid.initialize({
+        startOnLoad: false,
+        theme: atual() === 'claro' ? 'default' : 'dark',
+        themeVariables: {
+            primaryColor: no,
+            primaryTextColor: texto,
+            primaryBorderColor: borda,
+            lineColor: cor('--diagrama-linha'),
+            secondaryColor: grupo,
+            tertiaryColor: fundo,
+            background: fundo,
+            mainBkg: no,
+            nodeBorder: cor('--diagrama-contorno'),
+            clusterBkg: grupo,
+            titleColor: texto,
+            edgeLabelBackground: grupo,
+            actorBkg: no,
+            actorBorder: borda,
+            actorTextColor: texto,
+            noteBkgColor: nota,
+            noteTextColor: texto,
+            activationBorderColor: cor('--diagrama-ativo'),
+            activationBkgColor: nota,
+            sequenceNumberColor: texto
+        }
+    });
+}
+
+/**
  * Painel "Documentação": busca o markdown bruto de docs/*.md via
  * /api/docs/{pagina} (ver DocumentacaoController no backend) e renderiza no
  * navegador com marked.js (Markdown → HTML) e mermaid.js (diagramas), sem
@@ -18,32 +61,7 @@ export function initDocumentacao() {
 
     marked.setOptions({ gfm: true, breaks: false, pedantic: false });
 
-    mermaid.initialize({
-        startOnLoad: false,
-        theme: 'dark',
-        themeVariables: {
-            primaryColor: '#141A29',
-            primaryTextColor: '#F9FAFB',
-            primaryBorderColor: '#3B82F6',
-            lineColor: '#6B7280',
-            secondaryColor: '#10141F',
-            tertiaryColor: '#0A0D14',
-            background: '#0A0D14',
-            mainBkg: '#141A29',
-            nodeBorder: 'rgba(255, 255, 255, 0.12)',
-            clusterBkg: '#10141F',
-            titleColor: '#F9FAFB',
-            edgeLabelBackground: '#10141F',
-            actorBkg: '#141A29',
-            actorBorder: '#3B82F6',
-            actorTextColor: '#F9FAFB',
-            noteBkgColor: '#1e293b',
-            noteTextColor: '#F9FAFB',
-            activationBorderColor: '#8B5CF6',
-            activationBkgColor: '#1e293b',
-            sequenceNumberColor: '#F9FAFB'
-        }
-    });
+    configurarMermaid();
 
     const elWelcome    = document.getElementById('doc-welcome');
     const elLoading    = document.getElementById('doc-loading');
@@ -128,10 +146,47 @@ export function initDocumentacao() {
             pre.parentNode.replaceChild(div, pre);
         });
         const nos = elMarkdown.querySelectorAll('.mermaid');
-        if (nos.length > 0) {
-            mermaid.run({ nodes: nos }).catch((e) => console.warn('[Mermaid]', e));
-        }
+        nos.forEach((no) => { no.dataset.fonte = no.textContent; });
+        desenhar(nos);
     }
+
+    /** Um desenho por vez: o Mermaid não aceita dois `run` ao mesmo tempo. */
+    let desenhoAtual = Promise.resolve();
+    function desenhar(nos) {
+        if (nos.length === 0) return;
+        desenhoAtual = desenhoAtual
+            .then(() => mermaid.run({ nodes: nos }))
+            .catch((e) => console.warn('[Mermaid]', e));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: refaz os diagramas da página aberta nas cores do tema novo.
+     * INVARIANTES DO DOMÍNIO: parte do texto original guardado em `data-fonte`, nunca do desenho; só
+     * desenha com a página à vista, porque escondido o Mermaid mede zero e o diagrama sai torto.
+     * COMPORTAMENTO EM CASO DE FALHA: diagrama que não redesenha fica registrado no console do
+     * navegador, e o texto da página continua legível.
+     */
+    function redesenharDiagramas() {
+        if (!temaPendente || elMarkdown.offsetParent === null) return;
+        temaPendente = false;
+        const nos = [...elMarkdown.querySelectorAll('.mermaid')].filter((no) => no.dataset.fonte);
+        desenhoAtual = desenhoAtual.then(() => {
+            configurarMermaid();
+            nos.forEach((no) => {
+                no.removeAttribute('data-processed');
+                no.textContent = no.dataset.fonte;
+            });
+        });
+        desenhar(nos);
+    }
+
+    let temaPendente = false;
+    document.addEventListener('kronos:tema-trocado', () => {
+        temaPendente = true;
+        redesenharDiagramas();
+    });
+    // Tema trocado em outra tela: os diagramas esperam a documentação voltar a aparecer
+    new IntersectionObserver(redesenharDiagramas).observe(elMarkdown);
 
     function carregarPagina(pagina, titulo) {
         if (!pagina) {

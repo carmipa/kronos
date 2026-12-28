@@ -29,29 +29,32 @@
     <!-- Dica (tooltip) canônica, sem edição; antes do CSS do projeto para as regras dele vencerem empates -->
     <link rel="stylesheet" href="dica/dica.css?v=1.0">
     <link rel="stylesheet" href="fontes/fontes.css?v=1.0">
-    <link rel="stylesheet" href="css/base.css?v=6.0">
-    <link rel="stylesheet" href="inicio/inicio.css?v=4.3">
-    <link rel="stylesheet" href="analise/analise.css?v=5.0">
+    <!-- Tema claro/escuro: sem defer, para a cor entrar antes da primeira pintura -->
+    <script src="js/tema.js?v=1.0"></script>
+    <link rel="stylesheet" href="css/tema.css?v=1.0">
+    <link rel="stylesheet" href="css/base.css?v=6.1">
+    <link rel="stylesheet" href="inicio/inicio.css?v=4.4">
+    <link rel="stylesheet" href="analise/analise.css?v=5.1">
     <link rel="stylesheet" href="extracao/extracao.css?v=4.0">
     <link rel="stylesheet" href="legendasOcr/legendasOcr.css?v=1.0">
     <link rel="stylesheet" href="novels/novels.css?v=1.1">
     <link rel="stylesheet" href="traducao/traducao.css?v=4.1">
     <link rel="stylesheet" href="correcao/correcao.css?v=4.2">
-    <link rel="stylesheet" href="auditorConteudoLegendas/auditorConteudoLegendas.css?v=4.2">
-    <link rel="stylesheet" href="revisao/revisao.css?v=4.2">
+    <link rel="stylesheet" href="auditorConteudoLegendas/auditorConteudoLegendas.css?v=4.3">
+    <link rel="stylesheet" href="revisao/revisao.css?v=4.3">
     <link rel="stylesheet" href="cura/cura.css?v=4.0">
     <link rel="stylesheet" href="revisaoLore/revisaoLore.css?v=4.0">
-    <link rel="stylesheet" href="trocaTipoLegenda/trocaTipoLegenda.css?v=4.0">
+    <link rel="stylesheet" href="trocaTipoLegenda/trocaTipoLegenda.css?v=4.1">
     <link rel="stylesheet" href="remuxer/remuxer.css?v=4.0">
     <link rel="stylesheet" href="renomearArquivos/renomearArquivos.css?v=4.0">
-    <link rel="stylesheet" href="traducaoKaraoke/traducaoKaraoke.css?v=1.1">
+    <link rel="stylesheet" href="traducaoKaraoke/traducaoKaraoke.css?v=1.2">
     <!-- 192x192: o Google só mostra no resultado de busca ícone quadrado com lado múltiplo de 48 -->
     <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
-    <link rel="stylesheet" href="telemetria/telemetria.css?v=4.4">
+    <link rel="stylesheet" href="telemetria/telemetria.css?v=4.5">
     <link rel="stylesheet" href="mapa/mapa.css?v=6.0">
-    <link rel="stylesheet" href="documentacao/documentacao.css?v=4.2">
-    <link rel="stylesheet" href="sobre/sobre.css?v=4.1">
-    <link rel="stylesheet" href="i18n/i18n.css?v=1.4">
+    <link rel="stylesheet" href="documentacao/documentacao.css?v=4.3">
+    <link rel="stylesheet" href="sobre/sobre.css?v=4.2">
+    <link rel="stylesheet" href="i18n/i18n.css?v=1.5">
 </head>
 
 <body data-area="inicio">
@@ -59,13 +62,14 @@
         <!-- Barra do topo: troca entre as áreas (js/areas.js). Até 992 px traz também o botão que
              abre o menu lateral como gaveta por cima do conteúdo (js/gaveta.js). -->
         <div class="barra-topo">
-            <button type="button" class="barra-movel-menu" id="btn-menu-movel" aria-controls="menu-lateral"
-                aria-expanded="false"
-                data-tooltip="Abre o menu com as telas da área aberta por cima do conteúdo.">
-                <span class="material-symbols-outlined" aria-hidden="true" translate="no">menu</span>
-                <span>Menu</span>
-            </button>
-            <span class="barra-movel-marca" translate="no">KRONOS CORE</span>
+            <div class="barra-topo-lado">
+                <button type="button" class="barra-movel-menu" id="btn-menu-movel" aria-controls="menu-lateral"
+                    aria-expanded="false">
+                    <span class="material-symbols-outlined" aria-hidden="true" translate="no">menu</span>
+                    <span>Menu</span>
+                </button>
+                <span class="barra-movel-marca" translate="no">KRONOS CORE</span>
+            </div>
             <div class="seletor-area" role="group" aria-label="Área do KRONOS">
                 <button type="button" class="seletor-area-botao" data-abrir-area="inicio" aria-pressed="true">
                     <span class="material-symbols-outlined" aria-hidden="true" translate="no">home</span>
@@ -88,6 +92,11 @@
                     </span>
                 </button>
             </div>
+            <button type="button" class="botao-tema" data-trocar-tema aria-label="Tema escuro" aria-pressed="true"
+                data-tooltip="Troca as cores da tela entre o tema escuro e o tema claro.">
+                <span class="material-symbols-outlined botao-tema-lua" aria-hidden="true" translate="no">dark_mode</span>
+                <span class="material-symbols-outlined botao-tema-sol" aria-hidden="true" translate="no">light_mode</span>
+            </button>
         </div>
 
         <!-- Sidebar de Navegação -->
@@ -2856,7 +2865,7 @@
 
                             <div class="telemetry-filter-chips" id="t-filter-chips">
                                 <button type="button" class="filter-chip active" data-filtro="todas" data-tooltip="Mostra todas as operações do histórico; o número é o total.">
-                                    <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">filter_list</span><span class="chip-dot" style="background:#8b97ad"></span>
+                                    <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">filter_list</span><span class="chip-dot" style="background:var(--serie-sistema)"></span>
                                     <span class="chip-label">Todas</span>
                                     <span class="chip-count" id="chip-count-todas">0</span>
                                 </button>
@@ -3076,7 +3085,7 @@
                                     <div style="font-size:3rem; margin-bottom:0.75rem; color: var(--accent-magenta);"><span
                                             class="material-symbols-outlined" style="font-size: 3rem;">menu_book</span>
                                     </div>
-                                    <h2 class="doc-welcome-titulo" data-tooltip="Página de entrada da documentação. Os cartões abaixo são atalhos para cinco páginas; o índice da documentação lista todas.">Documentação Técnica</h2>
+                                    <h2 class="doc-welcome-titulo" data-tooltip="Página de entrada da documentação. Os cartões abaixo são atalhos para seis páginas; o índice da documentação lista todas.">Documentação Técnica</h2>
                                     <p>Guia completo do <strong>KRONOS CORE</strong> — arquitetura, todos os módulos do
                                         pipeline, referência de API REST e diagnósticos.</p>
                                     <div class="doc-welcome-grid">
@@ -3100,6 +3109,13 @@
                                                     class="material-symbols-outlined">translate</span></span>
                                             <div class="wc-title">Tradução Local</div>
                                             <div class="wc-desc">LLM local, cache e proteção de tags</div>
+                                        </a>
+                                        <a class="doc-welcome-card" data-pagina="modulo-novels"
+                                            data-titulo="Mangás e Novels" href="javascript:void(0)">
+                                            <span class="wc-icon"><span
+                                                    class="material-symbols-outlined">import_contacts</span></span>
+                                            <div class="wc-title">Mangás e Novels</div>
+                                            <div class="wc-desc">Livro em japonês, glossário e tradução por capítulo</div>
                                         </a>
                                         <a class="doc-welcome-card" data-pagina="ref-api-endpoints"
                                             data-titulo="API REST — Referência" href="javascript:void(0)">

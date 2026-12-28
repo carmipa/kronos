@@ -1,0 +1,237 @@
+/* ==========================================================================
+   KRONOS CORE — TEMA.CSS (as cores do sistema, no tema escuro e no claro)
+
+   PROPÓSITO DE NEGÓCIO: um lugar só para toda cor da tela. O botão de sol e lua do topo troca o
+   atributo data-tema do <html> (js/tema.js) e o sistema inteiro muda junto.
+
+   INVARIANTES DO DOMÍNIO: nenhum outro CSS do painel escreve cor direto, só var(--…); toda variável
+   do escuro tem a sua no claro; o escuro é o padrão. Consoles e visores de arquivo ficam escuros nos
+   dois temas, porque as cores do log foram feitas para fundo escuro: por isso eles recebem de novo
+   os valores do escuro. Guarda: CatracaTemaDeCoresTest.
+
+   COMPORTAMENTO EM CASO DE FALHA: sem data-tema, ou com valor que não existe, vale o escuro.
+   ========================================================================== */
+
+:root,
+.console-body,
+.viewer-body {
+    /* Superfícies e linhas */
+    --bg-primary: #05070e;
+    --bg-secondary: #0a0f1b;
+    --bg-card: linear-gradient(180deg, #0e1420, #0a0e18);
+    --bg-card-solid: #0e1420;
+    --fundo-lateral: linear-gradient(180deg, #0a0f1b, #070a12);
+    --fundo-campo: #080b13;
+    --fundo-tabela: #10141f;
+    --fundo-fixo: rgba(8, 11, 19, 0.75);
+    --fundo-boas-vindas: linear-gradient(135deg, rgba(20, 26, 41, 0.6) 0%, rgba(10, 13, 20, 0.8) 100%);
+    --fundo-obra: linear-gradient(135deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.9) 100%);
+    --veu-home: linear-gradient(135deg, rgba(10, 13, 20, 0.85) 0%, rgba(10, 13, 20, 0.95) 100%);
+    --veu-menu: rgba(2, 4, 10, 0.6);
+    --veu-janela: rgba(4, 6, 10, 0.72);
+    --border-color: rgba(255, 255, 255, 0.07);
+    --border-active: rgba(255, 255, 255, 0.15);
+    --contorno-rolagem: rgba(10, 13, 20, 0.8);
+
+    /* Texto */
+    --text-primary: #eaf0f8;
+    --text-secondary: #8b97ad;
+    --text-muted: #77849a;
+    --texto-cinza: #d1d5db;
+    --rotulo-grupo: #5b6679;
+    --titulo-degrade: linear-gradient(to right, #f9fafb, #9ca3af);
+    --obra-titulo: #f8fafc;
+    --obra-subtitulo: #94a3b8;
+    --obra-texto: #cbd5e1;
+    --obra-nota: #fbbf24;
+    --obra-genero: #a5b4fc;
+
+    /* Destaques */
+    --accent-blue: #38bdf8;
+    --selo-fundo: rgb(var(--azul-rgb) / .15);
+    --accent-magenta: #f472b6;
+    --accent-green: #34d399;
+    --accent-yellow: #f59e0b;
+    --accent-purple: #a78bfa;
+    --accent-cyan: #2dd4bf;
+    --accent-red: #f43f5e;
+    --sobre-accent: #05070e;
+    --azul-claro: #93c5fd;
+    --azul-forte: #3b82f6;
+    --coral: #fb7185;
+    --vermelho-claro: #fca5a5;
+    --sev-critica: #ef4444;
+    --sev-erro: #f97316;
+    --sev-aviso: #eab308;
+    --primario-ativo: #e5e7eb;
+    --procurar-fundo: #f59e0b;
+    --procurar-ativo: #d97706;
+    --procurar-texto: #05070e;
+
+    /* Séries dos gráficos */
+    --serie-llm: #8b5cf6;
+    --serie-lore: #ec4899;
+    --serie-google: #3b82f6;
+    --serie-cache: #06b6d4;
+    --serie-sistema: #8b97ad;
+    --serie-anil: #818cf8;
+    --serie-indigo: #6366f1;
+    --dica-grafico: #0c1422;
+    --dica-grafico-titulo: #eef2f8;
+    --dica-grafico-texto: #8b97ad;
+
+    /* Diagramas da documentação (o Mermaid lê estas cores por js/tema.js) */
+    --diagrama-fundo: #0a0d14;
+    --diagrama-no: #141a29;
+    --diagrama-grupo: #10141f;
+    --diagrama-nota: #1e293b;
+    --diagrama-texto: #f9fafb;
+    --diagrama-borda: #3b82f6;
+    --diagrama-contorno: rgba(255, 255, 255, 0.12);
+    --diagrama-linha: #6b7280;
+    --diagrama-ativo: #8b5cf6;
+
+    /* Forças: quanto pesam sombra, fundo rebaixado e cor de marca */
+    --sombra-rgb: 0 0 0;
+    --sombra-forca: 1;
+    --poco-rgb: 0 0 0;
+    --poco-forca: 1;
+    --marca-forca: 100%;
+
+    /* Canais: usados com transparência, rgb(var(--azul-rgb) / 0.2) */
+    --realce-rgb: 255 255 255;
+    --azul-rgb: 59 130 246;
+    --ceu-rgb: 56 189 248;
+    --anil-rgb: 96 165 250;
+    --indigo-rgb: 99 102 241;
+    --violeta-rgb: 139 92 246;
+    --lilas-rgb: 167 139 250;
+    --ciano-rgb: 45 212 191;
+    --turquesa-rgb: 6 182 212;
+    --esmeralda-rgb: 16 185 129;
+    --menta-rgb: 52 211 153;
+    --verde-rgb: 34 197 94;
+    --verde-claro-rgb: 74 222 128;
+    --ambar-rgb: 245 158 11;
+    --vermelho-rgb: 239 68 68;
+    --carmim-rgb: 244 63 94;
+    --magenta-rgb: 236 72 153;
+    --rosa-rgb: 244 114 182;
+    --cinza-rgb: 139 151 173;
+    --chumbo-rgb: 107 114 128;
+    --prata-rgb: 156 163 175;
+    --neutro-rgb: 148 163 184;
+    --anil-claro-rgb: 129 140 248;
+    --ouro-rgb: 251 191 36;
+}
+
+:root[data-tema="claro"] {
+    /* Superfícies e linhas */
+    --bg-primary: #eef2f7;
+    --bg-secondary: #f7f9fc;
+    --bg-card: linear-gradient(180deg, #ffffff, #fbfcfe);
+    --bg-card-solid: #ffffff;
+    --fundo-lateral: linear-gradient(180deg, #ffffff, #f5f7fb);
+    --fundo-campo: #ffffff;
+    --fundo-tabela: #eef2f7;
+    --fundo-fixo: rgba(255, 255, 255, 0.9);
+    --fundo-boas-vindas: linear-gradient(135deg, #ffffff 0%, #f3f6fb 100%);
+    --fundo-obra: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
+    --veu-home: linear-gradient(135deg, rgba(247, 249, 252, 0.88) 0%, rgba(247, 249, 252, 0.95) 100%);
+    --veu-menu: rgba(15, 23, 42, 0.45);
+    --veu-janela: rgba(15, 23, 42, 0.55);
+    --border-color: rgba(15, 23, 42, 0.14);
+    --border-active: rgba(15, 23, 42, 0.32);
+    --contorno-rolagem: rgba(238, 242, 247, 0.8);
+
+    /* Texto */
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #56637a;
+    --texto-cinza: #374151;
+    --rotulo-grupo: #5b6679;
+    --titulo-degrade: linear-gradient(to right, #0f172a, #475569);
+    --obra-titulo: #0f172a;
+    --obra-subtitulo: #475569;
+    --obra-texto: #334155;
+    --obra-nota: #92400e;
+    --obra-genero: #4338ca;
+
+    /* Destaques */
+    --accent-blue: #0369a1;
+    --selo-fundo: rgb(var(--azul-rgb) / .07);
+    --accent-magenta: #be185d;
+    --accent-green: #047857;
+    --accent-yellow: #92400e;
+    --accent-purple: #6d28d9;
+    --accent-cyan: #0f766e;
+    --accent-red: #be123c;
+    --sobre-accent: #ffffff;
+    --azul-claro: #1d4ed8;
+    --azul-forte: #2563eb;
+    --coral: #be123c;
+    --vermelho-claro: #b91c1c;
+    --sev-critica: #b91c1c;
+    --sev-erro: #c2410c;
+    --sev-aviso: #854d0e;
+    --primario-ativo: #263247;
+    --procurar-fundo: #f59e0b;
+    --procurar-ativo: #d97706;
+    --procurar-texto: #05070e;
+
+    /* Séries dos gráficos */
+    --serie-llm: #7c3aed;
+    --serie-lore: #be185d;
+    --serie-google: #2563eb;
+    --serie-cache: #0e7490;
+    --serie-sistema: #64748b;
+    --serie-anil: #4f46e5;
+    --serie-indigo: #4338ca;
+    --dica-grafico: #0f172a;
+    --dica-grafico-titulo: #f8fafc;
+    --dica-grafico-texto: #cbd5e1;
+
+    /* Diagramas da documentação (o Mermaid lê estas cores por js/tema.js) */
+    --diagrama-fundo: #ffffff;
+    --diagrama-no: #eef4ff;
+    --diagrama-grupo: #f7f9fc;
+    --diagrama-nota: #fef9e7;
+    --diagrama-texto: #0f172a;
+    --diagrama-borda: #2563eb;
+    --diagrama-contorno: rgba(15, 23, 42, 0.35);
+    --diagrama-linha: #475569;
+    --diagrama-ativo: #6d28d9;
+
+    /* Forças: quanto pesam sombra, fundo rebaixado e cor de marca */
+    --sombra-rgb: 15 23 42;
+    --sombra-forca: 0.3;
+    --poco-rgb: 15 23 42;
+    --poco-forca: 0.2;
+    --marca-forca: 45%;
+
+    /* Canais: usados com transparência, rgb(var(--azul-rgb) / 0.2) */
+    --realce-rgb: 15 23 42;
+    --azul-rgb: 37 99 235;
+    --ceu-rgb: 3 105 161;
+    --anil-rgb: 37 99 235;
+    --indigo-rgb: 67 56 202;
+    --violeta-rgb: 109 40 217;
+    --lilas-rgb: 109 40 217;
+    --ciano-rgb: 15 118 110;
+    --turquesa-rgb: 14 116 144;
+    --esmeralda-rgb: 4 120 87;
+    --menta-rgb: 4 120 87;
+    --verde-rgb: 21 128 61;
+    --verde-claro-rgb: 21 128 61;
+    --ambar-rgb: 180 83 9;
+    --vermelho-rgb: 220 38 38;
+    --carmim-rgb: 225 29 72;
+    --magenta-rgb: 190 24 93;
+    --rosa-rgb: 190 24 93;
+    --cinza-rgb: 71 85 105;
+    --chumbo-rgb: 71 85 105;
+    --prata-rgb: 71 85 105;
+    --neutro-rgb: 71 85 105;
+    --anil-claro-rgb: 67 56 202;
+    --ouro-rgb: 180 83 9;
+}

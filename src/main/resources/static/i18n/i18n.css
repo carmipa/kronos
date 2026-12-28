@@ -6,7 +6,7 @@
     padding: 0.4375rem;
     border: 1px solid var(--border-color);
     border-radius: 0.75rem;
-    background: rgba(255, 255, 255, 0.025);
+    background: rgb(var(--realce-rgb) / 0.025);
 }
 
 .seletor-idioma-botao {
@@ -33,7 +33,7 @@
     height: 1.125rem;
     border-radius: 0.1875rem;
     object-fit: cover;
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
+    box-shadow: 0 0 0 1px rgb(var(--realce-rgb) / 0.16);
     pointer-events: none;
     user-select: none;
 }
@@ -44,15 +44,15 @@
     opacity: 1;
     transform: translateY(-0.0625rem);
     outline: none;
-    border-color: rgba(167, 139, 250, 0.45);
+    border-color: rgb(var(--lilas-rgb) / 0.45);
 }
 
 .seletor-idioma-botao.ativo {
     filter: none;
     opacity: 1;
     border-color: var(--accent-purple);
-    background: rgba(167, 139, 250, 0.14);
-    box-shadow: 0 0 12px rgba(167, 139, 250, 0.16);
+    background: rgb(var(--lilas-rgb) / 0.14);
+    box-shadow: 0 0 12px rgb(var(--lilas-rgb) / 0.16);
 }
 
 .idioma-status {
@@ -93,7 +93,7 @@
     border-radius: 0.75rem;
     background: var(--bg-card-solid);
     color: var(--text-primary);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 8px 24px rgb(var(--sombra-rgb) / calc(0.45 * var(--sombra-forca)));
     font-family: var(--font-main);
     font-size: 0.95rem;
 }
@@ -113,9 +113,9 @@
 .idioma-aviso-botao {
     min-height: 2.75rem;
     padding: 0.35rem 0.85rem;
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    border: 1px solid rgb(var(--realce-rgb) / 0.18);
     border-radius: 0.5rem;
-    background: rgba(255, 255, 255, 0.06);
+    background: rgb(var(--realce-rgb) / 0.06);
     color: inherit;
     font: inherit;
     font-size: 0.85rem;

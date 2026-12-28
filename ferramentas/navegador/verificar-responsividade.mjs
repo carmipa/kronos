@@ -90,7 +90,9 @@ async function abrir(largura, toque) {
     const url = new URL(route.request().url());
     if (EXTERNO.test(url.hostname)) { return route.abort(); }
     if (AMOSTRA && url.origin === BASE && url.pathname === '/api/telemetria') {
-      const real = await route.fetch();
+      // Fechar a tela com este pedido no ar derrubava o roteiro inteiro. Só esse caso é ignorado; outro erro sobe.
+      const real = await route.fetch().catch((e) => { if (/context disposed|has been closed/.test(e.message)) { return null; } throw e; });
+      if (!real) { return; }
       const dados = await real.json();
       if (!(dados.historicoOperacoes || []).length) { dados.historicoOperacoes = OPERACOES_DE_EXEMPLO; amostraUsada = true; }
       return route.fulfill({ response: real, json: dados });
