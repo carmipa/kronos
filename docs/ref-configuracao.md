@@ -199,6 +199,10 @@ quarkus.http.static-resources.caching-enabled=false
 | `quarkus.http.host` (env `QUARKUS_HTTP_HOST`) | `127.0.0.1` | Bind apenas local. No contêiner o compose define `QUARKUS_HTTP_HOST=0.0.0.0` |
 | `kronos.vitrine.ativa` (env `KRONOS_VITRINE_ATIVA`) | `false` | Liga a **vitrine pública**: telas abertas, toda função recusada com 403, dados de demonstração no lugar do que leria disco/rede/LLM. Só a imagem `Dockerfile.vitrine` a liga — ver [Contêiner](ref-docker.md#vitrine-pública-vps) |
 
+### O que a área Mangás e Novels grava
+
+Tudo fica em `acervo-novels/`, na raiz do KRONOS (`kronos.dir.base`), fora do Git e da imagem do contêiner. É o único lugar onde o texto importado e o glossário existem: **faça cópia da pasta**. O desenho dela está em [Mangás e Novels](modulo-novels.md#onde-fica-cada-coisa).
+
 ### O que a tela 1.5 grava
 
 A [1.5 Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md) **não tem chave própria** no `application.yml`: pasta, obra e opções se escolhem na tela. A legenda vai para a pasta escolhida. O resto fica na raiz do KRONOS (`kronos.dir.base`):

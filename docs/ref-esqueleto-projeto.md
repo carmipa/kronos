@@ -22,12 +22,12 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 | | quantidade |
 |---|---:|
-| pacotes de topo | **29** |
-| fatias funcionais | **22** |
+| pacotes de topo | **30** |
+| fatias funcionais | **23** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **678** |
-| classes em `src/test` | **663** |
+| classes em `src/main` | **709** |
+| classes em `src/test` | **674** |
 
 ---
 
@@ -899,6 +899,53 @@ vitrine/
         └── GuardaVitrine.java
 ```
 
+### Sem grupo declarado no menu
+
+#### `novels` — 31 classes
+
+```text
+novels/
+├── application/
+│   ├── EstanteUseCase.java
+│   ├── ExaminarLivroUseCase.java
+│   └── ImportarObraUseCase.java
+├── domain/
+│   ├── ports/
+│   │   ├── AcervoPort.java
+│   │   ├── GrafiasOficiaisPort.java
+│   │   └── LeitorDeLivroPort.java
+│   ├── AcervoMudouException.java
+│   ├── Amostra.java
+│   ├── Capitulo.java
+│   ├── DivisaoCapitulo.java
+│   ├── DivisorDeCapitulos.java
+│   ├── Estante.java
+│   ├── GeneroPessoa.java
+│   ├── Glossario.java
+│   ├── Leitura.java
+│   ├── LivroLido.java
+│   ├── NomeDePasta.java
+│   ├── NovelException.java
+│   ├── Obra.java
+│   ├── Paragrafo.java
+│   ├── Termo.java
+│   └── TipoTermo.java
+├── infrastructure/
+│   ├── epub/
+│   │   ├── LeitorEpub.java
+│   │   ├── TextoDaPagina.java
+│   │   ├── XmlSeguro.java
+│   │   └── ZipDoLivro.java
+│   ├── txt/
+│   │   └── LeitorTxt.java
+│   ├── AcervoEmJson.java
+│   ├── GrafiasOficiaisLore.java
+│   └── LeitorDeLivro.java
+└── presentation/
+    └── web/
+        └── NovelsController.java
+```
+
 ---
 
 ## Peers — importáveis por qualquer fatia
@@ -1114,7 +1161,7 @@ core/
 
 ---
 
-## Testes — 663 classes
+## Testes — 674 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1165,10 +1212,11 @@ apiDadosAnime/
         └── CatalogoCapaPorObraTest.java
 ```
 
-#### `arquitetura` — 36 classes
+#### `arquitetura` — 37 classes
 
 ```text
 arquitetura/
+├── CatracaAcervoDeNovelsForaDoGitTest.java
 ├── CatracaAreasDoMenuTest.java
 ├── CatracaAvisoSonoroNasTelasLongasTest.java
 ├── CatracaBannerNomeiaOAlvoTest.java
@@ -1589,6 +1637,30 @@ medicao/
 ├── RetraduzirFalaComDefeitoIT.java
 ├── SegundaOpiniaoSobreListaIT.java
 └── SpikeLanguageToolContraGoldSetIT.java
+```
+
+#### `novels` — 10 classes
+
+```text
+novels/
+├── application/
+│   └── ImportarObraUseCaseTest.java
+├── arquitetura/
+│   └── FronteiraNovelsArchTest.java
+├── domain/
+│   ├── DivisorDeCapitulosTest.java
+│   └── RegrasDoAcervoTest.java
+├── infrastructure/
+│   ├── epub/
+│   │   ├── EpubDeTeste.java
+│   │   └── LeitorEpubTest.java
+│   ├── txt/
+│   │   └── LeitorTxtTest.java
+│   ├── AcervoEmJsonTest.java
+│   └── GrafiasOficiaisLoreTest.java
+└── presentation/
+    └── web/
+        └── NovelsControllerTest.java
 ```
 
 #### `novoKaraoke` — 8 classes

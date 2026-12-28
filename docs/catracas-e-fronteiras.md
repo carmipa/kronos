@@ -13,8 +13,8 @@ dela, mas porque ninguém a lê no momento em que ela importa.
 Documentação não impõe nada. Um arquivo de instruções pode ser ignorado por qualquer agente que
 abra o projeto amanhã. **Um teste vermelho, não.**
 
-Daí a peça central da arquitetura do KRONOS: **52 guardas executáveis** (41 `Catraca*` + 11
-`Fronteira*`), 218 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
+Daí a peça central da arquitetura do KRONOS: **54 guardas executáveis** (42 `Catraca*` + 12
+`Fronteira*`), 224 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
 verificam comportamento — verificam que **um padrão perigoso não voltou**. Elas leem o
 código-fonte, a estrutura de pacotes ou o HTML, e **reprovam o build** ao encontrar a forma do
 bug.
@@ -81,12 +81,12 @@ do código.
 
 ## O inventário completo
 
-Contado em **28/12/2026** nas anotações `@Test` de cada classe: **52 guardas · 218 testes**
-(41 `Catraca*Test` com 146, 11 `Fronteira*` com 72). A suíte completa de 28/12/2026 rodou
-**5.758 testes, 0 falhas, 82 pulados** (os pulados são medições condicionadas: acervo ausente nesta
+Contado em **28/12/2026** nas anotações `@Test` de cada classe: **54 guardas · 224 testes**
+(42 `Catraca*Test` com 149, 12 `Fronteira*` com 75). A suíte completa de 28/12/2026 rodou
+**5.862 testes, 0 falhas, 82 pulados** (os pulados são medições condicionadas: acervo ausente nesta
 máquina ou LM Studio sem modelo carregado).
 
-### Fronteiras — congelam *quem pode importar quem* (11 guardas, 72 testes)
+### Fronteiras — congelam *quem pode importar quem* (12 guardas, 75 testes)
 
 | Guarda | Testes | O que impede |
 |--------|-------:|--------------|
@@ -100,6 +100,7 @@ máquina ou LM Studio sem modelo carregado).
 | `FronteiraLlmArchTest` | 4 | O contrato `LlmPort` vazar detalhe de provedor — é o que permite trocar o LLM sem tocar no pipeline |
 | `FronteiraLegendaArchTest` | 3 | O peer de modelo e I/O de `.ass`/`.srt` depender de quem o consome |
 | `FronteiraCacheTraducaoArchTest` | 5 | Outra fatia escrever cache paralelo, ou gravar tradução nele sem dizer quem a escreveu. `cachetraducao` é **dono único** |
+| `FronteiraNovelsArchTest` | 3 | A área de novels falar com a telemetria, que é publicada na internet, ou com qualquer tipo de fora que não esteja na lista |
 | `FronteiraInboundArchTest` | 2 | Entrada de fora cruzar direto para dentro da `traducao` sem passar pela porta |
 
 ### Catracas de escrita na legenda — o veto de música (4 guardas, 12 testes)
@@ -145,13 +146,14 @@ catraca é cega fora do próprio prefixo — foi por isso que precisaram ser qua
 | `CatracaCicatrizNaLoreSqlTest` | 2 | A cicatriz da lore (medição escrita em comentário `--` nos arquivos SQL) ser apagada. Conta fora de literal, sem os comentários `[gerado]`, com piso 673 |
 | `CatracaParidadeDaLoreTest` | 4 | O que é cópia entre obras divergir numa obra só: os 52 pares do núcleo UC nas 23 obras Gundam e as linhas do prompt-base em todos os prompts, com a dispensa do `sem_lore_fr` apontando só linha que existe |
 
-### Catracas de arquitetura e formato (10 guardas, 32 testes)
+### Catracas de arquitetura e formato (11 guardas, 35 testes)
 
 | Guarda | Testes | O que impede |
 |--------|-------:|--------------|
 | `CatracaCoberturaFatiaTelemetriaTest` | 5 | O mapa que decide em que aba do painel — e em que dataset publicado — cada operação aparece perder cobertura |
 | `CatracaTelemetriaKaraokeCompletaTest` | 6 | Contador novo da fatia de karaokê entrar no manifesto e sumir do dataset público (JSONL e CSV). Lê os records por reflexão: campo órfão reprova até alguém decidir, por escrito, se ele vai ao dataset |
 | `CatracaTelemetriaOcrCompletaTest` | 4 | O mesmo na leitura de legendas em imagem (1.5): campo, motivo de dúvida ou conserto novo sem coluna, coluna que ninguém mede e nome de acervo diferente entre quem grava e quem publica. Além dos records e enums, lê uma linha gravada pela própria fatia |
+| `CatracaAcervoDeNovelsForaDoGitTest` | 3 | O texto de um livro importado ir para o repositório público ou para dentro da imagem do contêiner, e o contêiner perder o acervo por falta de montagem |
 | `CatracaFonteSemByteNuloTest` | 2 | Byte NUL gravado dentro de um `.java` — compila, mas o arquivo vira "binário" para `grep`, diff e revisão, e o trecho some das buscas |
 | `CatracaOrdemDocumentacaoTest` | 4 | O menu, o nome do arquivo em `docs/` e o índice da documentação contarem histórias diferentes |
 | `CatracaEsqueletoDoProjetoAtualizadoTest` | 2 | O esqueleto desenhado em [Esqueleto do Projeto](ref-esqueleto-projeto.md) deixar de bater com o disco. Ela é o **gerador e a guarda** da página: regrava com `-Dkronos.esqueleto.regravar=true`, compara sem a flag |

@@ -1,0 +1,275 @@
+/* ==========================================================================
+   KRONOS CORE — MANGÁS E NOVELS: N1 OBRAS E N2 GLOSSÁRIO
+   Pasta espelha novels/obras.js e novels/glossario.js
+   ========================================================================== */
+
+/* Botões e campos daqui têm display próprio, que venceria o atributo hidden. */
+:is(#panel-novels-obras, #panel-novels-glossario) [hidden] {
+    display: none;
+}
+
+/* O contorno do foco sai no CSS base. */
+:is(#panel-novels-obras, #panel-novels-glossario) :is(button, input, select, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+}
+
+:is(#panel-novels-obras, #panel-novels-glossario) :is(button, input[type="text"], select, summary) {
+    min-height: 2.75rem;
+}
+
+:is(#panel-novels-obras, #panel-novels-glossario) .btn[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: progress;
+}
+
+:is(#panel-novels-obras, #panel-novels-glossario) .standard-form {
+    max-width: none;
+}
+
+:is(#panel-novels-obras, #panel-novels-glossario) :is(h3, h4) {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+:is(#panel-novels-obras, #panel-novels-glossario) summary {
+    display: flex;
+    align-items: center;
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+:is(#panel-novels-obras, #panel-novels-glossario) .form-group small {
+    font-size: 0.8rem;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+:is(#panel-novels-obras, #panel-novels-glossario) .nov-serie h3 {
+    font-size: 1.05rem;
+}
+
+.nov-da-obra {
+    unicode-bidi: isolate;
+    overflow-wrap: anywhere;
+}
+
+.nov-ajuda {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.nov-ajuda:empty,
+.nov-avisos:empty {
+    display: none;
+}
+
+/* --- campos --- */
+.nov-campos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 1rem 1.5rem;
+    align-items: start;
+    margin-block: 1rem;
+}
+
+.nov-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-width: 0;
+}
+
+.nov-rotulo {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.nov-campo :is(input, select) {
+    width: 100%;
+    min-width: 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border-active);
+    border-radius: 0.5rem;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.95rem;
+}
+
+.nov-botoes > .btn {
+    min-height: 2.75rem;
+}
+
+.nov-botoes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+/* --- avisos --- */
+.nov-avisos {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-block: 0.75rem;
+}
+
+.nov-aviso {
+    margin: 0;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--border-active);
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.nov-aviso-sucesso {
+    border-color: var(--accent-green);
+}
+
+.nov-aviso-aviso {
+    border-color: var(--accent-yellow);
+}
+
+.nov-aviso-erro {
+    border-color: var(--accent-red);
+}
+
+/* --- listas e cartões --- */
+.nov-pilha,
+#panel-leitura-inicio .nov-botoes {
+    margin-top: 1rem;
+}
+
+.nov-pilha,
+.nov-serie,
+.nov-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.nov-lista {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nov-grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+
+.nov-serie + .nov-serie {
+    margin-top: 0.75rem;
+}
+
+.nov-cartao {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    min-width: 0;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 0.625rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.nov-cartao p {
+    margin: 0;
+}
+
+.nov-cartao[data-dentro="false"] {
+    border-style: dashed;
+    border-color: var(--accent-yellow);
+}
+
+.nov-capitulos-da-ficha {
+    margin: 0;
+    padding-left: 2.25rem;
+    line-height: 1.8;
+}
+
+/* --- texto do livro --- */
+.nov-texto {
+    max-height: 32rem;
+    overflow-y: auto;
+}
+
+.nov-paragrafo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    padding-block: 0.375rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.nov-paragrafo p {
+    flex: 1 1 16rem;
+    min-width: 0;
+    font-size: 1rem;
+    line-height: 2;
+    overflow-wrap: anywhere;
+}
+
+.nov-trecho {
+    max-height: 12rem;
+    overflow-y: auto;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+/* --- glossário --- */
+.nov-termo {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    align-items: end;
+}
+
+.nov-termo > .btn {
+    align-self: end;
+}
+
+.nov-termo > :is(.nov-numero, .nov-falta) {
+    grid-column: 1 / -1;
+}
+
+/* A contagem e o Salvar ficam à vista enquanto a lista rola. */
+.nov-barra {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border-active);
+    border-radius: 0.625rem;
+    background: var(--bg-card-solid);
+}
+
+.nov-barra p {
+    margin: 0;
+}
+
+/* Quem anda com Tab não pode parar num campo escondido atrás da barra. */
+:is(#panel-novels-obras, #panel-novels-glossario) :is(h2, h3, li, button, input, select) {
+    scroll-margin-block: 5rem 7rem;
+}
+
+/* Em tela estreita ela ocuparia boa parte da altura. */
+@media (max-width: 640px) {
+    .nov-barra {
+        position: static;
+    }
+}

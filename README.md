@@ -67,8 +67,8 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | Passo | Módulo | Descrição |
 |---|--------|-----------|
 | — 📐 | [**Arquitetura**](docs/arquitetura.md) | Visão geral, diagramas de componentes e fluxos de dados |
-| — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 1.306 classes**. Gerada do disco e conferida por catraca |
-| — 🚦 | [**Catracas & Fronteiras**](docs/catracas-e-fronteiras.md) | As **52** guardas executáveis que reprovam o build — como a regra sobrevive à troca de IA |
+| — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 1.383 classes**. Gerada do disco e conferida por catraca |
+| — 🚦 | [**Catracas & Fronteiras**](docs/catracas-e-fronteiras.md) | As **54** guardas executáveis que reprovam o build — como a regra sobrevive à troca de IA |
 | — 🚀 | [**Instalação & Configuração**](docs/instalacao.md) | Pré-requisitos, setup local e primeiros passos |
 | **1.1** 🔍 | [**Análise de Mídia**](docs/etapa-1.1-analise-midia.md) | Auditoria ffprobe e classificação de traduzibilidade das legendas (texto/bitmap) |
 | **1.2** ✂️ | [**Extração de Legendas**](docs/etapa-1.2-extracao-legendas.md) | Extração em lote ASS/SRT/PGS via MKVToolNix/ffmpeg, e da legenda de DVD (VobSub) via MKVToolNix |
@@ -89,6 +89,7 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | 📊 | [**Telemetria**](docs/modulo-telemetria.md) | Rastreamento de operações e métricas de JVM em tempo real |
 | ⚡ | [**Desempenho do Pipeline**](docs/ref-desempenho.md) | Onde o tempo é gasto, por operação e por elo — medido sobre o acervo real, com caso-controle do relógio |
 | 🎬 | [**Metadados de Anime**](docs/modulo-metadados-anime.md) | Integração Jikan/MAL e TMDB para pôster/sinopse na UI |
+| 📖 | [**Mangás e Novels**](docs/modulo-novels.md) | Importa uma novel em japonês (TXT ou EPUB) por capítulo e guarda o glossário da série, só na sua máquina |
 | 🗺️ | [**Mapa do Projeto**](docs/modulo-mapa-projeto.md) | Gerador automático do índice de código-fonte |
 | 📋 | [**API REST — Referência**](docs/ref-api-endpoints.md) | Todos os endpoints documentados com exemplos |
 | ⚙️ | [**Configuração**](docs/ref-configuracao.md) | Referência completa de `application.yml` |
@@ -148,14 +149,14 @@ Detalhes em [Catracas e Fronteiras](docs/catracas-e-fronteiras.md).
 
 ```mermaid
 graph TD
-    SPA["🖥️ SPA — HTML/CSS/JS puro + SSE<br/>20 telas, sem framework"] --> CTRL["🎮 30 controllers REST<br/>endpoints sob /api"]
-    CTRL --> SLICES["🧩 22 fatias verticais<br/>uma etapa do pipeline cada"]
+    SPA["🖥️ SPA — HTML/CSS/JS puro + SSE<br/>23 telas, sem framework"] --> CTRL["🎮 31 controllers REST<br/>endpoints sob /api"]
+    CTRL --> SLICES["🧩 23 fatias verticais<br/>uma responsabilidade cada"]
     SLICES --> PEERS["🧱 5 peers importáveis<br/>legenda · cachetraducao · lore<br/>qualidadeTraducao · llm"]
     SLICES --> CORE["⚙️ core<br/>fila · I/O atômico · SSE · fronteira ASS"]
     PEERS --> CORE
     SLICES --> EXT["🌍 LM Studio (GPU)<br/>MKVToolNix · FFmpeg"]
     PEERS --> EXT
-    GUARD["🚦 52 guardas executáveis<br/>11 fronteiras + 41 catracas<br/><i>reprovam o build, não avisam</i>"] -.->|congela as arestas| SLICES
+    GUARD["🚦 54 guardas executáveis<br/>12 fronteiras + 42 catracas<br/><i>reprovam o build, não avisam</i>"] -.->|congela as arestas| SLICES
 
     classDef a fill:#1e293b,stroke:#3B82F6,color:#F9FAFB
     classDef b fill:#312e81,stroke:#818CF8,color:#F9FAFB
@@ -171,9 +172,9 @@ graph TD
     class GUARD g
 ```
 
-> **107.925 linhas de Java em 654 classes** em `src/main`, cobertas por **5.583 testes** em 652
-> classes de teste (21/12/2026: 0 falhas, 80 pulados) — e o teste já pesa mais
-> que o código: 146.357 linhas em `src/test`. Os números acima são contados, não
+> **114.462 linhas de Java em 709 classes** em `src/main`, cobertas por **5.862 testes** em 655
+> classes de teste (28/12/2026: 0 falhas, 82 pulados) — e o teste já pesa mais
+> que o código: 151.397 linhas em `src/test`. Os números acima são contados, não
 > estimados; se algum divergir do código, é bug de documentação.
 
 > Diagrama completo com fluxo de dados e decisões de arquitetura em [docs/arquitetura.md](docs/arquitetura.md).
@@ -306,9 +307,9 @@ kronos/
 │
 ├── src/main/resources/static/   ← SPA (HTML/CSS/JS por painel) + img/screenshots
 ├── src/main/resources/application.yml  ← Configuração principal
-├── src/test/                    ← 5.583 testes em 652 classes, incluindo:
+├── src/test/                    ← 5.862 testes em 655 classes, incluindo:
 │   ├── **/arquitetura/          ←   catracas (Catraca*Test) — padrão perigoso não voltou
-│   ├── **/Fronteira*ArchTest    ←   11 fronteiras: quem pode importar quem
+│   ├── **/Fronteira*ArchTest    ←   12 fronteiras: quem pode importar quem
 │   └── **/medicao/              ←   harnesses de medição sobre o acervo (desligados por padrão)
 ├── docs/                        ← Esta documentação
 └── build.gradle

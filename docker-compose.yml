@@ -99,6 +99,9 @@ services:
       - ./logs:/app/logs
       - ./relatorios:/app/relatorios
       - ./backups:/app/backups
+      # Livros e glossários da área Mangás e Novels. Sem a montagem, sumiriam junto
+      # com o contêiner.
+      - ./acervo-novels:/app/acervo-novels
 
       # Repositório dedicado do dataset público de telemetria. Montado do host
       # para que o commit feito aqui dentro caia no repositório REAL — o push

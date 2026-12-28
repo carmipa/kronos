@@ -8,6 +8,8 @@ import { initAnalise } from '../analise/analise.js?v=4.1';
 import { initExtracao } from '../extracao/extracao.js?v=3.1';
 import { initAuditorConteudo } from '../auditorConteudoLegendas/auditorConteudoLegendas.js?v=4.3';
 import { initLegendasOcr } from '../legendasOcr/legendasOcr.js?v=1.0';
+import { initNovelsObras } from '../novels/obras.js?v=1.0';
+import { initNovelsGlossario } from '../novels/glossario.js?v=1.0';
 import { initTraducao } from '../traducao/traducao.js?v=3.4';
 import { initTraducaoSemLore } from '../traducaoSemLore/traducaoSemLore.js?v=1.2';
 import { initCorrecao } from '../correcao/correcao.js?v=3.4';
@@ -116,6 +118,14 @@ const CONFIG_SECOES = {
     "leitura-inicio": {
         titulo: "Mangás e Novels",
         subtitulo: "Tradução de livros do japonês para o português com a IA deste computador"
+    },
+    "novels-obras": {
+        titulo: "N1 Obras",
+        subtitulo: "Estante e importação de livros em TXT ou EPUB"
+    },
+    "novels-glossario": {
+        titulo: "N2 Glossário",
+        subtitulo: "Como cada nome da série sai em português"
     },
 
     // --- SISTEMA --- (fora da sequência: não são passos do pipeline)
@@ -337,6 +347,8 @@ async function inicializarModulos() {
     initExtracao();
     await initAuditorConteudo();
     initLegendasOcr();
+    initNovelsObras();
+    initNovelsGlossario();
     await initTraducaoKaraoke();
     initTraducao();
     initTraducaoSemLore();

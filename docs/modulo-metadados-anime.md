@@ -1,6 +1,6 @@
 # 🎬 Módulo: Metadados de Anime
 
-[← Módulo Telemetria](modulo-telemetria.md) | [Mapa do Projeto →](modulo-mapa-projeto.md)
+[← Módulo Telemetria](modulo-telemetria.md) | [Mangás e Novels →](modulo-novels.md)
 
 ---
 
@@ -80,4 +80,4 @@ Catorze painéis possuem `.anime-meta-banner`: 1.1 Análise de Mídia, 1.2 Extra
 
 | Anterior | Próximo |
 |----------|---------|
-| [← Módulo Telemetria](modulo-telemetria.md) | [Mapa do Projeto →](modulo-mapa-projeto.md) |
+| [← Módulo Telemetria](modulo-telemetria.md) | [Mangás e Novels →](modulo-novels.md) |

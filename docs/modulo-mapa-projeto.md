@@ -1,6 +1,6 @@
 # 🗺️ Módulo: Mapa do Projeto
 
-[← Metadados de Anime](modulo-metadados-anime.md) | [API REST — Referência →](ref-api-endpoints.md)
+[← Mangás e Novels](modulo-novels.md) | [API REST — Referência →](ref-api-endpoints.md)
 
 ---
 
@@ -59,4 +59,4 @@ O `mapa_projeto.md` é um **índice plano gerado automaticamente**, útil para v
 
 | Anterior | Próximo |
 |----------|---------|
-| [← Metadados de Anime](modulo-metadados-anime.md) | [API REST — Referência →](ref-api-endpoints.md) |
+| [← Mangás e Novels](modulo-novels.md) | [API REST — Referência →](ref-api-endpoints.md) |

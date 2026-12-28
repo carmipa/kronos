@@ -43,8 +43,8 @@ repositórios do RHEL e chegar nele pela UBI exige RPM Fusion de terceiro. No
 Ubuntu é um `apt-get`. A divergência do padrão é deliberada, e o motivo é o
 ffmpeg.
 
-**Bind mount, não volume nomeado.** `cache/`, `logs/`, `relatorios/` e
-`backups/` são conferidos, editados e copiados à mão com frequência — foi
+**Bind mount, não volume nomeado.** `cache/`, `logs/`, `relatorios/`,
+`backups/` e `acervo-novels/` são conferidos, editados e copiados à mão com frequência — foi
 editando o JSON do cache que se corrigiu 53 cartões de data em 06/08/2026.
 Volume nomeado esconderia esses arquivos dentro do Docker e tornaria a inspeção
 um exercício de arqueologia.

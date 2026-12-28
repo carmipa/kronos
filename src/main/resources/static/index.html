@@ -34,6 +34,7 @@
     <link rel="stylesheet" href="analise/analise.css?v=5.0">
     <link rel="stylesheet" href="extracao/extracao.css?v=4.0">
     <link rel="stylesheet" href="legendasOcr/legendasOcr.css?v=1.0">
+    <link rel="stylesheet" href="novels/novels.css?v=1.0">
     <link rel="stylesheet" href="traducao/traducao.css?v=4.1">
     <link rel="stylesheet" href="correcao/correcao.css?v=4.2">
     <link rel="stylesheet" href="auditorConteudoLegendas/auditorConteudoLegendas.css?v=4.2">
@@ -113,6 +114,14 @@
                 <button class="nav-item" data-target="leitura-inicio" id="btn-menu-leitura-inicio" data-area="leitura">
                     <span class="material-symbols-outlined nav-icon">import_contacts</span>
                     <span>Início da Leitura</span>
+                </button>
+                <button class="nav-item" data-target="novels-obras" id="btn-menu-novels-obras" data-area="leitura">
+                    <span class="material-symbols-outlined nav-icon">library_books</span>
+                    <span>N1 Obras</span>
+                </button>
+                <button class="nav-item" data-target="novels-glossario" id="btn-menu-novels-glossario" data-area="leitura">
+                    <span class="material-symbols-outlined nav-icon">dictionary</span>
+                    <span>N2 Glossário</span>
                 </button>
 
                 <!-- Cabeçalhos de grupo: só rótulo uppercase + chevron (sem ícone, sem fundo).
@@ -677,8 +686,216 @@
                         <h2><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">import_contacts</span> Mangás e Novels</h2>
                         <p class="card-desc">Esta área vai traduzir livros do japonês para o português com a IA que
                             roda no seu computador.</p>
-                        <p>Ainda não há obra para abrir: a importação de arquivos está em construção. As telas entram
-                            no menu ao lado conforme ficam prontas.</p>
+                        <p>Já dá para importar um volume em TXT ou EPUB, conferir os capítulos e montar o glossário da
+                            série. A tradução ainda está em construção.</p>
+                        <div class="nov-botoes">
+                            <button type="button" class="btn btn-primary" data-abrir-tela="novels-obras">
+                                <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">library_books</span>
+                                <span>Importar um volume</span>
+                            </button>
+                            <button type="button" class="btn btn-secondary" data-abrir-tela="novels-glossario">
+                                <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">dictionary</span>
+                                <span>Abrir o glossário</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- N1 OBRAS: ESTANTE E IMPORTAÇÃO -->
+                <div class="panel" id="panel-novels-obras">
+                    <section class="glass-card" aria-labelledby="novels-estante-titulo">
+                        <h2 id="novels-estante-titulo" tabindex="-1"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">library_books</span> Na Estante</h2>
+                        <div id="novels-estante-avisos" class="nov-avisos" role="status"></div>
+                        <div id="novels-estante" class="nov-pilha"></div>
+                    </section>
+
+                    <div class="glass-card">
+                        <h2><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">upload_file</span> Importar um Volume</h2>
+                        <p class="card-desc">Examinar só lê o arquivo. O volume entra na estante quando você clicar em
+                            Importar, depois de conferir os capítulos.</p>
+                        <form id="form-novels-examinar" class="standard-form">
+                            <div class="form-group">
+                                <label for="novels-arquivo"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">folder_open</span> Arquivo do livro:</label>
+                                <small id="novels-ajuda-arquivo">Um TXT ou EPUB em japonês, sem proteção contra cópia. PDF e
+                                    página escaneada não servem.</small>
+                                <div class="input-with-button">
+                                    <input type="text" id="novels-arquivo" aria-describedby="novels-ajuda-arquivo"
+                                        placeholder="Ex: C:\livros\Minha Novel 01.epub" required>
+                                    <button type="button" class="btn-procurar" data-target="novels-arquivo"
+                                        data-type="arquivo"><span
+                                            class="material-symbols-outlined btn-inline-icon">folder_open</span>Procurar...</button>
+                                </div>
+                            </div>
+                            <div class="nov-botoes">
+                                <button type="submit" class="btn btn-primary" id="btn-novels-examinar">
+                                    <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">search</span>
+                                    <span>Examinar</span>
+                                </button>
+                            </div>
+                            <div id="novels-examinar-avisos" class="nov-avisos" role="status"></div>
+                        </form>
+                    </div>
+
+                    <section class="glass-card" id="novels-quadro-conferir" aria-labelledby="novels-conferir-titulo" hidden>
+                        <h2 id="novels-conferir-titulo" tabindex="-1"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">checklist</span> Conferir: <span
+                                id="novels-conferir-arquivo"></span></h2>
+                        <p class="card-desc">O KRONOS sugeriu a divisão abaixo. Corrija os títulos, junte ou divida o que
+                            precisar e deixe de fora o que não quer traduzir, como o índice e a página da editora.</p>
+                        <div id="novels-conferir-avisos" class="nov-avisos"></div>
+                        <div class="nov-campos">
+                            <div class="form-group">
+                                <label for="novels-serie"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">collections_bookmark</span> Série:</label>
+                                <small id="novels-ajuda-serie">Todos os volumes de uma série usam o mesmo glossário. Escolha uma
+                                    que já existe ou escreva um nome novo.</small>
+                                <input type="text" id="novels-serie" list="novels-series" maxlength="120" autocomplete="off"
+                                    translate="no" aria-describedby="novels-ajuda-serie">
+                                <datalist id="novels-series" translate="no"></datalist>
+                            </div>
+                            <div class="form-group">
+                                <label for="novels-titulo"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">book_2</span> Título do volume:</label>
+                                <small id="novels-ajuda-titulo">É o nome que aparece na estante.</small>
+                                <input type="text" id="novels-titulo" maxlength="200" autocomplete="off" translate="no"
+                                    aria-describedby="novels-ajuda-titulo">
+                            </div>
+                        </div>
+                        <ol id="novels-partes" class="nov-lista"></ol>
+                        <div class="nov-barra">
+                            <p><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">checklist</span> <span id="novels-resumo" role="status"></span></p>
+                            <button type="button" class="btn btn-primary" id="btn-novels-importar">
+                                <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">download_done</span>
+                                <span>Importar</span>
+                            </button>
+                        </div>
+                        <div id="novels-importar-avisos" class="nov-avisos" role="status"></div>
+                    </section>
+
+                    <div class="glass-card op-caixa">
+                        <div class="op-caixa-cabecalho">
+                            <span class="material-symbols-outlined op-caixa-icone">library_books</span>
+                            <h3>O que esta tela faz</h3>
+                            <span class="op-caixa-etiqueta">escreve arquivos novos</span>
+                        </div>
+                        <p class="op-caixa-desc">O livro é lido e guardado só neste computador. Nada vai para a internet.</p>
+                        <ol class="op-lista">
+                            <li class="op-linha">
+                                <span class="op-marca"><span class="material-symbols-outlined">search</span></span>
+                                <div class="op-texto">
+                                    <span class="op-titulo">Examinar: lê o arquivo e sugere os capítulos</span>
+                                    <span class="op-desc">Mostra o que encontrou, com os avisos do que não pôde ser lido. A leitura que vem em cima do kanji é guardada junto.</span>
+                                    <span class="op-selos">
+                                        <span class="op-selo op-selo-seguro">não grava nada</span>
+                                    </span>
+                                </div>
+                            </li>
+                            <li class="op-linha">
+                                <span class="op-marca"><span class="material-symbols-outlined">download_done</span></span>
+                                <div class="op-texto">
+                                    <span class="op-titulo">Importar: guarda o volume na estante</span>
+                                    <span class="op-desc">Vai uma cópia do texto para a pasta <code>acervo-novels</code>. O arquivo original não é tocado, e o mesmo arquivo não entra duas vezes.</span>
+                                    <span class="op-selos">
+                                        <span class="op-selo op-selo-escreve">grava no acervo</span>
+                                        <span class="op-selo op-selo-seguro">não altera o original</span>
+                                    </span>
+                                </div>
+                            </li>
+                            <li class="op-linha">
+                                <span class="op-marca"><span class="material-symbols-outlined">delete</span></span>
+                                <div class="op-texto">
+                                    <span class="op-titulo">Tirar da estante: move, não apaga</span>
+                                    <span class="op-desc">O volume vai para <code>acervo-novels/.removidas</code>, e o glossário da série continua guardado.</span>
+                                    <span class="op-selos">
+                                        <span class="op-selo op-selo-escreve">move a pasta do volume</span>
+                                    </span>
+                                </div>
+                            </li>
+                        </ol>
+                    </div>
+                </div>
+
+                <!-- N2 GLOSSÁRIO DA SÉRIE -->
+                <div class="panel" id="panel-novels-glossario">
+                    <div class="glass-card">
+                        <h2><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">dictionary</span> Glossário da Série</h2>
+                        <p class="card-desc">Aqui você decide como cada nome sai em português. A decisão vale para todos os
+                            volumes da série.</p>
+                        <div class="form-group">
+                            <label for="glossario-serie"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">collections_bookmark</span> Série:</label>
+                            <select id="glossario-serie">
+                                <option value="">Escolha a série</option>
+                            </select>
+                        </div>
+                        <div id="glossario-serie-avisos" class="nov-avisos" role="status"></div>
+                    </div>
+
+                    <section class="glass-card" id="glossario-quadro" aria-labelledby="glossario-titulo" hidden>
+                        <h2 id="glossario-titulo"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">list_alt</span> Termos</h2>
+                        <p class="card-desc">Escreva o japonês como aparece no livro, sem a leitura em cima do kanji. Linha com
+                            um lado em branco fica guardada, mas ainda não vale na tradução.</p>
+                        <div class="nov-campos">
+                            <div class="form-group">
+                                <label for="glossario-busca"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">search</span> Procurar um termo:</label>
+                                <input type="text" id="glossario-busca" autocomplete="off"
+                                    aria-describedby="glossario-busca-resultado">
+                                <small id="glossario-busca-resultado" role="status"></small>
+                            </div>
+                            <div class="form-group">
+                                <label for="glossario-anime"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">auto_stories</span> Trazer nomes de um anime:</label>
+                                <small id="glossario-ajuda-anime">Traz só a forma em português que o KRONOS usa nas legendas.
+                                    O japonês você completa.</small>
+                                <select id="glossario-anime" aria-describedby="glossario-ajuda-anime">
+                                    <option value="">Escolha o anime</option>
+                                </select>
+                                <button type="button" class="btn btn-secondary" id="btn-glossario-trazer">
+                                    <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">playlist_add</span>
+                                    <span>Trazer nomes</span>
+                                </button>
+                            </div>
+                        </div>
+                        <ol id="glossario-termos" class="nov-lista"></ol>
+                        <div class="nov-barra">
+                            <p><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">checklist</span> <span id="glossario-contagem" role="status"></span></p>
+                            <button type="button" class="btn btn-secondary" id="btn-glossario-termo">
+                                <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">add</span>
+                                <span>Nova linha</span>
+                            </button>
+                            <button type="button" class="btn btn-primary" id="btn-glossario-salvar">
+                                <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">save</span>
+                                <span>Salvar</span>
+                            </button>
+                        </div>
+                        <div id="glossario-avisos" class="nov-avisos" role="status"></div>
+                    </section>
+
+                    <div class="glass-card op-caixa">
+                        <div class="op-caixa-cabecalho">
+                            <span class="material-symbols-outlined op-caixa-icone">dictionary</span>
+                            <h3>O que esta tela faz</h3>
+                            <span class="op-caixa-etiqueta">escreve um arquivo</span>
+                        </div>
+                        <p class="op-caixa-desc">O glossário fica só neste computador, na pasta da série.</p>
+                        <ol class="op-lista">
+                            <li class="op-linha">
+                                <span class="op-marca"><span class="material-symbols-outlined">playlist_add</span></span>
+                                <div class="op-texto">
+                                    <span class="op-titulo">Trazer nomes: copia da lore do anime</span>
+                                    <span class="op-desc">Acrescenta linhas com o português preenchido, sem repetir o que já está na lista. A lore do anime não muda.</span>
+                                    <span class="op-selos">
+                                        <span class="op-selo op-selo-seguro">não grava nada</span>
+                                    </span>
+                                </div>
+                            </li>
+                            <li class="op-linha">
+                                <span class="op-marca"><span class="material-symbols-outlined">save</span></span>
+                                <div class="op-texto">
+                                    <span class="op-titulo">Salvar: grava a lista que está na tela</span>
+                                    <span class="op-desc">Vale para todos os volumes da série. Se outra aba salvou antes, o KRONOS avisa e não grava por cima.</span>
+                                    <span class="op-selos">
+                                        <span class="op-selo op-selo-escreve">grava o glossário</span>
+                                        <span class="op-selo op-selo-seguro">guarda cópia do anterior</span>
+                                    </span>
+                                </div>
+                            </li>
+                        </ol>
                     </div>
                 </div>
 
@@ -2662,6 +2879,10 @@
                                         data-titulo="Metadados de Anime"><span
                                             class="material-symbols-outlined doc-item-icon">movie</span>Metadados de
                                         Anime</button>
+                                    <button class="doc-nav-item" data-pagina="modulo-novels"
+                                        data-titulo="Mangás e Novels"><span
+                                            class="material-symbols-outlined doc-item-icon">library_books</span>Mangás e
+                                        Novels</button>
                                     <button class="doc-nav-item" data-pagina="modulo-mapa-projeto"
                                         data-titulo="Mapa do Projeto"><span
                                             class="material-symbols-outlined doc-item-icon">account_tree</span>Mapa do

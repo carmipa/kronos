@@ -78,7 +78,7 @@ COPY --from=build /build/build/quarkus-app/quarkus/ quarkus/
 # viriam como root e a aplicação falharia ao gravar cache — e falha de escrita
 # de cache aparece como "traduziu tudo de novo", não como erro de permissão.
 RUN groupadd -r kronos && useradd -r -g kronos -d /app kronos \
- && mkdir -p /app/cache /app/logs /app/relatorios /app/backups /app/entrada /app/saida \
+ && mkdir -p /app/cache /app/logs /app/relatorios /app/backups /app/acervo-novels /app/entrada /app/saida \
  && chown -R kronos:kronos /app
 
 USER kronos

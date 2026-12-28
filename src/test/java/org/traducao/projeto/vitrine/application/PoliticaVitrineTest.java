@@ -69,6 +69,15 @@ class PoliticaVitrineTest {
         "POST,/api/corrigir-cache/pendentes,BLOQUEAR",
         "POST,/api/auditoria-conteudo,BLOQUEAR",
         "POST,/api/telemetria/publicar-dataset,BLOQUEAR",
+        // o texto do livro é da pessoa: nenhuma rota da área de novels responde na vitrine
+        "GET,/api/novels/obras,BLOQUEAR",
+        "GET,/api/novels/glossario,BLOQUEAR",
+        "GET,/api/novels/grafias,BLOQUEAR",
+        "GET,/api/novels/grafias/nomes,BLOQUEAR",
+        "POST,/api/novels/examinar,BLOQUEAR",
+        "POST,/api/novels/importar,BLOQUEAR",
+        "POST,/api/novels/remover,BLOQUEAR",
+        "POST,/api/novels/glossario,BLOQUEAR",
         // MCP e /q
         "POST,/mcp,BLOQUEAR",
         "GET,/mcp,BLOQUEAR",

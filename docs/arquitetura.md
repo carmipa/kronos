@@ -8,18 +8,18 @@
 
 O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Quarkus** (usando as extensões de compatibilidade Spring — `quarkus-spring-di`, `quarkus-spring-web`, `quarkus-spring-boot-properties`), organizada em **fatias verticais** (*vertical slices*) sob `org.traducao.projeto.*` — hoje são **22 fatias funcionais**, cada uma resolvendo uma etapa específica do pipeline de tradução de legendas de anime (uma delas, `vitrine`, é a [vitrine pública](ref-docker.md#vitrine-pública-vps)).
 
-> **Os números desta página são contados, não estimados.** Medidos em **21/12/2026**:
+> **Os números desta página são contados, não estimados.** Medidos em **28/12/2026**:
 >
 > | o quê | quanto | como foi contado |
 > |---|---|---|
-> | fatias funcionais | **22** | 29 pacotes de topo sob `org.traducao.projeto`, menos 5 peers, `core` e `config` |
+> | fatias funcionais | **23** | 30 pacotes de topo sob `org.traducao.projeto`, menos 5 peers, `core` e `config` |
 > | peers | **5** | `legenda` · `cachetraducao` · `lore` · `qualidadeTraducao` · `llm` |
-> | classes / linhas em `src/main` | **654** / **107.925** | `find … -name '*.java'` |
-> | classes / linhas em `src/test` | **652** / **146.357** | idem — o teste já pesa mais que o código |
-> | rotas `/api` | **56** | 46 em **24** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
+> | classes / linhas em `src/main` | **709** / **114.462** | `find … -name '*.java'` |
+> | classes / linhas em `src/test` | **674** / **151.397** | idem — o teste já pesa mais que o código |
+> | rotas `/api` | **67** | 57 em **25** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
 > | lore | **116** arquivos SQL, um por obra: **115** do lado da tradução, **114** do lado da revisão; **113** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
-> | guardas executáveis | **52** | 41 `Catraca*Test` + 11 `Fronteira*`, somando 218 testes (contado em 28/12/2026) — mais as 7 classes de guarda da vitrine |
-> | suíte completa | **5.583** testes | `gradlew test`: 0 falhas, 80 pulados (medições condicionadas) |
+> | guardas executáveis | **54** | 42 `Catraca*Test` + 12 `Fronteira*`, somando 224 testes (contado em 28/12/2026) — mais as 7 classes de guarda da vitrine |
+> | suíte completa | **5.862** testes | `gradlew test`: 0 falhas, 82 pulados (medições condicionadas) |
 >
 > Divergência entre um número aqui e o código é bug de documentação, não licença poética.
 > O primeiro número desta página (72 lores) vinha de contagem de classes Java; a lore virou
@@ -168,13 +168,14 @@ O código é dividido em **fatias funcionais** (uma etapa do pipeline cada) e **
 
 ```mermaid
 graph TB
-    subgraph FUNC["🧩 22 fatias funcionais — uma etapa do pipeline cada (NÃO importam umas às outras)"]
+    subgraph FUNC["🧩 23 fatias funcionais — uma responsabilidade cada (NÃO importam umas às outras)"]
         direction LR
         TRAD["🌐 traducao<br/><b>TIER GOLD</b>"]
         PREP["🔍 analisadorMidia · legendasExtracao<br/>trocaTipoLegenda · auditorConteudoLegendas<br/>legendasOcr"]
         QUALF["📖 revisaoLore · revisaoConcordancia<br/>raspagemRevisao · raspagemCorrecao<br/>correcaoLegendas · traducaoCorrige"]
         KAR["🎤 traducaoKaraoke · novoKaraoke"]
         FIM["📦 remuxer · renomearArquivos"]
+        NOV["📖 novels"]
         SIS["⚙️ telemetria · mapaProjeto · apiDadosAnime<br/>mcp · sistema · vitrine"]
     end
 
@@ -193,7 +194,7 @@ graph TB
         CFG["config<br/>bootstrap de modo"]
     end
 
-    GUARD["🚦 52 guardas executáveis<br/>11 Fronteira* + 41 Catraca*Test<br/>+ guardas da vitrine<br/><i>reprovam o BUILD ao cruzar a fronteira</i>"]
+    GUARD["🚦 54 guardas executáveis<br/>12 Fronteira* + 42 Catraca*Test<br/>+ guardas da vitrine<br/><i>reprovam o BUILD ao cruzar a fronteira</i>"]
 
     FUNC -->|"importa — arestas congeladas por tipo exato"| PEERS
     FUNC --> BASE
@@ -505,6 +506,8 @@ org.traducao.projeto/
 ├── traducaoKaraoke/        ← 4.1, passo 1 (traduzir): romaji preservado + letra EN → PT-BR via LLM
 ├── remuxer/                ← Combina vídeo original + legenda traduzida em MKV final (mkvmerge)
 ├── renomearArquivos/       ← Renomeação em lote "Nome - S01E01" com dry-run e undo
+├── novels/                 ← Mangás e Novels: importa livro em TXT/EPUB e guarda o glossário da série em acervo-novels/;
+│                             não usa a telemetria — ver modulo-novels.md
 ├── telemetria/             ← Painel de telemetria + SSE (lê o arquivo próprio da Tradução Local)
 ├── mapaProjeto/            ← Gera o mapa_projeto.md (varredura estática de docstrings)
 ├── apiDadosAnime/          ← Metadados externos (TMDB, AniList, Jikan/MAL) — decorativo na UI

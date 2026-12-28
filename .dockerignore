@@ -18,6 +18,8 @@ cache/
 logs/
 relatorios/
 backups/
+# Texto de livro importado: nunca pode ir para dentro da imagem.
+acervo-novels/
 entrada/
 saida/
 

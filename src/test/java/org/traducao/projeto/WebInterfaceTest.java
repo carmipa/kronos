@@ -100,6 +100,10 @@ class WebInterfaceTest {
             "/legendasOcr/decisoesOcr.js",
             "/legendasOcr/rascunhoOcr.js",
             "/legendasOcr/elementosOcr.js",
+            "/novels/obras.js",
+            "/novels/glossario.js",
+            "/novels/divisaoNovels.js",
+            "/novels/elementosNovels.js",
             "/remuxer/remuxer.js",
             "/mapa/mapa.js",
             "/telemetria/telemetria.js"

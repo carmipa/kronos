@@ -61,6 +61,9 @@ cache/
 relatorios/
 logs/
 backups/
+# Livros importados na area Mangas e Novels: texto de obra protegida, so para leitura pessoal.
+# O repositorio e publico: esta linha nao pode sair (CatracaAcervoDeNovelsForaDoGitTest).
+acervo-novels/
 
 # Cache do jqwik: guarda as sementes dos contraexemplos para reexecutar primeiro
 # o caso que falhou. E estado de execucao LOCAL — versionar faria uma maquina
