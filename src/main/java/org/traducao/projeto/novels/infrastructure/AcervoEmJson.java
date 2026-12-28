@@ -18,6 +18,8 @@ import org.traducao.projeto.novels.domain.NomeDePasta;
 import org.traducao.projeto.novels.domain.NovelException;
 import org.traducao.projeto.novels.domain.Obra;
 import org.traducao.projeto.novels.domain.ports.AcervoPort;
+import org.traducao.projeto.novels.domain.traducao.ParagrafoTraduzido;
+import org.traducao.projeto.novels.domain.traducao.TraducaoDoCapitulo;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -34,6 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -41,11 +44,12 @@ import java.util.stream.Stream;
  * pode copiar para outro disco.
  *
  * <p>INVARIANTES DO DOMÍNIO: o volume é montado numa pasta à parte, relido, comparado e só então aparece na estante com
- * uma troca de nome; queda no meio não deixa volume pela metade. Nada é apagado: remover leva para
+ * uma troca de nome; queda no meio não deixa volume pela metade. A tradução é gravada a cada parágrafo e nunca passa por
+ * cima do que a pessoa escreveu. Nada é apagado: remover leva para
  * {@code .removidas}. Série e volume vindos da tela são nomes, nunca caminhos. O log não leva título nem trecho.
  *
- * <p>COMPORTAMENTO EM CASO DE FALHA: ficha que não abre vira aviso na estante. Glossário que não abre é recusado e
- * fica como está, para ninguém salvar por cima.
+ * <p>COMPORTAMENTO EM CASO DE FALHA: ficha que não abre vira aviso na estante. Glossário ou tradução que não abre é
+ * recusado e fica como está, para ninguém salvar por cima.
  */
 @ApplicationScoped
 public class AcervoEmJson implements AcervoPort {
@@ -139,6 +143,103 @@ public class AcervoEmJson implements AcervoPort {
     }
 
     @Override
+    public synchronized Obra ficha(String serie, String obra) {
+        Path volume = volume(serie, obra);
+        try {
+            return lerFicha(volume);
+        } catch (IOException e) {
+            throw new NovelException("A ficha do volume em " + volume + " não abre. Os arquivos continuam lá.", e);
+        }
+    }
+
+    @Override
+    public synchronized Capitulo capitulo(String serie, String obra, int numero) {
+        Path arquivo = arquivoDoCapitulo(volume(serie, obra), numero);
+        if (Files.notExists(arquivo)) {
+            throw new AcervoMudouException("O capítulo " + numero + " não está mais neste volume. Carregue a lista de novo.");
+        }
+        try {
+            return abrir(lerBytes(arquivo), Capitulo.class);
+        } catch (IOException e) {
+            throw new NovelException("O capítulo em " + arquivo + " não abre. Não mexi nele.", e);
+        }
+    }
+
+    @Override
+    public synchronized TraducaoDoCapitulo traducao(String serie, String obra, int numero) {
+        Path arquivo = arquivoDaTraducao(volume(serie, obra), numero);
+        if (Files.notExists(arquivo)) {
+            return TraducaoDoCapitulo.VAZIA;
+        }
+        try {
+            return abrir(lerBytes(arquivo), TraducaoDoCapitulo.class);
+        } catch (IOException e) {
+            throw new NovelException("A tradução em " + arquivo + " não abre. Não mexi nela.", e);
+        }
+    }
+
+    @Override
+    public synchronized TraducaoDoCapitulo guardarParagrafo(String serie, String obra, int numero,
+                                                            ParagrafoTraduzido paragrafo) {
+        return semInterrupcao(() -> {
+            TraducaoDoCapitulo atual = traducao(serie, obra, numero);
+            TraducaoDoCapitulo nova = atual.com(paragrafo);
+            if (nova != atual) {
+                Path arquivo = arquivoDaTraducao(volume(serie, obra), numero);
+                try {
+                    Files.createDirectories(arquivo.getParent());
+                    trocar(arquivo, nova, TraducaoDoCapitulo.class);
+                } catch (IOException e) {
+                    throw naoGravou("a tradução", e);
+                }
+            }
+            return nova;
+        });
+    }
+
+    @Override
+    public synchronized void copiarTraducao(String serie, String obra, int numero) {
+        semInterrupcao(() -> {
+            Path arquivo = arquivoDaTraducao(volume(serie, obra), numero);
+            if (Files.exists(arquivo)) {
+                try {
+                    Path anteriores = Files.createDirectories(arquivo.resolveSibling("anteriores"));
+                    Files.copy(arquivo, anteriores.resolve("%03d ".formatted(numero) + DATA.format(LocalDateTime.now())
+                        + ".json"));
+                } catch (IOException e) {
+                    throw naoGravou("a cópia da tradução", e);
+                }
+            }
+            return null;
+        });
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: termina a gravação mesmo quando a pessoa clica em Parar no meio dela.
+     * <p>INVARIANTES DO DOMÍNIO: o Java fecha o arquivo de uma tarefa cancelada. A marca de parada sai durante a gravação e
+     * volta depois, para a rodada parar em seguida. Se ela chegou no meio, a gravação é refeita uma vez.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: erro que não veio da parada segue como veio.
+     */
+    private static <T> T semInterrupcao(Supplier<T> gravacao) {
+        boolean parar = Thread.interrupted();
+        try {
+            try {
+                return gravacao.get();
+            } catch (NovelException e) {
+                if (!Thread.interrupted()) {
+                    throw e;
+                }
+                parar = true;
+                return gravacao.get();
+            }
+        } finally {
+            if (parar) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    @Override
     public synchronized void remover(String serie, String obra) {
         Path volume = volume(serie, obra);
         try {
@@ -225,6 +326,10 @@ public class AcervoEmJson implements AcervoPort {
 
     private static Path arquivoDoCapitulo(Path volume, int numero) {
         return volume.resolve("capitulos").resolve("%03d.json".formatted(numero));
+    }
+
+    private static Path arquivoDaTraducao(Path volume, int numero) {
+        return volume.resolve("traducao").resolve("%03d.json".formatted(numero));
     }
 
     private <T> void trocar(Path arquivo, T conteudo, Class<T> tipo) throws IOException {

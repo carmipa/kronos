@@ -105,6 +105,17 @@ public final class SaidaCapturada implements AutoCloseable {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: tudo o que saiu até agora, para provar que um texto não apareceu em lugar nenhum.
+     * <p>INVARIANTES DO DOMÍNIO: junta o console e o log, com os valores dos registros.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem nada guardado, devolve texto vazio.
+     */
+    public String tudo() {
+        synchronized (log) {
+            return String.join("\n", console) + "\n" + String.join("\n", log);
+        }
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: acha as mensagens com o trecho e cobra que cada uma seja uma linha só.
      * <p>INVARIANTES DO DOMÍNIO: na ordem em que saíram.
      * <p>COMPORTAMENTO EM CASO DE FALHA: reprova com tudo o que foi capturado naquela saída.

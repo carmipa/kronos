@@ -8,16 +8,17 @@
 
 A área **Mangás e Novels** cuida de livro, não de legenda. Ela tem botão próprio no topo da página e menu próprio na lateral; o menu dos animes não aparece nela.
 
-Hoje ela faz duas coisas:
+Hoje ela faz três coisas:
 
 | Tela | O que faz |
 |------|-----------|
-| **Obras** | Traz uma novel em japonês (TXT ou EPUB) para dentro do KRONOS, separada em capítulos, com a furigana preservada |
-| **Glossário** | Guarda, por série, como cada nome e cada termo japonês fica em português |
+| **N1 Obras** | Traz uma novel em japonês (TXT ou EPUB) para dentro do KRONOS, separada em capítulos, com a furigana preservada |
+| **N2 Glossário** | Guarda, por série, como cada nome e cada termo japonês fica em português |
+| **N3 Tradução** | Traduz os capítulos escolhidos com o modelo local e mostra o resultado ao lado do japonês |
 
-A tradução do texto ainda não existe nesta área, e mangá (texto dentro de imagem) também não.
+Editar e aprovar parágrafos, gerar o EPUB em português e mangá (texto dentro de imagem) ainda não existem.
 
-> **O livro é seu e fica na sua máquina.** O texto vai para a pasta `acervo-novels/`, que está fora do Git. A área não grava telemetria, não envia nada para a internet, não tem função de compartilhar e é recusada inteira na [vitrine pública](ref-docker.md#vitrine-pública-vps). O log guarda o motivo de uma recusa, nunca o título nem um trecho.
+> **O livro é seu e fica na sua máquina.** O texto vai para a pasta `acervo-novels/`, que está fora do Git, e quem o traduz é o modelo que roda no seu computador. A área não grava telemetria, não envia nada para a internet, não tem função de compartilhar e é recusada inteira na [vitrine pública](ref-docker.md#vitrine-pública-vps). O log guarda o motivo de uma recusa, nunca o título nem um trecho.
 
 ---
 
@@ -70,6 +71,41 @@ Cada linha tem o termo em japonês, a forma em português e o tipo: pessoa, máq
 
 ---
 
+## Traduzir
+
+Abra o LM Studio com o modelo carregado e entre na **N3 Tradução**. O botão **Traduzir ou ler**, na estante, leva direto ao volume.
+
+1. **Marque os capítulos.** A tela já vem com o primeiro que falta marcado. Traduza um, leia e só então siga com o resto.
+2. **Clique em Traduzir.** Cada parágrafo vai ao modelo com os termos do glossário que aparecem nele e os três parágrafos anteriores já traduzidos.
+3. **Leia ao lado do japonês.** O filtro **Mostrar só o que pede conferência** deixa na tela os pendentes, os avisos e os de outra versão.
+
+Cada parágrafo é gravado assim que fica pronto. Se você parar, fechar o KRONOS ou o modelo cair, traduzir de novo continua de onde parou.
+
+A tradução de novel entra na mesma fila dos animes, porque as duas usam o mesmo modelo. O botão **Parar** daqui para só a novel.
+
+### O que o KRONOS confere
+
+Ninguém precisa saber japonês para achar estes problemas:
+
+| Resultado | Quando acontece |
+|-----------|-----------------|
+| **Pendente** (não serve; o motivo aparece) | O modelo não respondeu, parou no meio, recusou o pedido, devolveu o japonês, deixou japonês ou palavra de outro idioma, comentou o pedido, repetiu o parágrafo anterior ou não usou a grafia do glossário |
+| **Aviso** (serve; confira) | Número que não aparece, pergunta ou negação que sumiu, tamanho estranho, frases a menos, asterisco a mais |
+
+O modelo tem até três chances por parágrafo antes de ele ficar pendente. **Aviso não é erro:** a regra compara sinais do texto, não o sentido. Uma tradução sem aviso ainda pode estar errada.
+
+### Quando a tradução fica velha
+
+Trocou o modelo ou mudou no glossário um nome que aparece no parágrafo? A tela conta quantos são **de outra versão** e pergunta o que fazer. Refazer só acontece quando você confirma, e a versão de antes é copiada para `traducao/anteriores/`.
+
+Se a tradução nova for recusada, a antiga continua no lugar, e o fim da rodada diz quantas ficaram e por quê.
+
+### Fala e pontuação
+
+Parágrafo que é uma fala inteira (`「…」`) sai com travessão. Fala no meio da narração sai entre aspas curvas. O resto da pontuação japonesa vira a nossa.
+
+---
+
 ## Onde fica cada coisa
 
 ```text
@@ -80,7 +116,10 @@ acervo-novels/
 │   ├── glossario.anterior.json     ← o glossário de antes do último salvar
 │   └── <volume>/
 │       ├── obra.json               ← título, arquivo de origem e lista de capítulos
-│       └── capitulos/001.json …    ← os parágrafos, com a furigana
+│       ├── capitulos/001.json …    ← os parágrafos, com a furigana
+│       └── traducao/
+│           ├── 001.json …          ← a tradução, com o motivo de cada pendência e os avisos
+│           └── anteriores/         ← cópia de antes de refazer, com a data no nome
 ├── .montagem/                      ← volume sendo importado; sobra de queda é limpa na próxima importação
 └── .removidas/                     ← o que você tirou da estante
 ```
@@ -100,12 +139,13 @@ Fatia `novels`, no mesmo desenho das outras ([Arquitetura](arquitetura.md)):
 | Camada | O que tem |
 |--------|-----------|
 | `domain` | `Paragrafo`, `Capitulo`, `Obra`, `Estante`, `Glossario`, `Termo`, `DivisorDeCapitulos`, `NomeDePasta` |
-| `domain/ports` | `AcervoPort`, `LeitorDeLivroPort`, `GrafiasOficiaisPort` |
-| `application` | `ExaminarLivroUseCase`, `ImportarObraUseCase`, `EstanteUseCase` |
-| `infrastructure` | `AcervoEmJson`, `LeitorTxt`, `LeitorEpub`, `GrafiasOficiaisLore` |
-| `presentation/web` | `NovelsController`: [rotas `/api/novels`](ref-api-endpoints.md) |
+| `domain/traducao` | `CapituloEmTraducao`, `TraducaoDoCapitulo`, `PromptDeNovel`, `AvaliadorDeTraducao`, `Acabamento` |
+| `domain/ports` | `AcervoPort`, `LeitorDeLivroPort`, `GrafiasOficiaisPort`, `TradutorPort`, `ConferenciaPort` |
+| `application` | `ExaminarLivroUseCase`, `ImportarObraUseCase`, `EstanteUseCase`, `TraduzirNovelUseCase`, `AndamentoDaTraducaoUseCase`, `RodadaDeNovel` |
+| `infrastructure` | `AcervoEmJson`, `LeitorTxt`, `LeitorEpub`, `GrafiasOficiaisLore`, `TradutorLocal`, `ConferenciaDasLegendas` |
+| `presentation/web` | `NovelsController` e `TraducaoDeNovelController`: [rotas `/api/novels`](ref-api-endpoints.md) |
 
-A fatia só conversa com o `core` e com o catálogo da `lore`, que ela apenas lê. As guardas `FronteiraNovelsArchTest` e `CatracaAcervoDeNovelsForaDoGitTest` reprovam o build se ela passar a usar a telemetria ou se o acervo sair do `.gitignore` ([Catracas e Fronteiras](catracas-e-fronteiras.md)).
+A fatia conversa com o `core`, com o catálogo da `lore`, que ela apenas lê, com o `llm`, que fala com o modelo, e com a `qualidadeTraducao`, de onde vêm as suspeitas de texto que as legendas também usam. Ela não usa a lore ativa nem o prompt dos animes. O pedido ao modelo vai marcado como **reservado**, e por isso o texto do livro não aparece no log nem quando o modelo falha. As guardas `FronteiraNovelsArchTest` e `CatracaAcervoDeNovelsForaDoGitTest` reprovam o build se ela passar a usar a telemetria ou se o acervo sair do `.gitignore` ([Catracas e Fronteiras](catracas-e-fronteiras.md)).
 
 ---
 

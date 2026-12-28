@@ -264,4 +264,33 @@ class RespostaTruncadaNaoEhSucessoTest {
         assertTrue(adaptador().revisarConcordancia("[[TAG0]]I promise [[TAG1]]to protect.",
             "[[TAG0]]Eu prometo [[TAG1]]proteger.", List.of("concordância")).isEmpty());
     }
+
+    @Test
+    @DisplayName("lote reservado: nem o texto enviado nem a resposta aparecem no log ou na mensagem, em nenhuma falha")
+    void loteReservadoNaoVazaTexto() throws Exception {
+        String enviado = "I promise to protect everyone here.";
+        String[][] cenarios = {
+            {"200", "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Eu prometo\"},\"finish_reason\":\"length\"}]}"},
+            {"400", "Eu prometo: contexto excedido"},
+            {"500", "Eu prometo: erro interno"},
+            {"200", "Eu prometo, mas nao sou JSON"},
+            {"200", "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Eu prometo\"},\"finish_reason\":\"stop\"}]}"},
+        };
+        for (String[] cenario : cenarios) {
+            for (boolean reservado : new boolean[] {true, false}) {
+                subirServidorQueResponde(Integer.parseInt(cenario[0]), cenario[1]);
+                try (SaidaCapturada saida = new SaidaCapturada(LlmClientAdapter.class)) {
+                    TraducaoLote resultado = adaptador().traduzir(new Lote(1, List.of(enviado), reservado));
+                    String tudo = saida.tudo() + resultado.mensagemErro();
+                    if (reservado) {
+                        assertFalse(tudo.contains("Eu prometo") || tudo.contains(enviado), cenario[1] + " -> " + tudo);
+                    } else if (!resultado.sucesso() && !"200".equals(cenario[0])) {
+                        // Caso-controle: o mesmo erro, sem a reserva, continua mostrando a causa.
+                        assertTrue(tudo.contains("Eu prometo"), cenario[1] + " -> " + tudo);
+                    }
+                }
+                derrubarServidor();
+            }
+        }
+    }
 }

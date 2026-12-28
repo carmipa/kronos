@@ -25,9 +25,12 @@ const CHAVE_TELAS = 'kronos.areaUltimaTela';
 const AREAS = ['inicio', 'animes', 'leitura'];
 const AREA_PADRAO = 'inicio';
 const INTERVALO_ANDAMENTO_MS = 10000;
+/** O aviso de fim sai de dentro do trabalho; a fila só fica livre logo depois. */
+const ESPERA_DO_FIM_MS = 1000;
 
 let ultimaTela = {};
 let alguemEscolheuTela = false;
+let proximaConsulta = null;
 let abrirItem = (item) => item.click();
 
 /**
@@ -106,24 +109,38 @@ function abrirUltimaTela(area) {
     if (alvo) abrirItem(alvo);
 }
 
+/** Lê uma rota do servidor. Resposta ausente ou inesperada vira objeto vazio. */
+async function consultar(rota) {
+    try {
+        const resposta = await fetch(rota);
+        return resposta.ok ? await resposta.json() : {};
+    } catch (e) {
+        return {};
+    }
+}
+
 /**
- * PROPÓSITO DE NEGÓCIO: diz no topo que há trabalho rodando em Animes, para quem está fora dessa área.
- * INVARIANTES DO DOMÍNIO: só aparece quando o servidor respondeu que a fila está ocupada.
+ * PROPÓSITO DE NEGÓCIO: diz no topo em que área há trabalho rodando, para quem está em outra.
+ * INVARIANTES DO DOMÍNIO: a fila é uma só, então no máximo uma área fica marcada. A rota da novel só é consultada com a
+ * fila ocupada: na vitrine ela é recusada, e recusa repetida parece ataque.
  * COMPORTAMENTO EM CASO DE FALHA: resposta ausente ou inesperada esconde o aviso; tenta de novo no
  * próximo intervalo.
  */
 async function atualizarAndamento() {
-    const aviso = document.getElementById('area-animes-rodando');
-    if (!aviso) return;
-    let ocupada = false;
-    try {
-        const resposta = await fetch('/api/pipeline/status');
-        ocupada = resposta.ok && (await resposta.json()).mensagem === 'ocupada';
-    } catch (e) {
-        ocupada = false;
-    }
-    aviso.hidden = !ocupada;
-    setTimeout(atualizarAndamento, INTERVALO_ANDAMENTO_MS);
+    const avisos = { animes: document.getElementById('area-animes-rodando'),
+        leitura: document.getElementById('area-leitura-rodando') };
+    if (!avisos.animes || !avisos.leitura) return;
+    const ocupada = (await consultar('/api/pipeline/status')).mensagem === 'ocupada';
+    const novel = ocupada && ['RODANDO', 'PARANDO'].includes((await consultar('/api/novels/traducao/rodada')).situacao);
+    avisos.animes.hidden = !ocupada || novel;
+    avisos.leitura.hidden = !novel;
+    consultarDaquiA(INTERVALO_ANDAMENTO_MS);
+}
+
+/** Marca a próxima consulta e desmarca a que estava marcada: nunca há duas esperando. */
+function consultarDaquiA(ms) {
+    clearTimeout(proximaConsulta);
+    proximaConsulta = setTimeout(atualizarAndamento, ms);
 }
 
 /**
@@ -161,6 +178,7 @@ export function inicializarAreas(abrirItemDoMenu) {
             abrirUltimaTela(botao.dataset.abrirArea);
         });
     });
+    window.addEventListener('kronos:traducao-finalizada', () => consultarDaquiA(ESPERA_DO_FIM_MS));
     atualizarAndamento();
     return true;
 }

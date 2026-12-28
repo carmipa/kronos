@@ -346,7 +346,7 @@ public class LlmClientAdapter implements LlmPort {
                 if (MOTIVO_TRUNCADO.equalsIgnoreCase(escolha.finish_reason())) {
                     throw new RespostaLlmTruncadaException(
                         "Resposta truncada pelo teto de tokens (finish_reason=" + escolha.finish_reason()
-                            + ") no lote " + lote.idLote() + ": \"" + traduzidoText + "\"");
+                            + ") no lote " + lote.idLote() + (lote.reservado() ? "" : ": \"" + traduzidoText + "\""));
                 }
 
                 List<String> linhasTraduzidas = extrairLinhasTraduzidas(traduzidoText);
@@ -373,8 +373,7 @@ public class LlmClientAdapter implements LlmPort {
             } catch (HttpClientException e) {
                 ultimaFalha = e;
                 log.warn("LLM respondeu com erro HTTP {} para o lote {} (tentativa {}/{}): {}",
-                    e.statusCode(), lote.idLote(), tentativa, MAX_TENTATIVAS,
-                    TextoEmUmaLinha.semControles(e.getMessage()));
+                    e.statusCode(), lote.idLote(), tentativa, MAX_TENTATIVAS, causaParaLog(lote, e));
                 if (isErroPermanente(e.statusCode())) {
                     log.warn("Erro HTTP {} é permanente (não é timeout/rate-limit) — abortando retries do lote {}.",
                         e.statusCode(), lote.idLote());
@@ -402,7 +401,7 @@ public class LlmClientAdapter implements LlmPort {
                         lote.idLote(), tentativa, MAX_TENTATIVAS);
                 } else {
                     log.warn("Erro ao traduzir o lote {} (tentativa {}/{}): {}",
-                        lote.idLote(), tentativa, MAX_TENTATIVAS, TextoEmUmaLinha.semControles(e.getMessage()));
+                        lote.idLote(), tentativa, MAX_TENTATIVAS, causaParaLog(lote, e));
                 }
             }
 
@@ -419,7 +418,7 @@ public class LlmClientAdapter implements LlmPort {
         String mensagemFinal = "Erro ao traduzir o lote " + lote.idLote()
             + " após " + tentativasFeitas + " tentativa(s)";
         if (ultimaFalha != null) {
-            mensagemFinal += ": " + ultimaFalha.getMessage();
+            mensagemFinal += ": " + (lote.reservado() ? causaParaLog(lote, ultimaFalha) : ultimaFalha.getMessage());
         }
         log.error(TextoEmUmaLinha.semControles(mensagemFinal));
         // RESPOSTA TRUNCADA OU VAZIA TAMBÉM É PROBLEMA DESTA FALA: o servidor respondeu, só que com
@@ -438,6 +437,16 @@ public class LlmClientAdapter implements LlmPort {
                 case null, default -> MotivoDaRecusa.PEDIDO_RECUSADO;
             })
             : new TraducaoLote(lote.idLote(), null, false, mensagemFinal);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a causa da falha como ela pode aparecer no log.
+     * <p>INVARIANTES DO DOMÍNIO: em lote reservado sai só o tipo da falha, porque o servidor e o leitor de JSON costumam
+     * devolver na mensagem um pedaço do texto enviado ou recebido.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: falha sem mensagem sai como texto vazio ou nulo, sem lançar.
+     */
+    private static String causaParaLog(Lote lote, Exception falha) {
+        return lote.reservado() ? falha.getClass().getSimpleName() : TextoEmUmaLinha.semControles(falha.getMessage());
     }
 
     /**

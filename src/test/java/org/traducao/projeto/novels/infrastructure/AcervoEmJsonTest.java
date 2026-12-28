@@ -21,6 +21,10 @@ import org.traducao.projeto.novels.domain.Paragrafo;
 import org.traducao.projeto.novels.domain.Termo;
 import org.traducao.projeto.novels.domain.ports.AcervoPort.GlossarioGuardado;
 import org.traducao.projeto.novels.domain.ports.AcervoPort.Local;
+import org.traducao.projeto.novels.domain.traducao.Base;
+import org.traducao.projeto.novels.domain.traducao.ParagrafoTraduzido;
+import org.traducao.projeto.novels.domain.traducao.ParagrafoTraduzido.Situacao;
+import org.traducao.projeto.novels.domain.traducao.TraducaoDoCapitulo;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -232,6 +236,65 @@ class AcervoEmJsonTest {
         Files.delete(raiz().resolve("Gato/serie.json"));
         assertEquals("Gato", acervo.estante().series().getFirst().nome());
         assertEquals(2, acervo.estante().problemas().size());
+    }
+
+    @Test
+    @DisplayName("a tradução é gravada parágrafo a parágrafo, não troca o que a pessoa escreveu e volta igual em outra instância")
+    void traducaoPorParagrafo() throws IOException {
+        Local local = acervo.guardar("Gato", ficha("Volume 1", "aa"), CAPITULOS);
+        assertEquals(TraducaoDoCapitulo.VAZIA, acervo.traducao(local.serie(), local.obra(), 1));
+
+        acervo.guardarParagrafo(local.serie(), local.obra(), 1, paragrafo(2, Situacao.EDITADO, "Amanhecia."));
+        acervo.guardarParagrafo(local.serie(), local.obra(), 1, paragrafo(1, Situacao.TRADUZIDO, "Havia um gato."));
+        TraducaoDoCapitulo devolvida = acervo.guardarParagrafo(local.serie(), local.obra(), 1,
+            paragrafo(2, Situacao.TRADUZIDO, "Era de manhã."));
+
+        TraducaoDoCapitulo lida = outraInstancia().traducao(local.serie(), local.obra(), 1);
+        assertEquals(devolvida, lida);
+        assertEquals(List.of("Havia um gato.", "Amanhecia."),
+            lida.paragrafos().stream().map(ParagrafoTraduzido::texto).toList());
+        assertEquals(List.of("001.json"), nomesEm(raiz().resolve("Gato/Volume 1/traducao")));
+        assertEquals(CAPITULOS.getFirst(), acervo.capitulo(local.serie(), local.obra(), 1));
+        assertThrows(AcervoMudouException.class, () -> acervo.capitulo(local.serie(), local.obra(), 9));
+    }
+
+    @Test
+    @DisplayName("clicar em Parar no meio da gravação não perde o parágrafo, e a rodada ainda sabe que é para parar")
+    void pararNaoPerdeAGravacao() {
+        Local local = acervo.guardar("Gato", ficha("Volume 1", "aa"), CAPITULOS);
+
+        Thread.currentThread().interrupt();
+        acervo.guardarParagrafo(local.serie(), local.obra(), 1, paragrafo(1, Situacao.TRADUZIDO, "Havia um gato."));
+        assertTrue(Thread.interrupted());
+
+        assertEquals("Havia um gato.",
+            outraInstancia().traducao(local.serie(), local.obra(), 1).paragrafos().getFirst().texto());
+    }
+
+    @Test
+    @DisplayName("tradução que não abre é recusada e continua como está; a cópia de antes de refazer é igual ao original")
+    void traducaoEstragadaECopia() throws IOException {
+        Local local = acervo.guardar("Gato", ficha("Volume 1", "aa"), CAPITULOS);
+        acervo.copiarTraducao(local.serie(), local.obra(), 1);
+        acervo.guardarParagrafo(local.serie(), local.obra(), 1, paragrafo(1, Situacao.TRADUZIDO, "Havia um gato."));
+        Path traducao = raiz().resolve("Gato/Volume 1/traducao");
+        assertFalse(Files.exists(traducao.resolve("anteriores")));
+
+        acervo.copiarTraducao(local.serie(), local.obra(), 1);
+        assertEquals(1, nomesEm(traducao.resolve("anteriores")).size());
+        assertEquals(Files.readString(traducao.resolve("001.json")),
+            Files.readString(traducao.resolve("anteriores").resolve(nomesEm(traducao.resolve("anteriores")).getFirst())));
+
+        Files.writeString(traducao.resolve("001.json"), "{\"versao\":1,\"conteudo\":{\"par");
+        assertThrows(NovelException.class, () -> acervo.traducao(local.serie(), local.obra(), 1));
+        assertThrows(NovelException.class, () -> acervo.guardarParagrafo(local.serie(), local.obra(), 1,
+            paragrafo(2, Situacao.TRADUZIDO, "Era de manhã.")));
+        assertEquals("{\"versao\":1,\"conteudo\":{\"par", Files.readString(traducao.resolve("001.json")));
+    }
+
+    private static ParagrafoTraduzido paragrafo(int numero, Situacao situacao, String texto) {
+        return new ParagrafoTraduzido(numero, situacao, texto, List.of("Confira."), null, "",
+            Base.traduzida("猫がいた。", List.of(), "modelo"), List.of(1), "2026-12-28T10:00:00-03:00");
     }
 
     /** O JSON quebra, ou grava outra coisa, quando chega neste texto: é o disco falhando no meio. */

@@ -130,6 +130,12 @@ class CatracaFronteiraQuebraAssTest {
     private static final String CASA_DA_MECANICA =
         Path.of("core", "texto", "FronteiraTermoAss.java").toString();
 
+    /**
+     * Fatia que não lê legenda: o texto é de livro e nunca tem a quebra {@code \\N}. Quem garante é a
+     * {@code FronteiraNovelsArchTest}, que congela a lista de dependências dela sem {@code legenda} nem {@code cachetraducao}.
+     */
+    private static final Path SEM_LEGENDA = Path.of("novels");
+
     /** A forma canônica inteira, para a mensagem de falha ser copiável. */
     private static final String FORMA_CANONICA =
         "\"(?:" + ALTERNATIVA_QUEBRA + "|" + LOOKBEHIND_CANONICO + ")\"";
@@ -139,6 +145,9 @@ class CatracaFronteiraQuebraAssTest {
     void todaFronteiraDeInicioTrataAQuebra() throws IOException {
         List<String> desprotegidas = new ArrayList<>();
         varrer((arquivo, linhas) -> {
+            if (RAIZ.relativize(arquivo).startsWith(SEM_LEGENDA)) {
+                return;
+            }
             for (int i = 0; i < linhas.size(); i++) {
                 String linha = linhas.get(i);
                 if (linha.contains(ALTERNATIVA_QUEBRA)) {

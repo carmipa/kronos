@@ -14,7 +14,7 @@ Documentação não impõe nada. Um arquivo de instruções pode ser ignorado po
 abra o projeto amanhã. **Um teste vermelho, não.**
 
 Daí a peça central da arquitetura do KRONOS: **54 guardas executáveis** (42 `Catraca*` + 12
-`Fronteira*`), 224 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
+`Fronteira*`), 225 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
 verificam comportamento — verificam que **um padrão perigoso não voltou**. Elas leem o
 código-fonte, a estrutura de pacotes ou o HTML, e **reprovam o build** ao encontrar a forma do
 bug.
@@ -81,9 +81,9 @@ do código.
 
 ## O inventário completo
 
-Contado em **28/12/2026** nas anotações `@Test` de cada classe: **54 guardas · 224 testes**
-(42 `Catraca*Test` com 149, 12 `Fronteira*` com 75). A suíte completa de 28/12/2026 rodou
-**5.862 testes, 0 falhas, 82 pulados** (os pulados são medições condicionadas: acervo ausente nesta
+Contado em **28/12/2026** nas anotações `@Test` de cada classe: **54 guardas · 225 testes**
+(42 `Catraca*Test` com 150, 12 `Fronteira*` com 75). A suíte completa de 28/12/2026 rodou
+**5.981 testes, 0 falhas, 82 pulados** (os pulados são medições condicionadas: acervo ausente nesta
 máquina ou LM Studio sem modelo carregado).
 
 ### Fronteiras — congelam *quem pode importar quem* (12 guardas, 75 testes)
@@ -120,7 +120,7 @@ catraca é cega fora do próprio prefixo — foi por isso que precisaram ser qua
 | Guarda | Testes | O que impede |
 |--------|-------:|--------------|
 | `CatracaMenuPadronizadoTest` | 6 | Item de menu sem painel, etapa numerada `N.M` sem `docs/etapa-N.M-*.md`, página de `docs/` fora do painel de documentação e ícone repetido entre itens |
-| `CatracaAreasDoMenuTest` | 3 | Grupo do menu sem a área (`data-area`), grupo de anime marcado na outra área e home com menu lateral |
+| `CatracaAreasDoMenuTest` | 4 | Grupo do menu sem a área (`data-area`), tela de uma área aparecendo na lateral da outra e home com menu lateral |
 | `CatracaAvisoSonoroNasTelasLongasTest` | 11 | Tela que espera a fila terminar em silêncio, tela que diz que acabou sem ter visto a fila livre (com o servidor respondendo erro ou fora do ar), o “Aplicar” da 2.3 destravado por um ensaio que não terminou — e o aviso virar uma segunda cópia do áudio em vez do módulo compartilhado |
 | `CatracaCartaoDoAlvoTemDonoUnicoTest` | 4 | Cada tela montar o próprio cartão de "para onde vou escrever". Três cópias já tinham divergido |
 | `CatracaConsoleOrfaoNaUiTest` | 3 | Console que nunca recebe nada — o defeito que faz job saudável parecer travado e leva o operador a matar o processo |

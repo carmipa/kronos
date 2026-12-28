@@ -201,7 +201,7 @@ quarkus.http.static-resources.caching-enabled=false
 
 ### O que a área Mangás e Novels grava
 
-Tudo fica em `acervo-novels/`, na raiz do KRONOS (`kronos.dir.base`), fora do Git e da imagem do contêiner. É o único lugar onde o texto importado e o glossário existem: **faça cópia da pasta**. O desenho dela está em [Mangás e Novels](modulo-novels.md#onde-fica-cada-coisa).
+Tudo fica em `acervo-novels/`, na raiz do KRONOS (`kronos.dir.base`), fora do Git e da imagem do contêiner. É o único lugar onde o texto importado, o glossário e a tradução existem: **faça cópia da pasta**. O desenho dela está em [Mangás e Novels](modulo-novels.md#onde-fica-cada-coisa).
 
 ### O que a tela 1.5 grava
 

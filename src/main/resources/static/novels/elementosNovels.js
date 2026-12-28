@@ -1,7 +1,7 @@
 /**
- * Peças de página e pedidos ao servidor das telas de novels (N1 e N2).
+ * Peças de página e pedidos ao servidor das telas de novels (N1 a N3).
  *
- * PROPÓSITO DE NEGÓCIO: monta campos, avisos e perguntas do mesmo jeito na estante e no glossário.
+ * PROPÓSITO DE NEGÓCIO: monta campos, avisos e perguntas do mesmo jeito nas telas da área.
  *
  * INVARIANTES DO DOMÍNIO: texto do livro, do servidor ou da pessoa entra sempre como texto, nunca como HTML. O texto
  * da obra fica fora do tradutor da página.
@@ -29,6 +29,22 @@ export const icone = (nome) => criar('span',
 
 /** Nome de obra, de arquivo ou trecho do livro: o tradutor da página não mexe. */
 export const daObra = (texto, atributos = {}) => criar('span', { translate: 'no', class: 'nov-da-obra', ...atributos }, texto);
+
+/**
+ * PROPÓSITO DE NEGÓCIO: mostra um parágrafo com a leitura em cima do kanji, como no livro.
+ * INVARIANTES DO DOMÍNIO: nenhuma letra some: o que não é leitura entra como texto.
+ * COMPORTAMENTO EM CASO DE FALHA: marca de leitura incompleta aparece como está no arquivo.
+ */
+export function comLeitura(texto) {
+    const partes = [];
+    let fim = 0;
+    for (const achado of texto.matchAll(/(?:｜([^｜《》]+)|([\p{Script=Han}々〆ヶ]+))《([^《》]+)》/gu)) {
+        partes.push(texto.slice(fim, achado.index), criar('ruby', {}, achado[1] || achado[2], criar('rp', {}, '《'),
+            criar('rt', {}, achado[3]), criar('rp', {}, '》')));
+        fim = achado.index + achado[0].length;
+    }
+    return [...partes, texto.slice(fim)];
+}
 
 /** "1 capítulo" ou "3 capítulos". */
 export const quantos = (numero, um, varios) => `${numero.toLocaleString('pt-BR')} ${numero === 1 ? um : varios}`;

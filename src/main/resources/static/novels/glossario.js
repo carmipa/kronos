@@ -9,7 +9,7 @@
  * COMPORTAMENTO EM CASO DE FALHA: a recusa aparece ao lado do botão, e o que foi digitado continua na tela.
  */
 import { abrirTela, aviso, avisarAntesDeSair, avisoDaRecusa, botao, campo, criar, icone, pedir, perguntar, quantos, umaVez }
-    from './elementosNovels.js?v=1.0';
+    from './elementosNovels.js?v=1.1';
 
 const TIPOS = { PESSOA: 'Pessoa', MAQUINA: 'Máquina', FACCAO: 'Facção', LUGAR: 'Lugar', PATENTE: 'Patente', TERMO: 'Outro termo' };
 const GENEROS = { NAO_INFORMADO: 'Não informado', FEMININO: 'Feminino', MASCULINO: 'Masculino' };

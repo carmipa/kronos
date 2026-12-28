@@ -89,7 +89,7 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | 📊 | [**Telemetria**](docs/modulo-telemetria.md) | Rastreamento de operações e métricas de JVM em tempo real |
 | ⚡ | [**Desempenho do Pipeline**](docs/ref-desempenho.md) | Onde o tempo é gasto, por operação e por elo — medido sobre o acervo real, com caso-controle do relógio |
 | 🎬 | [**Metadados de Anime**](docs/modulo-metadados-anime.md) | Integração Jikan/MAL e TMDB para pôster/sinopse na UI |
-| 📖 | [**Mangás e Novels**](docs/modulo-novels.md) | Importa uma novel em japonês (TXT ou EPUB) por capítulo e guarda o glossário da série, só na sua máquina |
+| 📖 | [**Mangás e Novels**](docs/modulo-novels.md) | Importa uma novel em japonês (TXT ou EPUB) por capítulo, guarda o glossário da série e traduz com o modelo local, só na sua máquina |
 | 🗺️ | [**Mapa do Projeto**](docs/modulo-mapa-projeto.md) | Gerador automático do índice de código-fonte |
 | 📋 | [**API REST — Referência**](docs/ref-api-endpoints.md) | Todos os endpoints documentados com exemplos |
 | ⚙️ | [**Configuração**](docs/ref-configuracao.md) | Referência completa de `application.yml` |
@@ -149,7 +149,7 @@ Detalhes em [Catracas e Fronteiras](docs/catracas-e-fronteiras.md).
 
 ```mermaid
 graph TD
-    SPA["🖥️ SPA — HTML/CSS/JS puro + SSE<br/>23 telas, sem framework"] --> CTRL["🎮 31 controllers REST<br/>endpoints sob /api"]
+    SPA["🖥️ SPA — HTML/CSS/JS puro + SSE<br/>24 telas, sem framework"] --> CTRL["🎮 32 controllers REST<br/>endpoints sob /api"]
     CTRL --> SLICES["🧩 23 fatias verticais<br/>uma responsabilidade cada"]
     SLICES --> PEERS["🧱 5 peers importáveis<br/>legenda · cachetraducao · lore<br/>qualidadeTraducao · llm"]
     SLICES --> CORE["⚙️ core<br/>fila · I/O atômico · SSE · fronteira ASS"]
@@ -172,9 +172,9 @@ graph TD
     class GUARD g
 ```
 
-> **114.462 linhas de Java em 709 classes** em `src/main`, cobertas por **5.862 testes** em 655
+> **116.641 linhas de Java em 733 classes** em `src/main`, cobertas por **5.981 testes** em 664
 > classes de teste (28/12/2026: 0 falhas, 82 pulados) — e o teste já pesa mais
-> que o código: 151.397 linhas em `src/test`. Os números acima são contados, não
+> que o código: 152.816 linhas em `src/test`. Os números acima são contados, não
 > estimados; se algum divergir do código, é bug de documentação.
 
 > Diagrama completo com fluxo de dados e decisões de arquitetura em [docs/arquitetura.md](docs/arquitetura.md).
@@ -307,7 +307,7 @@ kronos/
 │
 ├── src/main/resources/static/   ← SPA (HTML/CSS/JS por painel) + img/screenshots
 ├── src/main/resources/application.yml  ← Configuração principal
-├── src/test/                    ← 5.862 testes em 655 classes, incluindo:
+├── src/test/                    ← 5.981 testes em 664 classes, incluindo:
 │   ├── **/arquitetura/          ←   catracas (Catraca*Test) — padrão perigoso não voltou
 │   ├── **/Fronteira*ArchTest    ←   12 fronteiras: quem pode importar quem
 │   └── **/medicao/              ←   harnesses de medição sobre o acervo (desligados por padrão)

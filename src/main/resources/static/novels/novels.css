@@ -1,52 +1,52 @@
 /* ==========================================================================
-   KRONOS CORE — MANGÁS E NOVELS: N1 OBRAS E N2 GLOSSÁRIO
-   Pasta espelha novels/obras.js e novels/glossario.js
+   KRONOS CORE — MANGÁS E NOVELS: N1 OBRAS, N2 GLOSSÁRIO E N3 TRADUÇÃO
+   Pasta espelha novels/obras.js, novels/glossario.js e novels/traducaoNovels.js
    ========================================================================== */
 
 /* Botões e campos daqui têm display próprio, que venceria o atributo hidden. */
-:is(#panel-novels-obras, #panel-novels-glossario) [hidden] {
+:is(#panel-novels-obras, #panel-novels-glossario, #panel-novels-traducao) [hidden] {
     display: none;
 }
 
 /* O contorno do foco sai no CSS base. */
-:is(#panel-novels-obras, #panel-novels-glossario) :is(button, input, select, summary, [tabindex]):focus-visible {
+:is(#panel-novels-obras, #panel-novels-glossario, #panel-novels-traducao) :is(button, input, select, summary, [tabindex]):focus-visible {
     outline: 2px solid var(--accent-blue);
     outline-offset: 2px;
 }
 
-:is(#panel-novels-obras, #panel-novels-glossario) :is(button, input[type="text"], select, summary) {
+:is(#panel-novels-obras, #panel-novels-glossario, #panel-novels-traducao) :is(button, input[type="text"], select, summary) {
     min-height: 2.75rem;
 }
 
-:is(#panel-novels-obras, #panel-novels-glossario) .btn[aria-disabled="true"] {
+:is(#panel-novels-obras, #panel-novels-glossario, #panel-novels-traducao) .btn[aria-disabled="true"] {
     opacity: 0.5;
     cursor: progress;
 }
 
-:is(#panel-novels-obras, #panel-novels-glossario) .standard-form {
+:is(#panel-novels-obras, #panel-novels-glossario, #panel-novels-traducao) .standard-form {
     max-width: none;
 }
 
-:is(#panel-novels-obras, #panel-novels-glossario) :is(h3, h4) {
+:is(#panel-novels-obras, #panel-novels-glossario, #panel-novels-traducao) :is(h3, h4) {
     margin: 0;
     overflow-wrap: anywhere;
 }
 
-:is(#panel-novels-obras, #panel-novels-glossario) summary {
+:is(#panel-novels-obras, #panel-novels-glossario, #panel-novels-traducao) summary {
     display: flex;
     align-items: center;
     font-size: 0.875rem;
     cursor: pointer;
 }
 
-:is(#panel-novels-obras, #panel-novels-glossario) .form-group small {
+:is(#panel-novels-obras, #panel-novels-glossario, #panel-novels-traducao) .form-group small {
     font-size: 0.8rem;
     font-weight: 400;
     line-height: 1.5;
     color: var(--text-secondary);
 }
 
-:is(#panel-novels-obras, #panel-novels-glossario) .nov-serie h3 {
+:is(#panel-novels-obras, #panel-novels-glossario, #panel-novels-traducao) .nov-serie h3 {
     font-size: 1.05rem;
 }
 
@@ -148,6 +148,10 @@
     margin-top: 1rem;
 }
 
+#panel-novels-traducao h2 + .nov-botoes {
+    margin-block: 1rem;
+}
+
 .nov-pilha,
 .nov-serie,
 .nov-lista {
@@ -243,6 +247,81 @@
     grid-column: 1 / -1;
 }
 
+/* --- tradução e leitura --- */
+.nov-escolha {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    min-height: 2.75rem;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.nov-escolha input {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.nov-progresso {
+    width: 100%;
+    height: 0.75rem;
+    accent-color: var(--accent-cyan);
+}
+
+.nov-leitura {
+    gap: 0;
+}
+
+.nov-linha {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 0.375rem 2rem;
+    padding: 0.75rem 1%;
+    border-bottom: 1px solid var(--border-color);
+}
+
+/* A linha em branco do livro, que marca troca de cena. */
+.nov-linha[data-pausa] {
+    margin-top: 2rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.nov-linha p {
+    margin: 0;
+    min-width: 0;
+    font-size: 1rem;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.nov-linha .nov-original {
+    line-height: 2;
+    color: var(--text-secondary);
+}
+
+.nov-traduzido {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-width: 0;
+}
+
+.nov-linha .nov-nota {
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.nov-linha:is([data-estado="COM_ALERTA"], [data-estado="A_REFAZER"], [data-estado="DA_PESSOA_A_CONFERIR"]) .nov-nota .icone-rotulo {
+    color: var(--accent-yellow);
+}
+
+.nov-linha[data-estado="PENDENTE"] .nov-nota .icone-rotulo {
+    color: var(--accent-red);
+}
+
 /* A contagem e o Salvar ficam à vista enquanto a lista rola. */
 .nov-barra {
     position: sticky;
@@ -263,7 +342,7 @@
 }
 
 /* Quem anda com Tab não pode parar num campo escondido atrás da barra. */
-:is(#panel-novels-obras, #panel-novels-glossario) :is(h2, h3, li, button, input, select) {
+:is(#panel-novels-obras, #panel-novels-glossario, #panel-novels-traducao) :is(h2, h3, li, button, input, select) {
     scroll-margin-block: 5rem 7rem;
 }
 

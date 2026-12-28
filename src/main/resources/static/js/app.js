@@ -8,8 +8,9 @@ import { initAnalise } from '../analise/analise.js?v=4.1';
 import { initExtracao } from '../extracao/extracao.js?v=3.1';
 import { initAuditorConteudo } from '../auditorConteudoLegendas/auditorConteudoLegendas.js?v=4.3';
 import { initLegendasOcr } from '../legendasOcr/legendasOcr.js?v=1.0';
-import { initNovelsObras } from '../novels/obras.js?v=1.0';
-import { initNovelsGlossario } from '../novels/glossario.js?v=1.0';
+import { initNovelsObras } from '../novels/obras.js?v=1.1';
+import { initNovelsGlossario } from '../novels/glossario.js?v=1.1';
+import { initNovelsTraducao } from '../novels/traducaoNovels.js?v=1.0';
 import { initTraducao } from '../traducao/traducao.js?v=3.4';
 import { initTraducaoSemLore } from '../traducaoSemLore/traducaoSemLore.js?v=1.2';
 import { initCorrecao } from '../correcao/correcao.js?v=3.4';
@@ -22,7 +23,7 @@ import { initRemuxer } from '../remuxer/remuxer.js?v=3.5';
 import { montarOpcoesContextos } from './selectContextos.js';
 import { travarAteEscolherLore } from './travaLore.js?v=1.1';
 import { inicializarGaveta } from './gaveta.js?v=1.2';
-import { abrirTelaLembrada, inicializarAreas } from './areas.js?v=1.0';
+import { abrirTelaLembrada, inicializarAreas } from './areas.js?v=1.1';
 import { inicializarDicas, registrarDicaPadrao, rotuloDe } from './dicas.js?v=1.1';
 import { initMapa } from '../mapa/mapa.js?v=5.1';
 import { initTelemetria } from '../telemetria/telemetria.js?v=3.6';
@@ -126,6 +127,10 @@ const CONFIG_SECOES = {
     "novels-glossario": {
         titulo: "N2 Glossário",
         subtitulo: "Como cada nome da série sai em português"
+    },
+    "novels-traducao": {
+        titulo: "N3 Tradução",
+        subtitulo: "Tradução por capítulo e leitura ao lado do japonês"
     },
 
     // --- SISTEMA --- (fora da sequência: não são passos do pipeline)
@@ -349,6 +354,7 @@ async function inicializarModulos() {
     initLegendasOcr();
     initNovelsObras();
     initNovelsGlossario();
+    initNovelsTraducao();
     await initTraducaoKaraoke();
     initTraducao();
     initTraducaoSemLore();
@@ -423,7 +429,8 @@ function conectarFluxoLugsSSE() {
         // canais apontam para o console da tela unificada. Faltar uma entrada aqui deixa a passada
         // MUDA sem erro (cicatriz registrada acima).
         'novo-karaoke': 'console-traducao-karaoke',
-        'traducao-karaoke': 'console-traducao-karaoke'
+        'traducao-karaoke': 'console-traducao-karaoke',
+        'novels-traducao': 'console-novels-traducao'
     };
 
     for (const [canal, consoleId] of Object.entries(consoleMap)) {
@@ -440,7 +447,7 @@ function conectarFluxoLugsSSE() {
     //
     // Este arquivo só ROTEIA o sinal; o que fazer com ele (som, toast) é decisão da tela, que
     // escuta o evento de janela. Sem isso, o aviso sonoro de uma fatia moraria no arquivo comum.
-    ['traducao', 'traducao-sem-lore'].forEach((canal) => {
+    ['traducao', 'traducao-sem-lore', 'novels-traducao'].forEach((canal) => {
         eventSource.addEventListener(`${canal}-finalizada`, (event) => {
             // Corpo do evento: "<desfecho>|<veredito do som da máquina>" — emparelhado com
             // TraducaoController#SEPARADOR_EVENTO. Aqui não se interpreta nada: rotear é o

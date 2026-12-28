@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **23** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **709** |
-| classes em `src/test` | **674** |
+| classes em `src/main` | **733** |
+| classes em `src/test` | **683** |
 
 ---
 
@@ -901,19 +901,39 @@ vitrine/
 
 ### Sem grupo declarado no menu
 
-#### `novels` — 31 classes
+#### `novels` — 55 classes
 
 ```text
 novels/
 ├── application/
+│   ├── AndamentoDaTraducaoUseCase.java
 │   ├── EstanteUseCase.java
 │   ├── ExaminarLivroUseCase.java
-│   └── ImportarObraUseCase.java
+│   ├── ImportarObraUseCase.java
+│   ├── RodadaDeNovel.java
+│   └── TraduzirNovelUseCase.java
 ├── domain/
 │   ├── ports/
 │   │   ├── AcervoPort.java
+│   │   ├── ConferenciaPort.java
 │   │   ├── GrafiasOficiaisPort.java
-│   │   └── LeitorDeLivroPort.java
+│   │   ├── LeitorDeLivroPort.java
+│   │   └── TradutorPort.java
+│   ├── traducao/
+│   │   ├── Acabamento.java
+│   │   ├── Avaliacao.java
+│   │   ├── AvaliadorDeTraducao.java
+│   │   ├── Base.java
+│   │   ├── CapituloEmTraducao.java
+│   │   ├── EstadoDoParagrafo.java
+│   │   ├── MotivoDaPendencia.java
+│   │   ├── NumerosDoTexto.java
+│   │   ├── ParagrafoTraduzido.java
+│   │   ├── PromptDeNovel.java
+│   │   ├── Suspeita.java
+│   │   ├── TermosDoTexto.java
+│   │   ├── TextoJapones.java
+│   │   └── TraducaoDoCapitulo.java
 │   ├── AcervoMudouException.java
 │   ├── Amostra.java
 │   ├── Capitulo.java
@@ -922,6 +942,7 @@ novels/
 │   ├── Estante.java
 │   ├── GeneroPessoa.java
 │   ├── Glossario.java
+│   ├── JaTraduzindoException.java
 │   ├── Leitura.java
 │   ├── LivroLido.java
 │   ├── NomeDePasta.java
@@ -936,6 +957,9 @@ novels/
 │   │   ├── TextoDaPagina.java
 │   │   ├── XmlSeguro.java
 │   │   └── ZipDoLivro.java
+│   ├── modelo/
+│   │   ├── ConferenciaDasLegendas.java
+│   │   └── TradutorLocal.java
 │   ├── txt/
 │   │   └── LeitorTxt.java
 │   ├── AcervoEmJson.java
@@ -943,7 +967,9 @@ novels/
 │   └── LeitorDeLivro.java
 └── presentation/
     └── web/
-        └── NovelsController.java
+        ├── NovelsController.java
+        ├── RespostaDeNovel.java
+        └── TraducaoDeNovelController.java
 ```
 
 ---
@@ -1161,7 +1187,7 @@ core/
 
 ---
 
-## Testes — 674 classes
+## Testes — 683 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1639,28 +1665,39 @@ medicao/
 └── SpikeLanguageToolContraGoldSetIT.java
 ```
 
-#### `novels` — 10 classes
+#### `novels` — 19 classes
 
 ```text
 novels/
 ├── application/
-│   └── ImportarObraUseCaseTest.java
+│   ├── ImportarObraUseCaseTest.java
+│   ├── RodadaDeNovelTest.java
+│   └── TraduzirNovelUseCaseTest.java
 ├── arquitetura/
 │   └── FronteiraNovelsArchTest.java
 ├── domain/
+│   ├── traducao/
+│   │   ├── AvaliadorDeTraducaoTest.java
+│   │   ├── NumerosDoTextoTest.java
+│   │   ├── TextoDaNovelTest.java
+│   │   └── TraducaoDoCapituloTest.java
 │   ├── DivisorDeCapitulosTest.java
 │   └── RegrasDoAcervoTest.java
 ├── infrastructure/
 │   ├── epub/
 │   │   ├── EpubDeTeste.java
 │   │   └── LeitorEpubTest.java
+│   ├── modelo/
+│   │   ├── ConferenciaDasLegendasTest.java
+│   │   └── TradutorLocalTest.java
 │   ├── txt/
 │   │   └── LeitorTxtTest.java
 │   ├── AcervoEmJsonTest.java
 │   └── GrafiasOficiaisLoreTest.java
 └── presentation/
     └── web/
-        └── NovelsControllerTest.java
+        ├── NovelsControllerTest.java
+        └── TraducaoDeNovelControllerTest.java
 ```
 
 #### `novoKaraoke` — 8 classes

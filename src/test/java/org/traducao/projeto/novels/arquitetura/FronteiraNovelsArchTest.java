@@ -31,15 +31,27 @@ class FronteiraNovelsArchTest {
 
     private static final Set<String> DE_FORA = Set.of(
         "core.exception.BasePipelineException",
+        "core.execucao.RodadaAtual",
         "core.io.DiretorioBaseKronos",
         "core.io.GuardaCaminhoEntrada",
         "core.io.MotivoDaFalha",
+        "core.presentation.web.LogStreamService",
+        "core.presentation.web.PipelineWebSupport",
         "core.presentation.web.RespostaPadrao",
         "core.util.ArquivoAtomicoUtil",
+        // O modelo local, pela porta que as legendas também usam.
+        "llm.domain.LlmPort",
+        "llm.domain.Lote",
+        "llm.domain.StatusLlm",
+        "llm.domain.TraducaoLote",
         // Só consulta os nomes que o anime da mesma série já usa.
         "lore.domain.ProvedorContexto",
         "lore.domain.SnapshotContexto",
-        "lore.infrastructure.GerenciadorContexto");
+        "lore.infrastructure.GerenciadorContexto",
+        // As mesmas suspeitas de texto que as legendas levantam.
+        "qualidadeTraducao.application.ValidadorTraducaoService",
+        "qualidadeTraducao.domain.AlucinacaoDetectadaException",
+        "qualidadeTraducao.domain.MotivoReprovacao");
 
     private static final JavaClasses PRODUCAO = new ClassFileImporter()
         .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS).importPackages(FATIA + "..");

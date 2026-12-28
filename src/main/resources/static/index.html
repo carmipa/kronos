@@ -34,7 +34,7 @@
     <link rel="stylesheet" href="analise/analise.css?v=5.0">
     <link rel="stylesheet" href="extracao/extracao.css?v=4.0">
     <link rel="stylesheet" href="legendasOcr/legendasOcr.css?v=1.0">
-    <link rel="stylesheet" href="novels/novels.css?v=1.0">
+    <link rel="stylesheet" href="novels/novels.css?v=1.1">
     <link rel="stylesheet" href="traducao/traducao.css?v=4.1">
     <link rel="stylesheet" href="correcao/correcao.css?v=4.2">
     <link rel="stylesheet" href="auditorConteudoLegendas/auditorConteudoLegendas.css?v=4.2">
@@ -82,6 +82,10 @@
                 <button type="button" class="seletor-area-botao" data-abrir-area="leitura" aria-pressed="false">
                     <span class="material-symbols-outlined" aria-hidden="true" translate="no">import_contacts</span>
                     <span>Mangás e Novels</span>
+                    <span class="seletor-area-rodando" id="area-leitura-rodando" hidden>
+                        <span class="material-symbols-outlined" aria-hidden="true" translate="no">progress_activity</span>
+                        <span class="seletor-area-rodando-texto">rodando</span>
+                    </span>
                 </button>
             </div>
         </div>
@@ -122,6 +126,10 @@
                 <button class="nav-item" data-target="novels-glossario" id="btn-menu-novels-glossario" data-area="leitura">
                     <span class="material-symbols-outlined nav-icon">dictionary</span>
                     <span>N2 Glossário</span>
+                </button>
+                <button class="nav-item" data-target="novels-traducao" id="btn-menu-novels-traducao" data-area="leitura">
+                    <span class="material-symbols-outlined nav-icon">history_edu</span>
+                    <span>N3 Tradução</span>
                 </button>
 
                 <!-- Cabeçalhos de grupo: só rótulo uppercase + chevron (sem ícone, sem fundo).
@@ -684,10 +692,11 @@
                 <div class="panel" id="panel-leitura-inicio">
                     <div class="glass-card">
                         <h2><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">import_contacts</span> Mangás e Novels</h2>
-                        <p class="card-desc">Esta área vai traduzir livros do japonês para o português com a IA que
-                            roda no seu computador.</p>
-                        <p>Já dá para importar um volume em TXT ou EPUB, conferir os capítulos e montar o glossário da
-                            série. A tradução ainda está em construção.</p>
+                        <p class="card-desc">Esta área traduz livros do japonês para o português com a IA que roda no
+                            seu computador.</p>
+                        <p>Já dá para importar um volume em TXT ou EPUB, montar o glossário da série, traduzir os
+                            capítulos e ler o resultado ao lado do japonês. A revisão e o livro pronto em EPUB ainda
+                            estão em construção.</p>
                         <div class="nov-botoes">
                             <button type="button" class="btn btn-primary" data-abrir-tela="novels-obras">
                                 <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">library_books</span>
@@ -696,6 +705,10 @@
                             <button type="button" class="btn btn-secondary" data-abrir-tela="novels-glossario">
                                 <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">dictionary</span>
                                 <span>Abrir o glossário</span>
+                            </button>
+                            <button type="button" class="btn btn-secondary" data-abrir-tela="novels-traducao">
+                                <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">history_edu</span>
+                                <span>Traduzir um capítulo</span>
                             </button>
                         </div>
                     </div>
@@ -896,6 +909,130 @@
                                 </div>
                             </li>
                         </ol>
+                    </div>
+                </div>
+
+                <!-- N3 TRADUÇÃO DE NOVEL -->
+                <div class="panel" id="panel-novels-traducao">
+                    <div class="glass-card">
+                        <h2><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">history_edu</span> Traduzir um Volume</h2>
+                        <p class="card-desc">Comece por um capítulo e leia o resultado antes de traduzir o volume inteiro.</p>
+                        <div class="form-group">
+                            <label for="novels-traducao-volume"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">book_2</span> Volume:</label>
+                            <select id="novels-traducao-volume" translate="no">
+                                <option value="">Escolha o volume</option>
+                            </select>
+                        </div>
+                        <div id="novels-traducao-modelo" class="nov-avisos" role="status"></div>
+                        <div class="nov-botoes">
+                            <button type="button" class="btn btn-secondary" id="btn-novels-modelo">
+                                <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">sync</span>
+                                <span>Conferir o modelo de novo</span>
+                            </button>
+                        </div>
+                        <div id="novels-traducao-avisos" class="nov-avisos" role="status"></div>
+                    </div>
+
+                    <section class="glass-card" id="novels-traducao-capitulos-quadro" aria-labelledby="novels-traducao-capitulos-titulo" hidden>
+                        <h2 id="novels-traducao-capitulos-titulo" tabindex="-1"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">format_list_numbered</span> Capítulos</h2>
+                        <div class="nov-botoes">
+                            <button type="button" class="btn btn-secondary" id="btn-novels-marcar">
+                                <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">select_all</span>
+                                <span>Marcar os que faltam</span>
+                            </button>
+                            <button type="button" class="btn btn-secondary" id="btn-novels-desmarcar">
+                                <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">deselect</span>
+                                <span>Desmarcar todos</span>
+                            </button>
+                        </div>
+                        <ol id="novels-traducao-capitulos" class="nov-lista nov-pilha"></ol>
+                        <div class="nov-barra">
+                            <p><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">checklist</span> <span id="novels-traducao-resumo" role="status"></span></p>
+                            <button type="button" class="btn btn-primary" id="btn-novels-traduzir">
+                                <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">play_arrow</span>
+                                <span>Traduzir</span>
+                            </button>
+                            <button type="button" class="btn btn-secondary" id="btn-novels-parar" hidden>
+                                <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">stop_circle</span>
+                                <span>Parar a tradução</span>
+                            </button>
+                        </div>
+                        <div id="novels-traducao-pergunta" class="nov-avisos" role="status"></div>
+                        <div id="novels-traducao-andamento" class="nov-avisos"></div>
+                    </section>
+
+                    <section class="glass-card" id="novels-leitura-quadro" aria-labelledby="novels-leitura-titulo" hidden>
+                        <h2 id="novels-leitura-titulo" tabindex="-1"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">chrome_reader_mode</span> <span id="novels-leitura-capitulo"></span></h2>
+                        <p class="card-desc">O japonês do livro fica ao lado do português. Editar e aprovar chegam na próxima etapa.</p>
+                        <div class="nov-botoes">
+                            <label class="nov-escolha"><input type="checkbox" id="novels-leitura-filtro"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">filter_alt</span><span>Mostrar só o que pede conferência</span></label>
+                            <button type="button" class="btn btn-secondary" id="btn-novels-leitura-fechar">
+                                <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">close</span>
+                                <span>Fechar o capítulo</span>
+                            </button>
+                        </div>
+                        <div id="novels-leitura-vazia" class="nov-avisos" role="status"></div>
+                        <ol id="novels-leitura-texto" class="nov-lista nov-leitura"></ol>
+                        <div id="novels-leitura-mais" class="nov-botoes"></div>
+                    </section>
+
+                    <div class="glass-card op-caixa">
+                        <div class="op-caixa-cabecalho">
+                            <span class="material-symbols-outlined op-caixa-icone">history_edu</span>
+                            <h3>O que esta tela faz</h3>
+                            <span class="op-caixa-etiqueta">escreve arquivos novos</span>
+                        </div>
+                        <p class="op-caixa-desc">O livro só é lido pelo modelo que roda neste computador. Nada vai para a internet.</p>
+                        <ol class="op-lista">
+                            <li class="op-linha">
+                                <span class="op-marca"><span class="material-symbols-outlined">play_arrow</span></span>
+                                <div class="op-texto">
+                                    <span class="op-titulo">Traduzir: um parágrafo por vez, na ordem do livro</span>
+                                    <span class="op-desc">Cada parágrafo vai ao modelo com os termos do glossário que aparecem nele e os três anteriores já traduzidos. O pronto é gravado na hora: parar ou fechar o KRONOS não perde o que já foi feito.</span>
+                                    <span class="op-selos">
+                                        <span class="op-selo op-selo-escreve">grava no acervo</span>
+                                        <span class="op-selo op-selo-seguro">não altera o original</span>
+                                    </span>
+                                </div>
+                            </li>
+                            <li class="op-linha">
+                                <span class="op-marca"><span class="material-symbols-outlined">rule</span></span>
+                                <div class="op-texto">
+                                    <span class="op-titulo">Conferir: recusa o erro claro e avisa sobre a dúvida</span>
+                                    <span class="op-desc">Sobra de japonês, resposta cortada ou nome fora do glossário ficam como pendentes, com o motivo. Número diferente ou tamanho estranho viram aviso, e a decisão é sua.</span>
+                                    <span class="op-selos">
+                                        <span class="op-selo op-selo-seguro">nada pendente passa por pronto</span>
+                                    </span>
+                                </div>
+                            </li>
+                            <li class="op-linha">
+                                <span class="op-marca"><span class="material-symbols-outlined">refresh</span></span>
+                                <div class="op-texto">
+                                    <span class="op-titulo">Refazer: só quando você confirma</span>
+                                    <span class="op-desc">Mudou o modelo ou a grafia de um nome? A tela diz quantos parágrafos são de outra versão. Refazer guarda antes uma cópia em <code>traducao/anteriores</code>, na pasta do volume.</span>
+                                    <span class="op-selos">
+                                        <span class="op-selo op-selo-escreve">troca o texto e guarda cópia</span>
+                                    </span>
+                                </div>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="glass-card console-card">
+                        <div class="console-header">
+                            <h3><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">terminal</span> Console da Tradução de Novels</h3>
+                            <div class="console-actions">
+                                <button class="btn-toggle-console" data-target="console-novels-traducao"><span
+                                        class="material-symbols-outlined console-action-icon">unfold_more</span>Expandir</button>
+                                <button class="btn-copy-console" data-target="console-novels-traducao"><span
+                                        class="material-symbols-outlined console-action-icon">content_copy</span>Copiar</button>
+                                <button class="btn-clear-console" data-target="console-novels-traducao"><span
+                                        class="material-symbols-outlined console-action-icon">mop</span>Limpar</button>
+                            </div>
+                        </div>
+                        <div class="console-body" id="console-novels-traducao">
+                            <div class="system-message">Aguardando execução...</div>
+                        </div>
                     </div>
                 </div>
 

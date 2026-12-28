@@ -1,7 +1,5 @@
 package org.traducao.projeto.novels.presentation.web;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,7 +12,6 @@ import org.traducao.projeto.core.presentation.web.RespostaPadrao;
 import org.traducao.projeto.novels.application.EstanteUseCase;
 import org.traducao.projeto.novels.application.ExaminarLivroUseCase;
 import org.traducao.projeto.novels.application.ImportarObraUseCase;
-import org.traducao.projeto.novels.domain.AcervoMudouException;
 import org.traducao.projeto.novels.domain.DivisaoCapitulo;
 import org.traducao.projeto.novels.domain.NovelException;
 import org.traducao.projeto.novels.domain.Termo;
@@ -23,7 +20,8 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.function.Supplier;
+
+import static org.traducao.projeto.novels.presentation.web.RespostaDeNovel.responder;
 
 /**
  * PROPÓSITO DE NEGÓCIO: as rotas das telas de obras e de glossário das novels.
@@ -37,8 +35,6 @@ import java.util.function.Supplier;
 @RestController
 @RequestMapping("/api/novels")
 public class NovelsController {
-
-    private static final Logger log = LoggerFactory.getLogger(NovelsController.class);
 
     public record PedidoExaminar(String arquivo, String codificacao) {
     }
@@ -123,27 +119,5 @@ public class NovelsController {
                 : "O arquivo não foi encontrado. Confira o caminho.");
         }
         return arquivo;
-    }
-
-    /** Rota com corpo: o JSON {@code null} é válido e chega aqui como pedido nulo. */
-    private static ResponseEntity<?> responder(Object pedido, Supplier<Object> acao) {
-        return responder(() -> {
-            if (pedido == null) {
-                throw new NovelException("O pedido chegou vazio. Recarregue a página e tente de novo.");
-            }
-            return acao.get();
-        });
-    }
-
-    private static ResponseEntity<?> responder(Supplier<Object> acao) {
-        try {
-            return ResponseEntity.ok(acao.get());
-        } catch (AcervoMudouException e) {
-            return ResponseEntity.status(409).body(new RespostaPadrao(e.getMessage()));
-        } catch (NovelException e) {
-            log.warn("Pedido da área de novels recusado: {}", e.getCause() == null ? "regra da tela"
-                : e.getCause().getClass().getSimpleName());
-            return ResponseEntity.badRequest().body(new RespostaPadrao(e.getMessage()));
-        }
     }
 }

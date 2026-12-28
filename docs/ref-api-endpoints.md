@@ -255,7 +255,7 @@ Resposta: `versao`, `legenda`, `pendentes`, `pronta` e `mensagem`.
 ---
 
 ### Mangás e Novels: `/api/novels`
-Respondem na hora, fora da fila das traduções. Recusa traz `{ "mensagem": "o motivo" }`: `409` quando o disco mudou desde que a tela abriu, `400` nas outras. A vitrine recusa todas. Ver [Mangás e Novels](modulo-novels.md).
+Respondem na hora, fora da fila; só a tradução em si entra nela, na mesma dos animes. Recusa traz `{ "mensagem": "o motivo" }`: `409` quando o disco mudou desde que a tela abriu, `400` nas outras. A vitrine recusa todas. Ver [Mangás e Novels](modulo-novels.md).
 
 | Rota | Pedido | Resposta |
 |------|--------|----------|
@@ -267,6 +267,12 @@ Respondem na hora, fora da fila das traduções. Recusa traz `{ "mensagem": "o m
 | `POST /api/novels/glossario` | `serie`, `versao` que veio ao abrir e `termos` (`japones`, `portugues`, `tipo`, `genero`) | o glossário salvo e a versão nova |
 | `GET /api/novels/grafias` | | as obras de anime de onde trazer nomes (`id`, `nome`) |
 | `GET /api/novels/grafias/nomes?obra=` | | a lista de grafias oficiais dessa obra |
+| `GET /api/novels/traducao/modelo` | | `modelo`, `pronto` e `mensagem`: o que o LM Studio tem carregado agora |
+| `GET /api/novels/traducao/volume?serie=&obra=&modelo=` | | os capítulos do volume, com quantos parágrafos há em cada estado |
+| `GET /api/novels/traducao/capitulo?serie=&obra=&numero=&modelo=` | | o capítulo lado a lado: original, tradução, motivo da pendência e avisos |
+| `POST /api/novels/traducao/iniciar` | `serie`, `obra`, `capitulos` (números), `modelo` e `refazer` | `mensagem`. `409` se já houver uma tradução de novel na fila ou rodando |
+| `GET /api/novels/traducao/rodada` | | `situacao` (`LIVRE`, `NA_FILA`, `RODANDO`, `PARANDO`), o `passo` atual e como terminou a `ultima` |
+| `POST /api/novels/traducao/parar` | | `mensagem`. Não mexe no trabalho dos animes |
 
 ---
 

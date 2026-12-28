@@ -8,10 +8,11 @@
  *
  * COMPORTAMENTO EM CASO DE FALHA: a recusa aparece junto do que a causou, e a divisão feita à mão continua na tela.
  */
-import { abrirTela, aviso, avisarAntesDeSair, avisoDaRecusa, botao, campo, criar, daObra, icone, pedir, perguntar,
-    quantos, umaVez } from './elementosNovels.js?v=1.0';
-import { alternar, comecar, dividir, juntar, paragrafos, paraImportar } from './divisaoNovels.js?v=1.0';
-import { abrirGlossarioDa } from './glossario.js?v=1.0';
+import { abrirTela, aviso, avisarAntesDeSair, avisoDaRecusa, botao, campo, comLeitura, criar, daObra, icone, pedir,
+    perguntar, quantos, umaVez } from './elementosNovels.js?v=1.1';
+import { alternar, comecar, dividir, juntar, paragrafos, paraImportar } from './divisaoNovels.js?v=1.1';
+import { abrirGlossarioDa } from './glossario.js?v=1.1';
+import { abrirTraducaoDe } from './traducaoNovels.js?v=1.0';
 
 const PARAGRAFOS_POR_VEZ = 200;
 const TAMANHO_DO_TITULO = 40;
@@ -22,22 +23,6 @@ const el = (id) => document.getElementById(id);
 
 /** O livro na mesa: `{ arquivo, codificacao, sha256, livro, partes, mexeu }`, ou nulo. */
 let mesa = null;
-
-/**
- * PROPÓSITO DE NEGÓCIO: mostra um parágrafo com a leitura em cima do kanji, como no livro.
- * INVARIANTES DO DOMÍNIO: nenhuma letra some: o que não é leitura entra como texto.
- * COMPORTAMENTO EM CASO DE FALHA: marca de leitura incompleta aparece como está no arquivo.
- */
-function comLeitura(texto) {
-    const partes = [];
-    let fim = 0;
-    for (const achado of texto.matchAll(/(?:｜([^｜《》]+)|([\p{Script=Han}々〆ヶ]+))《([^《》]+)》/gu)) {
-        partes.push(texto.slice(fim, achado.index), criar('ruby', {}, achado[1] || achado[2], criar('rp', {}, '《'),
-            criar('rt', {}, achado[3]), criar('rp', {}, '》')));
-        fim = achado.index + achado[0].length;
-    }
-    return [...partes, texto.slice(fim)];
-}
 
 /** O começo de um parágrafo sem as marcas de leitura, para servir de título. */
 const comoTitulo = (texto) => [...texto.replace(/《[^》]*》|｜/g, '').trim()].slice(0, TAMANHO_DO_TITULO).join('');
@@ -94,7 +79,8 @@ function volume(serie, { pasta, ficha }) {
         criar('details', {}, criar('summary', {}, icone('format_list_numbered'), 'Ver os capítulos'),
             criar('ol', { class: 'nov-capitulos-da-ficha' }, ficha.capitulos.map(capitulo => criar('li', {},
                 daObra(capitulo.titulo), ` (${quantos(capitulo.paragrafos, 'parágrafo', 'parágrafos')})`)))),
-        criar('div', { class: 'nov-botoes' }, tirar), pergunta);
+        criar('div', { class: 'nov-botoes' },
+            botao('Traduzir ou ler', 'history_edu', () => abrirTraducaoDe(serie.pasta, pasta)), tirar), pergunta);
 }
 
 function dataCurta(iso) {

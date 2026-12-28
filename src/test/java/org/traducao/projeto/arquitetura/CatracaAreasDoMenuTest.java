@@ -141,6 +141,20 @@ class CatracaAreasDoMenuTest {
     }
 
     @Test
+    @DisplayName("a lateral de cada área mostra só as telas dela e o Sistema")
+    void lateralDeCadaArea() throws IOException {
+        List<Entrada> entradas = entradas(ler("index.html"));
+        assertEquals(List.of("btn-menu-leitura-inicio", "btn-menu-novels-obras", "btn-menu-novels-glossario",
+            "btn-menu-novels-traducao", "sistema"), lateral(entradas, "leitura"));
+        assertEquals(List.of("preparacao", "traducao", "qualidade", "karaoke", "finalizacao", "sistema"),
+            lateral(entradas, "animes"));
+    }
+
+    private static List<String> lateral(List<Entrada> entradas, String area) {
+        return entradas.stream().filter(e -> Set.of(area, "comum").contains(e.area())).map(Entrada::nome).toList();
+    }
+
+    @Test
     @DisplayName("a página nasce na home, sem menu lateral, com um botão por área e o módulo ligado")
     void topoTemUmBotaoPorArea() throws IOException {
         String html = ler("index.html");
