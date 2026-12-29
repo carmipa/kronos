@@ -209,6 +209,17 @@ Tudo abaixo em 11/08/2026, Docker 29.3.1, notebook (32 CPU, 39,7 GB).
 | HTTP | `GET http://127.0.0.1:8099/` ⇒ **200** |
 | **Tela** (bytes não provam tela) | conferida no navegador: barra lateral, menu numerado, cartões de estado, hero e CSS aplicados; **0 erro e 0 aviso** no console |
 
+**Conferido de novo em 28/12/2026**, com uma imagem de teste feita do mesmo `Dockerfile` e pastas de teste, sem o `docker-compose.yml`:
+
+| Verificação | Resultado |
+|---|---|
+| `docker build` | concluído; imagem de **1,6 GB** |
+| Subida | tela no ar em cerca de 3 s; `HEALTHCHECK` = **healthy** em 20 s |
+| Usuário e programas | sem root; `ffmpeg` e `ffprobe` 6.1.1, `mkvextract` 82.0, `git` 2.43.0, Java 25.0.5.1 |
+| LM Studio | alcançado de dentro do contêiner |
+| Novels | livro importado; continuou lá depois de `docker restart` |
+| Legenda | extraída de um vídeo de teste, com os acentos certos |
+
 **Não verificado:** nenhum episódio foi traduzido de dentro do contêiner. O
 painel exibe o LLM como "conectado" via `host.docker.internal`, mas *exibir
 conectado* não é *ter traduzido*. Dentro do contêiner o caminho é o de lá

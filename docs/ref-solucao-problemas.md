@@ -271,7 +271,7 @@ Os casos abaixo são da área de livros. O passo a passo dela está em [Mangás 
 **Como resolver:**
 
 1. **`um nome do glossário não saiu com a grafia escolhida`**: confira o termo na **N2 Glossário**. Um nome japonês muito curto pode aparecer dentro de outra palavra.
-2. **`sobrou japonês na tradução`** ou **`sobrou palavra de outro idioma`**: traduza de novo; só os pendentes são tentados. Se voltar, o modelo lê mal esse japonês, e vale testar outro.
+2. **`sobrou japonês na tradução`** ou **`sobrou palavra de outro idioma`**: traduza de novo; só os pendentes são tentados. O primeiro motivo vale também para japonês escrito com as nossas letras. Se voltar, o modelo lê mal esse japonês, e vale testar outro.
 3. **`o modelo recusou o pedido`**: a causa é o conteúdo do trecho para aquele modelo. Outro modelo pode aceitar.
 
 ### A tela diz que há parágrafos de outra versão
