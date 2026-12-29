@@ -184,10 +184,10 @@ public class RedisFluxoTelemetriaAdapter implements FluxoTelemetriaPort {
             return "sem resposta do fluxo (Redis fora do ar?)";
         }
         if (tipo.contains("UnknownHost") || (msg != null && msg.contains("failed to resolve"))) {
-            return "servidor de fluxo nao encontrado";
+            return "servidor de fluxo não encontrado";
         }
         if (tipo.contains("Connect") || (msg != null && msg.contains("Connection refused"))) {
-            return "conexao recusada pelo fluxo";
+            return "conexão recusada pelo fluxo";
         }
         return (msg == null || msg.isBlank()) ? tipo : msg;
     }

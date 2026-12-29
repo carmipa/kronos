@@ -713,9 +713,10 @@ async function atualizarCardFluxoTelemetria() {
     const valor = document.getElementById('fluxo-telemetria-valor');
     const badge = document.getElementById('fluxo-telemetria-status');
     const detalhe = document.getElementById('fluxo-telemetria-detalhe');
-    if (!valor || !badge || !detalhe) return;
+    const motivo = document.getElementById('fluxo-telemetria-motivo');
+    if (!valor || !badge || !detalhe || !motivo) return;
     const explicar = (texto) => {
-        detalhe.textContent = texto || '';
+        motivo.textContent = texto || '';
         detalhe.hidden = !texto;
     };
 
