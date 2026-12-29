@@ -98,6 +98,8 @@ const textos = (page, seletor) => page.locator(seletor).evaluateAll((elementos) 
 const situacao = async (page) => (await textos(page, '#falas-situacao'))[0];
 const resultado = (page) => textos(page, '#falas-resultado p');
 const campos = (page) => page.locator('#falas-lista textarea');
+/** O título de cada episódio, só dentro da lista: a página tem outros `summary`, de outras telas. */
+const titulos = (page) => page.locator('#falas-lista summary');
 
 /* ---------- cenários ---------- */
 const cenarios = [];
@@ -252,11 +254,11 @@ cenario('com muitas falas, cada episódio abre no clique, e o que não foi visto
   const { page, pedidos } = await fim(abrir({ listas: [lista([muitas('ep1'), muitas('ep2')])], guardar: [guardadas(15)] }));
   await clicar(page, 'mostrar');
   igual(await campos(page).count(), 0, 'campos com tudo recolhido');
-  await page.locator('summary').nth(1).click();
+  await titulos(page).nth(1).click();
   await campos(page).first().waitFor();
   igual(await campos(page).count(), 16, 'campos do episódio aberto');
-  await page.locator('summary').nth(1).click();
-  await page.locator('summary').nth(1).click();
+  await titulos(page).nth(1).click();
+  await titulos(page).nth(1).click();
   igual(await campos(page).count(), 16, 'abrir de novo não monta outra vez');
   await clicar(page, 'guardar');
   igual(pedidos.slice(1).map((p) => p.corpo.cache), ['Obra/ep2.cache.json'], 'só o episódio aberto');
@@ -279,8 +281,8 @@ cenario('episódio que mudou não impede os outros, e o texto volta na lista nov
     ...Array.from({ length: 30 }, (_, i) => episodio(`x${i}`, [fala(3, 'Two')]))]);
   const { page, pedidos } = await fim(abrir({ listas: [dois()], guardar: [recusa(412, 'o cache mudou.'), guardadas(1)] }));
   await clicar(page, 'mostrar');
-  await page.locator('summary').nth(0).click();
-  await page.locator('summary').nth(1).click();
+  await titulos(page).nth(0).click();
+  await titulos(page).nth(1).click();
   await campos(page).nth(2).waitFor();
   await campos(page).nth(0).fill('Um');
   await campos(page).nth(1).fill('');
@@ -356,6 +358,7 @@ cenario('recusa da lista aparece e deixa a lista de antes', async (fim) => {
 });
 
 cenario('cada situação em que a final não sai diz o que fazer', async (fim) => {
+  const antesDa21 = 'Se você já corrigiu esta obra à mão, marque antes essas correções (página Solução de problemas): sem a marca, a 2.1 pode trocá-las.';
   const nomes = ['a', 'b', 'c', 'd', 'e', 'f'];
   const { page, pedidos } = await fim(abrir({ listas: [lista([], nomes.map((nome) => episodio(nome, [])))], gerar: [
     { situacao: 'SEM_COPIA', legenda: null, faltam: 0, comOutroTexto: 0, avisos: [] },
@@ -368,9 +371,9 @@ cenario('cada situação em que a final não sai diz o que fazer', async (fim) =
   await clicar(page, 'gerar');
   igual(pedidos.length, 7, 'um pedido por episódio');
   igual(await resultado(page), [
-    'Obra: a: as falas estão guardadas. O KRONOS não tem cópia da última legenda publicada; rode a 2.1 uma vez para gerar a final.',
+    `Obra: a: as falas estão guardadas. O KRONOS não tem cópia da última legenda publicada; rode a 2.1 uma vez para gerar a final. ${antesDa21}`,
     'Obra: b: as falas estão guardadas, mas a última legenda não está mais em E:\\Obra\\c_PT-BR.ass. Ligue o disco, ou devolva o arquivo, e clique em Gerar a legenda final.',
-    'Obra: c: a última legenda publicada não corresponde a este cache. Rode a 2.1 para gerar a final.',
+    `Obra: c: a última legenda publicada não corresponde a este cache. Rode a 2.1 para gerar a final. ${antesDa21}`,
     'Obra: d: ainda falta tradução no cache. Clique em Mostrar para ver a lista de agora.',
     'Obra: e: legenda final gerada em E:\\Obra\\ep_PT-BR.ass. A parcial, se havia uma, continua na pasta.',
     'Obra: f: as falas estão guardadas. Não consegui gerar a legenda final, e a que já existia ficou no lugar: disco cheio'], 'frases');
