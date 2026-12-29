@@ -1,4 +1,4 @@
-# 🔤 Módulo: Troca Tipo Legenda (Fontes Legadas)
+# 🔤 Módulo: Troca Tipo Legenda (Fontes Legadas e Cor)
 
 [← Extração de Legendas](etapa-1.2-extracao-legendas.md) | [Análise de Legenda →](etapa-1.4-analise-conteudo.md)
 
@@ -7,6 +7,8 @@
 ## Para que serve
 
 Painel **"1.3 Troca de Tipo de Legenda"** da SPA (grupo **Preparação**) — roda **antes de traduzir**. Audita os arquivos `.ass`/`.ssa` **da pasta informada** (sem subpastas) em busca de **fonte vietnamita de codificação antiga**, pela regra única `core.texto.FonteVietnamitaLegada`: nos estilos (`Fontname` em `[V4+ Styles]`/`[V4 Styles]`) e no `\fn` das falas (`Dialogue:`) e dos comentários (`Comment:`). Troca em lote por **Arial**, com backup automático antes de gravar. Mesmo quando a auditoria não encontra defeito obrigatório, o operador pode **forçar Arial** por legibilidade em TV: todo `Fontname` vira Arial e o `\fn` legado também é trocado; `\fn` de fonte comum, texto visível e tempos não mudam, e nada é achatado.
+
+O painel tem três abas: **fontes**, **achatador de estilos** e **cor da fonte**. As duas primeiras servem antes de traduzir; a [cor](#cor-da-fonte), depois.
 
 ![Painel de Troca Tipo Legenda](../src/main/resources/static/img/screenshots/troca-tipo-legenda.png)
 
@@ -46,12 +48,15 @@ Ordens de Paulo em 14/10/2026, depois do Gundam ZZ publicado com 10.514 de 16.46
 | `TrocaTipoLegendaUseCase` (`application`) | Orquestra o lote: escaneia, faz backup dos arquivos que vão mudar, grava as substituições, persiste relatório e telemetria |
 | `AuditoriaFontesService` (`application`) | Detecta a fonte vietnamita antiga (regra única `FonteVietnamitaLegada`) nos estilos e no `\fn` das falas e sugere **sempre Arial** no lugar dela |
 | `AchatarEstilosUseCase` / `AchatadorEstilosDecorativosService` (`application`) | Aba **Achatador de Estilos Decorativos**: reatribui as falas de estilos decorativos ao estilo base (ver abaixo), com backup em `backups/achatar_estilos_<timestamp>/` |
+| `CorDaFonteUseCase` / `CorDaFonteService` (`application`) | Aba **Cor da fonte**: lista os estilos da pasta e grava a cor nova nos marcados, com backup em `backups/cor_da_fonte_<timestamp>/` |
+| `ContagemDeEstilos` / `TabelaDeEstilos` (`application`) | Conta quem usa cada estilo na pasta inteira, separando fala de placa e de música; lê e regrava a cor na tabela de estilos do cabeçalho |
 | `LegendaIoPort`, `ArmazenamentoBackupPort`, `AuditoriaTrocaFontePort`, `TelemetriaTrocaPort`, `ConsoleTrocaPort`, `ClassificadorCamadaMusicalPort` (`domain/ports`) | Portas da fatia: leitura/escrita da legenda, backup, auditoria das trocas, telemetria, console e classificação das camadas musicais |
 | `ArmazenamentoBackupKronosAdapter` (`infrastructure`) | Abre a pasta de backup da execução (`backups/<operação>_<timestamp>/`), no primeiro arquivo que vai mudar, e copia cada um antes de ele ser gravado |
 | `LegendaIoAssAdapter` / `CodificacaoDaLegenda` (`infrastructure`) | Lê e grava a legenda; recusa a que está numa codificação que não dá para reconhecer (ver abaixo) |
 | `TrocaTipoLegendaAuditoriaCache` (`infrastructure`) | Cache/auditoria append-only de cada substituição realizada |
 | `AuditoriaFonteInfo`, `AuditoriaLegendaResultado`, `ResultadoGeralAuditoria`, `ResultadoTrocaFonte` (`domain`) | Records imutáveis dos resultados de auditoria e da aplicação |
-| `TrocaTipoLegendaController` (`presentation`) | Três rotas REST — escanear (síncrono via fila), aplicar e achatar-estilos (assíncronos via fila) |
+| `CorDaFonte`, `EstiloEncontrado`, `ResultadoExameEstilos` (`domain`) | A cor escolhida, já convertida para o formato da legenda, e o que o exame dos estilos encontrou |
+| `TrocaTipoLegendaController` (`presentation`) | Cinco rotas REST — escanear e estilos (síncronos via fila), aplicar, achatar-estilos e cor (assíncronos via fila) |
 
 ---
 
@@ -162,6 +167,40 @@ achatamento (`backups/achatar_estilos_20260806_170047`), sem tocar nas demais li
 
 ---
 
+## Cor da fonte
+
+Aba **Cor da fonte**, para usar **depois de traduzir**: muda a cor das falas gravada dentro da legenda,
+por exemplo de branco para amarelo, que se lê melhor sobre cena clara.
+
+1. **Procurar Estilos** lê a pasta, sem gravar nada, e lista cada estilo com o número de linhas, a cor de
+   hoje e uma linha de exemplo.
+2. Os estilos que parecem ser das falas já vêm marcados. Quando um não vem, a coluna **Observação** diz o
+   motivo: a maioria das linhas é placa ou letra de música, ou o nome do estilo é de placa ou de música. A
+   escolha final é de quem usa.
+3. **Mudar a Cor** pede confirmação e grava em todas as legendas da pasta. Cada arquivo que muda é copiado
+   antes para `backups/cor_da_fonte_<timestamp>/`.
+
+| O que muda | O que não muda |
+|------------|----------------|
+| A cor da letra (`PrimaryColour`) dos estilos marcados | Contorno, sombra, tamanho, fonte, texto e tempos |
+| Todas as linhas de um estilo de placa ou de música, **se a pessoa marcar esse estilo** | O letreiro ou a letra de música que usa um estilo de fala: recebe a cor antiga escrita na própria linha |
+| | A fala que já tem cor própria escrita dentro dela |
+| | A transparência que o estilo já tinha |
+
+- **Fala fora do lugar continua sendo fala.** Uma fala só deslocada na tela muda de cor com as outras. Só é
+  tratada como letreiro a linha posicionada que também tem letra própria: fonte, tamanho, contorno, giro ou
+  transparência.
+- **Placa ou fala é decidido pela pasta inteira.** Num episódio em que o estilo só aparece numa placa, ela
+  continua sendo placa.
+- **Repetir a mesma cor não muda nada**: o arquivo é pulado e nem a pasta de backup é criada.
+- **Legenda `.srt` não entra.** Ela não guarda cor de estilo; quem escolhe é a TV ou o aplicativo.
+- **A TV pode ignorar a cor** se estiver configurada para usar as próprias legendas. A maioria dos players
+  respeita a cor gravada no `.ass`.
+- **Vídeo pronto não muda sozinho.** A troca vale para o arquivo de legenda; o MKV precisa sair de novo no
+  [Remuxer](etapa-5.1-remuxer.md).
+
+---
+
 ## O verso de uma palavra só
 
 Linha de música sem espaço é tratada como pedaço de karaokê (sílaba) e sai da legenda. Com isso sumia
@@ -178,6 +217,8 @@ das 333.307 linhas que saíam, ficam as 14 dos três versos que existem, e nenhu
 | `POST /api/troca-legenda/escanear` | `{diretorioLegendas}` | — (resposta síncrona) |
 | `POST /api/troca-legenda/aplicar` | `{diretorioLegendas, forcarArial?}` | `troca-tipo-legenda` |
 | `POST /api/troca-legenda/achatar-estilos` | `{diretorioLegendas}` | `troca-tipo-legenda` |
+| `POST /api/troca-legenda/estilos` | `{diretorioLegendas}` | — (resposta síncrona) |
+| `POST /api/troca-legenda/cor` | `{diretorioLegendas, cor, estilos}` | `troca-tipo-legenda` |
 
 ```json
 { "diretorioLegendas": "C:/animes/[Joseki] Gundam 08th MS Team/traducao-ptbr" }
@@ -189,7 +230,15 @@ Para decisão manual de legibilidade:
 { "diretorioLegendas": "C:/animes/Mobile Suit Zeta Gundam/traducao_ptbr", "forcarArial": true }
 ```
 
-`diretorioLegendas` é **obrigatório** nas três rotas: ausente ou pasta inexistente responde `400`. Só os `.ass`/`.ssa` da própria pasta são lidos — subpastas não entram.
+Para mudar a cor das falas:
+
+```json
+{ "diretorioLegendas": "C:/animes/Serie/traducao_ptbr", "cor": "#FFFF00", "estilos": ["Default", "Italics"] }
+```
+
+Cor fora do formato `#RRGGBB` ou lista de estilos vazia responde `400`, sem gravar.
+
+`diretorioLegendas` é **obrigatório** nas cinco rotas: ausente ou pasta inexistente responde `400`. Só os `.ass`/`.ssa` da própria pasta são lidos — subpastas não entram.
 
 ---
 

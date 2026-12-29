@@ -1,9 +1,23 @@
 import { logNoConsole, mostrarAlerta } from '../js/app.js';
 
-const PAINEL_HTML = 'trocaTipoLegenda/trocaTipoLegenda.html?v=3.6';
+const PAINEL_HTML = 'trocaTipoLegenda/trocaTipoLegenda.html?v=3.8';
 
 /** A pasta da auditoria que está na tela e quantas legendas ela tem; null sem auditoria válida. */
 let escaneada = null;
+
+/** O mesmo para a aba Cor da Fonte, que tem a própria busca; null sem busca válida. */
+let examinadaParaCor = null;
+
+/**
+ * PROPÓSITO DE NEGÓCIO: escreve o nome da coluna dentro da célula, para a tabela continuar legível
+ * quando vira cartão em tela estreita e o cabeçalho some.
+ *
+ * INVARIANTES DO DOMÍNIO: o texto é o mesmo do título da coluna; no formato de tabela ele fica
+ * escondido pelo CSS, então o nome nunca aparece duas vezes.
+ *
+ * COMPORTAMENTO EM CASO DE FALHA: só monta texto fixo desta tela; não consulta nada e não lança erro.
+ */
+const rotuloDaCelula = (coluna) => `<span class="td-rotulo">${coluna}</span>`;
 
 /**
  * PROPÓSITO DE NEGÓCIO: a primeira linha de toda confirmação que grava diz em qual pasta, para ninguém
@@ -13,9 +27,16 @@ let escaneada = null;
  *
  * COMPORTAMENTO EM CASO DE FALHA: sem auditoria dessa pasta, sai só o caminho.
  */
-function linhaDaPasta(pasta) {
-    if (escaneada?.pasta !== pasta) return `Pasta: ${pasta}\n\n`;
-    return `Pasta: ${pasta} (${escaneada.total} legenda${escaneada.total === 1 ? '' : 's'})\n\n`;
+function linhaDaPasta(pasta, contagem = escaneada) {
+    if (contagem?.pasta !== pasta) return `Pasta: ${pasta}\n\n`;
+    return `Pasta: ${pasta} (${contagem.total} legenda${contagem.total === 1 ? '' : 's'})\n\n`;
+}
+
+/** Texto do que ficou nas subpastas (a 1.3 só lê a pasta escolhida); vazio quando não há nada. */
+function textoSubpastas(n) {
+    if (n > 0) return `${n} legenda(s) em subpastas não entram nesta ferramenta: escolha a subpasta para tratá-las.`;
+    if (n < 0) return 'Não deu para conferir se há legendas nas subpastas.';
+    return '';
 }
 
 function escapeHtml(texto) {
@@ -44,12 +65,12 @@ async function carregarPainelHtml() {
 }
 
 /**
- * Alterna entre as duas ferramentas do menu, que rodam em momentos OPOSTOS do fluxo:
- * troca de fontes antes de traduzir, achatamento de estilos depois.
+ * Alterna entre as três ferramentas do menu, que rodam em momentos diferentes do fluxo:
+ * troca de fontes antes de traduzir, achatamento de estilos e cor da fonte depois.
  *
  * A auditoria de fontes e o card de substituição pertencem à aba 1 — ficam ocultos
- * enquanto a aba 2 está aberta e voltam ao estado anterior no retorno, para que uma
- * tabela de fontes não fique pendurada embaixo do botão de achatar.
+ * enquanto outra aba está aberta e voltam ao estado anterior no retorno, para que uma
+ * tabela de fontes não fique pendurada embaixo do botão de outra ferramenta.
  */
 function vincularAbas() {
     const abas = Array.from(document.querySelectorAll('#panel-troca-tipo-legenda .troca-aba'));
@@ -73,7 +94,7 @@ function vincularAbas() {
             painel.classList.toggle('hidden', painel.id !== `painel-aba-${nome}`);
         });
 
-        if (nome === 'achatador') {
+        if (nome !== 'fontes') {
             if (visiveisNaAbaFontes === null) {
                 visiveisNaAbaFontes = cardsDaAbaFontes()
                     .filter(card => !card.classList.contains('hidden'))
@@ -112,13 +133,6 @@ function vincularEventos() {
     const avisoSubpastas = document.getElementById('aviso-subpastas-troca');
 
     if (!btnEscanear || !inputEntrada || !tabelaFontesCorpo) return;
-
-    /** Texto do que ficou nas subpastas (a 1.3 só lê a pasta escolhida); vazio quando não há nada. */
-    const textoSubpastas = (n) => {
-        if (n > 0) return `${n} legenda(s) em subpastas não entram nesta ferramenta: escolha a subpasta para tratá-las.`;
-        if (n < 0) return 'Não deu para conferir se há legendas nas subpastas.';
-        return '';
-    };
 
     let ultimoResultadoAuditoria = null;
     let mostrarArquivosOk = false;
@@ -176,12 +190,12 @@ function vincularEventos() {
                 const trErro = document.createElement('tr');
                 trErro.className = 'linha-auditoria-problema';
                 trErro.innerHTML = `
-                    <td class="td-arquivo-legenda" title="${nomeArqSeguro}"><strong>${nomeArqSeguro}</strong></td>
-                    <td><span class="meta-badge">${tipoLegenda}</span></td>
-                    <td><strong style="color: var(--accent-red);">Erro de leitura</strong></td>
-                    <td><code>${escapeHtml(arq.erroLeitura)}</code></td>
-                    <td><span style="color: var(--accent-yellow);">Conferir o arquivo: não abriu como .ass/.ssa</span></td>
-                    <td><span style="color: var(--text-muted);">Fica de fora: nenhum botão altera este arquivo</span></td>
+                    <td class="td-arquivo-legenda" title="${nomeArqSeguro}">${rotuloDaCelula('Arquivo')}<strong>${nomeArqSeguro}</strong></td>
+                    <td>${rotuloDaCelula('Tipo')}<span class="meta-badge">${tipoLegenda}</span></td>
+                    <td>${rotuloDaCelula('Diagnóstico')}<strong style="color: var(--accent-red);">Erro de leitura</strong></td>
+                    <td>${rotuloDaCelula('Fonte(s)')}<code>${escapeHtml(arq.erroLeitura)}</code></td>
+                    <td>${rotuloDaCelula('Ação Sugerida')}<span style="color: var(--accent-yellow);">Conferir o arquivo: não abriu como .ass/.ssa</span></td>
+                    <td>${rotuloDaCelula('Decisão')}<span style="color: var(--text-muted);">Fica de fora: nenhum botão altera este arquivo</span></td>
                 `;
                 tabelaFontesCorpo.appendChild(trErro);
                 return;
@@ -220,12 +234,12 @@ function vincularEventos() {
                 : '<span class="status-badge pulse-green">Operador decide</span>';
 
             tr.innerHTML = `
-                <td class="td-arquivo-legenda" title="${nomeArqSeguro}"><strong>${nomeArqSeguro}</strong></td>
-                <td><span class="meta-badge">${tipoLegenda}</span></td>
-                <td>${diagnosticoHtml}</td>
-                <td>${fontesHtml}</td>
-                <td>${acaoHtml}</td>
-                <td>${decisaoHtml}</td>
+                <td class="td-arquivo-legenda" title="${nomeArqSeguro}">${rotuloDaCelula('Arquivo')}<strong>${nomeArqSeguro}</strong></td>
+                <td>${rotuloDaCelula('Tipo')}<span class="meta-badge">${tipoLegenda}</span></td>
+                <td>${rotuloDaCelula('Diagnóstico')}${diagnosticoHtml}</td>
+                <td>${rotuloDaCelula('Fonte(s)')}${fontesHtml}</td>
+                <td>${rotuloDaCelula('Ação Sugerida')}${acaoHtml}</td>
+                <td>${rotuloDaCelula('Decisão')}${decisaoHtml}</td>
             `;
             tabelaFontesCorpo.appendChild(tr);
         });
@@ -260,7 +274,7 @@ function vincularEventos() {
         }
         if (avisoSubpastas) {
             avisoSubpastas.classList.add('hidden');
-            avisoSubpastas.textContent = '';
+            document.getElementById('aviso-subpastas-troca-texto').textContent = '';
         }
         ultimoResultadoAuditoria = null;
         escaneada = null;
@@ -300,7 +314,7 @@ function vincularEventos() {
 
             const avisoDasSubpastas = textoSubpastas(data.legendasEmSubpastas ?? 0);
             if (avisoSubpastas && avisoDasSubpastas) {
-                avisoSubpastas.textContent = avisoDasSubpastas;
+                document.getElementById('aviso-subpastas-troca-texto').textContent = avisoDasSubpastas;
                 avisoSubpastas.classList.remove('hidden');
             }
 
@@ -480,11 +494,171 @@ function vincularEventos() {
     }
 }
 
+/**
+ * PROPÓSITO DE NEGÓCIO: liga a aba Cor da Fonte: lista os estilos da pasta, deixa a pessoa escolher
+ * quais mudam e manda gravar a cor nova.
+ *
+ * INVARIANTES DO DOMÍNIO: só grava na pasta que foi procurada, com os estilos marcados na tabela e
+ * depois de confirmação que diz pasta, cor e estilos. Mudou o campo da pasta, a lista sai da tela.
+ * Botão desabilitado sempre diz o motivo em texto.
+ *
+ * COMPORTAMENTO EM CASO DE FALHA: erro do servidor vai para o console e o alerta, e nada é gravado
+ * por esta tela; resposta de uma pasta que já não está no campo é descartada.
+ */
+function vincularCor() {
+    const inputEntrada = document.getElementById('troca-tipo-legenda-entrada');
+    const btnExaminar = document.getElementById('btn-examinar-estilos');
+    const btnAplicar = document.getElementById('btn-aplicar-cor');
+    const btnLimpar = document.querySelector('.btn-clear-form[data-form="form-troca-tipo-legenda"]');
+    const area = document.getElementById('area-cor-estilos');
+    const corpo = document.querySelector('#tabela-estilos-cor tbody');
+    const resumo = document.getElementById('resumo-cor');
+    const aviso = document.getElementById('aviso-cor');
+    const avisoTexto = document.getElementById('aviso-cor-texto');
+    const motivo = document.getElementById('motivo-cor-desabilitada');
+    const inputCor = document.getElementById('cor-nova');
+    const amostra = document.getElementById('amostra-cor');
+    if (!inputEntrada || !btnExaminar || !btnAplicar || !area || !corpo || !inputCor) return;
+
+    const console13 = (mensagem, tipo) => logNoConsole('console-troca-tipo-legenda', mensagem, tipo);
+    const estilosMarcados = () => Array.from(corpo.querySelectorAll('input[type="checkbox"]:checked'))
+        .map(caixa => caixa.value);
+    let gravando = false;
+
+    const pintarAmostra = () => { amostra.style.color = inputCor.value; };
+
+    const atualizarBotao = () => {
+        const total = estilosMarcados().length;
+        btnAplicar.disabled = gravando || total === 0;
+        motivo.textContent = total === 0
+            ? 'Marque pelo menos um estilo na tabela para liberar o botão.'
+            : `${total} estilo(s) marcado(s) para mudar de cor.`;
+    };
+
+    const esconder = () => {
+        examinadaParaCor = null;
+        area.classList.add('hidden');
+        corpo.innerHTML = '';
+    };
+
+    const celulaCores = (cores) => (cores || []).length === 0
+        ? '<span class="cor-ajuda">Não deu para ler</span>'
+        : cores.map(cor => `<span class="cor-atual"><span class="cor-quadro" data-cor="${escapeHtml(cor)}" aria-hidden="true"></span><code>${escapeHtml(cor)}</code></span>`).join(' ');
+
+    const desenhar = (estilos) => {
+        corpo.innerHTML = estilos.map((estilo, i) => `
+            <tr>
+                <td>${rotuloDaCelula('Mudar')}<input type="checkbox" id="estilo-cor-${i}" value="${escapeHtml(estilo.nome)}" ${estilo.sugerido ? 'checked' : ''}></td>
+                <td>${rotuloDaCelula('Estilo')}<label for="estilo-cor-${i}"><strong translate="no">${escapeHtml(estilo.nome)}</strong></label></td>
+                <td>${rotuloDaCelula('Linhas')}${estilo.falas} em ${estilo.arquivos} arquivo(s)</td>
+                <td>${rotuloDaCelula('Cor atual')}${celulaCores(estilo.cores)}</td>
+                <td class="cor-exemplo">${rotuloDaCelula('Exemplo')}${escapeHtml(estilo.exemplo || 'Só desenho, sem texto')}</td>
+                <td>${rotuloDaCelula('Observação')}${escapeHtml(estilo.motivo || (estilo.preservadas > 0
+                    ? `${estilo.preservadas} linha(s) de placa ou música mantêm a cor de antes` : 'Fala'))}</td>
+            </tr>`).join('');
+        corpo.querySelectorAll('.cor-quadro').forEach(quadro => {
+            quadro.style.backgroundColor = quadro.dataset.cor;
+        });
+        atualizarBotao();
+    };
+
+    inputCor.addEventListener('input', pintarAmostra);
+    corpo.addEventListener('change', atualizarBotao);
+    inputEntrada.addEventListener('input', () => {
+        if (examinadaParaCor && inputEntrada.value.trim() !== examinadaParaCor.pasta) esconder();
+    });
+    if (btnLimpar) btnLimpar.addEventListener('click', esconder);
+
+    btnExaminar.addEventListener('click', async () => {
+        const caminho = inputEntrada.value.trim();
+        if (!caminho) {
+            mostrarAlerta('Informe a pasta com as legendas!', 'erro');
+            return;
+        }
+        console13(`Procurando os estilos das legendas em: ${caminho}`, 'info');
+        btnExaminar.disabled = true;
+        esconder();
+        try {
+            const res = await fetch('/api/troca-legenda/estilos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ diretorioLegendas: caminho })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.erro || 'Falha ao procurar os estilos');
+            if (inputEntrada.value.trim() !== caminho) {
+                console13('A pasta mudou durante a busca. Procure de novo.', 'aviso');
+                return;
+            }
+
+            const avisos = [textoSubpastas(data.legendasEmSubpastas ?? 0),
+                ...(data.errosDeLeitura || []).map(erro => `Não abriu e fica de fora: ${erro}`)].filter(Boolean);
+            avisos.forEach(texto => console13(texto, 'aviso'));
+            if ((data.estilos || []).length === 0) {
+                console13('Nenhum estilo com fala nas legendas .ass/.ssa desta pasta.', 'aviso');
+                mostrarAlerta(['Nenhum estilo com fala nesta pasta.', ...avisos].join(' '), 'aviso');
+                return;
+            }
+
+            examinadaParaCor = { pasta: caminho, total: data.totalArquivos };
+            resumo.textContent = `${data.estilos.length} estilo(s) em ${data.totalArquivos} legenda(s). Confira os marcados antes de mudar a cor.`;
+            avisoTexto.textContent = avisos.join(' ');
+            aviso.classList.toggle('hidden', avisos.length === 0);
+            desenhar(data.estilos);
+            pintarAmostra();
+            area.classList.remove('hidden');
+            console13(`Busca concluída: ${data.estilos.length} estilo(s) em ${data.totalArquivos} legenda(s).`, 'sucesso');
+        } catch (err) {
+            console13(`Erro: ${err.message}`, 'erro');
+            mostrarAlerta(err.message, 'erro');
+        } finally {
+            btnExaminar.disabled = false;
+        }
+    });
+
+    btnAplicar.addEventListener('click', async () => {
+        const estilos = estilosMarcados();
+        if (!examinadaParaCor || gravando || estilos.length === 0) return;
+        const caminho = examinadaParaCor.pasta;
+        const cor = inputCor.value.toUpperCase();
+        const ok = window.confirm(linhaDaPasta(caminho, examinadaParaCor)
+            + `Mudar a cor GRAVA NO PRÓPRIO ARQUIVO cada .ass/.ssa desta pasta (as subpastas não entram).\n\n`
+            + `Cor nova: ${cor}\nEstilos: ${estilos.join(', ')}\n\n`
+            + 'O texto e os tempos não mudam. Antes de gravar, cada arquivo alterado é copiado para '
+            + 'backups/cor_da_fonte_<data>/.\n\nContinuar?');
+        if (!ok) return;
+
+        console13(`Solicitando a cor ${cor} para ${estilos.join(', ')} em: ${caminho}`, 'info');
+        gravando = true;
+        atualizarBotao();
+        try {
+            const res = await fetch('/api/troca-legenda/cor', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ diretorioLegendas: caminho, cor, estilos })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.erro || 'Falha ao iniciar a troca de cor');
+            console13(data.mensagem || 'Troca de cor iniciada.', 'sucesso');
+            mostrarAlerta('Troca de cor iniciada! Acompanhe os logs.', 'sucesso');
+            // A lista mostrava a cor de antes: sai da tela para ninguém repetir em cima dela.
+            esconder();
+        } catch (err) {
+            console13(`Erro: ${err.message}`, 'erro');
+            mostrarAlerta(err.message, 'erro');
+        } finally {
+            gravando = false;
+            atualizarBotao();
+        }
+    });
+}
+
 export async function initTrocaTipoLegenda() {
     try {
         await carregarPainelHtml();
         vincularAbas();
         vincularEventos();
+        vincularCor();
         document.dispatchEvent(new CustomEvent('troca-tipo-legenda:painel-carregado'));
     } catch (err) {
         console.error('[Menu Troca Tipo Legenda] Erro ao inicializar módulo:', err);

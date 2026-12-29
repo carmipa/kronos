@@ -42,7 +42,7 @@ class EscanearFontesTest {
                 escaneadas.add(diretorio);
                 return vazio;
             }
-        }, null, null, new GuardaCaminhoEntrada());
+        }, null, null, null, new GuardaCaminhoEntrada());
 
     @AfterEach
     void liberaAFila() {

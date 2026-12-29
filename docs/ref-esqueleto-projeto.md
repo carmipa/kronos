@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **23** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **737** |
-| classes em `src/test` | **690** |
+| classes em `src/main` | **744** |
+| classes em `src/test` | **693** |
 
 ---
 
@@ -35,7 +35,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 ```mermaid
 graph TB
-    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (30)<br/>legendasOcr (64)<br/>trocaTipoLegenda (26)<br/>auditorConteudoLegendas (25)"]:::fatia
+    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (30)<br/>legendasOcr (64)<br/>trocaTipoLegenda (33)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (97)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
@@ -226,7 +226,7 @@ legendasOcr/
         └── LegendasOcrController.java
 ```
 
-#### `trocaTipoLegenda` — 26 classes
+#### `trocaTipoLegenda` — 33 classes
 
 ```text
 trocaTipoLegenda/
@@ -234,7 +234,11 @@ trocaTipoLegenda/
 │   ├── AchatadorEstilosDecorativosService.java
 │   ├── AchatarEstilosUseCase.java
 │   ├── AuditoriaFontesService.java
+│   ├── ContagemDeEstilos.java
+│   ├── CorDaFonteService.java
+│   ├── CorDaFonteUseCase.java
 │   ├── LegendasDaPasta.java
+│   ├── TabelaDeEstilos.java
 │   └── TrocaTipoLegendaUseCase.java
 ├── domain/
 │   ├── exceptions/
@@ -249,7 +253,10 @@ trocaTipoLegenda/
 │   ├── AuditoriaFonteInfo.java
 │   ├── AuditoriaLegendaResultado.java
 │   ├── ClassificacaoCamadas.java
+│   ├── CorDaFonte.java
 │   ├── EntradaAuditoriaTrocaFonte.java
+│   ├── EstiloEncontrado.java
+│   ├── ResultadoExameEstilos.java
 │   ├── ResultadoGeralAuditoria.java
 │   └── ResultadoTrocaFonte.java
 ├── infrastructure/
@@ -1192,7 +1199,7 @@ core/
 
 ---
 
-## Testes — 690 classes
+## Testes — 693 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -2176,7 +2183,7 @@ traducaoKaraoke/
     └── CaminhoDaTelaNoKaraokeTest.java
 ```
 
-#### `trocaTipoLegenda` — 9 classes
+#### `trocaTipoLegenda` — 12 classes
 
 ```text
 trocaTipoLegenda/
@@ -2185,13 +2192,17 @@ trocaTipoLegenda/
 │   ├── AchatadorEstilosDecorativosServiceTest.java
 │   ├── AchatarEstilosUseCaseFalhaTest.java
 │   ├── AuditoriaFontesServiceTest.java
+│   ├── CorDaFonteUseCaseTest.java
 │   └── TrocaTipoLegendaUseCaseTest.java
 ├── arquitetura/
 │   └── FronteiraTrocaTipoLegendaArchTest.java
+├── domain/
+│   └── CorDaFonteTest.java
 ├── infrastructure/
 │   ├── ClassificadorCamadaMusicalLegendaAdapterTest.java
 │   └── LegendaIoCodificacaoTest.java
 └── presentation/
+    ├── CorDaFonteRotasTest.java
     └── EscanearFontesTest.java
 ```
 

@@ -18,7 +18,7 @@ import { initRevisao } from '../revisao/revisao.js?v=3.7';
 import { initCura } from '../cura/cura.js?v=3.0';
 import { initRevisaoLore } from '../revisaoLore/revisaoLore.js?v=3.7';
 import { initRevisaoConcordancia } from '../revisaoConcordancia/revisaoConcordancia.js?v=1.2';
-import { initTrocaTipoLegenda } from '../trocaTipoLegenda/trocaTipoLegenda.js?v=3.3';
+import { initTrocaTipoLegenda } from '../trocaTipoLegenda/trocaTipoLegenda.js?v=3.5';
 import { initRemuxer } from '../remuxer/remuxer.js?v=3.5';
 import { montarOpcoesContextos } from './selectContextos.js';
 import { travarAteEscolherLore } from './travaLore.js?v=1.1';
@@ -56,7 +56,7 @@ const CONFIG_SECOES = {
     // letra com aquela fonte. Chegando assim ao LLM, ele traduz mojibake. Era 5.1 até 06/08/2026.
     "troca-tipo-legenda": {
         titulo: "1.3 Troca de Tipo de Legenda",
-        subtitulo: "Antes de traduzir: substituição em lote de fontes vietnamitas ou ANSI legadas por fontes Unicode seguras"
+        subtitulo: "Antes de traduzir, troca fontes antigas por fontes seguras; depois, achata estilos e muda a cor das falas"
     },
     "auditor-conteudo": {
         titulo: "1.4 Análise de Legenda",

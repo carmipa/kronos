@@ -6,6 +6,8 @@
 
 #panel-troca-tipo-legenda .card-header-com-stats{
     display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 1.25rem;
@@ -15,6 +17,7 @@
 
 #panel-troca-tipo-legenda .stats-badges-container{
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
 }
 
@@ -24,6 +27,8 @@
     border: 1px solid var(--border-color);
     border-radius: 0.5rem;
     background-color: var(--fundo-campo);
+    /* A largura que decide tabela ou cartão é a desta caixa, não a da janela: o menu lateral ocupa parte. */
+    container-type: inline-size;
 }
 
 #panel-troca-tipo-legenda .tabela-auditoria-fontes{
@@ -166,8 +171,8 @@
    ABAS POR MOMENTO DO FLUXO
    A cor de cada aba é a MESMA do botão de ação que ela contém (ciano para
    escanear fontes, magenta para achatar) — a aba anuncia o que vai acontecer
-   antes de o dedo chegar no botão. A numeração 1/2 não é decoração: as duas
-   ferramentas rodam em momentos opostos do pipeline, e essa é a ordem.
+   antes de o dedo chegar no botão. A aba da cor é âmbar, a cor que mais se usa
+   nela. A numeração 1/2/3 não é decoração: é a ordem no pipeline.
    ============================================================================ */
 #panel-troca-tipo-legenda .troca-abas{
     display: flex;
@@ -243,6 +248,18 @@
     color: var(--accent-magenta);
 }
 
+#panel-troca-tipo-legenda .troca-aba[data-aba="cor"].ativo{
+    color: var(--accent-yellow);
+    background: rgb(var(--ambar-rgb) / 0.12);
+    border-color: rgb(var(--ambar-rgb) / 0.5);
+    box-shadow: 0 0 14px rgb(var(--ambar-rgb) / 0.14);
+}
+
+#panel-troca-tipo-legenda .troca-aba[data-aba="cor"].ativo .troca-aba-ordem{
+    background: rgb(var(--ambar-rgb) / 0.22);
+    color: var(--accent-yellow);
+}
+
 #panel-troca-tipo-legenda .troca-aba:focus-visible{
     outline: 2px solid var(--accent-purple);
     outline-offset: 2px;
@@ -270,4 +287,136 @@
     color: var(--accent-magenta);
     background: rgb(var(--rosa-rgb) / 0.12);
     border: 1px solid rgb(var(--rosa-rgb) / 0.35);
+}
+
+/* ============================================================================
+   ABA 3: COR DA FONTE
+   ============================================================================ */
+#panel-troca-tipo-legenda .cor-area{
+    margin-top: 1.25rem;
+}
+
+#panel-troca-tipo-legenda .cor-resumo{
+    margin-bottom: 0.75rem;
+    font-size: 0.85rem;
+    color: var(--text-primary);
+}
+
+#panel-troca-tipo-legenda .cor-ajuda{
+    margin: 0.375rem 0 0.75rem;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+#panel-troca-tipo-legenda .cor-escolha{
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+    align-items: center;
+    margin: 1rem 0;
+}
+
+#panel-troca-tipo-legenda #cor-nova{
+    width: 6rem;
+    height: 2.75rem;
+    padding: 0.25rem;
+    border: 1px solid var(--border-color);
+    border-radius: 0.375rem;
+    background: var(--fundo-campo);
+    cursor: pointer;
+}
+
+/* Letra com contorno escuro, como na legenda do vídeo: legível nos dois temas. */
+#panel-troca-tipo-legenda .cor-amostra{
+    padding: 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 0.5rem;
+    background: rgb(var(--sombra-rgb) / 0.55);
+    font-size: 1.25rem;
+    font-weight: 700;
+    text-align: center;
+    text-shadow: 0 0 0.25rem rgb(var(--sombra-rgb)), 0 0 0.25rem rgb(var(--sombra-rgb));
+}
+
+#panel-troca-tipo-legenda .cor-atual{
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+#panel-troca-tipo-legenda .cor-quadro{
+    display: inline-block;
+    width: 1.125rem;
+    height: 1.125rem;
+    border: 1px solid var(--text-muted);
+    border-radius: 0.25rem;
+}
+
+#panel-troca-tipo-legenda .cor-exemplo{
+    min-width: 12rem;
+    overflow-wrap: anywhere;
+}
+
+#panel-troca-tipo-legenda #tabela-estilos-cor input[type="checkbox"]{
+    width: 1.5rem;
+    height: 1.5rem;
+    cursor: pointer;
+}
+
+/* ============================================================================
+   TABELAS EM CARTÃO QUANDO A CAIXA É ESTREITA (abas Fonte e Cor)
+   O cabeçalho some e cada célula diz o nome da sua coluna (rotuloDaCelula, no JS).
+   ============================================================================ */
+#panel-troca-tipo-legenda .td-rotulo{
+    display: none;
+}
+
+@container (max-width: 52rem) {
+    #panel-troca-tipo-legenda .tabela-auditoria-fontes,
+    #panel-troca-tipo-legenda .tabela-auditoria-fontes tbody{
+        display: block;
+        width: 100%;
+    }
+
+    #panel-troca-tipo-legenda .tabela-auditoria-fontes thead{
+        display: none;
+    }
+
+    #panel-troca-tipo-legenda .tabela-auditoria-fontes tr{
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+        gap: 0.625rem 1rem;
+        padding: 0.875rem 1rem;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    #panel-troca-tipo-legenda .tabela-auditoria-fontes tr:last-child{
+        border-bottom: none;
+    }
+
+    #panel-troca-tipo-legenda .tabela-auditoria-fontes tr td,
+    #panel-troca-tipo-legenda .tabela-auditoria-fontes tr.linha-auditoria-problema td{
+        display: block;
+        min-width: 0;
+        max-width: 100%;
+        padding: 0;
+        border-bottom: none;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    #panel-troca-tipo-legenda .tabela-auditoria-fontes td[colspan]{
+        grid-column: 1 / -1;
+    }
+
+    #panel-troca-tipo-legenda .td-rotulo{
+        display: block;
+        margin-bottom: 0.25rem;
+        color: var(--text-secondary);
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.03125rem;
+        text-transform: uppercase;
+    }
 }

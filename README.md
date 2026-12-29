@@ -74,7 +74,7 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | — 🚀 | [**Instalação & Configuração**](docs/instalacao.md) | Pré-requisitos, setup local e primeiros passos |
 | **1.1** 🔍 | [**Análise de Mídia**](docs/etapa-1.1-analise-midia.md) | Auditoria ffprobe e classificação de traduzibilidade das legendas (texto/bitmap) |
 | **1.2** ✂️ | [**Extração de Legendas**](docs/etapa-1.2-extracao-legendas.md) | Extração em lote ASS/SRT/PGS via MKVToolNix/ffmpeg, e da legenda de DVD (VobSub) via MKVToolNix |
-| **1.3** 🔤 | [**Troca de Tipo de Legenda**](docs/etapa-1.3-troca-tipo-legenda.md) | Troca fontes legadas (TCVN3/VNI) por Unicode — **antes** de traduzir, para o texto não chegar corrompido ao LLM |
+| **1.3** 🔤 | [**Troca de Tipo de Legenda**](docs/etapa-1.3-troca-tipo-legenda.md) | Troca fontes legadas (TCVN3/VNI) por Unicode — **antes** de traduzir, para o texto não chegar corrompido ao LLM. **Depois** de traduzir, muda a cor das falas |
 | **1.4** 🔎 | [**Análise de Legenda**](docs/etapa-1.4-analise-conteudo.md) | Auditoria de anomalias: efeitos vazados, karaokê danificado, alucinações de LLM |
 | **1.5** 🖼️ | [**Ler Legenda em Imagem**](docs/etapa-1.5-legendas-em-imagem.md) | Lê a legenda de Blu-ray (`.sup`) e de DVD (`.idx`/`.sub`), que é imagem, e grava um `.ass`; as falas em dúvida se conferem na tela, com a imagem ao lado |
 | **2.1** 🌐 | [**Tradução Local (LLM)**](docs/etapa-2.1-traducao-llm.md) | Núcleo: LM Studio, cache, proteção de tags, contextos |
@@ -288,7 +288,7 @@ kronos/
 │   ├── raspagemRevisao/         ← Revisão de .ass finais (Google/LLM) + concordância
 │   ├── correcaoLegendas/        ← Correção estrutural (original como referência)
 │   ├── traducaoCorrige/         ← Limpeza de cache (entradas de fallback)
-│   ├── trocaTipoLegenda/        ← Troca de fontes legadas por Unicode
+│   ├── trocaTipoLegenda/        ← Troca de fontes legadas por Unicode e da cor das falas
 │   ├── novoKaraoke/             ← Passo 2 da 4.1 (KFX → linha limpa)
 │   ├── traducaoKaraoke/         ← Tradução de Karaokê (romaji + PT-BR juntos)
 │   ├── remuxer/                 ← Combina vídeo + legenda

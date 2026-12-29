@@ -676,6 +676,22 @@ public class AchatadorEstilosDecorativosService {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: entrega as marcas coladas no começo da fala, para quem precisa saber se
+     * a linha traz letra própria sem reescrever aqui do lado a mesma expressão.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: devolve só os blocos do começo; marca no meio da fala não entra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: texto nulo ou sem marca no começo devolve texto vazio.
+     */
+    static String marcasDoComeco(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        java.util.regex.Matcher lider = OVERRIDE_LIDER.matcher(texto);
+        return lider.find() ? lider.group() : "";
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: transporta o documento achatado e o resumo de auditoria
      * (quantas falas mudaram, quais estilos decorativos foram neutralizados e quantas
      * sílabas de timing saíram) para o caso de uso e a telemetria.

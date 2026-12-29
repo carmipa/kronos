@@ -200,6 +200,16 @@ Aplica em lote as substituições de fontes sugeridas, com backup automático. A
 ### `POST /api/troca-legenda/achatar-estilos`
 Achata, no próprio arquivo e com backup, os estilos decorativos das falas da pasta (classe `TrocaTipoLegendaController`). Corpo `{ "diretorioLegendas": "..." }`; a pasta é conferida antes da fila (`400` se não existir). Assíncrono. **Canal SSE:** `troca-tipo-legenda`
 
+### `POST /api/troca-legenda/estilos`
+Lista os estilos dos `.ass`/`.ssa` da pasta para a aba [Cor da fonte](etapa-1.3-troca-tipo-legenda.md#cor-da-fonte), sem gravar. **Síncrono**; com outra operação em andamento, `409`. Corpo `{ "diretorioLegendas": "..." }`. Cada estilo volta com `nome`, `falas`, `preservadas` (letreiros e letras de música que guardam a cor de antes), `arquivos`, `cores`, `exemplo`, `sugerido` e `motivo`; o conjunto traz `totalArquivos`, `errosDeLeitura` e `legendasEmSubpastas`.
+
+### `POST /api/troca-legenda/cor`
+Grava a cor nova nos estilos escolhidos de todas as legendas da pasta, com backup automático. Pasta inexistente, cor fora do formato `#RRGGBB` ou lista de estilos vazia responde `400` antes da fila. Assíncrono. **Canal SSE:** `troca-tipo-legenda`
+
+```json
+{ "diretorioLegendas": "C:/animes/Serie/traducao_ptbr", "cor": "#FFFF00", "estilos": ["Default"] }
+```
+
 ---
 
 ### `POST /api/auditoria-conteudo`
@@ -452,7 +462,7 @@ Conexão `EventSource` única para **todos** os logs em tempo real. Cada operaç
 | `revisao-concordancia` | `/api/revisar-concordancia` |
 | `correcao-legendas` | `/api/correcao-legendas` e o alias `/api/cura-tags` |
 | `revisao-lore` | `/api/revisar-lore` |
-| `troca-tipo-legenda` | `/api/troca-legenda/aplicar`, `/api/troca-legenda/achatar-estilos` |
+| `troca-tipo-legenda` | `/api/troca-legenda/aplicar`, `/api/troca-legenda/achatar-estilos`, `/api/troca-legenda/cor` |
 | `auditor-conteudo` | `/api/auditoria-conteudo` |
 | `novo-karaoke` | `/api/novo-karaoke/*` |
 | `traducao-karaoke` | `/api/traducao-karaoke/*` |

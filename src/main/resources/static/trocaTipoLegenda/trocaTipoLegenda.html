@@ -1,6 +1,6 @@
 <div class="glass-card">
-    <h2 data-tooltip="Duas ferramentas para os .ass/.ssa da pasta (subpastas não entram): trocar fonte vietnamita antiga por Arial e achatar estilos. Gravam com backup."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">font_download</span> Menu Troca Tipo Legenda</h2>
-    <p class="card-desc">Duas ferramentas de <strong>preparo do arquivo .ass/.ssa</strong>, que atuam em momentos diferentes do fluxo: a <strong>troca de fontes legadas</strong> vem <em>antes</em> da tradução, e o <strong>achatamento de estilos</strong> vem <em>depois</em> dela. Escolha a pasta uma vez e use a aba correspondente.</p>
+    <h2 data-tooltip="Três ferramentas para os .ass/.ssa da pasta (subpastas não entram): trocar fonte antiga, achatar estilos e mudar a cor das falas. Gravam com backup."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">font_download</span> Menu Troca Tipo Legenda</h2>
+    <p class="card-desc">Três ferramentas de <strong>preparo do arquivo .ass/.ssa</strong>, que atuam em momentos diferentes do fluxo: a <strong>troca de fontes legadas</strong> vem <em>antes</em> da tradução; o <strong>achatamento de estilos</strong> e a <strong>cor da fonte</strong> vêm <em>depois</em> dela. Escolha a pasta uma vez e use a aba correspondente.</p>
 
     <div class="anime-meta-banner hidden" id="meta-banner-troca-tipo-legenda"></div>
 
@@ -12,7 +12,7 @@
             </select>
         </div>
         <div class="form-group">
-            <label for="troca-tipo-legenda-entrada"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">folder_open</span> Pasta com as legendas (.ass / .ssa): <span class="help-icon" data-tooltip="Caminho absoluto da pasta contendo as legendas ASS/SSA. Vale para as duas abas.">?</span></label>
+            <label for="troca-tipo-legenda-entrada"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">folder_open</span> Pasta com as legendas (.ass / .ssa): <span class="help-icon" data-tooltip="Caminho absoluto da pasta contendo as legendas ASS/SSA. Vale para as três abas.">?</span></label>
             <div class="input-with-button">
                 <input type="text" id="troca-tipo-legenda-entrada" autocomplete="off" spellcheck="false" placeholder="Ex: E:\animes\Gundam\0083\legendas_ptbr" required>
                 <button type="button" class="btn-procurar" data-target="troca-tipo-legenda-entrada" data-type="pasta"><span class="material-symbols-outlined btn-inline-icon">folder_open</span>Procurar...</button>
@@ -24,10 +24,10 @@
     <div class="glass-card op-caixa">
         <div class="op-caixa-cabecalho">
             <span class="material-symbols-outlined op-caixa-icone">font_download</span>
-            <h3 data-tooltip="Explica a ordem (fonte antes de traduzir, achatar depois) e a diferença entre corrigir fonte antiga e forçar Arial. Toda gravação faz backup antes.">O que cada aba faz</h3>
+            <h3 data-tooltip="Explica a ordem (fonte antes de traduzir; achatar e cor depois) e a diferença entre corrigir fonte antiga e forçar Arial. Toda gravação faz backup.">O que cada aba faz</h3>
             <span class="op-caixa-etiqueta">momentos diferentes do fluxo</span>
         </div>
-        <p class="op-caixa-desc">Duas ferramentas de preparo do <code>.ass</code>, e elas <strong>não são sequência</strong>: a troca de fontes vem <em>antes</em> da tradução, o achatamento vem <em>depois</em>. Toda gravação faz backup, antes, de cada arquivo que vai alterar.</p>
+        <p class="op-caixa-desc">Três ferramentas de preparo do <code>.ass</code>, e elas <strong>não são sequência</strong>: a troca de fontes vem <em>antes</em> da tradução; o achatamento e a cor vêm <em>depois</em>. Toda gravação faz backup, antes, de cada arquivo que vai alterar.</p>
         <ol class="op-lista">
             <li class="op-linha">
                 <span class="op-marca"><span class="material-symbols-outlined">translate</span></span>
@@ -51,6 +51,17 @@
                     </span>
                 </div>
             </li>
+            <li class="op-linha">
+                <span class="op-marca"><span class="material-symbols-outlined">palette</span></span>
+                <div class="op-texto">
+                    <span class="op-titulo">Mudar a cor da fonte — DEPOIS de traduzir</span>
+                    <span class="op-desc">Troca a cor das falas (por exemplo, de branco para amarelo) nos estilos que você marcar. <strong>Placas e letras de música ficam com a cor de antes</strong>, e o texto e os tempos não mudam.</span>
+                    <span class="op-selos">
+                        <span class="op-selo op-selo-escreve">grava nos .ass</span>
+                        <span class="op-selo op-selo-seguro">backup antes de gravar</span>
+                    </span>
+                </div>
+            </li>
         </ol>
         <p class="op-escopo">
             <span class="material-symbols-outlined">schedule</span>
@@ -59,7 +70,7 @@
     </div>
 
 
-<!-- Abas por MOMENTO DO FLUXO: fontes antes da tradução, achatamento depois. -->
+<!-- Abas por MOMENTO DO FLUXO: fontes antes da tradução, achatamento e cor depois. -->
 <div class="glass-card troca-abas-card">
     <div class="troca-abas" role="tablist" aria-label="Ferramenta de preparo de legenda">
         <button data-tooltip="Abre a ferramenta que acha fonte vietnamita antiga (.Vn…, VNI-…) e a troca por Arial. Use antes de traduzir; abrir a aba não grava nada." type="button" class="troca-aba ativo" role="tab" aria-selected="true" data-aba="fontes" id="aba-fontes">
@@ -71,6 +82,11 @@
             <span class="troca-aba-ordem">2</span>
             <span class="material-symbols-outlined">format_color_reset</span>
             <span>Achatar Estilos Decorativos</span>
+        </button>
+        <button data-tooltip="Abre a ferramenta que muda a cor das falas, por exemplo de branco para amarelo. Placas e músicas não mudam; abrir a aba não grava nada." type="button" class="troca-aba" role="tab" aria-selected="false" data-aba="cor" id="aba-cor">
+            <span class="troca-aba-ordem">3</span>
+            <span class="material-symbols-outlined">palette</span>
+            <span>Cor da Fonte</span>
         </button>
     </div>
 
@@ -112,6 +128,60 @@
             </button>
         </div>
     </section>
+
+    <!-- ABA 3: cor das falas — grava só nos estilos marcados, roda DEPOIS da tradução -->
+    <section class="troca-aba-painel hidden" id="painel-aba-cor" role="tabpanel" aria-labelledby="aba-cor">
+        <span class="troca-momento depois">Depois da tradução</span>
+        <p class="card-desc">Muda a cor das falas gravada dentro da legenda <strong>.ass/.ssa</strong>. A TV e os players costumam respeitar essa cor; em legenda <code>.srt</code> quem escolhe a cor é o aplicativo, e por isso ela não entra aqui. Placas e letras de música ficam como estão. Cada arquivo alterado é copiado antes para <code>backups/</code>.</p>
+        <p class="card-hint">A troca vale para os arquivos de legenda da pasta. Um vídeo que já saiu com a legenda dentro só muda quando você gerar o vídeo de novo na tela 5.1.</p>
+
+        <div class="correcao-actions">
+            <button type="button" class="btn btn-primary btn-cyan" id="btn-examinar-estilos" data-tooltip="Lê as legendas da pasta e lista os estilos, a cor de hoje e uma fala de exemplo. Não grava nada.">
+                <span class="material-symbols-outlined btn-icon">search</span>
+                <span>Procurar Estilos</span>
+            </button>
+        </div>
+
+        <div id="area-cor-estilos" class="cor-area hidden">
+            <p class="cor-resumo" role="status"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">checklist</span> <span id="resumo-cor"></span></p>
+            <p id="aviso-cor" class="modal-aviso hidden"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">warning</span> <span id="aviso-cor-texto"></span></p>
+
+            <div class="cor-escolha">
+                <div class="form-group">
+                    <label for="cor-nova"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">palette</span> Cor nova das falas</label>
+                    <input type="color" id="cor-nova" value="#FFFF00" aria-describedby="ajuda-cor-nova">
+                    <p class="cor-ajuda" id="ajuda-cor-nova">Clique no quadro para escolher. Começa em amarelo.</p>
+                </div>
+                <p class="cor-amostra" id="amostra-cor" aria-hidden="true">Assim ficam as falas na tela.</p>
+            </div>
+
+            <div class="resultado-tabela-container">
+                <table class="tabela-auditoria-fontes" id="tabela-estilos-cor">
+                    <thead>
+                        <tr>
+                            <th data-tooltip="Marque os estilos que mudam de cor. Os que parecem ser das falas já vêm marcados."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">check_box</span> Mudar</th>
+                            <th data-tooltip="Nome do estilo dentro da legenda. O mesmo nome em vários arquivos aparece uma vez só."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">style</span> Estilo</th>
+                            <th data-tooltip="Quantas linhas da pasta usam o estilo e em quantos arquivos ele aparece."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">format_list_numbered</span> Linhas</th>
+                            <th data-tooltip="Cor de hoje do estilo. Aparece mais de uma quando os arquivos da pasta usam cores diferentes."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">palette</span> Cor atual</th>
+                            <th data-tooltip="Uma linha da legenda que usa o estilo, para você reconhecer se é fala, placa ou música."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">chat</span> Exemplo</th>
+                            <th data-tooltip="Diz por que o estilo não veio marcado. Você pode marcar mesmo assim."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">info</span> Observação</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Inserido dinamicamente via JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <p class="cor-ajuda" role="status"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">info</span> <span id="motivo-cor-desabilitada"></span></p>
+            <div class="correcao-actions">
+                <button type="button" class="btn btn-primary btn-magenta" id="btn-aplicar-cor" aria-describedby="motivo-cor-desabilitada" data-tooltip="Grava a cor nova nos estilos marcados de todas as legendas da pasta. Pede confirmação e copia os originais antes.">
+                    <span class="material-symbols-outlined btn-icon">palette</span>
+                    <span>Mudar a Cor</span>
+                </button>
+            </div>
+        </div>
+    </section>
 </div>
 
 <!-- Área de Resultados da Auditoria (Exibida dinamicamente após o escaneamento) -->
@@ -124,7 +194,7 @@
             <button data-tooltip="Inclui na tabela os arquivos sem fonte antiga (OK), ocultos por padrão; clique de novo para ocultar. Não altera nenhum arquivo." type="button" class="meta-badge hidden" id="btn-toggle-arquivos-ok"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">visibility</span>Mostrar OK</button>
         </div>
     </div>
-    <p id="aviso-subpastas-troca" class="modal-aviso hidden" role="status"></p>
+    <p id="aviso-subpastas-troca" class="modal-aviso hidden" role="status"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">warning</span> <span id="aviso-subpastas-troca-texto"></span></p>
 
     <div class="resultado-tabela-container">
         <table class="tabela-auditoria-fontes" id="tabela-fontes">
@@ -180,7 +250,7 @@
 <!-- Console de Logs da Operação -->
 <div class="glass-card console-card">
     <div class="console-header">
-        <h3 data-tooltip="Mostra o escaneamento e, ao aplicar ou achatar, cada arquivo alterado, a pasta de backup e o resumo com o tempo total. Some da tela ao recarregar."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">terminal</span> Logs da Operação</h3>
+        <h3 data-tooltip="Mostra a busca e, ao aplicar, achatar ou mudar a cor, cada arquivo alterado, a pasta de backup e o tempo total. Some da tela ao recarregar."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">terminal</span> Logs da Operação</h3>
         <div class="console-actions">
             <button class="btn-toggle-console" data-target="console-troca-tipo-legenda"><span class="material-symbols-outlined console-action-icon">unfold_more</span>Expandir</button>
             <button class="btn-copy-console" data-target="console-troca-tipo-legenda"><span class="material-symbols-outlined console-action-icon">content_copy</span>Copiar</button>

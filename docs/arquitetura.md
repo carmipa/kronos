@@ -309,7 +309,7 @@ graph TB
         UC_AC["AuditorConteudoUseCase"]
         UC_OC["ExaminarPastaUseCase<br/>ConverterPastaUseCase"]
         UC_OR["RevisarLegendaUseCase"]
-        UC_TF["TrocaTipoLegendaUseCase / AchatarEstilosUseCase"]
+        UC_TF["TrocaTipoLegendaUseCase / AchatarEstilosUseCase / CorDaFonteUseCase"]
         UC_TR["ProcessarEpisodioUseCase<br/>ProcessarArquivoUseCase"]
         UC_PC["GerarLegendaDoCacheUseCase"]
         UC_CC["LimparCacheUseCase<br/>ReforcarTerminologiaCacheUseCase"]
@@ -421,7 +421,7 @@ graph TB
 graph LR
     A["📼 Vídeo Original<br/>.mkv/.mp4"] --> B["🔍 1.1 Análise de Mídia<br/>ffprobe: codecs, drift de sync"]
     B --> C["✂️ 1.2 Extração de Legenda<br/>ASS / SRT / PGS / VobSub"]
-    C --> H3["🔤 1.3 Troca Tipo Legenda<br/>fontes legadas → Unicode"]
+    C --> H3["🔤 1.3 Troca Tipo Legenda<br/>fontes legadas → Unicode, cor das falas"]
     H3 --> QA["🔎 1.4 Análise de Legenda<br/>anomalias de LLM e efeitos"]
     C -->|"legenda em imagem"| IM["🖼️ 1.5 Ler Legenda em Imagem<br/>Blu-ray e DVD → texto"]
     IM --> D
@@ -518,7 +518,7 @@ org.traducao.projeto/
 ├── correcaoLegendas/       ← Correção estrutural da PT-BR usando a original como referência imutável
 ├── traducaoCorrige/        ← Limpeza de cache (esvazia entradas de fallback), reforço de terminologia e a
 │                             ferramenta que marca de uma vez as revisões antigas (RegistrarRevisoesCLI)
-├── trocaTipoLegenda/       ← Troca em lote de fontes legadas (TCVN3/VNI) por Unicode
+├── trocaTipoLegenda/       ← Troca em lote de fontes legadas (TCVN3/VNI) por Unicode e da cor das falas
 ├── novoKaraoke/            ← 4.1, passo 2 (achatar): KFX (milhares de eventos) → linha limpa por frase
 ├── traducaoKaraoke/        ← 4.1, passo 1 (traduzir): romaji preservado + letra EN → PT-BR via LLM
 ├── remuxer/                ← Combina vídeo original + legenda traduzida em MKV final (mkvmerge)
