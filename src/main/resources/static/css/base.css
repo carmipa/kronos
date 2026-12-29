@@ -463,7 +463,7 @@ span.console-action-icon.material-symbols-outlined {
     color: var(--text-secondary);
 }
 
-.form-group input[type="text"],
+.form-group input:is([type="text"], [type="number"]),
 .form-group textarea,
 .form-group select {
     background-color: var(--fundo-campo);
@@ -478,14 +478,14 @@ span.console-action-icon.material-symbols-outlined {
     width: 100%;
 }
 
-.form-group input[type="text"]:focus,
+.form-group input:is([type="text"], [type="number"]):focus,
 .form-group textarea:focus,
 .form-group select:focus {
     border-color: var(--border-active);
 }
 
 /* Placeholders discretos */
-.form-group input[type="text"]::placeholder {
+.form-group input:is([type="text"], [type="number"])::placeholder {
     color: var(--text-muted);
     font-size: 0.8rem;
 }
@@ -1008,13 +1008,16 @@ span.console-action-icon.material-symbols-outlined {
     margin-top: 0.125rem;
 }
 
+/* A cor de base é a do selo que só informa; as classes abaixo trocam pela cor do risco. */
 .op-selo {
     padding: 0.125rem 0.5625rem;
     border-radius: 62.4375rem;
     font-size: 0.68rem;
     font-weight: 600;
     letter-spacing: 0.02em;
-    border: 1px solid transparent;
+    color: var(--text-secondary);
+    border: 1px solid rgb(var(--realce-rgb) / 0.18);
+    background: rgb(var(--realce-rgb) / 0.05);
     /* quebra só quando o selo sozinho não cabe na linha (vazava a 320 px) */
     white-space: normal;
 }

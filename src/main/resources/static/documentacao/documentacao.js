@@ -69,7 +69,6 @@ export function initDocumentacao() {
     const elErrorMsg   = document.getElementById('doc-error-msg');
     const elMarkdown   = document.getElementById('doc-markdown-view');
     const elBreadcrumb = document.getElementById('doc-breadcrumb-atual');
-    const elBody       = document.getElementById('doc-content-body');
 
     let paginaAtual = '';
     let mdAtual = '';
@@ -188,8 +187,22 @@ export function initDocumentacao() {
     // Tema trocado em outra tela: os diagramas esperam a documentação voltar a aparecer
     new IntersectionObserver(redesenharDiagramas).observe(elMarkdown);
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a página escolhida no índice abre pelo começo, mesmo com a pessoa no fim da anterior.
+     * INVARIANTES DO DOMÍNIO: quem rola é a janela. Só sobe quando o começo já passou da vista; em tela estreita o
+     * índice fica acima do texto, e o destino é o texto, não o índice. Roda antes de trocar o
+     * conteúdo: com a página curta do carregamento, a conta diria que já está no começo.
+     * COMPORTAMENTO EM CASO DE FALHA: sem nada a rolar, a tela fica como está.
+     */
+    function voltarAoComecoDaPagina() {
+        const indiceAcima = getComputedStyle(document.querySelector('#panel-documentacao .doc-sidebar')).position === 'static';
+        const destino = document.querySelector(indiceAcima ? '#panel-documentacao .doc-content-area' : '#panel-documentacao .doc-layout');
+        if (indiceAcima || destino.getBoundingClientRect().top < 0) destino.scrollIntoView({ block: 'start' });
+    }
+
     function carregarPagina(pagina, titulo) {
         if (!pagina) {
+            voltarAoComecoDaPagina();
             mostrar('welcome');
             marcarAtivo('');
             elBreadcrumb.textContent = 'Visão Geral';
@@ -200,8 +213,8 @@ export function initDocumentacao() {
 
         if (pagina === paginaAtual && elMarkdown.style.display !== 'none') return;
 
+        voltarAoComecoDaPagina();
         mostrar('loading');
-        elBody.scrollTop = 0;
         marcarAtivo(pagina);
         elBreadcrumb.textContent = titulo || pagina;
         paginaAtual = pagina;

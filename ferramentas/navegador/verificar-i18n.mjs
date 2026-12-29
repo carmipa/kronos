@@ -185,6 +185,9 @@ try {
         `1. os ${original.icones.length} ícones continuam com o nome do glifo`);
       const e = await estado(page);
       confere(!e.aviso, '1. sem aviso de falha quando a tradução funciona');
+      const quadros = await page.evaluate(() => [...document.querySelectorAll('iframe')].map((f) => f.getBoundingClientRect().height));
+      confere(quadros.length > 0 && quadros.every((altura) => altura === 0),
+        `1. a barra do Google não cobre o topo (${quadros.length} quadro(s) do Google, alturas ${quadros.join(', ')})`);
       confere(erros.length === 0, '1. nenhum erro de página' + (erros.length ? ': ' + erros[0] : ''));
     }
     await ctx.close();

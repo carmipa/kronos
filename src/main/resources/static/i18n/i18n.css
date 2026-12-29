@@ -140,9 +140,10 @@
     font-size: 1.1rem;
 }
 
-/* O KRONOS usa as próprias bandeiras e não exibe a barra/seletor do widget. */
+/* O KRONOS usa as próprias bandeiras e não exibe a barra/seletor do widget. A barra é achada pelo quadro, porque o
+   Google troca o nome da classe dela e então ela cobria o topo da página traduzida. */
 #google_translate_element,
-.goog-te-banner-frame.skiptranslate,
+iframe.skiptranslate,
 .goog-te-gadget,
 .goog-te-balloon-frame,
 #goog-gt-tt {

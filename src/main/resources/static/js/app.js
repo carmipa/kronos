@@ -27,7 +27,7 @@ import { abrirTelaLembrada, inicializarAreas } from './areas.js?v=1.1';
 import { inicializarDicas, registrarDicaPadrao, rotuloDe } from './dicas.js?v=1.1';
 import { initMapa } from '../mapa/mapa.js?v=5.1';
 import { initTelemetria } from '../telemetria/telemetria.js?v=3.7';
-import { initDocumentacao } from '../documentacao/documentacao.js?v=3.2';
+import { initDocumentacao } from '../documentacao/documentacao.js?v=3.4';
 import { initSobre } from '../sobre/sobre.js?v=3.3';
 import { initRenomearArquivos } from '../renomearArquivos/renomearArquivos.js?v=3.2';
 // 4.3 Karaokê Simples foi ABSORVIDO pela tela única 4.1 Karaokê em 21/09/2026: o achatamento virou
@@ -271,7 +271,8 @@ function inicializarNavegacao() {
         if (botao.id === 'btn-menu-sair') return;
         botao.addEventListener('click', () => {
             const target = botao.getAttribute('data-target');
-            
+            const trocouDeTela = !botao.classList.contains('active');
+
             // 1. Atualizar classe ativa dos botões do menu
             botoesMenu.forEach(b => b.classList.remove('active'));
             botao.classList.add('active');
@@ -297,6 +298,10 @@ function inicializarNavegacao() {
             if (target === 'telemetria') {
                 document.getElementById('btn-refresh-telemetria').click();
             }
+
+            // A rolagem é da página inteira: sem isto, a tela nova abriria na altura em que a anterior estava.
+            // Clicar de novo no item da tela aberta não tira a pessoa do lugar.
+            if (trocouDeTela) window.scrollTo(0, 0);
         });
     });
 }
