@@ -14,7 +14,7 @@ Documentação não impõe nada. Um arquivo de instruções pode ser ignorado po
 abra o projeto amanhã. **Um teste vermelho, não.**
 
 Daí a peça central da arquitetura do KRONOS: **55 guardas executáveis** (43 `Catraca*` + 12
-`Fronteira*`), 230 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
+`Fronteira*`), 232 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
 verificam comportamento — verificam que **um padrão perigoso não voltou**. Elas leem o
 código-fonte, a estrutura de pacotes ou o HTML, e **reprovam o build** ao encontrar a forma do
 bug.
@@ -55,7 +55,7 @@ graph TB
         A3["Homologar é decisão consciente:<br/>entra na lista, com justificativa"]
     end
 
-    subgraph B["🔒 Catraca*Test — 43 guardas, 155 testes"]
+    subgraph B["🔒 Catraca*Test — 43 guardas, 157 testes"]
         direction TB
         B1["Varre o FONTE atrás da<br/>forma de um defeito conhecido"]
         B2["Sem número congelado<br/>quando o invariante é universal"]
@@ -81,9 +81,9 @@ do código.
 
 ## O inventário completo
 
-Contado em **28/12/2026** nas anotações `@Test` e `@ParameterizedTest` de cada classe: **55 guardas · 230 testes**
-(43 `Catraca*Test` com 155, 12 `Fronteira*` com 75). A suíte completa de 29/12/2026 rodou
-**6.013 testes, 0 falhas, 82 pulados** (os pulados são medições condicionadas: acervo ausente nesta
+Contado em **29/12/2026** nas anotações `@Test` e `@ParameterizedTest` de cada classe: **55 guardas · 232 testes**
+(43 `Catraca*Test` com 157, 12 `Fronteira*` com 75). A suíte completa de 29/12/2026 rodou
+**6.032 testes, 0 falhas, 82 pulados** (os pulados são medições condicionadas: acervo ausente nesta
 máquina ou LM Studio sem modelo carregado).
 
 ### Fronteiras — congelam *quem pode importar quem* (12 guardas, 75 testes)
@@ -163,11 +163,11 @@ catraca é cega fora do próprio prefixo — foi por isso que precisaram ser qua
 | `CatracaPadraoMusicalTemDonoUnicoTest` | 2 | Um arquivo novo decidir alguma coisa a partir de "palavra musical" em silêncio |
 | `CatracaRegraDuplicadaEntreFatiasTest` | 2 | Duplicação silenciosa. Duplicar é permitido — esconder que duplicou, não |
 
-### Catracas de ambiente e portão (4 guardas, 14 testes)
+### Catracas de ambiente e portão (4 guardas, 16 testes)
 
 | Guarda | Testes | O que impede |
 |--------|-------:|--------------|
-| `CatracaContainerPreparadoTest` | 9 | O KRONOS voltar a depender de coisa que só existe na máquina do Paulo, agora que também roda em contêiner |
+| `CatracaContainerPreparadoTest` | 11 | O KRONOS voltar a depender de coisa que só existe na máquina do Paulo, agora que também roda em contêiner; e o Redis local sair do loopback, ficar sem senha ou reabrir o usuário padrão |
 | `CatracaTokenDeControleEmTodaPortaLlmTest` | 1 | Token de template do modelo (`<\|END_OF_TURN_TOKEN\|>`) chegar à legenda. Nasceu de 4.903 propostas recusadas em silêncio |
 | `CatracaPortaoDistinguePastaGenericaTest` | 2 | Um único aviso servir a dois casos que pedem consertos **opostos** — "obra sem lore" e "pasta genérica" |
 | `CatracaSuiteSemDriveWindowsTest` | 2 | Caminho absoluto de Windows cravado no fonte do teste, que quebra a suíte dentro do contêiner Linux |

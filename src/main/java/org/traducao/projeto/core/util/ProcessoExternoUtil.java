@@ -7,6 +7,7 @@ import org.traducao.projeto.core.vitrine.ModoVitrine;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -77,6 +78,20 @@ public final class ProcessoExternoUtil {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: executa o comando externo acrescentando variáveis de ambiente só para
+     * ele, quando a ferramenta recebe configuração por esse caminho (docker compose).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: as variáveis valem apenas no processo-filho e somam-se às herdadas;
+     * stdout e stderr vêm separados.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o mesmo de {@link #executar(List, Duration, boolean)}.
+     */
+    public static Resultado executar(List<String> comando, Duration timeout, Map<String, String> ambiente)
+            throws IOException, InterruptedException, TimeoutException {
+        return executar(comando, timeout, false, ambiente);
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: executa o comando externo com controle explícito de mescla de
      * erro e timeout, isolando o KRONOS de travas e vazamentos de processos-filho.
      *
@@ -94,8 +109,16 @@ public final class ProcessoExternoUtil {
      */
     public static Resultado executar(List<String> comando, Duration timeout, boolean mesclarErro)
             throws IOException, InterruptedException, TimeoutException {
+        return executar(comando, timeout, mesclarErro, Map.of());
+    }
+
+    private static Resultado executar(List<String> comando, Duration timeout, boolean mesclarErro,
+                                      Map<String, String> ambiente)
+            throws IOException, InterruptedException, TimeoutException {
         ModoVitrine.exigirForaDaVitrine("processo externo");
-        Process processo = new ProcessBuilder(comando).redirectErrorStream(mesclarErro).start();
+        ProcessBuilder construtor = new ProcessBuilder(comando).redirectErrorStream(mesclarErro);
+        construtor.environment().putAll(ambiente);
+        Process processo = construtor.start();
 
         ExecutorService pool = Executors.newThreadPerTaskExecutor(FABRICA_DRENAGEM);
         try {

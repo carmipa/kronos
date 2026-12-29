@@ -9,6 +9,8 @@ import org.slf4j.LoggerFactory;
 import org.traducao.projeto.telemetria.FatiaTelemetria;
 import org.traducao.projeto.telemetria.FluxoTelemetriaPort;
 import org.traducao.projeto.telemetria.StatusFluxoTelemetria;
+import org.traducao.projeto.telemetria.infrastructure.redislocal.EstadoRedisLocal;
+import org.traducao.projeto.telemetria.infrastructure.redislocal.LigadorRedisLocal;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -70,9 +72,11 @@ public class RedisFluxoTelemetriaAdapter implements FluxoTelemetriaPort {
     private static final long TETO_EVENTOS = 50_000L;
 
     private final RedisDataSource redis;
+    private final LigadorRedisLocal ligador;
 
-    public RedisFluxoTelemetriaAdapter(RedisDataSource redis) {
+    public RedisFluxoTelemetriaAdapter(RedisDataSource redis, LigadorRedisLocal ligador) {
         this.redis = redis;
+        this.ligador = ligador;
     }
 
     @Override
@@ -115,8 +119,25 @@ public class RedisFluxoTelemetriaAdapter implements FluxoTelemetriaPort {
             }
             return new StatusFluxoTelemetria(true, fatiasConhecidas().size() + " fluxos", total);
         } catch (RuntimeException e) {
-            return StatusFluxoTelemetria.desconectado(motivoLegivel(e));
+            return semConexao(ligador.estado(), motivoLegivel(e));
         }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: explica a falta de conexão com o que o KRONOS sabe da ligação
+     * automática, que é mais útil do que "conexão recusada".
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só se chama depois de o Redis NÃO responder; ligação em curso é
+     * "preparando", e o motivo do cliente só vale quando a ligação não tem nada a dizer.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança.
+     */
+    static StatusFluxoTelemetria semConexao(EstadoRedisLocal ligacao, String motivoDoCliente) {
+        return switch (ligacao.fase()) {
+            case LIGANDO -> StatusFluxoTelemetria.preparando(ligacao.mensagem());
+            case FALHOU -> StatusFluxoTelemetria.desconectado(ligacao.mensagem());
+            case DESLIGADO, PRONTO -> StatusFluxoTelemetria.desconectado(motivoDoCliente);
+        };
     }
 
     /** As fatias do inventário mais o destino de tipo não mapeado. */

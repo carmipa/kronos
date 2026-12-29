@@ -12,6 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -197,6 +198,75 @@ class CatracaContainerPreparadoTest {
         assertFalse(valor.contains("localhost") || valor.contains("127.0.0.1"),
             "default de Redis apontando para a maquina local faz o KRONOS adotar o Redis de outro "
                 + "projeto que por acaso esteja no ar: " + valor);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o Redis do KRONOS aberto direto no computador publica porta, e isso só é
+     * aceitável fechado: visível só nesta máquina, fora da 6379, com usuário próprio e senha.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a porta sai em {@code 127.0.0.1}; porta, senha e selo são
+     * obrigatórios; senha vazia não sobe; projeto, contêiner e volume são os do
+     * {@code docker-compose.yml}, para não nascer um segundo Redis com o histórico partido; e o
+     * {@code docker-compose.yml} continua sem porta de Redis.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: reprova dizendo o que foi afrouxado.
+     */
+    @Test
+    @DisplayName("o Redis local só abre porta em 127.0.0.1, com senha e no mesmo volume")
+    void redisLocalFechado() throws IOException {
+        String local = semComentarios(Files.readString(Path.of("docker-compose.redis-local.yml")));
+        String conteiner = semComentarios(Files.readString(Path.of("docker-compose.yml")));
+
+        assertEquals(List.of(), problemasDoRedisLocal(local));
+        for (String comum : List.of("name: traducao_animes_llm_local_quarkus-1",
+                "container_name: kronos-redis", "- redis-dados:/data")) {
+            assertTrue(local.contains(comum) && conteiner.contains(comum), "os dois composes divergem em: " + comum);
+        }
+        assertFalse(Pattern.compile("(?m)^\\s*-\\s*\"?[^\"\\n]*:6379\"?\\s*$").matcher(conteiner).find(),
+            "o modo contêiner não publica a porta do Redis");
+    }
+
+    @Test
+    @DisplayName("caso-controle: a guarda do Redis local vê cada afrouxamento")
+    void redisLocalReprovaDoente() throws IOException {
+        String bom = semComentarios(Files.readString(Path.of("docker-compose.redis-local.yml")));
+        assertEquals(1, problemasDoRedisLocal(bom.replace("127.0.0.1:${", "${")).size());
+        assertEquals(1, problemasDoRedisLocal(bom.replace("127.0.0.1:${", "0.0.0.0:${")).size());
+        assertEquals(1, problemasDoRedisLocal(bom.replace("\">$$senha\"", "nopass")).size());
+        assertEquals(1, problemasDoRedisLocal(bom.replace("default off", "default on")).size());
+        assertEquals(1, problemasDoRedisLocal(bom.replace("[ -n ", "[ -z ")).size());
+        assertEquals(1, problemasDoRedisLocal(
+            bom.replace("${KRONOS_REDIS_LOCAL_PORTA:?", "${KRONOS_REDIS_LOCAL_PORTA:-")).size());
+    }
+
+    private static String semComentarios(String compose) {
+        return compose.lines().filter(l -> !l.strip().startsWith("#"))
+            .collect(java.util.stream.Collectors.joining("\n"));
+    }
+
+    private static List<String> problemasDoRedisLocal(String compose) {
+        List<String> problemas = new ArrayList<>();
+        List<String> portas = compose.lines().map(String::strip)
+            .filter(l -> l.startsWith("- ") && l.contains(":6379")).toList();
+        if (portas.size() != 1 || !portas.getFirst().startsWith("- \"127.0.0.1:")) {
+            problemas.add("porta fora de 127.0.0.1: " + portas);
+        }
+        if (!compose.contains("--user kronos on \">$$senha\"")) {
+            problemas.add("usuário kronos sem senha");
+        }
+        if (!compose.contains("--user default off")) {
+            problemas.add("usuário padrão do Redis ligado");
+        }
+        if (!compose.contains("[ -n \"$$senha\" ] ||")) {
+            problemas.add("senha vazia não é recusada");
+        }
+        Matcher m = Pattern.compile("(?<!\\$)\\$\\{([A-Z_]+)([^}]*)}").matcher(compose);
+        while (m.find()) {
+            if (!m.group(2).startsWith(":?")) {
+                problemas.add("variável sem recusa: " + m.group(1));
+            }
+        }
+        return problemas;
     }
 
     /**

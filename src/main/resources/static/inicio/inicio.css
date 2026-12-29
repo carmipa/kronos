@@ -189,6 +189,7 @@
     padding: 1rem 1.25rem;
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 1rem;
     position: relative;
     overflow: hidden;
@@ -241,10 +242,11 @@
     border-color: rgb(var(--esmeralda-rgb) / 0.2);
 }
 
+/* Largura mínima do texto: em tela estreita o selo desce para a linha de baixo em vez de vazar. */
 #panel-inicio .widget-info {
     display: flex;
     flex-direction: column;
-    flex: 1;
+    flex: 1 1 6rem;
 }
 
 #panel-inicio .widget-label {
@@ -260,6 +262,14 @@
     font-weight: 700;
     color: var(--text-primary);
     margin-top: 0.125rem;
+}
+
+/* Por que o serviço não está no ar, em texto e não só na cor do selo. */
+#panel-inicio .widget-detalhe {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    margin-top: 0.25rem;
+    overflow-wrap: anywhere;
 }
 
 #panel-inicio .status-badge {

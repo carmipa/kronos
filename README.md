@@ -69,7 +69,7 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | Passo | Módulo | Descrição |
 |---|--------|-----------|
 | — 📐 | [**Arquitetura**](docs/arquitetura.md) | Visão geral, diagramas de componentes e fluxos de dados |
-| — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 1.419 classes**. Gerada do disco e conferida por catraca |
+| — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 1.427 classes**. Gerada do disco e conferida por catraca |
 | — 🚦 | [**Catracas & Fronteiras**](docs/catracas-e-fronteiras.md) | As **55** guardas executáveis que reprovam o build — como a regra sobrevive à troca de IA |
 | — 🚀 | [**Instalação & Configuração**](docs/instalacao.md) | Pré-requisitos, setup local e primeiros passos |
 | **1.1** 🔍 | [**Análise de Mídia**](docs/etapa-1.1-analise-midia.md) | Auditoria ffprobe e classificação de traduzibilidade das legendas (texto/bitmap) |
@@ -174,9 +174,9 @@ graph TD
     class GUARD g
 ```
 
-> **116.945 linhas de Java em 734 classes** em `src/main`, cobertas por **6.013 testes** em 668
+> **117.450 linhas de Java em 737 classes** em `src/main`, cobertas por **6.032 testes** em 671
 > classes de teste (29/12/2026: 0 falhas, 82 pulados) — e o teste já pesa mais
-> que o código: 153.436 linhas em `src/test`. Os números acima são contados, não
+> que o código: 153.940 linhas em `src/test`. Os números acima são contados, não
 > estimados; se algum divergir do código, é bug de documentação.
 
 > Diagrama completo com fluxo de dados e decisões de arquitetura em [docs/arquitetura.md](docs/arquitetura.md).
@@ -311,7 +311,7 @@ kronos/
 │
 ├── src/main/resources/static/   ← SPA (HTML/CSS/JS por painel) + img/screenshots
 ├── src/main/resources/application.yml  ← Configuração principal
-├── src/test/                    ← 6.013 testes em 668 classes, incluindo:
+├── src/test/                    ← 6.032 testes em 671 classes, incluindo:
 │   ├── **/arquitetura/          ←   catracas (Catraca*Test) — padrão perigoso não voltou
 │   ├── **/Fronteira*ArchTest    ←   12 fronteiras: quem pode importar quem
 │   └── **/medicao/              ←   harnesses de medição sobre o acervo (desligados por padrão)

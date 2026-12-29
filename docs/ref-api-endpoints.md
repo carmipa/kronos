@@ -409,7 +409,7 @@ Operações de uma fatia (o conteúdo de uma aba): `{ "fatia", "total", "operaco
 ### `GET /api/fluxo/status`
 Estado do fluxo ao vivo de telemetria no Redis, para o card do painel inicial (classe `FluxoTelemetriaController`).
 
-**Resposta:** `200 OK` `{ "conectado", "detalhe", "eventos" }` — desconectado também é `200` (estado legítimo); `eventos` vem `-1` quando desconhecido.
+**Resposta:** `200 OK` `{ "preparando", "conectado", "detalhe", "eventos" }` — desconectado também é `200` (estado legítimo); `eventos` vem `-1` quando desconhecido. `preparando` é `true` enquanto o KRONOS liga o Docker e o Redis, e `detalhe` diz a etapa ou, na falha, o motivo.
 
 ---
 

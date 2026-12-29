@@ -702,7 +702,9 @@ async function buscarContadoresGlobais() {
  * INVARIANTES DO DOMÍNIO: desconectado é estado LEGÍTIMO, não erro — o KRONOS
  * funciona inteiro sem o fluxo. O card informa, e não alarma. E `eventos = -1`
  * significa "desconhecido", que vira "—" na tela: zero evento e estado
- * desconhecido são coisas diferentes e não podem exibir o mesmo número.
+ * desconhecido são coisas diferentes e não podem exibir o mesmo número. Enquanto
+ * o KRONOS ainda está ligando o Redis, o card pergunta de novo a cada 5 segundos;
+ * em qualquer outro estado ele para. O motivo aparece escrito, não só ao passar o mouse.
  *
  * COMPORTAMENTO EM CASO DE FALHA: falha de rede pinta "Indisponível" no card e
  * não propaga — a home não deixa de carregar por causa de um card.
@@ -710,7 +712,12 @@ async function buscarContadoresGlobais() {
 async function atualizarCardFluxoTelemetria() {
     const valor = document.getElementById('fluxo-telemetria-valor');
     const badge = document.getElementById('fluxo-telemetria-status');
-    if (!valor || !badge) return;
+    const detalhe = document.getElementById('fluxo-telemetria-detalhe');
+    if (!valor || !badge || !detalhe) return;
+    const explicar = (texto) => {
+        detalhe.textContent = texto || '';
+        detalhe.hidden = !texto;
+    };
 
     try {
         const res = await fetch('/api/fluxo/status');
@@ -722,16 +729,24 @@ async function atualizarCardFluxoTelemetria() {
             valor.textContent = n < 0 ? 'Redis conectado' : `${n.toLocaleString('pt-BR')} eventos`;
             badge.textContent = 'Conectado';
             badge.className = 'status-badge pulse-green';
+            explicar('');
+        } else if (d.preparando) {
+            valor.textContent = 'Ligando o Redis…';
+            badge.textContent = 'Iniciando';
+            badge.className = 'status-badge pulse-purple';
+            explicar(d.detalhe);
+            setTimeout(atualizarCardFluxoTelemetria, 5000);
         } else {
             valor.textContent = 'Redis desconectado';
             badge.textContent = 'Desconectado';
             badge.className = 'status-badge pulse-red';
-            badge.title = d.detalhe || '';
+            explicar(d.detalhe);
         }
     } catch (e) {
         valor.textContent = 'Indisponível';
         badge.textContent = 'Indisponível';
         badge.className = 'status-badge pulse-red';
+        explicar('');
     }
 }
 

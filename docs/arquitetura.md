@@ -14,12 +14,12 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 > |---|---|---|
 > | fatias funcionais | **23** | 30 pacotes de topo sob `org.traducao.projeto`, menos 5 peers, `core` e `config` |
 > | peers | **5** | `legenda` · `cachetraducao` · `lore` · `qualidadeTraducao` · `llm` |
-> | classes / linhas em `src/main` | **734** / **116.945** | `find … -name '*.java'` |
-> | classes / linhas em `src/test` | **687** / **153.436** | idem — o teste já pesa mais que o código |
+> | classes / linhas em `src/main` | **737** / **117.450** | `find … -name '*.java'` |
+> | classes / linhas em `src/test` | **690** / **153.940** | idem — o teste já pesa mais que o código |
 > | rotas `/api` | **73** | 63 em **26** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
 > | lore | **116** arquivos SQL, um por obra: **115** do lado da tradução, **114** do lado da revisão; **113** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
-> | guardas executáveis | **55** | 43 `Catraca*Test` + 12 `Fronteira*`, somando 230 testes (contado em 28/12/2026) — mais as 7 classes de guarda da vitrine |
-> | suíte completa | **6.013** testes | `gradlew test`: 0 falhas, 82 pulados (medições condicionadas) |
+> | guardas executáveis | **55** | 43 `Catraca*Test` + 12 `Fronteira*`, somando 232 testes (contado em 29/12/2026) — mais as 7 classes de guarda da vitrine |
+> | suíte completa | **6.032** testes | `gradlew test`: 0 falhas, 82 pulados (medições condicionadas) |
 >
 > Divergência entre um número aqui e o código é bug de documentação, não licença poética.
 > O primeiro número desta página (72 lores) vinha de contagem de classes Java; a lore virou
@@ -113,7 +113,7 @@ A aplicação roda **localmente** (`quarkus.http.host=127.0.0.1`) — não expõ
 
 - **metadados de anime** — TMDB, AniList e Jikan, nessa ordem de preferência (`apiDadosAnime`);
 - **Google Translate** — só nas telas de correção/revisão que o usam (scraping da API pública, não a API paga). O fallback online da tradução (`tradutor.fallback-online.ativo`) está **desligado**: a 2.1 é 100% local;
-- **Redis** do fluxo ao vivo de telemetria (`quarkus.redis.hosts`) — sem ele o card mostra "desconectado" e nada mais muda;
+- **Redis** do fluxo ao vivo de telemetria — por padrão é o do próprio KRONOS, que ele sobe no Docker desta máquina ao abrir (`telemetria/infrastructure/redislocal`), e nada sai; só sai se `KRONOS_REDIS_URL` apontar para outro lugar. Sem ele o card mostra "desconectado" e nada mais muda;
 - **push do dataset público** no GitHub (`telemetria-dataset.repositorio-remoto`), só quando o operador clica em "Publicar Dataset";
 - **tradução da tela** — ver [Idioma da interface](#idioma-da-interface-bandeiras), abaixo;
 - **foto e números do perfil do autor** na página Sobre, pedidos ao GitHub ao abrir a tela; sem rede ela mostra os valores fixos do HTML.

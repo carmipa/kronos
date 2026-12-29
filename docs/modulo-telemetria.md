@@ -175,6 +175,8 @@ Implementado em `TelemetriaStreamResource` (JAX-RS puro, não Spring-style, para
 
 `RedisFluxoTelemetriaAdapter` publica os eventos num Redis Stream **por fatia**, para acompanhar a execução ao vivo e reler depois de um F5. É opcional: sem Redis o KRONOS funciona por inteiro, nenhuma falha de publicação sobe ao pipeline, e o arquivo em disco continua sendo a fonte durável. `GET /api/fluxo/status` informa se está conectado e quantos eventos há, e alimenta o card de fluxo de telemetria no painel inicial.
 
+No KRONOS aberto no Windows, o Redis liga sozinho: ao abrir, o `LigadorRedisLocal` liga o Docker e sobe o Redis em segundo plano, e o card acompanha ("Ligando o Redis…", depois os eventos ou o motivo da falha). O que ele faz, a porta, a senha e como desligar estão em [Contêiner](ref-docker.md#o-redis-liga-sozinho-com-o-kronos-aberto-no-windows).
+
 ### `POST /api/telemetria/publicar-dataset`
 
 Botão **"Publicar Dataset"** do painel: publica a telemetria como **dataset público** no repositório Git dedicado **[`kronos-anime-translation-telemetry-dataset`](https://github.com/carmipa/kronos-anime-translation-telemetry-dataset)** (convenção da comunidade `[NomeDoSistema]-telemetry-dataset`, voltada a pesquisa/ML/AIOps).

@@ -27,6 +27,8 @@ saida/
 # entrar numa camada de imagem — camada de imagem é distribuível e não se apaga.
 src/main/resources/application-local.yml
 .env
+# Chaves sorteadas nesta máquina (senha do Redis local, marca do dataset).
+chaves/
 
 # Documentação e artefatos que não afetam o binário.
 docs/

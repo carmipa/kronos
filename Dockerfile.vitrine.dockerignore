@@ -32,6 +32,8 @@ ferramentas/
 # Segredo: o application-local.yml carrega a chave do TMDB.
 src/main/resources/application-local.yml
 .env
+# Chaves sorteadas nesta máquina (senha do Redis local, marca do dataset).
+chaves/
 
 # Markdown da raiz não entra; só docs/*.md (ver acima).
 *.md

@@ -135,6 +135,9 @@ quarkus.arc.ignored-split-packages=org.traducao.projeto
 quarkus.redis.hosts=${KRONOS_REDIS_URL:redis://redis:6379}
 quarkus.redis.timeout=1s
 quarkus.redis.health.enabled=false
+# KRONOS aberto no Windows: ao abrir, liga o Docker e sobe o Redis dele nesta porta
+kronos.redis.automatico=true
+kronos.redis.porta-local=36379
 
 # Estático sem cache no navegador, em qualquer perfil (não só em dev)
 quarkus.http.static-resources.caching-enabled=false
@@ -143,6 +146,8 @@ quarkus.http.static-resources.caching-enabled=false
 
 %test.app.modo=WEB
 %test.app.browser.auto-open=false
+# A suíte nunca liga o Docker de quem a roda
+%test.kronos.redis.automatico=false
 # Porta aleatória em testes
 %test.quarkus.http.test-port=0
 # Batimento SSE de 1 s na suíte (produção: 15 s)
@@ -193,7 +198,9 @@ quarkus.http.static-resources.caching-enabled=false
 | `quarkus.log.file.path` | `logs/execucoes/kronos-<carimbo>.log` | Um arquivo por execução, até 50M com 3 backups |
 | `app.browser.auto-open` | `true` | Abre o navegador padrão no boot. Os testes e a vitrine desligam |
 | `quarkus.mcp.server.http.enabled` | `true` | Endpoint MCP (`/mcp`). **Fixada no build**: vale o valor do momento da compilação; a imagem da vitrine compila com `false` |
-| `quarkus.redis.hosts` (env `KRONOS_REDIS_URL`) | `redis://redis:6379` | Redis opcional do fluxo de telemetria; o nome `redis` só resolve dentro do compose |
+| `quarkus.redis.hosts` (env `KRONOS_REDIS_URL`) | `redis://redis:6379` | Redis opcional do fluxo de telemetria; o nome `redis` só resolve dentro do compose. Definir a variável desliga o Redis automático e usa o endereço dado |
+| `kronos.redis.automatico` (env `KRONOS_REDIS_AUTOMATICO`) | `true` | Ao abrir no Windows, liga o Docker e sobe o Redis do KRONOS em segundo plano. `false` desliga — ver [Contêiner](ref-docker.md#o-redis-liga-sozinho-com-o-kronos-aberto-no-windows) |
+| `kronos.redis.porta-local` (env `KRONOS_REDIS_PORTA_LOCAL`) | `36379` | Porta desse Redis, só em `127.0.0.1`. Troque se outro programa já a usar |
 | `kronos.dir.base` (propriedade de sistema `-D`) | vazio = diretório de trabalho | Raiz de `cache/`, `logs/`, `relatorios/` e `backups/`. A suíte de testes aponta para `build/tmp/kronos-tests` |
 | `quarkus.http.port` | **`8099`** | Porta do servidor. O padrão do Quarkus é 8080; o KRONOS usa 8099 para coexistir com outros apps Quarkus na mesma máquina |
 | `quarkus.http.host` (env `QUARKUS_HTTP_HOST`) | `127.0.0.1` | Bind apenas local. No contêiner o compose define `QUARKUS_HTTP_HOST=0.0.0.0` |

@@ -15,7 +15,7 @@
 | **LM Studio** | Qualquer versão com API OpenAI-compatible + `/api/v0/models` | ✅ Sim (para tradução) | Servir o LLM local |
 | **hunspell** + dicionários (`pt_BR`, `en_US`, `de_DE`, `es_ES`…) | — | ⚪ Recomendado; ✅ para a tela 1.5 | Verificador ortográfico da legenda (`core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda`): repõe acento faltando e separa resíduo de inglês de erro real. Sem dicionário o texto sai **intacto** e a conferência conta como "não verificada". A [1.5 Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md) **não converte** sem ele e sem o `en_US`: é o dicionário que aponta a palavra lida errado. O script `instalar-pre-requisitos.ps1` (raiz) instala e confere ambos |
 | **OCR do Windows em inglês** (`en-US`) | Parte do Windows | ⚪ Só para a tela 1.5 | Lê a legenda de Blu-ray e de DVD, que é imagem. Usa o Windows PowerShell 5.1, que já vem no Windows; o PowerShell 7 não serve no lugar dele |
-| **Redis** | — | ⚪ Opcional | Fluxo ao vivo de telemetria (`quarkus.redis.hosts`). Sem ele o card mostra "desconectado" e a tradução segue |
+| **Redis** | — | ⚪ Opcional | Fluxo ao vivo de telemetria. Não se instala à mão: com o **Docker Desktop** no computador, o KRONOS liga o Docker e sobe o Redis ao abrir (ver [Contêiner](ref-docker.md#o-redis-liga-sozinho-com-o-kronos-aberto-no-windows)). Sem Docker o card mostra "desconectado" e a tradução segue |
 | **TMDB API Key** | — | ⚪ Opcional | Metadados de anime com pôster/sinopse em PT-BR (sem chave, cai para AniList e depois Jikan/MAL) |
 
 > O app é **Windows-first**: o seletor nativo de pasta/arquivo (`DialogoArquivoController`) usa PowerShell + `System.Windows.Forms`, e o `BrowserLauncher` abre o navegador padrão automaticamente no boot. Fora do Windows (ou sem PowerShell), o botão "Procurar..." abre o **navegador de pastas do servidor** (`/api/navegador/pastas`), limitado às raízes de `navegador.raizes`; o caminho também pode ser digitado no formulário.
@@ -120,7 +120,7 @@ Ver [Configuração — Referência Completa](ref-configuracao.md) para todas as
    - **Orquestrador**: `Java Quarkus` — badge verde "Online"
    - **LLM de Tradução**: badge indicando se o LM Studio respondeu
    - **Cache de Legendas**: contagem de arquivos `.cache.json` já existentes
-   - **Fluxo de Telemetria**: conectado ou desconectado do Redis (`GET /api/fluxo/status`) — desconectado é estado legítimo
+   - **Fluxo de Telemetria**: "Ligando o Redis…" enquanto o Docker sobe, depois conectado ou desconectado, com o motivo escrito (`GET /api/fluxo/status`) — desconectado é estado legítimo
 
    ![Painel Inicial com os widgets de status](../src/main/resources/static/img/screenshots/painel-inicial.webp)
 2. Vá ao painel **Análise de Mídia**, aponte para uma pasta com um `.mkv` de teste e clique em auditar — se o relatório aparecer no console com as faixas de vídeo/áudio/legenda, `ffprobe` está configurado corretamente.

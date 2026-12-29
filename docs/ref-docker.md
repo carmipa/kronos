@@ -35,6 +35,48 @@ telemetria. O Git não entra na imagem, então sem a variável os registros saem
 Uma tela não converte aqui dentro: a [1.5 Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md) usa o
 leitor de texto do Windows, e o contêiner é Linux.
 
+## O Redis liga sozinho com o KRONOS aberto no Windows
+
+Vale para o KRONOS aberto direto no computador (`gradlew quarkusDev`, VS Code ou jar). Ao abrir, ele
+liga o Docker Desktop, se estiver fechado, e sobe o Redis do acompanhamento ao vivo. Quem faz é
+`telemetria/infrastructure/redislocal/LigadorRedisLocal`, com o arquivo `docker-compose.redis-local.yml`.
+
+- **A abertura não espera.** O trabalho corre em segundo plano; a tela abre na hora e o cartão
+  "Fluxo de Telemetria" mostra "Ligando o Redis…" até terminar.
+- **Se falhar, o KRONOS abre do mesmo jeito**, sem o Redis. O motivo aparece no cartão e no log: Docker
+  não instalado, Docker que não ficou pronto em 4 minutos, porta ocupada.
+- **O Docker é ligado uma vez por abertura.** Quem fechar o Docker depois não o vê voltar sozinho.
+- **Fechar o KRONOS não desliga o Docker nem o Redis.** O Docker Desktop ocupa memória que o LM Studio
+  também usa; para desligá-lo, feche-o pelo ícone dele.
+
+O Redis tem uma porta só desta máquina (`127.0.0.1:36379`), um usuário próprio (`kronos`) e uma senha
+sorteada na primeira abertura, guardada em `chaves/redis-local.senha`, fora do Git e das imagens. O
+usuário padrão do Redis fica desligado.
+
+O usuário próprio existe por um motivo medido em 29/12/2026: **só a senha não bastava**. Um Redis de outro
+projeto, sem senha e na mesma porta, ignorava a senha enviada e aceitava a conexão, e o KRONOS se dizia
+"conectado" nele. Um usuário que o outro Redis não tem é recusado sempre.
+
+**Trocar de modo.** O Redis é o mesmo do `docker-compose.yml`: mesmo contêiner (`kronos-redis`) e mesmo
+volume. `docker compose up -d` recria o contêiner sem porta e sem senha; abrir o KRONOS no Windows recria
+com as duas. Os eventos guardados continuam nos dois sentidos. Com o contêiner `kronos` rodando, o KRONOS do
+Windows não mexe no Redis e diz isso no cartão.
+
+**Desligar.** `KRONOS_REDIS_AUTOMATICO=false` no ambiente. Também não age quando `KRONOS_REDIS_URL` está
+definida (é o caso do contêiner) nem na vitrine. Numa **cópia** do KRONOS aberta em outra pasta, desligue:
+a cópia sorteia outra senha e recriaria o Redis do KRONOS principal com ela.
+
+| Verificação (29/12/2026, notebook, Docker 29.3.1) | Resultado |
+|---|---|
+| Abrir com o Docker ligado | "conectado" em 1 a 2 s; 5 eventos antigos preservados |
+| Acesso sem senha, com senha errada e com a certa | `NOAUTH`, `WRONGPASS` e `PONG` |
+| Redis alheio na porta, sem senha e com outra senha | recusados os dois; nada gravado neles |
+| Docker que não responde, e computador sem Docker | a tela abre (200) e o cartão diz o motivo |
+| Ir para o modo contêiner e voltar | os 5 eventos continuam |
+
+**Não verificado:** a ligação a partir do Docker Desktop realmente fechado. O comando de ligar foi exercitado
+só com um Docker simulado como inacessível, porque fechá-lo derrubaria o que estivesse rodando nele.
+
 ## Decisões de desenho
 
 **Base Ubuntu, não UBI.** O projeto irmão `framework-net-java-quarkus` roda em
@@ -100,8 +142,8 @@ lugar errado não produzia erro — produzia **acervo vazio**, e o KRONOS report
 
 **Custo assumido:** `down`, `logs` e `ps` também interpolam o arquivo, então
 também passam a exigir `.env`. É o preço da recusa explícita, e a mensagem diz
-qual variável falta. Nada no código do KRONOS invoca `docker compose` —
-conferido em 11/08/2026, nenhum `.java`, `.js` ou `.html` o chama.
+qual variável falta. O KRONOS só chama `docker compose` com outro arquivo, o
+`docker-compose.redis-local.yml`, que não usa o `.env` e recebe a porta e a senha dele.
 
 Congelado por `CatracaContainerPreparadoTest#volumesNaoTemDefaultSilencioso`,
 com caso-controle próprio que cobre as três grafias de default do compose

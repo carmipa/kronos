@@ -1,0 +1,63 @@
+# Redis do KRONOS aberto direto no Windows (gradlew quarkusDev, VS Code ou jar).
+#
+# Quem chama este arquivo é o próprio KRONOS, ao abrir (LigadorRedisLocal). Ele passa a porta e o
+# arquivo da senha; sem os dois o compose recusa. O modo contêiner continua no docker-compose.yml,
+# que NÃO publica porta nenhuma.
+#
+# O nome do projeto, o contêiner e o volume são os MESMOS do docker-compose.yml de propósito: existe
+# um Redis só, com um histórico só. Trocar de modo recria o contêiner e mantém o volume.
+name: traducao_animes_llm_local_quarkus-1
+
+services:
+  redis:
+    image: redis:8-alpine
+    container_name: kronos-redis
+    restart: unless-stopped
+
+    # A senha vem de um arquivo montado, e não de variável: assim ela não aparece no
+    # `docker inspect`. Arquivo vazio recusa subir.
+    #
+    # O acesso é por um usuário próprio (kronos), e o usuário padrão fica desligado. Só a senha não
+    # bastaria: um Redis alheio SEM senha ignora a senha enviada e aceita a conexão, e o KRONOS
+    # passaria a gravar nele. Um usuário que o outro não tem é recusado sempre.
+    command:
+      - sh
+      - -c
+      - |
+        senha="$$(cat /run/secrets/redis-senha)"
+        [ -n "$$senha" ] || { echo "arquivo de senha vazio"; exit 1; }
+        exec docker-entrypoint.sh redis-server --appendonly yes --save "" --user kronos on ">$$senha" "~*" "&*" "+@all" --user default off
+
+    # Só esta máquina alcança, e numa porta própria: a 6379 costuma ser de outro projeto.
+    ports:
+      - "127.0.0.1:${KRONOS_REDIS_LOCAL_PORTA:?o KRONOS define a porta ao abrir}:6379"
+
+    secrets:
+      - redis-senha
+
+    # Muda quando a senha muda, e é isso que faz o compose recriar o contêiner com a senha nova.
+    labels:
+      kronos.senha.selo: "${KRONOS_REDIS_LOCAL_SENHA_SELO:?o KRONOS define o selo ao abrir}"
+
+    volumes:
+      - redis-dados:/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$(cat /run/secrets/redis-senha)\" redis-cli --user kronos ping | grep -q PONG"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+      start_interval: 1s
+
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+secrets:
+  redis-senha:
+    file: ${KRONOS_REDIS_LOCAL_SENHA_ARQUIVO:?o KRONOS define o arquivo da senha ao abrir}
+
+volumes:
+  redis-dados:

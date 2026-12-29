@@ -50,7 +50,8 @@ public class FluxoTelemetriaController {
         return ResponseEntity.ok(Map.of(
             "conectado", s.conectado(),
             "detalhe", s.detalhe(),
-            "eventos", s.eventos()
+            "eventos", s.eventos(),
+            "preparando", s.preparando()
         ));
     }
 }
