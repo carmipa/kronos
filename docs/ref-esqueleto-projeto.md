@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **23** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **733** |
-| classes em `src/test` | **686** |
+| classes em `src/main` | **734** |
+| classes em `src/test` | **687** |
 
 ---
 
@@ -40,7 +40,7 @@ graph TB
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (9)"]:::fatia
-    G5["<b>Sistema</b><br/>telemetria (30)<br/>mapaProjeto (6)<br/>apiDadosAnime (11)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
+    G5["<b>Sistema</b><br/>telemetria (31)<br/>mapaProjeto (6)<br/>apiDadosAnime (11)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
     PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (19)<br/>llm (6)<br/>lore (24)<br/>qualidadeTraducao (21)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (46)"]:::base
     G0 --> PEERS
@@ -782,7 +782,7 @@ renomearArquivos/
 
 ### Sistema
 
-#### `telemetria` — 30 classes
+#### `telemetria` — 31 classes
 
 ```text
 telemetria/
@@ -793,6 +793,7 @@ telemetria/
 │       ├── FluxoTelemetriaController.java
 │       ├── TelemetriaController.java
 │       └── TelemetriaStreamResource.java
+├── AcervoDeOperacoes.java
 ├── AmbienteExecucaoDataset.java
 ├── AmbienteExecucaoDatasetService.java
 ├── CamposOcrDataset.java
@@ -1187,7 +1188,7 @@ core/
 
 ---
 
-## Testes — 686 classes
+## Testes — 687 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1956,7 +1957,7 @@ sistema/
         └── PaginasDeErroNavegadorHttpTest.java
 ```
 
-#### `telemetria` — 19 classes
+#### `telemetria` — 20 classes
 
 ```text
 telemetria/
@@ -1967,6 +1968,7 @@ telemetria/
 ├── DatasetKaraokePublicadoTest.java
 ├── DatasetOcrPublicadoTest.java
 ├── FixtureCaminhoWindows.java
+├── HistoricoDoDatasetTest.java
 ├── IsolamentoArtefatosTest.java
 ├── LicencaDoDatasetTest.java
 ├── LimpezaDatasetPublicoTest.java

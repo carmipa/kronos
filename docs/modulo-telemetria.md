@@ -187,14 +187,16 @@ Fluxo do `TelemetriaDatasetService`:
    - `kronos-telemetria-dataset.json` (resumo agregado + ambiente de execução);
    - os acervos acumulados `kronos-telemetria-execucoes.jsonl` (tradução), `kronos-karaoke-execucoes.jsonl` (karaokê), `kronos-ocr-execucoes.jsonl` (legendas em imagem convertidas, uma linha por arquivo) e `kronos-ocr-revisoes.jsonl` (uma linha por revisão salva dessas legendas);
    - `kronos-midias.jsonl`, a ficha técnica dos vídeos analisados na 1.1, com as tabelas `kronos-midias.csv`, `kronos-midias-audios.csv` e `kronos-midias-legendas.csv`;
-   - `fatias/kronos-fatia-*.json`, uma por fatia consolidada;
+   - `fatias/kronos-fatia-*.json`, uma por fatia, **acumuladas**: a operação publicada que esta máquina não tem mais continua lá (`AcervoDeOperacoes`);
    - `csv/kronos-*.csv` — resumo, ambiente de execução, traduções LLM, operações, execuções, avisos, karaokê, avisos de karaokê, legendas em imagem (`kronos-ocr.csv`) e revisões delas (`kronos-ocr-revisoes.csv`). No karaokê, `traduzidas` e `reaproveitadasCache` mudaram de sentido em 16/12/2026 ([leitura do resumo](etapa-4.1-traducao-karaoke.md#resultado-no-acervo)). Nas duas tabelas de OCR, vazio é o que não foi medido e `0` é o que foi medido e deu zero; as duas, e os acervos delas, só levam número e código, nunca nome de arquivo nem texto de fala;
 4. **Confere o resultado** (`GuardaDatasetPublico`) — lê todos os arquivos de `metrics/` e recusa a publicação inteira, antes do commit, se achar nome de arquivo, caminho, endereço, marcação de legenda ou impressão digital;
 5. **Commita e faz push** — cada publicação é um commit; o histórico Git é a linha do tempo dos snapshots.
 
 **A chave dos códigos anônimos.** `idArquivo` e `idMidia` são calculados com a chave de `chaves/dataset-id.chave`, criada na primeira publicação e fora do Git. Ela precisa ser **a mesma no desktop e no notebook**: copie o arquivo à mão. Com outra chave, ou sem ela, a publicação é recusada, porque os mesmos arquivos entrariam em dobro. Guarde uma cópia; quem tem a chave consegue reconhecer os arquivos, então ela não pode ser publicada.
 
-O histórico Git do dataset anterior a 28/12/2026 ainda tem o formato antigo: a limpeza vale para o estado atual dos arquivos, não para os commits que já existem.
+**O dataset só cresce.** Até 28/12/2026 as fatias eram regravadas com o que a máquina tinha, e a foto guarda só as últimas 500 operações: 863 operações e 396 traduções já publicadas não estavam mais nos arquivos atuais. Em 29/12/2026 elas foram recuperadas do histórico, já limpas. `origemDoRegistro`, em `kronos-operacoes.csv` e `kronos-execucoes.csv`, diz de onde veio cada linha: `EXECUCAO` é o registro normal; `FOTO_ANTIGA`, o recuperado, com célula em branco no que a época não guardava; `TESTE_AUTOMATICO`, a operação recuperada com prova de que era teste do programa. `kronos-operacoes.csv` sai das fatias, e não da foto, e tem uma coluna por medida.
+
+O histórico Git do dataset recomeçou em 28/12/2026, já no formato limpo. O anterior tem falas e nomes de arquivo; está guardado fora do GitHub e não pode ser publicado como está.
 
 Configuração em `application.yml`: `telemetria-dataset.repositorio-local` (padrão `${KRONOS_DATASET_REPO:../kronos-anime-translation-telemetry-dataset}`), `repositorio-remoto` e `telemetria-dataset.hardware.*` (se publica o ambiente de execução e se detecta o hardware automaticamente). Único passo manual, uma vez: criar o repositório vazio no GitHub.
 

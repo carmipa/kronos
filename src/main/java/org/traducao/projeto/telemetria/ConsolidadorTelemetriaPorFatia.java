@@ -179,6 +179,11 @@ public class ConsolidadorTelemetriaPorFatia {
         limpa.put("itensDetectados", numero(op, "itensDetectados"));
         limpa.put("itensCorrigidos", numero(op, "itensCorrigidos"));
         limpa.put("registradoEm", instante);
+        for (String campo : List.of("versao", "rodada")) {
+            if (op.hasNonNull(campo)) {
+                limpa.set(campo, op.get(campo));
+            }
+        }
 
         String fatia = FatiaTelemetria.de(tipo);
         String chave = tipo + "\u0000" + instante + "\u0000" + detalhe;
@@ -234,8 +239,9 @@ public class ConsolidadorTelemetriaPorFatia {
         return v == null || v.isNull() ? "" : v.asText();
     }
 
-    private static long numero(JsonNode no, String campo) {
+    /** Não medido fica {@code null}: {@code 0} diria que foi medido e deu zero. */
+    private static Long numero(JsonNode no, String campo) {
         JsonNode v = no == null ? null : no.get(campo);
-        return v == null || v.isNull() ? 0L : v.asLong();
+        return v == null || v.isNull() ? null : Long.valueOf(v.asLong());
     }
 }

@@ -113,61 +113,77 @@ public class TelemetriaDatasetService {
      * ({@link LimpezaDatasetPublico#operacao}): a medição sobrevive, o texto livre não. As fatias
      * que já estavam publicadas passam pela mesma limpeza, mesmo que esta máquina não as tenha.
      *
-     * <p>INVARIANTES DO DOMÍNIO: copia apenas fatias que existem — não cria
-     * arquivo vazio para fatia sem dado, porque dataset vazio publicado é ruído
-     * que quem consome precisa aprender a ignorar.
+     * <p>INVARIANTES DO DOMÍNIO: as fatias só crescem ({@link AcervoDeOperacoes}): o publicado que esta
+     * máquina não tem continua lá. Não cria arquivo vazio para fatia sem dado, porque dataset vazio
+     * publicado é ruído que quem consome precisa aprender a ignorar.
      *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: fatia ilegível é pulada com aviso; a
-     * publicação das demais continua. Devolve o total de operações copiadas.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: fatia LOCAL ilegível é pulada com aviso. Fatia PUBLICADA ilegível
+     * lança {@link IOException} antes de gravar qualquer coisa, porque seguir sem ela a apagaria. Devolve
+     * quantas operações as fatias têm ao todo.
      */
     // Visibilidade de PACOTE pela mesma razao de acumularExecucoesKaraoke.
     int publicarDatasetsPorFatia(Path pastaMetrics) throws IOException {
         Path pastaFatias = pastaMetrics.resolve("fatias");
         Files.createDirectories(pastaFatias);
-        LimpezaDatasetPublico limpeza = abrirLimpeza(pastaMetrics);
-        try (java.util.stream.Stream<Path> publicadas = Files.list(pastaFatias)) {
-            for (Path publicada : publicadas.filter(p -> p.toString().endsWith(".json")).toList()) {
-                gravarFatia(publicada, mapper.readTree(publicada.toFile()), limpeza);
+        AcervoDeOperacoes acervo = lerFatiasPublicadas(pastaMetrics);
+
+        Path logs = DiretorioBaseKronos.resolver("logs");
+        for (Path origem : fatiasEm(logs, PREFIXO_FATIA_LOCAL)) {
+            try {
+                acervo.juntar(nomeDaFatia(origem, PREFIXO_FATIA_LOCAL),
+                    mapper.readTree(origem.toFile()).path("operacoes"));
+            } catch (IOException e) {
+                log.warn("Consolidado de fatia ilegivel, pulado: {} ({})", origem, e.getMessage());
             }
         }
 
-        Path logs = DiretorioBaseKronos.resolver("logs");
-        if (!Files.isDirectory(logs)) {
-            return 0;
-        }
-
         int total = 0;
-        try (java.util.stream.Stream<Path> fluxo = Files.list(logs)) {
-            for (Path origem : fluxo
-                    .filter(p -> p.getFileName().toString().startsWith("telemetria_fatia_"))
-                    .sorted().toList()) {
-                try {
-                    com.fasterxml.jackson.databind.JsonNode raiz = mapper.readTree(origem.toFile());
-                    com.fasterxml.jackson.databind.JsonNode ops = raiz.get("operacoes");
-                    int n = ops == null ? 0 : ops.size();
-                    if (n == 0) {
-                        continue;
-                    }
-                    Path destino = pastaFatias.resolve(
-                        origem.getFileName().toString().replace("telemetria_fatia_", "kronos-fatia-"));
-                    gravarFatia(destino, raiz, limpeza);
-                    total += n;
-                } catch (IOException e) {
-                    log.warn("Consolidado de fatia ilegivel, pulado: {} ({})", origem, e.getMessage());
-                }
+        Map<String, List<ObjectNode>> fatias = acervo.porFatia();
+        for (Map.Entry<String, List<ObjectNode>> fatia : fatias.entrySet()) {
+            ObjectNode arquivo = mapper.createObjectNode();
+            arquivo.put("fatia", fatia.getKey());
+            arquivo.put("schemaVersion", "2.0");
+            arquivo.putArray("operacoes").addAll(fatia.getValue());
+            mapper.writerWithDefaultPrettyPrinter().writeValue(
+                pastaFatias.resolve(PREFIXO_FATIA_PUBLICADA + fatia.getKey() + ".json").toFile(), arquivo);
+            total += fatia.getValue().size();
+        }
+        // Só depois de tudo gravado: a operação que mudou de fatia já está no arquivo novo.
+        for (Path publicada : fatiasEm(pastaFatias, PREFIXO_FATIA_PUBLICADA)) {
+            if (!fatias.containsKey(nomeDaFatia(publicada, PREFIXO_FATIA_PUBLICADA))) {
+                Files.delete(publicada);
             }
         }
         log.info("Datasets por fatia publicados em {}: {} operacao(oes).", pastaFatias, total);
         return total;
     }
 
-    private void gravarFatia(Path destino, JsonNode fatia, LimpezaDatasetPublico limpeza) throws IOException {
-        ObjectNode limpa = mapper.createObjectNode();
-        limpa.put("fatia", valorSimples(fatia, "fatia"));
-        limpa.put("schemaVersion", "2.0");
-        ArrayNode operacoes = limpa.putArray("operacoes");
-        fatia.path("operacoes").forEach(operacao -> operacoes.add(limpeza.operacao(operacao)));
-        mapper.writerWithDefaultPrettyPrinter().writeValue(destino.toFile(), limpa);
+    private static final String PREFIXO_FATIA_LOCAL = "telemetria_fatia_";
+    private static final String PREFIXO_FATIA_PUBLICADA = "kronos-fatia-";
+
+    /** As operações de todas as fatias publicadas; arquivo ilegível lança, para não ser dado como vazio. */
+    private AcervoDeOperacoes lerFatiasPublicadas(Path pastaMetrics) throws IOException {
+        AcervoDeOperacoes acervo = new AcervoDeOperacoes();
+        for (Path publicada : fatiasEm(pastaMetrics.resolve("fatias"), PREFIXO_FATIA_PUBLICADA)) {
+            acervo.juntar(nomeDaFatia(publicada, PREFIXO_FATIA_PUBLICADA),
+                mapper.readTree(publicada.toFile()).path("operacoes"));
+        }
+        return acervo;
+    }
+
+    private static List<Path> fatiasEm(Path pasta, String prefixo) throws IOException {
+        if (!Files.isDirectory(pasta)) {
+            return List.of();
+        }
+        try (java.util.stream.Stream<Path> arquivos = Files.list(pasta)) {
+            return arquivos.filter(p -> p.getFileName().toString().startsWith(prefixo)
+                && p.toString().endsWith(".json")).sorted().toList();
+        }
+    }
+
+    private static String nomeDaFatia(Path arquivo, String prefixo) {
+        String nome = arquivo.getFileName().toString();
+        return nome.substring(prefixo.length(), nome.length() - ".json".length());
     }
 
     private static LimpezaDatasetPublico abrirLimpeza(Path pastaMetrics) throws IOException {
@@ -191,9 +207,11 @@ public class TelemetriaDatasetService {
         "falasMolduraReancorada", "falasTagMeioReordenada",
         "falasNumeralCurtoLiberado", "falasLetreiroCurtoBloqueado", "versao", "rodada");
 
-    static final List<String> COLUNAS_OPERACOES = List.of(
+    /** Coluna nova entra no fim: quem lê por posição continua lendo as antigas. */
+    static final List<String> COLUNAS_OPERACOES = java.util.stream.Stream.concat(java.util.stream.Stream.of(
         "tipo", "tempoTotalMs", "arquivosProcessados", "itensDetectados", "itensCorrigidos",
-        "registradoEm", "versao", "rodada");
+        "registradoEm", "versao", "rodada", "fatia", "contextoId", "origemDoRegistro"),
+        LimpezaDatasetPublico.NOMES_DAS_MEDIDAS.stream()).toList();
 
     static final List<String> COLUNAS_EXECUCOES = List.of(
         "registradoEm", "obra", "comLore", "idArquivo", "idMidia", "temporada", "episodio", "faixa", "formatoLegenda",
@@ -201,7 +219,7 @@ public class TelemetriaDatasetService {
         "statusFinal", "totalLinhas", "falasTraduzidas", "falasDoCache", "tempoTotalMs",
         "falasItalicoRemovido", "falasItalicoPreservado", "falasMolduraReancorada", "falasTagMeioReordenada",
         "falasNumeralCurtoLiberado", "falasLetreiroCurtoBloqueado", "quantidadeAvisos",
-        "versao", "rodada");
+        "versao", "rodada", "origemDoRegistro");
 
     /** Uma linha por MOTIVO de aviso em cada execução, com quantas vezes ele apareceu. */
     static final List<String> COLUNAS_AVISOS = List.of(
@@ -251,7 +269,9 @@ public class TelemetriaDatasetService {
      *
      * <h2>Invariantes do domínio</h2>
      * <ul>
-     *   <li>As tabelas de resumo, ambiente, traduções e operações saem do <b>mesmo
+     *   <li>A tabela de operações sai das fatias publicadas, que são o acervo inteiro, somadas às do
+     *       {@code ObjectNode}, que só tem as últimas da máquina.</li>
+     *   <li>As tabelas de resumo, ambiente e traduções saem do <b>mesmo
      *       {@code ObjectNode}</b> gravado como JSON — um só caminho de montagem, uma só
      *       sanitização. Montar de novo a partir do {@code TelemetriaResumo} criaria a segunda
      *       implementação da mesma regra, e ela divergiria na primeira mudança de schema.</li>
@@ -279,8 +299,11 @@ public class TelemetriaDatasetService {
             TelemetriaDatasetCsv.deObjeto(dataset.get("ambienteExecucao"), COLUNAS_AMBIENTE));
         linhas += gravarCsv(pastaCsv.resolve("kronos-traducoes-llm.csv"),
             TelemetriaDatasetCsv.deArray(dataset.get("traducoesLlm"), COLUNAS_TRADUCOES));
+        AcervoDeOperacoes operacoes = lerFatiasPublicadas(pastaMetrics);
+        operacoes.juntar(FatiaTelemetria.OUTROS, dataset.path("operacoes"));
         linhas += gravarCsv(pastaCsv.resolve("kronos-operacoes.csv"),
-            TelemetriaDatasetCsv.deArray(dataset.get("operacoes"), COLUNAS_OPERACOES));
+            TelemetriaDatasetCsv.deLinhas(COLUNAS_OPERACOES, operacoes.linhas().stream()
+                .map(op -> COLUNAS_OPERACOES.stream().map(coluna -> valorSimples(op, coluna)).toList()).toList()));
 
         List<JsonNode> execucoes = lerAcervo(pastaMetrics.resolve(NOME_ARQUIVO_EXECUCOES));
         linhas += gravarTabela(pastaCsv.resolve("kronos-execucoes.csv"), execucoes, TABELA_EXECUCOES);
@@ -395,7 +418,8 @@ public class TelemetriaDatasetService {
                 return CamposOcrDataset.celula(no, campos.get(coluna));
             }
             return switch (coluna) {
-                case "quantidadeAvisos" -> String.valueOf(somarAvisos(no.path("avisos")));
+                case "quantidadeAvisos" -> no.has(coluna) ? valorSimples(no, coluna)
+                    : String.valueOf(somarAvisos(no.path("avisos")));
                 case "faixasDeAudio" -> no.has("audios") ? String.valueOf(no.get("audios").size()) : "";
                 case "faixasDeLegenda" -> no.has("legendas") ? String.valueOf(no.get("legendas").size()) : "";
                 default -> valorSimples(no, coluna);
@@ -588,7 +612,7 @@ public class TelemetriaDatasetService {
         int[] limpas = new int[1];
         List<String> publicadas = Files.exists(acervo)
             ? Files.readAllLines(acervo, StandardCharsets.UTF_8) : List.of();
-        int jaNoAcervo = indexar(publicadas, porExecucao, formato, limpeza, limpas);
+        indexar(publicadas, porExecucao, formato, limpeza, limpas);
         int antes = porExecucao.size();
         indexar(locais, porExecucao, formato, limpeza, new int[1]);
         int novas = porExecucao.size() - antes;
@@ -597,15 +621,14 @@ public class TelemetriaDatasetService {
             log.info("Acervo de {}: {} linha(s) já publicadas foram limpas de novo.",
                 rotulo, limpas[0]);
         }
-        // A sanitização entra na decisão de reescrever: sem isso, uma publicação sem execução
-        // nova deixaria intacto o caminho de máquina que ela acabou de encontrar.
-        if (novas == 0 && jaNoAcervo == porExecucao.size() && limpas[0] == 0) {
-            return 0; // nada mudou: não reescreve o arquivo à toa
-        }
         List<String> ordenadas = porExecucao.entrySet().stream()
             .sorted(Map.Entry.comparingByKey())
             .map(Map.Entry::getValue)
             .toList();
+        // Compara o texto, e não a quantidade: a linha que só foi limpa ou completada também precisa ser gravada.
+        if (ordenadas.equals(publicadas)) {
+            return 0;
+        }
         Files.write(acervo, ordenadas, StandardCharsets.UTF_8);
         log.info("Acervo de {} do dataset: {} linha(s) no total, {} nova(s) nesta publicação.",
             rotulo, ordenadas.size(), novas);
@@ -614,22 +637,19 @@ public class TelemetriaDatasetService {
 
     /**
      * PROPÓSITO DE NEGÓCIO: indexa linhas JSONL pela chave natural da execução, já limpas para publicação, de
-     * modo que fundir dois arquivos seja um {@code putIfAbsent} sem risco de duplicar.
+     * modo que fundir dois arquivos não duplique nada.
      *
      * <p>INVARIANTES DO DOMÍNIO: a chave é {@code registradoEm + '|' + idArquivo} — o carimbo
      * primeiro para que a ordenação por chave já seja cronológica. Uma execução já presente NÃO
      * é sobrescrita: o acervo é lido antes do histórico local, então o que já foi publicado
-     * vence. A linha publicada passa pela mesma limpeza da nova: o que saiu sujo uma vez é
-     * consertado na publicação seguinte.
+     * vence. A exceção é a recuperada de foto antiga, que cede o lugar ao registro completo. A linha
+     * publicada passa pela mesma limpeza da nova: o que saiu sujo uma vez é consertado na publicação seguinte.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: linha ilegível ou sem os campos-chave é ignorada com log em
      * DEBUG — uma linha corrompida não pode impedir a publicação de todas as outras.
-     *
-     * @return quantas linhas válidas entraram
      */
-    private int indexar(List<String> linhas, Map<String, String> destino, FormatoTabela formato,
+    private void indexar(List<String> linhas, Map<String, String> destino, FormatoTabela formato,
             LimpezaDatasetPublico limpeza, int[] limpas) {
-        int validas = 0;
         for (String linha : linhas) {
             if (linha == null || linha.isBlank()) {
                 continue;
@@ -643,15 +663,16 @@ public class TelemetriaDatasetService {
                 if (!publicavel.equals(linha)) {
                     limpas[0]++;
                 }
-                destino.putIfAbsent(valorSimples(limpa, "registradoEm") + '|' + valorSimples(limpa, "idArquivo"),
-                    publicavel);
-                validas++;
+                destino.merge(valorSimples(limpa, "registradoEm") + '|' + valorSimples(limpa, "idArquivo"),
+                    publicavel, (atual, chegando) -> atual.contains(MARCA_DE_FOTO) ? chegando : atual);
             } catch (IOException e) {
                 log.debug("Linha ilegivel no historico de execucoes, ignorada: {}", e.getMessage());
             }
         }
-        return validas;
     }
+
+    private static final String MARCA_DE_FOTO =
+        "\"origemDoRegistro\":\"" + LimpezaDatasetPublico.FOTO_ANTIGA + "\"";
 
     public synchronized ResultadoPublicacao publicar() throws IOException {
         Path repo = Path.of(propriedades.repositorioLocal()).toAbsolutePath().normalize();
@@ -690,7 +711,7 @@ public class TelemetriaDatasetService {
         String mensagemCommit = String.format(Locale.ROOT,
             "dataset: snapshot com %d episódios e %d operações (+%d execução(ões) no acervo, "
                 + "+%d arquivo(s) de karaokê, +%d arquivo(s) e +%d revisão(ões) de legenda em imagem (OCR), "
-                + "+%d ficha(s) de vídeo, %d operação(ões) por fatia, %d linha(s) em CSV)",
+                + "+%d ficha(s) de vídeo, %d operação(ões) no acervo, %d linha(s) em CSV)",
             resumo.totalEpisodios(), resumo.operacoes() != null ? resumo.operacoes().size() : 0,
             execucoesNovas, karaokeNovas, ocrNovas, ocrRevisoesNovas, midiasNovas, operacoesPorFatia, linhasCsv);
         ProcessoExternoUtil.Resultado commit = git(repo, TIMEOUT_GIT, "commit", "-m", mensagemCommit);
@@ -1038,7 +1059,7 @@ public class TelemetriaDatasetService {
             ├── kronos-ocr-revisoes.jsonl          # append-only, one line per saved review of those subtitles
             ├── kronos-midias.jsonl                # append-only, technical sheet of each analyzed video
             ├── identificador.json                 # check value of the anonymous-code key (never the key)
-            ├── fatias/                            # per-module consolidated metrics
+            ├── fatias/                            # append-only, every operation, one file per module
             └── csv/                               # same data, tabular
                 ├── kronos-resumo.csv
                 ├── kronos-ambiente-execucao.csv
@@ -1097,18 +1118,24 @@ public class TelemetriaDatasetService {
           before that date it always counted as `traduzidas`, even when the lyric came from the
           cache. Older rows were not rewritten: do not compare the two columns across that date.
           Their sum means the same on both sides.
-        - `origemDoRegistro` diz **quais campos de uma linha de karaokê significam alguma coisa**.
-          Linha `EXECUCAO` foi medida por uma execução ao vivo e tem todos os campos preenchidos.
-          Linha `MANIFESTO_HISTORICO` foi reconstruída de manifestos de auditoria escritos antes
-          desses campos existirem, então `statusExecucao`, `estadoDicionario`, `acentosRepostos` e
-          `entradasCacheDescartadas` voltam vazios **porque nada os mediu** — não porque o valor
-          era zero. Filtre por esta coluna em vez de adivinhar.
-        - `origemDoRegistro` tells you **which fields of a karaoke row mean anything**.
+        - In `kronos-karaoke.csv`, `origemDoRegistro` tells you **which fields of a row mean anything**.
           `EXECUCAO` rows were measured by a live run and every field is populated.
           `MANIFESTO_HISTORICO` rows were rebuilt from audit manifests written before those
           fields existed, so `statusExecucao`, `estadoDicionario`, `acentosRepostos` and
           `entradasCacheDescartadas` come back empty **because nothing measured them** — not
           because the value was zero. Filter on this column instead of guessing.
+        - `kronos-operacoes.csv` is **every operation ever published**, one row each, with the file of `fatias/`
+          it comes from (`fatia`) and one column per counter. An empty counter was not reported by that
+          operation; `0` was reported as zero.
+        - In `kronos-operacoes.csv` and `kronos-execucoes.csv`, `origemDoRegistro` tells where the row came from:
+          `EXECUCAO` is the normal record. `FOTO_ANTIGA` was recovered on 2026-12-29 from the July to October
+          2026 snapshots, which kept fewer fields: what they did not have is **empty**, never `0` or `false`.
+          Recovered translations only have the number of warnings, not the reasons, and are absent from
+          `kronos-avisos.csv` and `kronos-pendencias.csv`. Their `obra` was taken from another run of the same
+          file, and is empty when there is none or when the runs disagree. `TESTE_AUTOMATICO` is a recovered operation proven to
+          come from the program's own automated tests: leave it out of any statistic. Some `FOTO_ANTIGA`
+          operations may be tests too, because most snapshots did not keep enough to tell. For strict
+          measurements use only `EXECUCAO`.
         - `kronos-ocr.csv` is the **image subtitle reader**: Blu-ray (PGS) and DVD (VobSub) subtitles, which
           are drawings, turned into text by OCR. One row per file. `desfecho` is `CONCLUIDA` (finished),
           `COM_PENDENCIA` (finished, with lines waiting for a person), `FALHOU` (failed) or `NAO_ALCANCADA`
@@ -1187,7 +1214,7 @@ public class TelemetriaDatasetService {
 
         #### `operacoes[]`
 
-        Generic pipeline-operation metrics: `tipo`, `tempoTotalMs`, `arquivosProcessados`, `itensDetectados`, `itensCorrigidos`, `registradoEm`. The files under `fatias/` add `medidas`, the counters each kind of operation reports.
+        Generic pipeline-operation metrics: `tipo`, `tempoTotalMs`, `arquivosProcessados`, `itensDetectados`, `itensCorrigidos`, `registradoEm`. This list only has the latest operations of the machine that published; the files under `fatias/` have all of them, plus `medidas`, the counters each kind of operation reports.
 
         This covers remuxing, subtitle extraction, lore/review steps, karaoke processing, file renaming and audits.
 
@@ -1243,7 +1270,7 @@ public class TelemetriaDatasetService {
             ├── kronos-ocr-revisoes.jsonl          # append-only, uma linha por revisão salva dessas legendas
             ├── kronos-midias.jsonl                # append-only, ficha técnica de cada vídeo analisado
             ├── identificador.json                 # conferência da chave dos códigos anônimos (nunca a chave)
-            ├── fatias/                            # consolidado por módulo
+            ├── fatias/                            # append-only, todas as operações, um arquivo por módulo
             └── csv/                               # os mesmos dados, em tabela
                 ├── kronos-resumo.csv
                 ├── kronos-ambiente-execucao.csv
@@ -1302,6 +1329,24 @@ public class TelemetriaDatasetService {
           dessa data contava sempre como `traduzidas`, mesmo com a letra vinda do cache. As linhas
           antigas não foram reescritas: não compare as duas colunas através dessa data. A soma das
           duas significa a mesma coisa dos dois lados.
+        - Em `kronos-karaoke.csv`, `origemDoRegistro` diz **quais campos da linha significam alguma coisa**.
+          Linha `EXECUCAO` foi medida por uma execução ao vivo e tem todos os campos preenchidos.
+          Linha `MANIFESTO_HISTORICO` foi reconstruída de manifestos de auditoria escritos antes
+          desses campos existirem, então `statusExecucao`, `estadoDicionario`, `acentosRepostos` e
+          `entradasCacheDescartadas` voltam vazios **porque nada os mediu** — não porque o valor
+          era zero. Filtre por esta coluna em vez de adivinhar.
+        - `kronos-operacoes.csv` traz **toda operação já publicada**, uma por linha, com o arquivo de `fatias/`
+          de onde ela vem (`fatia`) e uma coluna por contador. Contador vazio é o que aquela operação não
+          informou; `0` é o que ela informou como zero.
+        - Em `kronos-operacoes.csv` e `kronos-execucoes.csv`, `origemDoRegistro` diz de onde veio a linha.
+          `EXECUCAO` é o registro normal. `FOTO_ANTIGA` foi recuperada em 29/12/2026 dos snapshots de julho a
+          outubro de 2026, que guardavam menos campos: o que eles não tinham fica **vazio**, nunca `0` nem
+          `false`. A tradução recuperada só tem a quantidade de avisos, sem os motivos, e não aparece em
+          `kronos-avisos.csv` nem em `kronos-pendencias.csv`. A `obra` dela veio de outra execução do mesmo
+          arquivo, e fica vazia quando não há outra ou quando elas discordam. `TESTE_AUTOMATICO` é operação recuperada com prova
+          de que veio dos testes do próprio programa: deixe fora de qualquer estatística. Pode haver teste
+          também entre as operações `FOTO_ANTIGA`, porque a maioria dos snapshots não guardou o bastante para
+          saber. Para medir com rigor, use só `EXECUCAO`.
         - `kronos-ocr.csv` é a **leitura de legendas em imagem**: legenda de Blu-ray (PGS) e de DVD (VobSub), que
           é desenho, virada texto por OCR. Uma linha por arquivo. `desfecho` é `CONCLUIDA`, `COM_PENDENCIA`
           (terminou, com falas esperando uma pessoa), `FALHOU` ou `NAO_ALCANCADA` (não convertido: a rodada
@@ -1379,7 +1424,7 @@ public class TelemetriaDatasetService {
 
         #### `operacoes[]`
 
-        Métricas genéricas por operação de pipeline: `tipo`, `tempoTotalMs`, `arquivosProcessados`, `itensDetectados`, `itensCorrigidos`, `registradoEm`. Os arquivos de `fatias/` acrescentam `medidas`, os contadores que cada tipo de operação informa.
+        Métricas genéricas por operação de pipeline: `tipo`, `tempoTotalMs`, `arquivosProcessados`, `itensDetectados`, `itensCorrigidos`, `registradoEm`. Esta lista só tem as últimas operações da máquina que publicou; os arquivos de `fatias/` têm todas, mais `medidas`, os contadores que cada tipo de operação informa.
 
         Cobre remux, extração de legendas, revisões de lore/concordância, karaokê, renomeação de arquivos e auditorias.
 

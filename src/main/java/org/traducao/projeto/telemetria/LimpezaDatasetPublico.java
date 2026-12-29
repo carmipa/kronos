@@ -9,7 +9,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -50,6 +50,13 @@ final class LimpezaDatasetPublico {
     /** Qual programa e qual pedido; o carimbo do log fica só na máquina, onde o log está. */
     private static final List<String> IDENTIDADE = List.of("versao", "rodada");
 
+    /** O registro normal, feito quando a coisa aconteceu. */
+    static final String EXECUCAO = "EXECUCAO";
+    /** Recuperado dos snapshots de antes do acervo, que guardavam menos campos. */
+    static final String FOTO_ANTIGA = "FOTO_ANTIGA";
+    /** Recuperado dos mesmos snapshots, com prova de que foi teste do programa e não trabalho real. */
+    static final String TESTE_AUTOMATICO = "TESTE_AUTOMATICO";
+
     private static final List<String> NUMEROS_DA_EXECUCAO = List.of(
         "totalLinhas", "falasTraduzidas", "falasDoCache", "tempoTotalMs", "falasItalicoRemovido",
         "falasItalicoPreservado", "falasMolduraReancorada", "falasTagMeioReordenada",
@@ -71,6 +78,7 @@ final class LimpezaDatasetPublico {
      * propósito: o tamanho exato identifica o arquivo.
      */
     private static final Map<String, String> MEDIDAS = medidas();
+    static final List<String> NOMES_DAS_MEDIDAS = MEDIDAS.values().stream().distinct().sorted().toList();
 
     private final IdentificadorPublico identificador;
 
@@ -94,20 +102,35 @@ final class LimpezaDatasetPublico {
         return Map.copyOf(nomes);
     }
 
-    /** Uma execução da tradução de diálogo; ver o cabeçalho da classe. */
+    /**
+     * PROPÓSITO DE NEGÓCIO: uma execução da tradução de diálogo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a recuperada de foto antiga só tinha a contagem dos avisos. Lore, avisos por
+     * motivo e pendências dela saem {@code null}: lista vazia ou {@code false} diriam que foi medido.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: linha sem instante ou sem arquivo devolve {@code null}.
+     */
     ObjectNode execucao(JsonNode linha) {
         ObjectNode limpa = comecar(linha, "nomeEpisodio");
         if (limpa == null) {
             return null;
         }
         limpa.put("obra", titulo(texto(linha, jaLimpa(linha) ? "obra" : "loreNome")));
-        limpa.put("comLore", jaLimpa(linha) ? linha.path("comLore").asBoolean() : temLore(texto(linha, "loreNome")));
+        boolean deFoto = FOTO_ANTIGA.equals(origem(linha));
+        limpa.put("comLore", deFoto ? null : Boolean.valueOf(
+            jaLimpa(linha) ? linha.path("comLore").asBoolean() : temLore(texto(linha, "loreNome"))));
         limpa.put("modeloLlm", casando(MODELO, texto(linha, "modeloLlm")));
         limpa.put("statusFinal", casando(CODIGO, texto(linha, "statusFinal")));
         copiarNumeros(linha, limpa, NUMEROS_DA_EXECUCAO);
-        limpa.set("pendenciasPorCausa", pendencias(linha.path("pendenciasPorCausa")));
-        limpa.set("avisos", avisos(linha.path(jaLimpa(linha) ? "avisos" : "errosOcorridos")));
+        if (deFoto) {
+            limpa.putNull("pendenciasPorCausa").putNull("avisos");
+            copiarNumeros(linha, limpa, List.of("quantidadeAvisos"));
+        } else {
+            limpa.set("pendenciasPorCausa", pendencias(linha.path("pendenciasPorCausa")));
+            limpa.set("avisos", avisos(linha.path(jaLimpa(linha) ? "avisos" : "errosOcorridos")));
+        }
         copiarIdentidade(linha, limpa);
+        limpa.put("origemDoRegistro", origem(linha));
         return limpa;
     }
 
@@ -165,10 +188,11 @@ final class LimpezaDatasetPublico {
      * PROPÓSITO DE NEGÓCIO: uma operação do pipeline, com o que o texto livre dela media.
      *
      * <p>INVARIANTES DO DOMÍNIO: de {@code detalhe} só saem as medidas da lista, com valor numérico ou código.
+     * As medidas saem em ordem alfabética, para a mesma operação ser escrita sempre igual.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: detalhe sem medida nenhuma sai com {@code medidas} vazio.
      */
-    ObjectNode operacao(JsonNode operacao) {
+    static ObjectNode operacao(JsonNode operacao) {
         ObjectNode limpa = JsonNodeFactory.instance.objectNode();
         limpa.put("tipo", casando(TIPO_DE_OPERACAO, texto(operacao, "tipo")));
         String detalhe = texto(operacao, "detalhe");
@@ -177,7 +201,8 @@ final class LimpezaDatasetPublico {
         copiarNumeros(operacao, limpa, NUMEROS_DA_OPERACAO);
         limpa.put("registradoEm", casando(CODIGO, texto(operacao, "registradoEm")));
         copiarIdentidade(operacao, limpa);
-        ObjectNode medidas = limpa.putObject("medidas");
+        limpa.put("origemDoRegistro", origem(operacao));
+        Map<String, JsonNode> medidas = new TreeMap<>();
         if (detalhe != null) {
             for (String pedaco : detalhe.split("[;|,]")) {
                 Matcher medida = MEDIDA.matcher(pedaco);
@@ -186,24 +211,25 @@ final class LimpezaDatasetPublico {
                 }
             }
         } else {
-            for (String nome : Set.copyOf(MEDIDAS.values()).stream().sorted().toList()) {
+            for (String nome : NOMES_DAS_MEDIDAS) {
                 String valor = texto(operacao.path("medidas"), nome);
                 if (valor != null) {
                     guardarMedida(medidas, nome, valor);
                 }
             }
         }
+        limpa.putObject("medidas").setAll(medidas);
         return limpa;
     }
 
-    private static void guardarMedida(ObjectNode medidas, String nome, String valor) {
+    private static void guardarMedida(Map<String, JsonNode> medidas, String nome, String valor) {
         if (nome == null) {
             return;
         }
         if (valor.matches("-?\\d{1,12}")) {
-            medidas.put(nome, Long.parseLong(valor));
+            medidas.put(nome, JsonNodeFactory.instance.numberNode(Long.parseLong(valor)));
         } else if (CODIGO.matcher(valor).matches()) {
-            medidas.put(nome, valor);
+            medidas.put(nome, JsonNodeFactory.instance.textNode(valor));
         }
     }
 
@@ -370,6 +396,12 @@ final class LimpezaDatasetPublico {
 
     private static boolean jaLimpa(JsonNode linha) {
         return linha.path(MARCA).asInt() >= FORMATO;
+    }
+
+    /** De onde veio a linha; sem declaração, é o registro normal, que é o único que não se declara. */
+    private static String origem(JsonNode linha) {
+        String declarada = texto(linha, "origemDoRegistro");
+        return FOTO_ANTIGA.equals(declarada) || TESTE_AUTOMATICO.equals(declarada) ? declarada : EXECUCAO;
     }
 
     /** Linha de antes de a identidade existir continua como foi publicada, sem ganhar campo vazio. */

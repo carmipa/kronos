@@ -126,9 +126,10 @@ class LimpezaDatasetPublicoTest {
     void medidasDaOperacao() throws IOException {
         JsonNode limpa = limpeza.operacao(json.readTree("{\"tipo\":\"Remux (mkvmerge)\",\"detalhe\":\"status=CONCLUIDO; "
             + "videos=PASTA/[GrupoX] Obra; falhas=2; bytes=123456789; inventado=5\",\"arquivosProcessados\":3}"));
-        assertEquals("{\"status\":\"CONCLUIDO\",\"falhas\":2}", limpa.get("medidas").toString());
+        assertEquals("{\"falhas\":2,\"status\":\"CONCLUIDO\"}", limpa.get("medidas").toString(),
+            "em ordem alfabética, para a mesma operação ser escrita sempre igual");
         assertEquals(3, limpa.get("arquivosProcessados").asInt());
-        assertEquals(limpa, limpeza.operacao(limpa), "limpar de novo não muda nada");
+        assertEquals(limpa.toString(), limpeza.operacao(limpa).toString(), "limpar de novo não muda nada");
     }
 
     @Test

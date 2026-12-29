@@ -143,7 +143,7 @@ async function mostrarFatia(fatia) {
     tabela.innerHTML = '<thead><tr>'
         + `<th data-tooltip="Que tipo de operação a fatia registrou.">${ic('category')}Tipo</th>`
         + `<th data-tooltip="Descrição curta da operação, como veio no registro de telemetria.">${ic('notes')}Detalhe</th>`
-        + `<th data-tooltip="Duração total da operação, em milissegundos.">${ic('timer')}Tempo</th>`
+        + `<th data-tooltip="Duração total da operação, em milissegundos. Em branco quando o tempo não foi medido.">${ic('timer')}Tempo</th>`
         + `<th data-tooltip="Quantos arquivos a operação processou.">${ic('description')}Arquivos</th>`
         + `<th data-tooltip="Quantos itens a operação encontrou para tratar; o que conta como item depende da fatia.">${ic('tag')}Detectados</th>`
         + `<th data-tooltip="Quantos dos itens encontrados a operação de fato corrigiu.">${ic('build')}Corrigidos</th>`
@@ -155,7 +155,7 @@ async function mostrarFatia(fatia) {
     const visiveis = [...ops].reverse().slice(0, 300);
     for (const o of visiveis) {
         const tr = document.createElement('tr');
-        for (const v of [o.tipo, o.detalhe, `${o.tempoTotalMs ?? 0} ms`,
+        for (const v of [o.tipo, o.detalhe, o.tempoTotalMs == null ? null : `${o.tempoTotalMs} ms`,
                          o.arquivosProcessados, o.itensDetectados, o.itensCorrigidos, dataHoraLocal(o.registradoEm)]) {
             const td = document.createElement('td');
             td.textContent = v === null || v === undefined ? '' : String(v);
