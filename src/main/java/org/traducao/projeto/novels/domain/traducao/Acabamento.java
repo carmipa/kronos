@@ -50,6 +50,18 @@ public final class Acabamento {
         return texto.isEmpty() ? traducao : "— " + texto;
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: tira as aspas que o modelo põe em volta de um parágrafo de narração.
+     * <p>INVARIANTES DO DOMÍNIO: só saem quando um par único envolve a tradução inteira e o original não começa com aspas
+     * nem com outra marca que abre.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: na dúvida, a tradução volta como veio.
+     */
+    public static String semAspasDeFora(String original, String traducao) {
+        boolean abreNoOriginal = original.isEmpty() || "「『《〈【（(“\"".indexOf(original.charAt(0)) >= 0;
+        return abreNoOriginal || traducao.length() <= 2 || !inteiraEntre(traducao, '“', '”') ? traducao
+            : traducao.substring(1, traducao.length() - 1).strip();
+    }
+
     /** O texto é um trecho só, da marca que abre à que fecha. */
     static boolean inteiraEntre(String texto, char abre, char fecha) {
         if (texto.length() < 2 || texto.charAt(0) != abre) {

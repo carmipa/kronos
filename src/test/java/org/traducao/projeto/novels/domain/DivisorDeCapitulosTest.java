@@ -63,6 +63,18 @@ class DivisorDeCapitulosTest {
     }
 
     @Test
+    @DisplayName("os créditos do arquivo saem do último capítulo; a mesma palavra dentro da história não corta nada")
+    void creditosDoArquivo() {
+        assertEquals(List.of(new DivisaoCapitulo("一", 0, 2), new DivisaoCapitulo("二", 2, 4),
+                new DivisaoCapitulo("Créditos do arquivo", 4, 7)),
+            dividir("一", "朝。", "二", "夜。", "底本：「猫の本」駅文庫", "1990年1月1日発行", "入力：猫田"));
+        assertEquals(List.of(new DivisaoCapitulo("Texto completo", 0, 1), new DivisaoCapitulo("Créditos do arquivo", 1, 3)),
+            dividir("朝。", "底本：「猫の本」", "入力：猫田"));
+        assertEquals(1, dividir("朝。", "底本：古い本だと彼は書いた。", "夜。").size());
+        assertEquals(2, dividir("第一章", "底本：「猫の本」", "入力：猫田", "第二章", "夜。").size());
+    }
+
+    @Test
     @DisplayName("sem título nenhum, o livro é um capítulo só; sem texto, nenhum")
     void semTitulo() {
         assertEquals(List.of(new DivisaoCapitulo("Texto completo", 0, 2)), dividir("朝だった。", "夜だった。"));

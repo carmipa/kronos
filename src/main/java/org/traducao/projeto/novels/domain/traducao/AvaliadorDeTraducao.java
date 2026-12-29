@@ -17,9 +17,9 @@ import static org.traducao.projeto.novels.domain.traducao.MotivoDaPendencia.VAZI
 /**
  * PROPÓSITO DE NEGÓCIO: confere a tradução de um parágrafo contra o japonês, sem precisar que alguém leia japonês.
  *
- * <p>INVARIANTES DO DOMÍNIO: recusa só o que não pode ser tradução: vazio, japonês sobrando, conversa do modelo, nome do
- * glossário ausente. O que pode estar certo de outro jeito (número, pergunta, negação, tamanho) vira alerta, para a
- * pessoa conferir.
+ * <p>INVARIANTES DO DOMÍNIO: recusa só o que não pode ser tradução: vazio, japonês sobrando, mesmo escrito com as nossas
+ * letras, conversa do modelo, nome do glossário ausente. O que pode estar certo de outro jeito (número, pergunta,
+ * negação, tamanho, trecho repetido) vira alerta, para a pessoa conferir.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: na dúvida avisa, não recusa.
  */
@@ -34,7 +34,9 @@ public final class AvaliadorDeTraducao {
     private static final Pattern FALA_DE_TRADUCAO = Pattern.compile("訳|言語");
     /** Três letras ou mais: sigla como MS não explica uma palavra em inglês na tradução. */
     private static final Pattern PALAVRA_DO_NOSSO_ALFABETO = Pattern.compile("[A-Za-z]{3,}");
-    private static final Pattern FIM_DE_FRASE_JAPONES = Pattern.compile("[。！？!?]+[」』）]*|[」』]|…+$");
+    /** Aspas que fecham antes de {@code と}, de vírgula ou de outra fala não terminam a frase. */
+    private static final Pattern FIM_DE_FRASE_JAPONES =
+        Pattern.compile("[。！？!?]+[」』）]*|[」』](?![とっ、。「『をがはもにの])|…+$");
     private static final Pattern FIM_DE_FRASE_PORTUGUES = Pattern.compile("[.!?…]+");
     private static final Pattern NEGACAO_JAPONESA = Pattern.compile(
         "(?:ない|なかった|ません|ませんでした|まい|ねえ|ねぇ)(?:です|だ|のだ|んだ|の|わ|よ|ね|な|さ|ぞ|ぜ|から|が|けど)*[…―ー]*$");
@@ -46,11 +48,24 @@ public final class AvaliadorDeTraducao {
         + "nenhum\\p{L}*|sem|tampouco|negativo|im\\p{L}+|in\\p{L}+|ir\\p{L}+|des\\p{L}+|falt\\p{L}+|recus\\p{L}+|neg\\p{L}+|"
         + "evit\\p{L}+|ignor\\p{L}+|deix\\p{L}+|par\\p{L}{1,4}|mal|pouc\\p{L}+|dificil\\p{L}*|exceto|longe|falh\\p{L}+)(?!\\p{L})");
 
-    /**
-     * O que se compara. Original e anterior já sem leitura; {@code anterior} vazio no primeiro parágrafo.
-     */
-    public record Exame(String original, String traducao, List<Termo> termos, String originalAnterior,
-                        String traducaoAnterior, Suspeita suspeita) {
+    /** Partículas e verbos do japonês que não são palavras em português. */
+    private static final Pattern MARCA_DO_JAPONES = Pattern.compile(
+        "(?<!\\p{L})(?:wa|wo|ga|ni|desu|deshita|\\p{L}{2,}(?:mashita|mashite|masen))(?!\\p{L})");
+    private static final Pattern PALAVRA_SO_NOSSA = Pattern.compile("(?<!\\p{L})(?:que|os|as|um|uma|em|com|para|nao|ele|"
+        + "ela|seu|sua|foi|era|ao|pelo|pela|como|mas|porque|quando|disse|chama\\p{L}*)(?!\\p{L})");
+    private static final Pattern ENTRE_ASPAS = Pattern.compile("“[^”]*”");
+    private static final Pattern FALA_JAPONESA = Pattern.compile("[「『][^」』]*[」』]");
+    /** Contadas sem espaço nem pontuação. */
+    private static final int LETRAS_DE_UM_TRECHO = 35;
+    private static final int LETRAS_DE_UM_TRECHO_JAPONES = 8;
+
+    /** Um parágrafo que o modelo recebeu como contexto, já sem leitura. */
+    public record Anterior(String original, String traducao) {
+    }
+
+    /** O que se compara. O original já vem sem leitura; {@code anteriores} é vazio no primeiro parágrafo. */
+    public record Exame(String original, String traducao, List<Termo> termos, List<Anterior> anteriores,
+                        Suspeita suspeita) {
     }
 
     private AvaliadorDeTraducao() {
@@ -70,7 +85,8 @@ public final class AvaliadorDeTraducao {
         if (!semPontuacao(original).isEmpty() && semPontuacao(traducao).equals(semPontuacao(original))) {
             return Avaliacao.recusada(IGUAL_AO_ORIGINAL, "");
         }
-        if (TextoJapones.temLetraJaponesa(traducao) || traducao.indexOf('ー') >= 0) {
+        if (TextoJapones.temLetraJaponesa(traducao) || traducao.indexOf('ー') >= 0
+            || japonesComNossasLetras(TermosDoTexto.semOsTermos(traducao, exame.termos()))) {
             return Avaliacao.recusada(SOBROU_JAPONES, "");
         }
         List<String> alertas = new ArrayList<>();
@@ -106,9 +122,17 @@ public final class AvaliadorDeTraducao {
             }
             alertas.add("O nome " + termo.portugues() + " não aparece. Confira se é dele que o original fala.");
         }
-        if (exame.traducaoAnterior().length() >= LETRAS_DE_UMA_REPETICAO && traducao.contains(exame.traducaoAnterior())
-            && !original.contains(exame.originalAnterior())) {
-            return Avaliacao.recusada(REPETIU_O_ANTERIOR, "");
+        for (Anterior anterior : exame.anteriores()) {
+            if (anterior.traducao().length() >= LETRAS_DE_UMA_REPETICAO && traducao.contains(anterior.traducao())
+                && !original.contains(anterior.original())) {
+                return Avaliacao.recusada(REPETIU_O_ANTERIOR, "");
+            }
+        }
+        if (exame.anteriores().stream().anyMatch(anterior -> repeteUmTrecho(original, traducao, anterior))) {
+            alertas.add("Repete um trecho de um parágrafo anterior, e o original não repete. Confira.");
+        }
+        if (narracaoDentroDaFala(original, traducao)) {
+            alertas.add("A narração ficou dentro das aspas da fala. Confira onde a fala termina.");
         }
         alertas.addAll(NumerosDoTexto.diferencas(original, traducao));
         alertas.addAll(doSentido(original, traducao));
@@ -123,6 +147,45 @@ public final class AvaliadorDeTraducao {
     /** A razão de tamanho só diz algo em parágrafo que não é muito curto. */
     public static boolean daParaCompararTamanho(String original) {
         return original.length() >= LETRAS_PARA_COMPARAR_TAMANHO;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: acha a frase que o modelo só transcreveu, como "Mio wa kimashita ga", em vez de traduzir.
+     * <p>INVARIANTES DO DOMÍNIO: exige duas marcas do japonês e nenhuma palavra só nossa na mesma frase. O que está entre
+     * aspas no meio do texto não conta, porque título de obra fica em japonês.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: na dúvida, devolve {@code false}.
+     */
+    private static boolean japonesComNossasLetras(String traducao) {
+        String semTitulos = ENTRE_ASPAS.matcher(traducao).replaceAll(" ");
+        String texto = TermosDoTexto.semAcento(semTitulos.isBlank() ? traducao : semTitulos);
+        for (String frase : FIM_DE_FRASE_PORTUGUES.split(texto)) {
+            if (MARCA_DO_JAPONES.matcher(frase).results().count() >= 2 && !PALAVRA_SO_NOSSA.matcher(frase).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Um trecho longo de um parágrafo anterior voltou, sem que o original dos dois tenha trecho igual. */
+    private static boolean repeteUmTrecho(String original, String traducao, Anterior anterior) {
+        return temTrechoIgual(semPontuacao(anterior.traducao()), semPontuacao(traducao), LETRAS_DE_UM_TRECHO)
+            && !temTrechoIgual(semPontuacao(anterior.original()), semPontuacao(original), LETRAS_DE_UM_TRECHO_JAPONES);
+    }
+
+    private static boolean temTrechoIgual(String um, String outro, int letras) {
+        for (int inicio = 0; inicio + letras <= um.length(); inicio++) {
+            if (outro.contains(um.substring(inicio, inicio + letras))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean narracaoDentroDaFala(String original, String traducao) {
+        boolean semLetraFora = ENTRE_ASPAS.matcher(traducao).replaceAll("").codePoints().noneMatch(Character::isLetter);
+        return (semLetraFora || Acabamento.inteiraEntre(traducao, '“', '”'))
+            && FALA_JAPONESA.matcher(original).lookingAt()
+            && TextoJapones.temLetraJaponesa(FALA_JAPONESA.matcher(original).replaceAll(""));
     }
 
     private static List<String> doSentido(String original, String traducao) {

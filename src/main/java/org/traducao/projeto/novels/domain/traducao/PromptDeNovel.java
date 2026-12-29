@@ -11,14 +11,14 @@ import java.util.List;
  * ali e o que veio logo antes.
  *
  * <p>INVARIANTES DO DOMÍNIO: não usa a lore nem o prompt dos animes. Só leva os termos do próprio parágrafo. Não traz
- * frase de exemplo, porque o modelo local copia o exemplo para a tradução. Mudou o texto das regras, sobe a
- * {@link #VERSAO}: é ela que diz que a tradução guardada ficou velha.
+ * frase de exemplo, porque o modelo local copia o exemplo para a tradução. Mudou o texto das regras, a conferência ou o
+ * acabamento, sobe a {@link #VERSAO}: é ela que diz que a tradução guardada ficou velha.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: sem termos e sem contexto, os blocos deles não aparecem.
  */
 public final class PromptDeNovel {
 
-    public static final int VERSAO = 1;
+    public static final int VERSAO = 2;
     static final int PARAGRAFOS_DE_CONTEXTO = 3;
     static final int LETRAS_DE_CONTEXTO = 1_200;
 

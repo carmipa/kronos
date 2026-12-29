@@ -94,6 +94,16 @@ class TextoDaNovelTest {
     }
 
     @Test
+    @DisplayName("aspas em volta de narração saem; as que são do livro ficam")
+    void aspasDeFora() {
+        assertEquals("O navio partiu.", Acabamento.semAspasDeFora("船が出た。", "“O navio partiu.”"));
+        assertEquals("“Vamos!”", Acabamento.semAspasDeFora("「行こう！」", "“Vamos!”"));
+        assertEquals("“Vamos”, disse ela, “agora”", Acabamento.semAspasDeFora("彼女は「行こう」「今」と言った。",
+            "“Vamos”, disse ela, “agora”"));
+        assertEquals("Leu “O Farol”.", Acabamento.semAspasDeFora("『灯台』を読んだ。", "Leu “O Farol”."));
+    }
+
+    @Test
     @DisplayName("o modelo recebe os nomes do parágrafo e o contexto só quando existem")
     void prompt() {
         String vazio = PromptDeNovel.montar(List.of(), List.of());

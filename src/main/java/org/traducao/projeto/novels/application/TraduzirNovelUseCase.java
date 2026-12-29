@@ -237,15 +237,16 @@ public class TraduzirNovelUseCase {
             List<Integer> anteriores = capitulo.contexto(numero, traducao);
             List<String> contexto = new ArrayList<>(anteriores.stream().map(i -> traducao.de(i).orElseThrow().texto())
                 .toList());
-            String originalAnterior = anteriores.isEmpty() ? "" : capitulo.original(anteriores.getLast());
-            String traducaoAnterior = contexto.isEmpty() ? "" : contexto.getLast();
+            List<AvaliadorDeTraducao.Anterior> vistos = new ArrayList<>(anteriores.stream()
+                .map(i -> new AvaliadorDeTraducao.Anterior(capitulo.original(i), traducao.de(i).orElseThrow().texto()))
+                .toList());
             StringBuilder texto = new StringBuilder();
             Set<String> alertas = new LinkedHashSet<>();
             Avaliacao recusa = null;
             for (String pedaco : TextoJapones.pedacos(capitulo.original(numero), TextoJapones.TAMANHO_DO_PEDACO)) {
                 List<Termo> termos = TermosDoTexto.em(pedaco, glossario);
                 Tentativa melhor = tentar(pedaco, termos, PromptDeNovel.montar(termos, PromptDeNovel.queCabem(contexto)),
-                    originalAnterior, traducaoAnterior);
+                    vistos);
                 texto.append(texto.isEmpty() || melhor.texto().isEmpty() ? "" : " ").append(melhor.texto());
                 alertas.addAll(melhor.avaliacao().alertas());
                 if (!melhor.avaliacao().aceita()) {
@@ -253,8 +254,7 @@ public class TraduzirNovelUseCase {
                     break;
                 }
                 contexto.add(melhor.texto());
-                originalAnterior = pedaco;
-                traducaoAnterior = melhor.texto();
+                vistos.add(new AvaliadorDeTraducao.Anterior(pedaco, melhor.texto()));
             }
             String pronto = Acabamento.fala(capitulo.original(numero), texto.toString());
             return new ParagrafoTraduzido(numero, recusa == null ? Situacao.TRADUZIDO : Situacao.PENDENTE, pronto,
@@ -269,8 +269,8 @@ public class TraduzirNovelUseCase {
          * <p>COMPORTAMENTO EM CASO DE FALHA: se nenhuma serve, devolve a última, com o motivo da recusa. Servidor sem
          * resposta lança {@link SemResposta}, e nada é gravado.
          */
-        private Tentativa tentar(String pedaco, List<Termo> termos, String instrucoes, String originalAnterior,
-                                 String traducaoAnterior) {
+        private Tentativa tentar(String pedaco, List<Termo> termos, String instrucoes,
+                                 List<AvaliadorDeTraducao.Anterior> vistos) {
             Tentativa aceita = null;
             Tentativa ultima = null;
             for (int i = 0; i < TEMPERATURAS.length && (aceita == null || i < 2); i++) {
@@ -291,7 +291,7 @@ public class TraduzirNovelUseCase {
                     }
                     continue;
                 }
-                ultima = avaliada(resposta.linhas(), pedaco, termos, originalAnterior, traducaoAnterior);
+                ultima = avaliada(resposta.linhas(), pedaco, termos, vistos);
                 if (ultima.avaliacao().aceita() && (aceita == null
                     || ultima.avaliacao().alertas().size() < aceita.avaliacao().alertas().size())) {
                     aceita = ultima;
@@ -303,12 +303,12 @@ public class TraduzirNovelUseCase {
             return aceita != null ? aceita : ultima;
         }
 
-        private Tentativa avaliada(List<String> linhas, String pedaco, List<Termo> termos, String originalAnterior,
-                                   String traducaoAnterior) {
+        private Tentativa avaliada(List<String> linhas, String pedaco, List<Termo> termos,
+                                   List<AvaliadorDeTraducao.Anterior> vistos) {
             List<String> cheias = linhas.stream().map(String::strip).filter(linha -> !linha.isEmpty()).toList();
-            String texto = Acabamento.pontuacao(String.join(" ", cheias));
+            String texto = Acabamento.semAspasDeFora(pedaco, Acabamento.pontuacao(String.join(" ", cheias)));
             Avaliacao avaliacao = AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(pedaco, texto, termos,
-                originalAnterior, traducaoAnterior,
+                vistos,
                 conferencia.suspeita(TermosDoTexto.semOsTermos(texto, termos))));
             if (cheias.size() > 1 && avaliacao.aceita()) {
                 List<String> alertas = new ArrayList<>(avaliacao.alertas());

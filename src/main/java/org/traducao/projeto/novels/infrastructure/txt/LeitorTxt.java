@@ -26,7 +26,8 @@ import java.util.regex.Pattern;
  *
  * <p>INVARIANTES DO DOMÍNIO: cada linha com texto é um parágrafo. Letra ilegível nunca passa calada: na dúvida, a
  * pessoa vê uma amostra de cada codificação e decide. As anotações de diagramação {@code ［＃…］} saem e são contadas; a
- * que descreve uma letra rara, com {@code ※} antes, fica.
+ * que descreve uma letra rara, com {@code ※} antes, fica. A explicação dos símbolos que os textos da Aozora Bunko trazem
+ * no começo também sai, com aviso: ela fala do arquivo, e não da história.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo vazio, grande demais ou que não abre lança {@link NovelException}.
  */
@@ -41,6 +42,8 @@ public final class LeitorTxt {
     private static final String NOME_UTF_8 = "UTF-8";
 
     private static final Pattern ANOTACAO = Pattern.compile("(?<!※)［＃[^］\\n]*］");
+    private static final Pattern LEGENDA_DE_SIMBOLOS = Pattern.compile(
+        "(?m)^-{10,}[ \\t]*\\R【テキスト中に現れる記号について】[\\s\\S]*?^-{10,}[ \\t]*$");
     private static final Pattern FIM_DE_LINHA_COMPLETA = Pattern.compile(".*[。．.！？!?」』）)】》…―—～〜*＊◇◆○●☆★]");
 
     private LeitorTxt() {
@@ -89,6 +92,12 @@ public final class LeitorTxt {
         if (ilegiveis > 0) {
             avisos.add(ilegiveis + (ilegiveis == 1 ? " letra não pôde ser lida e saiu" : " letras não puderam ser lidas e saíram")
                 + " como " + ILEGIVEL + ".");
+        }
+        // Antes das marcas: a explicação traz exemplos delas, que não são marcas do livro.
+        Matcher legenda = LEGENDA_DE_SIMBOLOS.matcher(texto);
+        if (legenda.find()) {
+            texto = legenda.replaceFirst("");
+            avisos.add("A explicação dos símbolos, no começo do arquivo, saiu do texto.");
         }
         Matcher anotacoes = ANOTACAO.matcher(texto);
         long quantasAnotacoes = anotacoes.results().count();

@@ -91,6 +91,21 @@ class LeitorTxtTest {
     }
 
     @Test
+    @DisplayName("a explicação dos símbolos do começo sai com aviso; traços dentro da história ficam")
+    void legendaDeSimbolos() {
+        String traco = "-".repeat(55);
+        LivroLido livro = ler(("猫の本\r\n\r\n" + traco + "\r\n【テキスト中に現れる記号について】\r\n\r\n《》：ルビ\r\n（例）駅《えき》\r\n\r\n"
+            + "［＃］：入力者注\r\n（例）［＃７字下げ］一\r\n" + traco + "\r\n\r\n［＃７字下げ］一\r\n　朝。\r\n").getBytes(SHIFT_JIS));
+        assertEquals(List.of("猫の本", "一", "朝。"), livro.paragrafos().stream().map(Paragrafo::texto).toList());
+        assertEquals(List.of("A explicação dos símbolos, no começo do arquivo, saiu do texto.",
+            "1 marca de diagramação saiu do texto."), livro.avisos());
+
+        LivroLido historia = ler((traco + "\n手紙が来た。\n" + traco + "\n朝。").getBytes(StandardCharsets.UTF_8));
+        assertEquals(4, historia.paragrafos().size());
+        assertEquals(List.of(), historia.avisos());
+    }
+
+    @Test
     @DisplayName("linhas cortadas no meio da frase e texto sem japonês são avisados")
     void avisos() {
         String cortado = "彼は駅の前で長い時間ずっと待っていたのだが\n".repeat(25);

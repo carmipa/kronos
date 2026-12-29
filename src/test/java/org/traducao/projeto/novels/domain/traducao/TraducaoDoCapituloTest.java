@@ -59,11 +59,13 @@ class TraducaoDoCapituloTest {
         Base outroNome = Base.traduzida("ライラだ。", List.of(laila), "aya");
         Base outroModelo = Base.traduzida("ライラだ。", List.of(LYRA), "tower");
         Base semModelo = Base.traduzida("ライラだ。", List.of(LYRA), "");
+        Base outraRegra = new Base(BASE.original(), BASE.termos(), BASE.regras() + 1, BASE.modelo());
 
         assertEquals(EstadoDoParagrafo.VALE, traduzido.estado(BASE));
         assertEquals(EstadoDoParagrafo.VALE, traduzido.estado(semModelo));
         assertEquals(EstadoDoParagrafo.A_REFAZER, traduzido.estado(outroNome));
         assertEquals(EstadoDoParagrafo.A_REFAZER, traduzido.estado(outroModelo));
+        assertEquals(EstadoDoParagrafo.A_REFAZER, traduzido.estado(outraRegra));
         assertEquals(EstadoDoParagrafo.DA_PESSOA, editado.estado(BASE));
         assertEquals(EstadoDoParagrafo.DA_PESSOA_A_CONFERIR, editado.estado(outroNome));
         assertEquals(EstadoDoParagrafo.PENDENTE, pendente(1).estado(outroModelo));

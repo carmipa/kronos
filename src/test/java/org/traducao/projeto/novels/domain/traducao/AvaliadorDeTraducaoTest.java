@@ -48,6 +48,10 @@ class AvaliadorDeTraducaoTest {
         扉が開いた。風が入ってきた。灯りが消えた。 | A porta se abriu. O vento entrou. A luz se apagou.
         仕方がない。 | Paciência.
         信じられない！ | Inacreditável!
+        『海は青くて風が強い』を買った。 | Comprou “Umi wa Aokute Kaze ga Tsuyoi”.
+        歌の名は海は青くて風が強いだ。 | A canção se chama Umi wa Aokute Kaze ga Tsuyoi.
+        「はい」。 | “Sim”.
+        「行くぞ」「待て」と二人は言った。 | “Vamos”, “espere”, disseram os dois.
         """)
     void aceitaSemAlertaATraducaoCorreta(String original, String traducao) {
         Avaliacao avaliacao = avaliar(original, traducao);
@@ -61,6 +65,10 @@ class AvaliadorDeTraducaoTest {
         雨が降っていた。 | 雨が降っていた！ | IGUAL_AO_ORIGINAL
         雨が降っていた。 | A 雨 caía. | SOBROU_JAPONES
         コーヒーを飲む。 | Bebo cafeー. | SOBROU_JAPONES
+        港に船が来ました。 | Minato ni fune ga kimashita. | SOBROU_JAPONES
+        彼女は振り返りましたが、誰も来ませんでした。 | Kanojo wa furikaerimáshita ga, dare mo kimasen deshita. | SOBROU_JAPONES
+        風が止んだ。港に船が来ました。 | O vento parou. Minato ni fune ga kimashita. | SOBROU_JAPONES
+        「港に船が来ました」 | “Minato ni fune ga kimashita” | SOBROU_JAPONES
         """)
     void recusaOQueNaoETraducao(String original, String traducao, MotivoDaPendencia motivo) {
         assertEquals(motivo, avaliar(original, traducao).motivo());
@@ -71,6 +79,7 @@ class AvaliadorDeTraducaoTest {
         どこへ行くの？ | Aonde você vai. | pergunta
         私は行かない。 | Eu vou. | negar
         彼女は長い廊下をゆっくりと歩き、窓の外の海を見つめた。 | Ela andou. | Curta
+        「船だ」と彼女は思った。 | “É o navio, pensou ela.” | aspas
         扉が開いた。風が入ってきた。灯りが消えた。音が止んだ。 | A porta se abriu e entrou o vento da noite. | frases
         """)
     void avisaOQuePrecisaDeOlhar(String original, String traducao, String trecho) {
@@ -106,6 +115,34 @@ class AvaliadorDeTraducaoTest {
     }
 
     @Test
+    void trechoCopiadoDeUmParagrafoAnteriorAvisaSoQuandoOOriginalNaoARepete() {
+        String frase = "Ela ficou parada diante da porta fechada do farol.";
+        List<AvaliadorDeTraducao.Anterior> antes = List.of(
+            new AvaliadorDeTraducao.Anterior("雨だった。彼女は灯台の扉の前に立っていた。", "Chovia. " + frase),
+            new AvaliadorDeTraducao.Anterior("風が吹いた。", "Ventou."));
+        Avaliacao copiada = AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame("船が港を出て、朝の海へ消えた。",
+            frase + " O navio partiu.", List.of(), antes, Suspeita.NENHUMA));
+        assertTrue(copiada.aceita());
+        assertEquals(1, copiada.alertas().stream().filter(alerta -> alerta.contains("Repete")).count());
+        assertEquals(1, AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame("船が港を出て、朝の海へ消えた。",
+            "O navio partiu, e ela, que ficou parada diante da porta fechada do farol, sumiu.", List.of(), antes,
+            Suspeita.NENHUMA)).alertas().stream().filter(alerta -> alerta.contains("Repete")).count());
+        assertEquals(List.of(), AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(
+            "彼女は灯台の扉の前に立っていた。船が出た。", frase + " O navio partiu.", List.of(), antes, Suspeita.NENHUMA))
+            .alertas());
+    }
+
+    @Test
+    void narracaoEmVariosBlocosDeAspasAvisaEFalasSeguidasNao() {
+        String aviso = "A narração ficou dentro das aspas da fala. Confira onde a fala termina.";
+        assertEquals(List.of(aviso), avaliar("「船長だな」と、彼は思いました。船長は網を引いていました。",
+            "“É o capitão, pensou ele.” “O capitão puxava a rede.”").alertas());
+        assertEquals(List.of(), avaliar("「船長だな」と、彼は思いました。船長は網を引いていました。",
+            "“É o capitão”, pensou ele. O capitão puxava a rede.").alertas());
+        assertEquals(List.of(), avaliar("「船長だな」「網を引いています」", "“É o capitão.” “Ele puxa a rede.”").alertas());
+    }
+
+    @Test
     void suspeitaDoValidadorERelidaComOOriginal() {
         String conversa = "Não recebi nenhuma linha para traduzir.";
         assertEquals(MotivoDaPendencia.CONVERSA_DO_MODELO,
@@ -127,16 +164,17 @@ class AvaliadorDeTraducaoTest {
     }
 
     private static Avaliacao comTermos(String original, String traducao, Termo... termos) {
-        return AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(original, traducao, List.of(termos), "", "",
+        return AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(original, traducao, List.of(termos), List.of(),
             Suspeita.NENHUMA));
     }
 
     private static Avaliacao comAnterior(String original, String traducao, String antes, String traducaoAntes) {
-        return AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(original, traducao, List.of(), antes,
-            traducaoAntes, Suspeita.NENHUMA));
+        return AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(original, traducao, List.of(),
+            List.of(new AvaliadorDeTraducao.Anterior(antes, traducaoAntes)), Suspeita.NENHUMA));
     }
 
     private static Avaliacao comSuspeita(String original, String traducao, Suspeita suspeita) {
-        return AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(original, traducao, List.of(), "", "", suspeita));
+        return AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(original, traducao, List.of(), List.of(),
+            suspeita));
     }
 }

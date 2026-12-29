@@ -109,8 +109,8 @@ stateDiagram-v2
     Falta --> ComAviso: resposta com aviso
     Falta --> Pendente: nenhuma tentativa serviu
     Pendente --> Vale: traduzir de novo
-    Vale --> OutraVersao: mudou o modelo ou um nome
-    ComAviso --> OutraVersao: mudou o modelo ou um nome
+    Vale --> OutraVersao: mudou o modelo, uma regra ou um nome
+    ComAviso --> OutraVersao: mudou o modelo, uma regra ou um nome
     OutraVersao --> Vale: você confirma o refazer
     state "Traduzido" as Vale
     state "Traduzido, com aviso" as ComAviso
@@ -141,6 +141,7 @@ O estado é calculado quando a tela abre. Guardado, ele mentiria assim que o glo
 - Cada linha com texto do TXT, ou cada bloco do EPUB, é um **parágrafo**.
 - A **furigana** (a leitura escrita ao lado do kanji) fica guardada junto do parágrafo. No TXT ela vem como `漢字《かんじ》`; no EPUB, na marca `<ruby>`.
 - As anotações de diagramação `［＃…］` do TXT saem, e a tela diz quantas saíram. A que descreve uma letra rara, com `※` antes, fica.
+- Nos arquivos da Aozora Bunko, a legenda de símbolos do começo sai, e a ficha do fim (edição, quem digitou, quem revisou) vira uma parte separada, **Créditos do arquivo**, que você pode deixar de fora.
 - Letra que o EPUB traz como imagem vira `〓`, para a falta ficar à vista.
 
 ### O que é recusado
@@ -194,20 +195,20 @@ Ninguém precisa saber japonês para achar estes problemas:
 
 | Resultado | Quando acontece |
 |-----------|-----------------|
-| **Pendente** (não serve; o motivo aparece) | O modelo não respondeu, parou no meio, recusou o pedido, devolveu o japonês, deixou japonês ou palavra de outro idioma, comentou o pedido, repetiu o parágrafo anterior ou não usou a grafia do glossário |
-| **Aviso** (serve; confira) | Número que não aparece, pergunta ou negação que sumiu, tamanho estranho, frases a menos, asterisco a mais |
+| **Pendente** (não serve; o motivo aparece) | O modelo não respondeu, parou no meio, recusou o pedido, devolveu o japonês, deixou japonês (mesmo escrito com as nossas letras, como *Minato ni fune ga kimashita*) ou palavra de outro idioma, comentou o pedido, repetiu o parágrafo anterior ou não usou a grafia do glossário |
+| **Aviso** (serve; confira) | Número que não aparece, pergunta ou negação que sumiu, tamanho estranho, frases a menos, asterisco a mais, trecho repetido de um parágrafo anterior, narração dentro das aspas da fala |
 
 O modelo tem até três chances por parágrafo antes de ele ficar pendente. **Aviso não é erro:** a regra compara sinais do texto, não o sentido. Uma tradução sem aviso ainda pode estar errada.
 
 ### Quando a tradução fica velha
 
-Trocou o modelo ou mudou no glossário um nome que aparece no parágrafo? A tela conta quantos são **de outra versão** e pergunta o que fazer. Refazer só acontece quando você confirma, e a versão de antes é copiada para `traducao/anteriores/`.
+Trocou o modelo, mudou no glossário um nome que aparece no parágrafo ou atualizou o KRONOS para uma versão com outras regras de tradução? A tela conta quantos são **de outra versão** e pergunta o que fazer. Refazer só acontece quando você confirma, e a versão de antes é copiada para `traducao/anteriores/`.
 
 Se a tradução nova for recusada, a antiga continua no lugar, e o fim da rodada diz quantas ficaram e por quê.
 
 ### Fala e pontuação
 
-Parágrafo que é uma fala inteira (`「…」`) sai com travessão. Fala no meio da narração sai entre aspas curvas. O resto da pontuação japonesa vira a nossa.
+Parágrafo que é uma fala inteira (`「…」`) sai com travessão. Fala no meio da narração sai entre aspas curvas. Aspas que o modelo põe em volta de um parágrafo só de narração são tiradas. O resto da pontuação japonesa vira a nossa.
 
 ---
 
