@@ -22,12 +22,12 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 | | quantidade |
 |---|---:|
-| pacotes de topo | **30** |
-| fatias funcionais | **23** |
+| pacotes de topo | **31** |
+| fatias funcionais | **24** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **744** |
-| classes em `src/test` | **693** |
+| classes em `src/main` | **760** |
+| classes em `src/test` | **699** |
 
 ---
 
@@ -35,13 +35,13 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 ```mermaid
 graph TB
-    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (30)<br/>legendasOcr (64)<br/>trocaTipoLegenda (33)<br/>auditorConteudoLegendas (25)"]:::fatia
+    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (30)<br/>legendasOcr (64)<br/>trocaTipoLegenda (33)<br/>faixaUnica (13)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (97)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
     G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (9)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (34)<br/>mapaProjeto (6)<br/>apiDadosAnime (11)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
-    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (19)<br/>llm (6)<br/>lore (24)<br/>qualidadeTraducao (21)"]:::peer
+    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (22)<br/>llm (6)<br/>lore (24)<br/>qualidadeTraducao (21)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (46)"]:::base
     G0 --> PEERS
     G1 --> PEERS
@@ -269,6 +269,27 @@ trocaTipoLegenda/
 │   └── TrocaTipoLegendaAuditoriaCache.java
 └── presentation/
     └── TrocaTipoLegendaController.java
+```
+
+#### `faixaUnica` — 13 classes
+
+```text
+faixaUnica/
+├── application/
+│   ├── ConferenciaDaFaixa.java
+│   ├── EscritaDaFaixa.java
+│   ├── LugarNaTela.java
+│   ├── MontadorDeTempos.java
+│   ├── SeletorDeFalas.java
+│   ├── TempoCoberto.java
+│   └── TextoDaFala.java
+└── domain/
+    ├── FalaNoTempo.java
+    ├── FatiaDaFaixa.java
+    ├── IdiomaDaFrase.java
+    ├── MotivoDescarte.java
+    ├── PapelDaFala.java
+    └── Selecao.java
 ```
 
 #### `auditorConteudoLegendas` — 25 classes
@@ -1009,7 +1030,7 @@ cachetraducao/
     └── TextosDoRegistro.java
 ```
 
-#### `legenda` — 19 classes
+#### `legenda` — 22 classes
 
 ```text
 legenda/
@@ -1024,6 +1045,9 @@ legenda/
 │   ├── DocumentoLegenda.java
 │   ├── EventoLegenda.java
 │   ├── ExcecaoLegenda.java
+│   ├── FaixaUnicaPtBr.java
+│   ├── ImpressaoDasFalas.java
+│   ├── JanelaDoEvento.java
 │   ├── LegendaDeOcrPendente.java
 │   ├── PadraoEstiloMusical.java
 │   ├── PareamentoCamadasMusicais.java
@@ -1199,7 +1223,7 @@ core/
 
 ---
 
-## Testes — 693 classes
+## Testes — 699 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1444,7 +1468,20 @@ correcaoLegendas/
     └── CaminhoDaTelaNaCorrecaoTest.java
 ```
 
-#### `legenda` — 19 classes
+#### `faixaUnica` — 5 classes
+
+```text
+faixaUnica/
+├── application/
+│   ├── ConferenciaDaFaixaTest.java
+│   ├── MontadorDeTemposTest.java
+│   └── SeletorDeFalasTest.java
+├── arquitetura/
+│   └── FronteiraFaixaUnicaArchTest.java
+└── LegendaDeTeste.java
+```
+
+#### `legenda` — 20 classes
 
 ```text
 legenda/
@@ -1461,6 +1498,7 @@ legenda/
 │   ├── CarimboCabecalhoLegendaTest.java
 │   ├── EventoLegendaTest.java
 │   ├── HierarquiaExcecaoLegendaTest.java
+│   ├── ImpressaoDasFalasTest.java
 │   ├── LegendaDeOcrPendenteTest.java
 │   ├── PadraoEstiloMusicalTest.java
 │   ├── PareamentoCamadasMusicaisTest.java
