@@ -9,7 +9,7 @@ import java.util.List;
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: lista nula é erro de quem chama e lança {@link NullPointerException}.
  *
- * @param arquivo o nome do arquivo de origem
+ * @param arquivo o arquivo de origem, com a subpasta quando há uma
  * @param estado como terminou
  * @param motivos por que terminou assim, ou os avisos
  * @param legendas quantas legendas a faixa tem; zero quando não foi montada

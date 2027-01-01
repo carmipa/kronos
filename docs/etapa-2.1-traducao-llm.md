@@ -1,6 +1,6 @@
 # 🌐 Módulo: Tradução Local (LLM)
 
-[← Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md) | [Tradução sem Lore →](etapa-2.2-traducao-sem-lore.md)
+[← Faixa Única para TV](etapa-1.6-faixa-unica-tv.md) | [Tradução sem Lore →](etapa-2.2-traducao-sem-lore.md)
 
 ---
 
@@ -612,4 +612,4 @@ A resposta imediata é `200 OK` (job assíncrono); o progresso e o relatório de
 
 | Anterior | Próximo |
 |----------|---------|
-| [← Ler Legenda em Imagem](etapa-1.5-legendas-em-imagem.md) | [Tradução sem Lore →](etapa-2.2-traducao-sem-lore.md) |
+| [← Faixa Única para TV](etapa-1.6-faixa-unica-tv.md) | [Tradução sem Lore →](etapa-2.2-traducao-sem-lore.md) |

@@ -1,0 +1,101 @@
+<div class="glass-card">
+    <h2><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">tv</span> Faixa Única para TV</h2>
+    <p class="card-desc">Cria, a partir da legenda em português já pronta, uma <strong>segunda legenda mais simples</strong>, chamada <code translate="no">pt_br_unica</code>. Ela serve para televisores que piscam, cortam o texto ou mostram códigos na tela quando duas legendas aparecem ao mesmo tempo. A legenda completa continua como está.</p>
+
+    <form id="form-faixa-unica" class="standard-form">
+        <div class="form-group">
+            <label for="faixa-unica-entrada"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">folder_open</span> Pasta das legendas em português ou dos vídeos:</label>
+            <small id="faixa-unica-ajuda-entrada">Lê as legendas <code translate="no">.ass</code> e <code translate="no">.srt</code> e a legenda em português de dentro dos vídeos <code translate="no">.mkv</code>, inclusive nas pastas de dentro. Também aceita o caminho de um arquivo só.</small>
+            <div class="input-with-button">
+                <input type="text" id="faixa-unica-entrada" autocomplete="off" spellcheck="false" aria-describedby="faixa-unica-ajuda-entrada" placeholder="Ex: E:\animes\Gundam\0083\legendas_ptbr" required>
+                <button type="button" class="btn-procurar" data-target="faixa-unica-entrada" data-type="pasta"><span class="material-symbols-outlined btn-inline-icon" aria-hidden="true" translate="no">folder_open</span>Procurar...</button>
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="faixa-unica-saida"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">create_new_folder</span> Pasta onde gravar a faixa (opcional):</label>
+            <small id="faixa-unica-ajuda-saida">Em branco, cria a pasta <code translate="no">traducao_ptbr_unica</code> dentro da pasta de cima. Não pode ser a mesma pasta das legendas.</small>
+            <div class="input-with-button">
+                <input type="text" id="faixa-unica-saida" autocomplete="off" spellcheck="false" aria-describedby="faixa-unica-ajuda-saida" placeholder="Em branco: pasta traducao_ptbr_unica">
+                <button type="button" class="btn-procurar" data-target="faixa-unica-saida" data-type="pasta"><span class="material-symbols-outlined btn-inline-icon" aria-hidden="true" translate="no">folder_open</span>Procurar...</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<div class="glass-card op-caixa">
+    <div class="op-caixa-cabecalho">
+        <span class="material-symbols-outlined op-caixa-icone" aria-hidden="true" translate="no">tv</span>
+        <h3>O que cada botão faz</h3>
+        <span class="op-caixa-etiqueta">a legenda completa não muda</span>
+    </div>
+    <p class="op-caixa-desc">Na faixa única só existe <strong>uma legenda por vez</strong>. Quando duas coisas acontecem juntas, elas viram um texto só: a placa em cima, a fala no meio e a música embaixo.</p>
+    <ol class="op-lista">
+        <li class="op-linha">
+            <span class="op-marca"><span class="material-symbols-outlined" aria-hidden="true" translate="no">search</span></span>
+            <div class="op-texto">
+                <span class="op-titulo">Examinar</span>
+                <span class="op-desc">Mostra, arquivo por arquivo, quais podem virar faixa única e por que algum ficaria de fora.</span>
+                <span class="op-selos">
+                    <span class="op-selo op-selo-seguro">não grava nada</span>
+                </span>
+            </div>
+        </li>
+        <li class="op-linha">
+            <span class="op-marca"><span class="material-symbols-outlined" aria-hidden="true" translate="no">subtitles</span></span>
+            <div class="op-texto">
+                <span class="op-titulo">Gerar as faixas</span>
+                <span class="op-desc">Cria um arquivo <code translate="no">.unica.ass</code> por episódio, sem efeitos nem posições. Antes de entregar, lê o arquivo gravado e confere que nenhuma frase em português se perdeu.</span>
+                <span class="op-selos">
+                    <span class="op-selo op-selo-escreve">cria arquivos na pasta de saída</span>
+                    <span class="op-selo op-selo-seguro">não altera legendas nem vídeos</span>
+                </span>
+            </div>
+        </li>
+    </ol>
+    <p class="op-escopo"><span class="material-symbols-outlined" aria-hidden="true" translate="no">schedule</span><span>Gere a faixa por último, com a legenda revisada. Depois use a <strong>5.1 Remuxer</strong> para pôr a faixa no vídeo.</span></p>
+</div>
+
+<div class="correcao-actions">
+    <button type="button" class="btn btn-secondary" id="btn-faixa-unica-examinar" aria-describedby="faixa-unica-estado" aria-disabled="true" data-dica-excecao="o motivo aparece em texto logo abaixo dos botões">
+        <span class="material-symbols-outlined btn-icon" aria-hidden="true" translate="no">search</span><span>Examinar</span>
+    </button>
+    <button type="button" class="btn btn-primary btn-cyan" id="btn-faixa-unica-gerar" aria-describedby="faixa-unica-estado" aria-disabled="true" data-dica-excecao="o motivo aparece em texto logo abaixo dos botões">
+        <span class="material-symbols-outlined btn-icon" aria-hidden="true" translate="no">subtitles</span><span>Gerar as faixas</span>
+    </button>
+    <button type="button" class="btn btn-secondary btn-clear-form" data-form="form-faixa-unica">
+        <span class="material-symbols-outlined btn-icon" aria-hidden="true" translate="no">delete_sweep</span><span>Limpar Campos</span>
+    </button>
+</div>
+<p class="faixa-unica-estado" role="status"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">info</span> <span id="faixa-unica-estado">Escolha a pasta das legendas para liberar os botões.</span></p>
+
+<div class="glass-card" id="faixa-unica-resultado" tabindex="-1" hidden>
+    <h3><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">checklist</span> Resultado do exame</h3>
+    <p id="faixa-unica-resumo" class="card-desc"></p>
+    <div class="faixa-unica-tabela">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">draft</span> Arquivo</th>
+                    <th scope="col"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">flag</span> Situação</th>
+                    <th scope="col"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">tag</span> Legendas na faixa</th>
+                    <th scope="col"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">notes</span> Motivo ou aviso</th>
+                </tr>
+            </thead>
+            <tbody id="faixa-unica-linhas"></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="glass-card console-card">
+    <div class="console-header">
+        <h3><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">terminal</span> Logs da Operação</h3>
+        <div class="console-actions">
+            <button type="button" class="btn-toggle-console" data-target="console-faixa-unica"><span class="material-symbols-outlined console-action-icon" aria-hidden="true" translate="no">unfold_more</span>Expandir</button>
+            <button type="button" class="btn-copy-console" data-target="console-faixa-unica"><span class="material-symbols-outlined console-action-icon" aria-hidden="true" translate="no">content_copy</span>Copiar</button>
+            <button type="button" class="btn-clear-console" data-target="console-faixa-unica"><span class="material-symbols-outlined console-action-icon" aria-hidden="true" translate="no">mop</span>Limpar</button>
+        </div>
+    </div>
+    <div class="console-body" id="console-faixa-unica" tabindex="0" role="region" aria-label="Logs da faixa única">
+        <div class="system-message">Aguardando a pasta das legendas...</div>
+    </div>
+</div>

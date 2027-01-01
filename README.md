@@ -77,6 +77,7 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | **1.3** 🔤 | [**Troca de Tipo de Legenda**](docs/etapa-1.3-troca-tipo-legenda.md) | Troca fontes legadas (TCVN3/VNI) por Unicode — **antes** de traduzir, para o texto não chegar corrompido ao LLM. **Depois** de traduzir, muda a cor das falas |
 | **1.4** 🔎 | [**Análise de Legenda**](docs/etapa-1.4-analise-conteudo.md) | Auditoria de anomalias: efeitos vazados, karaokê danificado, alucinações de LLM |
 | **1.5** 🖼️ | [**Ler Legenda em Imagem**](docs/etapa-1.5-legendas-em-imagem.md) | Lê a legenda de Blu-ray (`.sup`) e de DVD (`.idx`/`.sub`), que é imagem, e grava um `.ass`; as falas em dúvida se conferem na tela, com a imagem ao lado |
+| **1.6** 📺 | [**Faixa Única para TV**](docs/etapa-1.6-faixa-unica-tv.md) | Cria, da legenda já pronta, a `pt_br_unica`: uma legenda a mais, sem efeitos e com um texto por vez, para o televisor que se atrapalha com karaokê e placas. Usa-se no fim, antes do 5.1 |
 | **2.1** 🌐 | [**Tradução Local (LLM)**](docs/etapa-2.1-traducao-llm.md) | Núcleo: LM Studio, cache, proteção de tags, contextos |
 | **2.2** ⚡ | [**Tradução sem Lore**](docs/etapa-2.2-traducao-sem-lore.md) | Para o anime recém-baixado: sai em `traducao_ptbr_sem_lore` e diz o que se perde sem lore |
 | **2.3** 🗃️ | [**Correção de Cache**](docs/etapa-2.3-correcao-revisao.md) | Os 3 fluxos sobre o **cache** (limpeza de fallback, Google Translate e LLM) e o quadro **Falas sem tradução**, para terminar à mão um episódio parcial |
@@ -151,14 +152,14 @@ Detalhes em [Catracas e Fronteiras](docs/catracas-e-fronteiras.md).
 
 ```mermaid
 graph TD
-    SPA["🖥️ SPA — HTML/CSS/JS puro + SSE<br/>24 telas, sem framework"] --> CTRL["🎮 32 controllers REST<br/>endpoints sob /api"]
-    CTRL --> SLICES["🧩 23 fatias verticais<br/>uma responsabilidade cada"]
+    SPA["🖥️ SPA — HTML/CSS/JS puro + SSE<br/>25 telas, sem framework"] --> CTRL["🎮 33 controllers REST<br/>endpoints sob /api"]
+    CTRL --> SLICES["🧩 24 fatias verticais<br/>uma responsabilidade cada"]
     SLICES --> PEERS["🧱 5 peers importáveis<br/>legenda · cachetraducao · lore<br/>qualidadeTraducao · llm"]
     SLICES --> CORE["⚙️ core<br/>fila · I/O atômico · SSE · fronteira ASS"]
     PEERS --> CORE
     SLICES --> EXT["🌍 LM Studio (GPU)<br/>MKVToolNix · FFmpeg"]
     PEERS --> EXT
-    GUARD["🚦 55 guardas executáveis<br/>12 fronteiras + 43 catracas<br/><i>reprovam o build, não avisam</i>"] -.->|congela as arestas| SLICES
+    GUARD["🚦 56 guardas executáveis<br/>13 fronteiras + 43 catracas<br/><i>reprovam o build, não avisam</i>"] -.->|congela as arestas| SLICES
 
     classDef a fill:#1e293b,stroke:#3B82F6,color:#F9FAFB
     classDef b fill:#312e81,stroke:#818CF8,color:#F9FAFB
@@ -174,9 +175,9 @@ graph TD
     class GUARD g
 ```
 
-> **117.450 linhas de Java em 737 classes** em `src/main`, cobertas por **6.032 testes** em 671
-> classes de teste (29/12/2026: 0 falhas, 82 pulados) — e o teste já pesa mais
-> que o código: 153.940 linhas em `src/test`. Os números acima são contados, não
+> **122.516 linhas de Java em 785 classes** em `src/main`, cobertas por **6.229 testes** em 690
+> classes de teste (01/01/2027: 0 falhas, 82 pulados) — e o teste já pesa mais
+> que o código: 157.118 linhas em `src/test`. Os números acima são contados, não
 > estimados; se algum divergir do código, é bug de documentação.
 
 > Diagrama completo com fluxo de dados e decisões de arquitetura em [docs/arquitetura.md](docs/arquitetura.md).
@@ -195,6 +196,7 @@ graph LR
     subgraph P["1 · PREPARAÇÃO"]
         direction LR
         P1["1.1 Análise de Mídia"] --> P2["1.2 Extração"] --> P3["1.3 Troca de Tipo de Legenda"] --> P4["1.4 Análise de Legenda"] --> P5["1.5 Ler Legenda em Imagem"]
+        P6["1.6 Faixa Única para TV<br/>usada no fim, antes do 5.1"]
     end
 
     subgraph T["2 · TRADUÇÃO"]
@@ -280,6 +282,7 @@ kronos/
 │   ├── traducao/                ← NÚCLEO da Tradução Local
 │   ├── legendasExtracao/        ← Extração ASS/SRT/PGS/VobSub
 │   ├── legendasOcr/             ← Lê a legenda em imagem (Blu-ray e DVD) e grava .ass
+│   ├── faixaUnica/              ← Gera a legenda pt_br_unica, de um texto por vez, para TV
 │   ├── analisadorMidia/         ← Auditoria ffprobe
 │   ├── auditorConteudoLegendas/ ← Análise de Conteúdo (anomalias de LLM/efeitos)
 │   ├── revisaoConcordancia/     ← Revisão de concordância de gênero PT-BR
@@ -311,9 +314,9 @@ kronos/
 │
 ├── src/main/resources/static/   ← SPA (HTML/CSS/JS por painel) + img/screenshots
 ├── src/main/resources/application.yml  ← Configuração principal
-├── src/test/                    ← 6.032 testes em 671 classes, incluindo:
+├── src/test/                    ← 6.229 testes em 690 classes, incluindo:
 │   ├── **/arquitetura/          ←   catracas (Catraca*Test) — padrão perigoso não voltou
-│   ├── **/Fronteira*ArchTest    ←   12 fronteiras: quem pode importar quem
+│   ├── **/Fronteira*ArchTest    ←   13 fronteiras: quem pode importar quem
 │   └── **/medicao/              ←   harnesses de medição sobre o acervo (desligados por padrão)
 ├── docs/                        ← Esta documentação
 └── build.gradle
@@ -337,7 +340,7 @@ Na área Animes, a barra lateral organiza os painéis em **6 grupos acordeão** 
 
 | Grupo | Cor | Painéis |
 |-------|-----|---------|
-| 🎬 **Preparação** | teal | `1.1 Análise de Mídia` · `1.2 Extração` · `1.3 Troca de Tipo de Legenda` · `1.4 Análise de Legenda` · `1.5 Ler Legenda em Imagem` |
+| 🎬 **Preparação** | teal | `1.1 Análise de Mídia` · `1.2 Extração` · `1.3 Troca de Tipo de Legenda` · `1.4 Análise de Legenda` · `1.5 Ler Legenda em Imagem` · `1.6 Faixa Única para TV` |
 | 🌐 **Tradução** | verde | `2.1 Tradução Local` · `2.2 Tradução sem Lore` · `2.3 Correção de Cache` |
 | ✅ **Qualidade** | roxo | `3.1 Revisão de Legendas` · `3.2 Revisão de Lore` · `3.3 Revisão de Concordância` |
 | 🎤 **Karaokê** | rosa | `4.1 Karaokê` · `4.2 Correção de Karaokê` |

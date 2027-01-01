@@ -76,6 +76,7 @@ class CatracaFichaDaOperacaoTest {
         Map.entry("revisao-concordancia", "casca: o conteúdo vem de revisaoConcordancia.html"),
         Map.entry("revisao-lore", "casca: o conteúdo vem de revisaoLore.html"),
         Map.entry("troca-tipo-legenda", "casca: o conteúdo vem de trocaTipoLegenda.html"),
+        Map.entry("faixa-unica", "casca: o conteúdo vem de faixaUnica.html"),
         Map.entry("auditor-conteudo", "casca: o conteúdo vem de auditorConteudoLegendas.html"),
         Map.entry("renomear-arquivos", "casca: o conteúdo vem de renomearArquivos.html"),
         // 4.3 Karaokê Simples (novo-karaoke) foi absorvido pela tela única 4.1 em 21/09/2026: o
@@ -85,7 +86,7 @@ class CatracaFichaDaOperacaoTest {
 
     /** Telas de arquivo próprio que também carregam ficha. */
     private static final Set<String> ARQUIVOS_PROPRIOS = Set.of(
-        "auditorConteudoLegendas", "renomearArquivos",
+        "auditorConteudoLegendas", "faixaUnica", "renomearArquivos",
         "revisaoConcordancia", "revisaoLore", "traducaoKaraoke", "trocaTipoLegenda");
 
     private record Ficha(String tela, String html) {}

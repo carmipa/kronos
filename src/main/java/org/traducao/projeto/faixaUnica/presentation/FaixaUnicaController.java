@@ -61,11 +61,11 @@ public class FaixaUnicaController {
     /**
      * PROPÓSITO DE NEGÓCIO: mostra como cada arquivo terminaria, sem gravar nada.
      * <p>INVARIANTES DO DOMÍNIO: não espera outra operação terminar.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada ruim responde 400; fila ocupada, 409; erro inesperado, 500.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: entrada ou saída ruim responde 400; fila ocupada, 409; erro inesperado, 500.
      */
     @PostMapping("/examinar")
     public ResponseEntity<?> examinar(@RequestBody FaixaUnicaRequest req) {
-        Optional<String> recusa = recusaDaEntrada(req.entrada());
+        Optional<String> recusa = recusaDaEntrada(req.entrada()).or(() -> recusaDaSaida(req));
         if (recusa.isPresent()) {
             return ResponseEntity.badRequest().body(Map.of("erro", recusa.get()));
         }
@@ -74,10 +74,11 @@ public class FaixaUnicaController {
                 "Há outra operação em andamento. Espere ela terminar e examine de novo."));
         }
         Path entrada = GuardaCaminhoEntrada.caminhoDaInterface(req.entrada());
+        Path saida = saida(req);
         try {
             return ResponseEntity.ok(fila.executarEAguardar(() -> {
                 console.definirCanalAtual("faixa-unica");
-                return useCase.examinar(entrada);
+                return useCase.examinar(entrada, saida);
             }));
         } catch (FaixaUnicaException e) {
             return ResponseEntity.badRequest().body(Map.of("erro", e.getMessage()));

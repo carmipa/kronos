@@ -13,8 +13,8 @@ dela, mas porque ninguém a lê no momento em que ela importa.
 Documentação não impõe nada. Um arquivo de instruções pode ser ignorado por qualquer agente que
 abra o projeto amanhã. **Um teste vermelho, não.**
 
-Daí a peça central da arquitetura do KRONOS: **55 guardas executáveis** (43 `Catraca*` + 12
-`Fronteira*`), 232 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
+Daí a peça central da arquitetura do KRONOS: **56 guardas executáveis** (43 `Catraca*` + 13
+`Fronteira*`), 237 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
 verificam comportamento — verificam que **um padrão perigoso não voltou**. Elas leem o
 código-fonte, a estrutura de pacotes ou o HTML, e **reprovam o build** ao encontrar a forma do
 bug.
@@ -48,7 +48,7 @@ graph LR
 
 ```mermaid
 graph TB
-    subgraph A["🧱 Fronteira*ArchTest — 12 guardas, 75 testes"]
+    subgraph A["🧱 Fronteira*ArchTest — 13 guardas, 80 testes"]
         direction TB
         A1["Allowlist por TIPO EXATO,<br/>nunca por prefixo de pacote"]
         A2["Uma dependência nova reprova<br/>listando a aresta que apareceu"]
@@ -81,12 +81,12 @@ do código.
 
 ## O inventário completo
 
-Contado em **29/12/2026** nas anotações `@Test` e `@ParameterizedTest` de cada classe: **55 guardas · 232 testes**
-(43 `Catraca*Test` com 157, 12 `Fronteira*` com 75). A suíte completa de 29/12/2026 rodou
-**6.032 testes, 0 falhas, 82 pulados** (os pulados são medições condicionadas: acervo ausente nesta
+Contado em **01/01/2027** nas anotações `@Test` e `@ParameterizedTest` de cada classe: **56 guardas · 237 testes**
+(43 `Catraca*Test` com 157, 13 `Fronteira*` com 80). A suíte completa de 01/01/2027 rodou
+**6.229 testes, 0 falhas, 82 pulados** (os pulados são medições condicionadas: acervo ausente nesta
 máquina ou LM Studio sem modelo carregado).
 
-### Fronteiras — congelam *quem pode importar quem* (12 guardas, 75 testes)
+### Fronteiras — congelam *quem pode importar quem* (13 guardas, 80 testes)
 
 | Guarda | Testes | O que impede |
 |--------|-------:|--------------|
@@ -101,6 +101,7 @@ máquina ou LM Studio sem modelo carregado).
 | `FronteiraLegendaArchTest` | 3 | O peer de modelo e I/O de `.ass`/`.srt` depender de quem o consome |
 | `FronteiraCacheTraducaoArchTest` | 5 | Outra fatia escrever cache paralelo, ou gravar tradução nele sem dizer quem a escreveu. `cachetraducao` é **dono único** |
 | `FronteiraNovelsArchTest` | 3 | A área de novels falar com a telemetria, que é publicada na internet, ou com qualquer tipo de fora que não esteja na lista |
+| `FronteiraFaixaUnicaArchTest` | 5 | A faixa única para televisor conhecer outra área; a regra dela conhecer disco, console ou tela; a regra usar da área de legenda mais que o domínio e o detector de karaokê; o domínio depender de framework; a regra importar cor de terminal |
 | `FronteiraInboundArchTest` | 2 | Entrada de fora cruzar direto para dentro da `traducao` sem passar pela porta |
 
 ### Catracas de escrita na legenda — o veto de música (4 guardas, 12 testes)

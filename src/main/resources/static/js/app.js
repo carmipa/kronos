@@ -8,6 +8,7 @@ import { initAnalise } from '../analise/analise.js?v=4.1';
 import { initExtracao } from '../extracao/extracao.js?v=3.1';
 import { initAuditorConteudo } from '../auditorConteudoLegendas/auditorConteudoLegendas.js?v=4.4';
 import { initLegendasOcr } from '../legendasOcr/legendasOcr.js?v=1.0';
+import { initFaixaUnica } from '../faixaUnica/faixaUnica.js?v=1.0';
 import { initNovelsObras } from '../novels/obras.js?v=1.1';
 import { initNovelsGlossario } from '../novels/glossario.js?v=1.1';
 import { initNovelsTraducao } from '../novels/traducaoNovels.js?v=1.0';
@@ -65,6 +66,10 @@ const CONFIG_SECOES = {
     "legendas-ocr": {
         titulo: "1.5 Ler Legenda em Imagem",
         subtitulo: "Transforma a legenda de Blu-ray e de DVD, que é imagem, em texto que dá para traduzir"
+    },
+    "faixa-unica": {
+        titulo: "1.6 Faixa Única para TV",
+        subtitulo: "Gera uma legenda a mais, simples, para a TV que se atrapalha com karaokê e placas"
     },
 
     // --- 2. TRADUÇÃO ---
@@ -369,6 +374,7 @@ async function inicializarModulos() {
     await initRevisaoLore();
     await initRevisaoConcordancia();
     await initTrocaTipoLegenda();
+    await initFaixaUnica();
     initRemuxer();
     await initRenomearArquivos();
     initMapa();
@@ -413,6 +419,7 @@ function conectarFluxoLugsSSE() {
         // O servidor publica no canal "ocr". A segunda entrada é o nome da tela, usado pela linha sem canal.
         'ocr': 'console-legendas-ocr',
         'legendas-ocr': 'console-legendas-ocr',
+        'faixa-unica': 'console-faixa-unica',
         'traducao': 'console-traducao',
         // Sem esta entrada a tela 2.2 fica MUDA: não é só falta de listener nomeado — o canal
         // genérico de fallback resolve o destino por consoleMap[aba ativa], não acha nada e

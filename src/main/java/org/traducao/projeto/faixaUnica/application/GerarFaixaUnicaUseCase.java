@@ -96,11 +96,11 @@ public class GerarFaixaUnicaUseCase {
 
     /**
      * PROPÓSITO DE NEGÓCIO: mostra como cada arquivo terminaria, sem gravar.
-     * <p>INVARIANTES DO DOMÍNIO: faz todo o caminho de gerar, menos a gravação.
+     * <p>INVARIANTES DO DOMÍNIO: faz todo o caminho de gerar, menos a gravação, e olha a mesma pasta de saída.
      * <p>COMPORTAMENTO EM CASO DE FALHA: pasta inválida ou sem legendas lança {@link FaixaUnicaException}.
      */
-    public RelatorioDaFaixa examinar(Path entrada) {
-        return percorrer(entrada, pastaDeSaida(entrada), false);
+    public RelatorioDaFaixa examinar(Path entrada, Path saida) {
+        return percorrer(entrada, saida, false);
     }
 
     /**
@@ -143,9 +143,10 @@ public class GerarFaixaUnicaUseCase {
                     break;
                 }
                 RodadaAtual.arquivo(arquivo);
-                ResultadoDaFaixa r = umArquivo(arquivo, destino(entrada, saida, arquivo), nomes, gravar);
+                ResultadoDaFaixa r = umArquivo(arquivo, naEntrada(entrada, arquivo).toString(),
+                    destino(entrada, saida, arquivo), nomes, gravar);
                 resultados.add(r);
-                mostrar(r);
+                mostrar(r, gravar);
             }
         } finally {
             RodadaAtual.arquivo(null);
@@ -162,10 +163,17 @@ public class GerarFaixaUnicaUseCase {
      */
     private static Path destino(Path entrada, Path saida, Path arquivo) {
         Path nome = Path.of(FaixaUnicaPtBr.nomeDoArquivo(arquivo.getFileName().toString()));
-        if (arquivo.equals(entrada) || !arquivo.startsWith(entrada)) {
-            return saida.resolve(nome);
-        }
-        return saida.resolve(entrada.relativize(arquivo)).resolveSibling(nome);
+        return saida.resolve(naEntrada(entrada, arquivo)).resolveSibling(nome);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o arquivo como a pessoa o vê a partir da pasta que escolheu.
+     * <p>INVARIANTES DO DOMÍNIO: leva a subpasta, que é o que separa dois episódios 1 de temporadas diferentes.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo indicado direto devolve só o nome.
+     */
+    private static Path naEntrada(Path entrada, Path arquivo) {
+        return arquivo.equals(entrada) || !arquivo.startsWith(entrada)
+            ? arquivo.getFileName() : entrada.relativize(arquivo);
     }
 
     /**
@@ -173,13 +181,13 @@ public class GerarFaixaUnicaUseCase {
      * <p>INVARIANTES DO DOMÍNIO: nenhuma falha passa daqui.
      * <p>COMPORTAMENTO EM CASO DE FALHA: falha prevista sai no estado que ela diz; imprevista, como não verificada.
      */
-    private ResultadoDaFaixa umArquivo(Path arquivo, Path destino, Map<Path, Integer> nomes, boolean gravar) {
-        String nome = arquivo.getFileName().toString();
+    private ResultadoDaFaixa umArquivo(Path arquivo, String nome, Path destino, Map<Path, Integer> nomes,
+                                       boolean gravar) {
         try {
             if (nomes.get(destino) > 1) {
                 throw recusa("há mais de um arquivo com este nome na pasta. Deixe só o que deve virar faixa");
             }
-            if (nome.toLowerCase(Locale.ROOT).contains(".parcial.")) {
+            if (arquivo.getFileName().toString().toLowerCase(Locale.ROOT).contains(".parcial.")) {
                 throw recusa("a tradução está incompleta. Termine a tradução antes");
             }
             return montar(nome, fonte.ler(arquivo), destino, gravar);
@@ -252,8 +260,8 @@ public class GerarFaixaUnicaUseCase {
         }
         long emPortugues = frases.stream().filter(f -> idiomas.get(f) == IdiomaDaFrase.PORTUGUES).count();
         if (emPortugues < PARTE_EM_PORTUGUES * frases.size()) {
-            throw recusa("a legenda não está em português: só " + 100 * emPortugues / frases.size()
-                + "% das frases foram reconhecidas");
+            throw recusa("a legenda não está em português. Frases reconhecidas como português: " + emPortugues
+                + " de " + frases.size());
         }
     }
 
@@ -324,9 +332,9 @@ public class GerarFaixaUnicaUseCase {
      * <p>INVARIANTES DO DOMÍNIO: todo motivo aparece.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
      */
-    private void mostrar(ResultadoDaFaixa r) {
-        String linha = "  [" + r.estado().rotulo().toUpperCase(Locale.ROOT) + "] " + r.arquivo()
-            + (r.legendas() > 0 ? " — " + r.legendas() + " legendas" : "");
+    private void mostrar(ResultadoDaFaixa r, boolean gravar) {
+        String linha = "  [" + rotulo(r.estado(), gravar).toUpperCase(Locale.ROOT) + "] " + r.arquivo()
+            + (r.legendas() > 0 ? " — " + r.legendas() + (r.legendas() == 1 ? " legenda" : " legendas") : "");
         switch (r.estado()) {
             case GERADA -> console.sucesso(linha);
             case EM_DIA -> console.info(linha);
@@ -334,6 +342,15 @@ public class GerarFaixaUnicaUseCase {
             case RECUSADA, NAO_VERIFICADA -> console.erro(linha);
         }
         r.motivos().forEach(m -> console.info("      • " + m));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o nome do estado para a operação em andamento.
+     * <p>INVARIANTES DO DOMÍNIO: no exame nada aparece como gerado.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private static String rotulo(EstadoDaFaixa estado, boolean gravar) {
+        return gravar ? estado.rotulo() : estado.rotuloNoExame();
     }
 
     /**
@@ -355,7 +372,7 @@ public class GerarFaixaUnicaUseCase {
             }
         }
         for (EstadoDaFaixa estado : EstadoDaFaixa.values()) {
-            console.info("  • Arquivos com faixa " + estado.rotulo() + ": " + r.quantos(estado));
+            console.info("  • Arquivos (" + rotulo(estado, gravar) + "): " + r.quantos(estado));
         }
         if (r.naoTratados() > 0) {
             console.aviso("  • Arquivos não tratados, porque a operação foi interrompida: " + r.naoTratados());

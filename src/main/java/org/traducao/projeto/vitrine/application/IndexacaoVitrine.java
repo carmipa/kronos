@@ -47,6 +47,7 @@ public final class IndexacaoVitrine {
     /** Pedaços de tela que o JavaScript busca e encaixa na página; sozinhos não são documento. */
     public static final List<String> FRAGMENTOS = List.of(
         "/auditorConteudoLegendas/auditorConteudoLegendas.html",
+        "/faixaUnica/faixaUnica.html",
         "/renomearArquivos/renomearArquivos.html",
         "/revisaoConcordancia/revisaoConcordancia.html",
         "/revisaoLore/revisaoLore.html",

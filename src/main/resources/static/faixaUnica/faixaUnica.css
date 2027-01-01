@@ -1,0 +1,127 @@
+/* ==========================================================================
+   KRONOS CORE — 1.6 FAIXA ÚNICA PARA TV
+   Pasta espelha faixaUnica/faixaUnica.html e faixaUnica/faixaUnica.js
+   ========================================================================== */
+
+#panel-faixa-unica [hidden] {
+    display: none;
+}
+
+/* O contorno do foco sai no CSS base; aqui ele volta para quem usa o teclado. */
+#panel-faixa-unica :is(a, button, input, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+}
+
+#panel-faixa-unica .btn[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Campos lado a lado quando cabem, na largura toda da tela. */
+#form-faixa-unica {
+    max-width: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 1rem 1.5rem;
+    align-items: end;
+}
+
+#panel-faixa-unica .form-group small,
+#panel-faixa-unica .faixa-unica-estado {
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+#panel-faixa-unica .form-group small {
+    margin: 0;
+}
+
+#panel-faixa-unica .faixa-unica-estado {
+    margin: 0.5rem 0 1rem;
+}
+
+#panel-faixa-unica .faixa-unica-tabela {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border-color);
+    border-radius: 0.5rem;
+    background-color: var(--fundo-campo);
+    container-type: inline-size;
+}
+
+#panel-faixa-unica table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-main);
+    font-size: 0.85rem;
+    text-align: left;
+}
+
+#panel-faixa-unica th {
+    background-color: rgb(var(--realce-rgb) / 0.02);
+    color: var(--text-secondary);
+    font-family: var(--font-title);
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+#panel-faixa-unica td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-primary);
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+#panel-faixa-unica tr.faixa-unica-fora td {
+    background-color: rgb(var(--carmim-rgb) / 0.06);
+}
+
+#panel-faixa-unica td ul {
+    margin: 0;
+    padding-left: 1.1rem;
+}
+
+#panel-faixa-unica .td-rotulo {
+    display: none;
+}
+
+@container (max-width: 52rem) {
+    #panel-faixa-unica thead {
+        display: none;
+    }
+
+    #panel-faixa-unica tbody tr {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+        gap: 0.625rem 1rem;
+        padding: 0.875rem 1rem;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    #panel-faixa-unica tbody tr.faixa-unica-fora {
+        background-color: rgb(var(--carmim-rgb) / 0.06);
+    }
+
+    #panel-faixa-unica tbody td,
+    #panel-faixa-unica tr.faixa-unica-fora td {
+        display: block;
+        min-width: 0;
+        max-width: 100%;
+        padding: 0;
+        border-bottom: none;
+        background-color: transparent;
+    }
+
+    #panel-faixa-unica .td-rotulo {
+        display: block;
+        margin-bottom: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--text-secondary);
+    }
+}

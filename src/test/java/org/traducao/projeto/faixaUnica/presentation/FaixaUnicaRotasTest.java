@@ -44,8 +44,8 @@ class FaixaUnicaRotasTest {
     private final FaixaUnicaController controller = new FaixaUnicaController(fila,
         new GerarFaixaUnicaUseCase(null, null, null, null, null, null) {
             @Override
-            public RelatorioDaFaixa examinar(Path entrada) {
-                pedidos.add("examinar " + entrada);
+            public RelatorioDaFaixa examinar(Path entrada, Path saida) {
+                pedidos.add("examinar " + entrada + " > " + saida);
                 if (semLegendas) {
                     throw new FaixaUnicaException(EstadoDaFaixa.RECUSADA, "Nenhuma legenda na pasta.");
                 }
@@ -99,6 +99,11 @@ class FaixaUnicaRotasTest {
     void examinarRespondeNaHoraComAFilaOcupada() {
         FaixaUnicaController.FaixaUnicaRequest pedido = new FaixaUnicaController.FaixaUnicaRequest(pasta.toString(), null);
         assertEquals(vazio, controller.examinar(pedido).getBody());
+        assertEquals("examinar " + pasta + " > " + pasta.resolve("traducao_ptbr_unica"), pedidos.poll());
+        controller.examinar(new FaixaUnicaController.FaixaUnicaRequest(pasta.toString(), pasta.resolve("tv").toString()));
+        assertEquals("examinar " + pasta + " > " + pasta.resolve("tv"), pedidos.poll());
+        recusou("mesma da entrada",
+            controller.examinar(new FaixaUnicaController.FaixaUnicaRequest(pasta.toString(), pasta.toString())));
         semLegendas = true;
         recusou("Nenhuma legenda", controller.examinar(pedido));
         pedidos.clear();

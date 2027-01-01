@@ -19,6 +19,7 @@ graph TB
     subgraph OPS["Operações do pipeline"]
         AN["Análise"]
         OC["Legenda em imagem (1.5)"]
+        FU["Faixa única para TV (1.6)"]
         TR["Tradução"]
         CO["Correção/Revisão"]
         RX["Remuxer"]
@@ -101,7 +102,7 @@ As duas tabelas também vão para o dataset público, descrito mais abaixo.
 |----------|---------------------|
 | `MidiaTelemetria` (por vídeo) | Formato do contêiner, tamanho MB, duração, codec, resolução, fps e a lista de legendas (`LegendaTelemetria`: índice, idioma, formato, tipo, categoria, traduzível e `diferencaFimSegundos`) |
 | `LlmTelemetria` (por episódio traduzido) | Modelo LLM usado, total de linhas, falas traduzidas, falas do cache, tempo total, erros, nome do anime/temporada |
-| `OperacaoTelemetria` (genérica) | Tipo, detalhe (pasta), duração, arquivos processados, itens detectados/corrigidos, timestamp ISO — cobre leitura de legenda em imagem, revisão, correção Google, limpeza de cache, remuxer |
+| `OperacaoTelemetria` (genérica) | Tipo, detalhe (pasta), duração, arquivos processados, itens detectados/corrigidos, timestamp ISO — cobre leitura de legenda em imagem, exame e geração da faixa única para TV, revisão, correção Google, limpeza de cache, remuxer |
 | Contador de alucinações prevenidas | Quantas vezes o `MascaradorTags`/validadores impediram uma tag corrompida de ir parar no arquivo final |
 
 Arquivo que ficou à espera quando o [freio da rodada](etapa-2.1-traducao-llm.md#freio-da-rodada) pausou o lote sai com

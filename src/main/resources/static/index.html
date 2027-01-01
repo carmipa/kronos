@@ -33,10 +33,11 @@
     <script src="js/tema.js?v=1.0"></script>
     <link rel="stylesheet" href="css/tema.css?v=1.0">
     <link rel="stylesheet" href="css/base.css?v=6.2">
-    <link rel="stylesheet" href="inicio/inicio.css?v=4.4">
+    <link rel="stylesheet" href="inicio/inicio.css?v=4.5">
     <link rel="stylesheet" href="analise/analise.css?v=5.1">
     <link rel="stylesheet" href="extracao/extracao.css?v=4.0">
     <link rel="stylesheet" href="legendasOcr/legendasOcr.css?v=1.0">
+    <link rel="stylesheet" href="faixaUnica/faixaUnica.css?v=1.0">
     <link rel="stylesheet" href="novels/novels.css?v=1.1">
     <link rel="stylesheet" href="traducao/traducao.css?v=4.1">
     <link rel="stylesheet" href="correcao/correcao.css?v=4.2">
@@ -178,6 +179,10 @@
                             data-tooltip="Lê a legenda de Blu-ray (.sup) e de DVD (.idx com .sub), que é imagem, e grava um .ass para traduzir na 2.1.">
                             <span class="material-symbols-outlined nav-icon">document_scanner</span>
                             <span>1.5 Ler Legenda em Imagem</span>
+                        </button>
+                        <button class="nav-item" data-target="faixa-unica" id="btn-menu-faixa-unica">
+                            <span class="material-symbols-outlined nav-icon">tv</span>
+                            <span>1.6 Faixa Única para TV</span>
                         </button>
                     </div>
                 </div>
@@ -505,6 +510,19 @@
                                 </div>
                                 <span class="card-titulo">Ler Legenda em Imagem</span>
                                 <p>Transforma a legenda de Blu-ray e de DVD, que é imagem, em texto que dá para traduzir.</p>
+                                <span class="card-action-link">Acessar Painel →</span>
+                            </div>
+
+                            <!-- 1.6 -->
+                            <div class="pipeline-card card-faixa-unica" role="button" tabindex="0"
+                                onclick="document.getElementById('btn-menu-faixa-unica').click()">
+                                <div class="card-glow-bg"></div>
+                                <div class="card-step-num">1.6</div>
+                                <div class="card-icon-container">
+                                    <span class="material-symbols-outlined">tv</span>
+                                </div>
+                                <span class="card-titulo">Faixa Única para TV</span>
+                                <p>Gera uma legenda a mais, simples, para a TV que se atrapalha com karaokê e placas.</p>
                                 <span class="card-action-link">Acessar Painel →</span>
                             </div>
 
@@ -2412,6 +2430,9 @@
                 <!-- 1.3 PAINEL DE TROCA DE TIPO DE LEGENDA (conteúdo em trocaTipoLegenda/trocaTipoLegenda.html) -->
                 <div class="panel" id="panel-troca-tipo-legenda" data-modulo="trocaTipoLegenda"></div>
 
+                <!-- 1.6 PAINEL DA FAIXA ÚNICA PARA TV (conteúdo em faixaUnica/faixaUnica.html) -->
+                <div class="panel" id="panel-faixa-unica" data-modulo="faixaUnica"></div>
+
                 <!-- 5.1 PAINEL DE REMUXER -->
                 <div class="panel" id="panel-remuxer">
                     <div class="glass-card">
@@ -2999,6 +3020,10 @@
                                         data-titulo="1.5 Ler Legenda em Imagem"><span
                                             class="material-symbols-outlined doc-item-icon">document_scanner</span>1.5 Ler Legenda
                                         em Imagem</button>
+                                    <button class="doc-nav-item" data-pagina="etapa-1.6-faixa-unica-tv"
+                                        data-titulo="1.6 Faixa Única para TV"><span
+                                            class="material-symbols-outlined doc-item-icon">tv</span>1.6 Faixa Única
+                                        para TV</button>
                                     <button class="doc-nav-item" data-pagina="etapa-2.1-traducao-llm"
                                         data-titulo="2.1 Tradução Local (LLM)"><span
                                             class="material-symbols-outlined doc-item-icon">translate</span>2.1 Tradução

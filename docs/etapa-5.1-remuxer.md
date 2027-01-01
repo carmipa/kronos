@@ -61,7 +61,7 @@ O alerta visual vem **sempre**, e primeiro: som depende de permissão, de volume
 
 ## A faixa `pt_br_unica`, para televisores
 
-Há televisores que não mostram direito duas legendas ao mesmo tempo: o texto pisca, some ou aparece com os comandos de estilo à vista. A faixa `pt_br_unica` é uma legenda extra, com **uma linha de cada vez e sem efeitos**, feita pela tela 1.6 a partir da legenda traduzida. Ela é uma alternativa: a legenda completa continua no arquivo e continua sendo a padrão.
+Há televisores que não mostram direito duas legendas ao mesmo tempo: o texto pisca, some ou aparece com os comandos de estilo à vista. A faixa `pt_br_unica` é uma legenda extra, com **um texto de cada vez e sem efeitos**, feita pela tela [1.6 Faixa Única para TV](etapa-1.6-faixa-unica-tv.md) a partir da legenda traduzida. Ela é uma alternativa: a legenda completa continua no arquivo e continua sendo a padrão.
 
 A tela tem três opções:
 

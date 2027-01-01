@@ -28,6 +28,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -82,9 +84,20 @@ class GerarFaixaUnicaUseCaseTest {
     @Test
     void examinarNaoGravaNada() {
         origem("ep01.ass", dialogo());
-        assertEquals(EstadoDaFaixa.GERADA, unico(caso().examinar(pasta)).estado());
+        assertEquals(EstadoDaFaixa.GERADA, unico(caso().examinar(pasta, saida)).estado());
         assertFalse(Files.exists(saida));
         assertTrue(linhasDoConsole.stream().anyMatch(l -> l.contains("nada foi gravado")), linhasDoConsole.toString());
+        assertTrue(linhasDoConsole.stream().anyMatch(l -> l.contains("[PODE GERAR] ep01.ass")), linhasDoConsole.toString());
+        assertTrue(linhasDoConsole.stream().noneMatch(l -> l.toLowerCase().contains("gerada")), linhasDoConsole.toString());
+    }
+
+    @Test
+    void examinarOlhaAPastaDeSaidaEscolhida() {
+        origem("ep01.ass", dialogo());
+        Path outra = pasta.resolve("outra");
+        caso().gerar(pasta, outra);
+        assertEquals(EstadoDaFaixa.EM_DIA, unico(caso().examinar(pasta, outra)).estado());
+        assertEquals(EstadoDaFaixa.GERADA, unico(caso().examinar(pasta, saida)).estado());
     }
 
     @Test
@@ -110,7 +123,15 @@ class GerarFaixaUnicaUseCaseTest {
         linguas.put("I am not going.", IdiomaDaFrase.INGLES);
         origem("ep01.ass", new LegendaDeTeste().com(1000, 2000, "Default", "We have to leave.")
             .com(3000, 4000, "Default", "I am not going."));
-        recusada("não está em português");
+        recusada("reconhecidas como português: 0 de 2");
+    }
+
+    @Test
+    void legendaComPoucoPortuguesDizQuantasFrasesForamReconhecidas() {
+        linguas.put("We have to leave.", IdiomaDaFrase.INGLES);
+        origem("ep01.ass", new LegendaDeTeste().com(1000, 2000, "Default", "We have to leave.")
+            .com(3000, 4000, "Default", "Eu não vou com você."));
+        recusada("reconhecidas como português: 1 de 2");
     }
 
     @Test
@@ -160,8 +181,24 @@ class GerarFaixaUnicaUseCaseTest {
     void mesmoNomeEmPastasDiferentesNaoSeMistura() {
         origem("Temporada 1/ep01.ass", dialogo());
         origem("Temporada 2/ep01.ass", dialogo());
-        assertEquals(2, gerar().quantos(EstadoDaFaixa.GERADA));
+        RelatorioDaFaixa r = gerar();
+        assertEquals(2, r.quantos(EstadoDaFaixa.GERADA));
         assertTrue(Files.exists(saida.resolve("Temporada 2").resolve("ep01.unica.ass")));
+        assertEquals(Set.of(Path.of("Temporada 1", "ep01.ass").toString(), Path.of("Temporada 2", "ep01.ass").toString()),
+            r.resultados().stream().map(ResultadoDaFaixa::arquivo).collect(Collectors.toSet()),
+            "sem a subpasta, os dois episódios ficam iguais na tabela");
+    }
+
+    @Test
+    void arquivoIndicadoDiretoApareceSoComONome() {
+        origem("Temporada 1/ep01.ass", dialogo());
+        assertEquals("ep01.ass", unico(caso().examinar(pasta.resolve("Temporada 1/ep01.ass"), saida)).arquivo());
+    }
+
+    @Test
+    void subpastaComParcialNoNomeNaoRecusaATraducaoCompleta() {
+        origem("Obra.parcial.antiga/ep01.ass", dialogo());
+        assertEquals(EstadoDaFaixa.GERADA, unico(gerar()).estado());
     }
 
     @Test
@@ -232,7 +269,7 @@ class GerarFaixaUnicaUseCaseTest {
 
     @Test
     void pastaSemLegendasDizIsso() {
-        assertThrows(FaixaUnicaException.class, () -> caso().examinar(pasta));
+        assertThrows(FaixaUnicaException.class, () -> caso().examinar(pasta, saida));
     }
 
     @Test

@@ -1,6 +1,6 @@
 # 🖼️ Módulo: Ler Legenda em Imagem
 
-[← Análise de Legenda](etapa-1.4-analise-conteudo.md) | [Tradução Local (LLM) →](etapa-2.1-traducao-llm.md)
+[← Análise de Legenda](etapa-1.4-analise-conteudo.md) | [Faixa Única para TV →](etapa-1.6-faixa-unica-tv.md)
 
 ---
 
@@ -161,4 +161,4 @@ flowchart LR
 
 | Anterior | Próximo |
 |----------|---------|
-| [← Análise de Legenda](etapa-1.4-analise-conteudo.md) | [Tradução Local (LLM) →](etapa-2.1-traducao-llm.md) |
+| [← Análise de Legenda](etapa-1.4-analise-conteudo.md) | [Faixa Única para TV →](etapa-1.6-faixa-unica-tv.md) |

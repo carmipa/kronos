@@ -8,7 +8,7 @@
 
 - **Base URL:** `http://127.0.0.1:8099`
 - **Content-Type:** `application/json` nas requisições e respostas — exceto `GET /api/docs/{pagina}` (`text/plain`), os dois fluxos SSE (`text/event-stream`) e os erros da auditoria de conteúdo (texto puro)
-- A maioria das operações do pipeline (`/analisar`, `/extrair`, `/legendas-ocr/converter`, `/traduzir`, `/corrigir-*`, `/revisar-*`, `/remuxar`) é **assíncrona**: o endpoint responde `200 OK` imediatamente com uma mensagem de confirmação, e o progresso/relatório real chega via **[SSE](#sse--apilogsstream)** no canal correspondente. `/correcao-legendas` responde `202 Accepted`; ela e `/remuxar` respondem `409 Conflict` quando a fila do pipeline já está ocupada.
+- A maioria das operações do pipeline (`/analisar`, `/extrair`, `/legendas-ocr/converter`, `/faixa-unica/gerar`, `/traduzir`, `/corrigir-*`, `/revisar-*`, `/remuxar`) é **assíncrona**: o endpoint responde `200 OK` imediatamente com uma mensagem de confirmação, e o progresso/relatório real chega via **[SSE](#sse--apilogsstream)** no canal correspondente. `/correcao-legendas` responde `202 Accepted`; ela e `/remuxar` respondem `409 Conflict` quando a fila do pipeline já está ocupada.
 - Erros de validação de entrada retornam `400 Bad Request` com `{"mensagem": "..."}` ou `{"erro": "..."}`, conforme a rota; as rotas JAX-RS de karaokê e de renomeação usam `{"error": "..."}`, e a auditoria de conteúdo responde o erro em texto puro.
 
 ---
@@ -264,6 +264,24 @@ Resposta: `versao`, `legenda`, `pendentes`, `pronta` e `mensagem`.
 
 ---
 
+### `POST /api/faixa-unica/examinar`
+Diz como cada legenda da pasta terminaria na faixa `pt_br_unica`. Não grava nada. Ver [Faixa Única para TV](etapa-1.6-faixa-unica-tv.md).
+
+```json
+{ "entrada": "C:/animes/Serie/traducao_ptbr", "saida": "" }
+```
+`entrada` é uma pasta ou um arquivo `.ass`, `.srt` ou `.mkv`. `saida` vazia vale a pasta `traducao_ptbr_unica` dentro da entrada. Resposta:
+
+```json
+{ "resultados": [ { "arquivo": "ep1.ass", "estado": "GERADA_COM_AVISO", "motivos": ["..."], "legendas": 412 } ], "naoTratados": 0 }
+```
+`estado`: `GERADA`, `GERADA_COM_AVISO`, `EM_DIA`, `RECUSADA` ou `NAO_VERIFICADA`; no exame, os dois primeiros querem dizer "pode gerar". Espera o resultado, sem ficar em segundo plano. Caminho ruim ou pasta sem legendas responde `400`; outra operação rodando, `409`. **Canal SSE:** `faixa-unica`
+
+### `POST /api/faixa-unica/gerar`
+Mesmo corpo. Grava `<nome>.unica.ass` para cada legenda aceita. Assíncrono: entra na fila do pipeline e responde `{ "mensagem", "saida" }`. Saída igual à entrada responde `400`. **Canal SSE:** `faixa-unica`
+
+---
+
 ### Mangás e Novels: `/api/novels`
 Respondem na hora, fora da fila; só a tradução em si entra nela, na mesma dos animes. Recusa traz `{ "mensagem": "o motivo" }`: `409` quando o disco mudou desde que a tela abriu, `400` nas outras. A vitrine recusa todas. Ver [Mangás e Novels](modulo-novels.md).
 
@@ -466,6 +484,7 @@ Conexão `EventSource` única para **todos** os logs em tempo real. Cada operaç
 | `revisao-lore` | `/api/revisar-lore` |
 | `troca-tipo-legenda` | `/api/troca-legenda/aplicar`, `/api/troca-legenda/achatar-estilos`, `/api/troca-legenda/cor` |
 | `auditor-conteudo` | `/api/auditoria-conteudo` |
+| `faixa-unica` | `/api/faixa-unica/examinar`, `/api/faixa-unica/gerar` |
 | `novo-karaoke` | `/api/novo-karaoke/*` |
 | `traducao-karaoke` | `/api/traducao-karaoke/*` |
 | `renomear-arquivos` | `/api/renomear-arquivos/*` |

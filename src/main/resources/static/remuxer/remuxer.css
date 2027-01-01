@@ -39,14 +39,15 @@
 }
 
 #panel-remuxer .remuxer-opcao input {
-    width: 1.125rem;
-    height: 1.125rem;
-    margin: 0.125rem 0 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
     accent-color: var(--accent-cyan);
 }
 
 #panel-remuxer .remuxer-opcao label {
     font-size: 0.875rem;
+    line-height: 1.5rem;
     color: var(--text-primary);
     cursor: pointer;
     overflow-wrap: anywhere;

@@ -6,20 +6,20 @@
 
 ## Visão Geral
 
-O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Quarkus** (usando as extensões de compatibilidade Spring — `quarkus-spring-di`, `quarkus-spring-web`, `quarkus-spring-boot-properties`), organizada em **fatias verticais** (*vertical slices*) sob `org.traducao.projeto.*` — hoje são **23 fatias funcionais**, cada uma resolvendo uma etapa específica do pipeline de tradução de legendas de anime (uma delas, `vitrine`, é a [vitrine pública](ref-docker.md#vitrine-pública-vps)).
+O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Quarkus** (usando as extensões de compatibilidade Spring — `quarkus-spring-di`, `quarkus-spring-web`, `quarkus-spring-boot-properties`), organizada em **fatias verticais** (*vertical slices*) sob `org.traducao.projeto.*` — hoje são **24 fatias funcionais**, cada uma resolvendo uma etapa específica do pipeline de tradução de legendas de anime (uma delas, `vitrine`, é a [vitrine pública](ref-docker.md#vitrine-pública-vps)).
 
-> **Os números desta página são contados, não estimados.** Medidos em **29/12/2026**:
+> **Os números desta página são contados, não estimados.** Medidos em **01/01/2027**:
 >
 > | o quê | quanto | como foi contado |
 > |---|---|---|
-> | fatias funcionais | **23** | 30 pacotes de topo sob `org.traducao.projeto`, menos 5 peers, `core` e `config` |
+> | fatias funcionais | **24** | 31 pacotes de topo sob `org.traducao.projeto`, menos 5 peers, `core` e `config` |
 > | peers | **5** | `legenda` · `cachetraducao` · `lore` · `qualidadeTraducao` · `llm` |
-> | classes / linhas em `src/main` | **737** / **117.450** | `find … -name '*.java'` |
-> | classes / linhas em `src/test` | **690** / **153.940** | idem — o teste já pesa mais que o código |
-> | rotas `/api` | **73** | 63 em **26** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
+> | classes / linhas em `src/main` | **785** / **122.516** | `find … -name '*.java'` |
+> | classes / linhas em `src/test` | **711** / **157.118** | idem — o teste já pesa mais que o código |
+> | rotas `/api` | **75** | 65 em **27** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
 > | lore | **116** arquivos SQL, um por obra: **115** do lado da tradução, **114** do lado da revisão; **113** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
-> | guardas executáveis | **55** | 43 `Catraca*Test` + 12 `Fronteira*`, somando 232 testes (contado em 29/12/2026) — mais as 7 classes de guarda da vitrine |
-> | suíte completa | **6.032** testes | `gradlew test`: 0 falhas, 82 pulados (medições condicionadas) |
+> | guardas executáveis | **56** | 43 `Catraca*Test` + 13 `Fronteira*`, somando 237 testes (contado em 01/01/2027) — mais as 7 classes de guarda da vitrine |
+> | suíte completa | **6.229** testes | `gradlew test`: 0 falhas, 82 pulados (medições condicionadas) |
 >
 > Divergência entre um número aqui e o código é bug de documentação, não licença poética.
 > O primeiro número desta página (72 lores) vinha de contagem de classes Java; a lore virou
@@ -44,10 +44,10 @@ Abaixo de tudo, `core` (fila de execução, I/O atômico, kernel web/SSE, mecân
 
 ### Dois tiers — e a página declara em qual cada fatia está
 
-Estado real vence estado ideal. Hoje há **11 `Fronteira*`**, e a leitura honesta da
+Estado real vence estado ideal. Hoje há **13 `Fronteira*`**, e a leitura honesta da
 contagem é esta: **5 congelam os peers**, **1 congela o formato ASS no `core`** (`FronteiraTermoAss`),
-**1 vale para todas as fatias** (`FronteiraEntreFatias`, desde 16/12/2026) e **4 congelam fatias** uma
-a uma (`traducao` com duas — saída e INBOUND —, `trocaTipoLegenda` e o corretor de cache). As demais
+**1 vale para todas as fatias** (`FronteiraEntreFatias`, desde 16/12/2026) e **6 congelam fatias** uma
+a uma (`traducao` com duas — saída e INBOUND —, `trocaTipoLegenda`, o corretor de cache, `novels` e `faixaUnica`). As demais
 fatias **não têm guarda própria**: a guarda geral impede que dependam umas das outras, mas não
 congela quais tipos dos peers cada uma usa. Não é dívida escondida, é o nível onde a refatoração
 parou:
@@ -88,7 +88,7 @@ Na área Animes, o menu agrupa os painéis em **6 grupos acordeão** que espelha
 
 | Grupo | Painéis |
 |-------|---------|
-| Preparação | `1.1 Análise de Mídia` · `1.2 Extração` · `1.3 Troca de Tipo de Legenda` · `1.4 Análise de Legenda` · `1.5 Ler Legenda em Imagem` |
+| Preparação | `1.1 Análise de Mídia` · `1.2 Extração` · `1.3 Troca de Tipo de Legenda` · `1.4 Análise de Legenda` · `1.5 Ler Legenda em Imagem` · `1.6 Faixa Única para TV` |
 | Tradução | `2.1 Tradução Local` · `2.2 Tradução sem Lore` · `2.3 Correção de Cache` |
 | Qualidade | `3.1 Revisão de Legendas` · `3.2 Revisão de Lore` · `3.3 Revisão de Concordância` |
 | Karaokê | `4.1 Karaokê` (tela única: traduz a letra e depois achata) · `4.2 Correção de Karaokê` |
@@ -185,10 +185,10 @@ O código é dividido em **fatias funcionais** (uma etapa do pipeline cada) e **
 
 ```mermaid
 graph TB
-    subgraph FUNC["🧩 23 fatias funcionais — uma responsabilidade cada (NÃO importam umas às outras)"]
+    subgraph FUNC["🧩 24 fatias funcionais — uma responsabilidade cada (NÃO importam umas às outras)"]
         direction LR
         TRAD["🌐 traducao<br/><b>TIER GOLD</b>"]
-        PREP["🔍 analisadorMidia · legendasExtracao<br/>trocaTipoLegenda · auditorConteudoLegendas<br/>legendasOcr"]
+        PREP["🔍 analisadorMidia · legendasExtracao<br/>trocaTipoLegenda · auditorConteudoLegendas<br/>legendasOcr · faixaUnica"]
         QUALF["📖 revisaoLore · revisaoConcordancia<br/>raspagemRevisao · raspagemCorrecao<br/>correcaoLegendas · traducaoCorrige"]
         KAR["🎤 traducaoKaraoke · novoKaraoke"]
         FIM["📦 remuxer · renomearArquivos"]
@@ -211,7 +211,7 @@ graph TB
         CFG["config<br/>bootstrap de modo"]
     end
 
-    GUARD["🚦 55 guardas executáveis<br/>12 Fronteira* + 43 Catraca*Test<br/>+ guardas da vitrine<br/><i>reprovam o BUILD ao cruzar a fronteira</i>"]
+    GUARD["🚦 56 guardas executáveis<br/>13 Fronteira* + 43 Catraca*Test<br/>+ guardas da vitrine<br/><i>reprovam o BUILD ao cruzar a fronteira</i>"]
 
     FUNC -->|"importa — arestas congeladas por tipo exato"| PEERS
     FUNC --> BASE
@@ -294,11 +294,12 @@ graph TB
         P_SB["ℹ️ Sobre"]
     end
 
-    subgraph API["🎮 56 rotas /api — 24 controllers Spring-style + 6 recursos JAX-RS"]
+    subgraph API["🎮 75 rotas /api — 27 controllers Spring-style + 6 recursos JAX-RS"]
         EP1["/analisar /extrair"]
         EP2["/traduzir /traduzir/publicar-do-cache<br/>/corrigir-* /revisar-*"]
         EP3["/correcao-legendas /remuxar /mapa"]
         EP5["/legendas-ocr/examinar /converter<br/>/revisao/abrir /revisao/salvar"]
+        EP6["/faixa-unica/examinar /gerar"]
         EP4["/telemetria /contextos /metadata"]
         SSE["/logs/stream (SSE)"]
     end
@@ -435,6 +436,8 @@ graph LR
     RC --> K2["🎤 4.1 Karaokê<br/>traduz a letra (romaji preservado)<br/>e depois achata (KFX → linha limpa)"]
     K2 --> H["🧵 4.2 Correção de Karaoke<br/>original como referência imutável"]
     H --> I["📦 5.1 Remuxer<br/>mkvmerge: vídeo + legenda PT-BR"]
+    H -.->|"para TV, opcional"| FU["📺 1.6 Faixa Única para TV<br/>um texto por vez, sem efeitos"]
+    FU -.-> I
     I --> J["🎬 MKV Final<br/>pronto para distribuição"]
     J -.-> K["🧹 5.2 Renomear Arquivos<br/>padroniza nomes de arquivo (S01E01)"]
 
@@ -509,6 +512,7 @@ org.traducao.projeto/
 ├── traducao/               ← NÚCLEO da Tradução Local: orquestra ler → cache → traduzir → validar → publicar
 ├── legendasExtracao/       ← Extração de faixas de legenda (ASS/SRT/PGS/VobSub) via mkvextract/ffmpeg
 ├── legendasOcr/            ← 1.5: lê a legenda em imagem (Blu-ray e DVD), aponta as falas em dúvida e grava o .ass
+├── faixaUnica/             ← 1.6: gera a legenda pt_br_unica, de um texto por vez e sem comandos, para televisores
 ├── analisadorMidia/        ← Auditoria técnica (ffprobe): codecs, drift de sincronismo
 ├── auditorConteudoLegendas/← Análise de Conteúdo: anomalias de LLM, efeitos vazados, karaokê danificado
 ├── raspagemCorrecao/       ← Correção de cache via Google Translate (scraping)
