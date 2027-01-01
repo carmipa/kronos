@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **24** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **760** |
-| classes em `src/test` | **699** |
+| classes em `src/main` | **777** |
+| classes em `src/test` | **704** |
 
 ---
 
@@ -35,7 +35,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 ```mermaid
 graph TB
-    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (30)<br/>legendasOcr (64)<br/>trocaTipoLegenda (33)<br/>faixaUnica (13)<br/>auditorConteudoLegendas (25)"]:::fatia
+    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (30)<br/>legendasOcr (64)<br/>trocaTipoLegenda (33)<br/>faixaUnica (30)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (97)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
@@ -271,25 +271,46 @@ trocaTipoLegenda/
     └── TrocaTipoLegendaController.java
 ```
 
-#### `faixaUnica` — 13 classes
+#### `faixaUnica` — 30 classes
 
 ```text
 faixaUnica/
 ├── application/
 │   ├── ConferenciaDaFaixa.java
 │   ├── EscritaDaFaixa.java
+│   ├── GerarFaixaUnicaUseCase.java
 │   ├── LugarNaTela.java
 │   ├── MontadorDeTempos.java
 │   ├── SeletorDeFalas.java
 │   ├── TempoCoberto.java
 │   └── TextoDaFala.java
-└── domain/
-    ├── FalaNoTempo.java
-    ├── FatiaDaFaixa.java
-    ├── IdiomaDaFrase.java
-    ├── MotivoDescarte.java
-    ├── PapelDaFala.java
-    └── Selecao.java
+├── domain/
+│   ├── exceptions/
+│   │   └── FaixaUnicaException.java
+│   ├── ports/
+│   │   ├── ConsoleFaixaPort.java
+│   │   ├── FonteDaLegendaPort.java
+│   │   ├── IdiomaDaFrasePort.java
+│   │   ├── SaidaDaFaixaPort.java
+│   │   └── TelemetriaFaixaPort.java
+│   ├── EstadoDaFaixa.java
+│   ├── FalaNoTempo.java
+│   ├── FatiaDaFaixa.java
+│   ├── IdiomaDaFrase.java
+│   ├── MotivoDescarte.java
+│   ├── PapelDaFala.java
+│   ├── RelatorioDaFaixa.java
+│   ├── ResultadoDaFaixa.java
+│   └── Selecao.java
+├── infrastructure/
+│   ├── ConsoleFaixaAnsiAdapter.java
+│   ├── FonteDaLegendaAdapter.java
+│   ├── IdiomaDaFraseAdapter.java
+│   ├── LegendaDoVideo.java
+│   ├── SaidaDaFaixaAdapter.java
+│   └── TelemetriaFaixaAdapter.java
+└── presentation/
+    └── FaixaUnicaController.java
 ```
 
 #### `auditorConteudoLegendas` — 25 classes
@@ -1223,7 +1244,7 @@ core/
 
 ---
 
-## Testes — 699 classes
+## Testes — 704 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1468,20 +1489,26 @@ correcaoLegendas/
     └── CaminhoDaTelaNaCorrecaoTest.java
 ```
 
-#### `faixaUnica` — 5 classes
+#### `faixaUnica` — 9 classes
 
 ```text
 faixaUnica/
 ├── application/
 │   ├── ConferenciaDaFaixaTest.java
+│   ├── GerarFaixaUnicaUseCaseTest.java
 │   ├── MontadorDeTemposTest.java
 │   └── SeletorDeFalasTest.java
 ├── arquitetura/
 │   └── FronteiraFaixaUnicaArchTest.java
+├── infrastructure/
+│   ├── FonteDaLegendaAdapterTest.java
+│   └── IdiomaDaFraseAdapterTest.java
+├── presentation/
+│   └── FaixaUnicaRotasTest.java
 └── LegendaDeTeste.java
 ```
 
-#### `legenda` — 20 classes
+#### `legenda` — 21 classes
 
 ```text
 legenda/
@@ -1497,6 +1524,7 @@ legenda/
 ├── domain/
 │   ├── CarimboCabecalhoLegendaTest.java
 │   ├── EventoLegendaTest.java
+│   ├── FaixaUnicaPtBrTest.java
 │   ├── HierarquiaExcecaoLegendaTest.java
 │   ├── ImpressaoDasFalasTest.java
 │   ├── LegendaDeOcrPendenteTest.java

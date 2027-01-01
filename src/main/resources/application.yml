@@ -284,6 +284,10 @@ traducao-karaoke:
 remuxer:
   mkvmerge-path: mkvmerge
 
+faixa-unica:
+  mkvmerge-path: mkvmerge
+  mkvextract-path: mkvextract
+
 extrator:
   formato: ASS
   mkvmerge-path: mkvmerge

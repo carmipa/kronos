@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.traducao.projeto.core.util.ProcessoExternoUtil;
+import org.traducao.projeto.legenda.domain.FaixaUnicaPtBr;
 import org.traducao.projeto.remuxer.domain.RemuxTarefa;
 import org.traducao.projeto.remuxer.domain.RemuxerException;
 import org.traducao.projeto.remuxer.domain.SaidaRemuxJaExisteException;
@@ -47,7 +48,7 @@ public class MkvmergeAdapter {
      * marca que distingue "a nossa faixa entrou" de "o arquivo já tinha uma
      * legenda em português" — ver {@code validarSaidaTemporaria}.
      */
-    static final String NOME_FAIXA_PTBR = "Português (Brasil)";
+    static final String NOME_FAIXA_PTBR = FaixaUnicaPtBr.NOME_DA_LEGENDA_COMPLETA;
     private static final String IDIOMA_FAIXA_PTBR = "pt-BR";
 
     private final String mkvmergePath;

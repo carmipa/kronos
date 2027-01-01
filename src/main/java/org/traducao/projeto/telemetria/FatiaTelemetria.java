@@ -114,6 +114,8 @@ public final class FatiaTelemetria {
         // Preparo do .ass: fonte, estilo e correção estrutural.
         m.put("troca de fontes ass", "legenda");
         m.put("achatar estilos decorativos", "legenda");
+        m.put("gerar faixa única", "legenda");
+        m.put("examinar faixa única", "legenda");
         m.put("correcao de legendas (.ass original->traduzida)", "legenda");
         m.put("correção de legendas (.ass original->traduzida)", "legenda");
 

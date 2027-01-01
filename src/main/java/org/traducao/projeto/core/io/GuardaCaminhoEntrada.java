@@ -92,7 +92,8 @@ public class GuardaCaminhoEntrada {
     private static final java.util.Set<String> PASTAS_DE_SAIDA = java.util.Set.of(
         "traducao_ptbr", "legendas_ptbr", "ptbr", "traducao_ptbr_sem_lore",
         "legendas_ptbr_corrigidas", "legenda-simplificada",
-        "traducao_mistral", "traducao_aya", "traducao_ptbr_aya", "traducao_ptbr_achatado");
+        "traducao_mistral", "traducao_aya", "traducao_ptbr_aya", "traducao_ptbr_achatado",
+        "traducao_ptbr_unica");
 
     /**
      * Pastas de SAÍDA que são BASELINE DE COMPARAÇÃO — traduções mantidas lado a lado para comparar
