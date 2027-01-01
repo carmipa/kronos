@@ -93,7 +93,14 @@ class IdiomaDaFraseAdapterTest {
     @Test
     void semODicionarioInglesTambemNaoHaPalpite() {
         dicionario.comIngles = false;
-        assertEquals(Optional.empty(), adapter.idiomas(Set.of("Corre, menino!")));
+        assertEquals(Optional.empty(), adapter.idiomas(Set.of("Corre, sakura!")));
+    }
+
+    /** O inglês só é perguntado sobre o que o português não conhece: com tudo reconhecido, ele nem chega a responder. */
+    @Test
+    void fraseTodaReconhecidaPeloPortuguesNaoPrecisaDoIngles() {
+        dicionario.comIngles = false;
+        assertEquals(PORTUGUES, idioma("Corre, menino!"));
     }
 
     @Test

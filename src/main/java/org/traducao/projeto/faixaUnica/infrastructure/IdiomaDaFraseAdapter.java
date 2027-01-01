@@ -21,7 +21,8 @@ import java.util.Set;
  * <p>INVARIANTES DO DOMÍNIO: só vão ao dicionário as frases que as palavras de ligação não decidem, e todas
  * numa consulta só: cada palavra que ele não conhece custa caro.
  *
- * <p>COMPORTAMENTO EM CASO DE FALHA: dicionário ausente, sem o inglês ou com palavra sem resposta devolve vazio.
+ * <p>COMPORTAMENTO EM CASO DE FALHA: dicionário ausente ou com palavra sem resposta devolve vazio. Sem o inglês, só
+ * há resposta quando o português reconhece todas as palavras perguntadas.
  */
 @Component
 public class IdiomaDaFraseAdapter implements IdiomaDaFrasePort {
@@ -55,7 +56,7 @@ public class IdiomaDaFraseAdapter implements IdiomaDaFrasePort {
             return Optional.of(idiomas);
         }
         IdiomaDaLetra dicionario = IdiomaDaLetra.consultarSoPortuguesEIngles(corretor, perguntar);
-        if (!dicionario.respondeu(perguntar) || dicionario.veredictos().isEmpty()) {
+        if (!dicionario.respondeu(perguntar)) {
             return Optional.empty();
         }
         empatadas.forEach((frase, palavras) -> idiomas.put(frase, peloDicionario(palavras, dicionario)));
@@ -72,7 +73,7 @@ public class IdiomaDaFraseAdapter implements IdiomaDaFrasePort {
         int noPortugues = 0;
         int soIngles = 0;
         for (String palavra : palavras) {
-            VeredictoPalavra v = dicionario.veredictos().get(palavra);
+            VeredictoPalavra v = dicionario.respostas().get(palavra);
             if (v == VeredictoPalavra.RESIDUO_INGLES) {
                 soIngles++;
             } else if (v == VeredictoPalavra.PORTUGUES_OK || v == VeredictoPalavra.ACENTO_FALTANDO) {

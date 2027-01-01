@@ -52,6 +52,7 @@ public final class IdiomaDaLetra {
     public static final int MINIMO_PALAVRAS_PORTUGUESAS = 2;
 
     private final Map<String, VeredictoPalavra> veredictos;
+    private final Map<String, VeredictoPalavra> respostas;
     private final Set<String> semResposta;
 
     /**
@@ -59,8 +60,9 @@ public final class IdiomaDaLetra {
      * <p>INVARIANTES DO DOMÍNIO: só {@link #consultar} cria, e o resultado não muda depois.
      * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
      */
-    private IdiomaDaLetra(Map<String, VeredictoPalavra> veredictos, Set<String> semResposta) {
-        this.veredictos = Collections.unmodifiableMap(veredictos);
+    private IdiomaDaLetra(Map<String, VeredictoPalavra> respostas, boolean comIngles, Set<String> semResposta) {
+        this.respostas = Collections.unmodifiableMap(respostas);
+        this.veredictos = comIngles ? this.respostas : Map.of();
         this.semResposta = semResposta;
     }
 
@@ -100,7 +102,7 @@ public final class IdiomaDaLetra {
     private static IdiomaDaLetra consultar(CorretorOrtograficoLegenda corretor, Collection<String> palavras,
             Function<CorretorOrtograficoLegenda, Map<String, VeredictoPalavra>> pergunta) {
         if (palavras.isEmpty()) {
-            return new IdiomaDaLetra(Map.of(), Set.of());
+            return new IdiomaDaLetra(Map.of(), false, Set.of());
         }
         Map<String, VeredictoPalavra> veredictos = new HashMap<>();
         try {
@@ -119,7 +121,7 @@ public final class IdiomaDaLetra {
                 semResposta.add(palavra);
             }
         }
-        return new IdiomaDaLetra(comIngles ? veredictos : Map.of(), semResposta);
+        return new IdiomaDaLetra(veredictos, comIngles, semResposta);
     }
 
     /**
@@ -218,5 +220,16 @@ public final class IdiomaDaLetra {
      */
     public Map<String, VeredictoPalavra> veredictos() {
         return veredictos;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o que o dicionário disse de cada palavra, mesmo quando o inglês não chegou a ser perguntado
+     * porque o português reconheceu todas.
+     * <p>INVARIANTES DO DOMÍNIO: só vale para as palavras que {@link #respondeu} confirma. Não pode ser alterado por
+     * quem recebe.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: palavra sem resposta vem como não verificada, ou não vem.
+     */
+    public Map<String, VeredictoPalavra> respostas() {
+        return respostas;
     }
 }
