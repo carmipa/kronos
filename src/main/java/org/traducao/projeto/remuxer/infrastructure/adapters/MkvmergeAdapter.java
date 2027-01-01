@@ -267,6 +267,24 @@ public class MkvmergeAdapter {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: se o vídeo de origem já traz uma faixa única, que a montagem sem faixa mantém como está.
+     * <p>INVARIANTES DO DOMÍNIO: só lê o vídeo.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: vídeo que não dá para ler devolve {@code false}, com o motivo no log: a resposta
+     * só serve para um aviso, e a montagem já terminou.
+     */
+    public boolean jaTemFaixaUnica(Path video) {
+        try {
+            return retratar(video, "Não foi possível ler as faixas de: ").trilhas().stream()
+                .anyMatch(RetratoDoMkv.Trilha::faixaUnica);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (IOException | TimeoutException | RemuxerException e) {
+            log.warn("Não deu para saber se {} já tem a faixa única", video, e);
+        }
+        return false;
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: lista o que há dentro de um MKV: trilhas, fontes anexadas e capítulos.
      *
      * <p>INVARIANTES DO DOMÍNIO: o arquivo só é lido; nada é deduzido do que o mkvmerge não informou.

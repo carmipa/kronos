@@ -14,9 +14,11 @@ import java.util.Map;
  * @param descartes quantos ficaram de fora, por motivo
  * @param versosSemTraducao versos só em inglês que entraram por não haver português ao lado
  * @param versosIncertos versos que o dicionário não soube dizer a língua, e entraram
+ * @param palavrasPerdidas palavras de verso em português que ficaram de fora por estarem desenhadas uma a uma
  */
 public record Selecao(List<FalaNoTempo> falas, Map<MotivoDescarte, Integer> descartes,
-                      List<String> versosSemTraducao, List<String> versosIncertos) {
+                      List<String> versosSemTraducao, List<String> versosIncertos,
+                      List<String> palavrasPerdidas) {
 
     /**
      * PROPÓSITO DE NEGÓCIO: congela o resultado.
@@ -28,5 +30,6 @@ public record Selecao(List<FalaNoTempo> falas, Map<MotivoDescarte, Integer> desc
         descartes = Map.copyOf(descartes);
         versosSemTraducao = List.copyOf(versosSemTraducao);
         versosIncertos = List.copyOf(versosIncertos);
+        palavrasPerdidas = List.copyOf(palavrasPerdidas);
     }
 }

@@ -64,7 +64,7 @@ public record RetratoDoMkv(List<Trilha> trilhas, Set<String> anexos, int capitul
      *
      * <p>INVARIANTES DO DOMÍNIO: entram só a faixa única e, na montagem completa, a legenda em português; a faixa única
      * antiga é a única trilha que pode sair. A faixa é uma só, é a primeira legenda da lista, está em português e não é a
-     * padrão. Nenhuma fonte nem capítulo some.
+     * padrão; a legenda completa que entrou é a padrão. Nenhuma fonte nem capítulo some.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: devolve o primeiro problema, em português; vazio quer dizer que está tudo lá.
      */
@@ -93,6 +93,10 @@ public record RetratoDoMkv(List<Trilha> trilhas, Set<String> anexos, int capitul
         }
         if (montado.capitulos < capitulos) {
             return Optional.of("o MKV montado ficou com " + montado.capitulos + " capítulos, e a origem tem " + capitulos);
+        }
+        if (entrouLegendaCompleta && montado.trilhas.stream().noneMatch(t -> t.legenda() && t.padrao() && t.emPortugues()
+            && FaixaUnicaPtBr.NOME_DA_LEGENDA_COMPLETA.equals(t.nome()))) {
+            return Optional.of("a legenda \"" + FaixaUnicaPtBr.NOME_DA_LEGENDA_COMPLETA + "\" tinha de ser a padrão");
         }
         Trilha primeira = montado.trilhas.stream().filter(Trilha::legenda).findFirst().orElseThrow();
         return primeira.faixaUnica() && primeira.emPortugues() && !primeira.padrao() ? Optional.empty()

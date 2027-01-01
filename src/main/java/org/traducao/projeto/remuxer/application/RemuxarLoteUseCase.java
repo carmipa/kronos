@@ -291,6 +291,10 @@ public class RemuxarLoteUseCase {
                 long bytes = Files.size(tarefa.caminhoSaida());
                 relatorio.registrarSucesso(bytes);
                 if (tarefa.caminhoFaixaUnica() != null) relatorio.registrarFaixaUnicaIncluida();
+                if (faixas == null && mkvmergeAdapter.jaTemFaixaUnica(tarefa.caminhoVideo())) {
+                    console.aviso("[FAIXA ÚNICA] " + tarefa.nomeVideo() + " já tinha uma pt_br_unica, que continua nele como"
+                        + " estava. Se a tradução mudou, ela ficou com a versão antiga: gere outra na tela 1.6 e monte com ela.");
+                }
                 console.sucesso("[OK " + (indice + 1) + "/" + plano.tarefas().size()
                     + "] MKV validado: " + tarefa.caminhoSaida().getFileName());
                 if (tarefa.legendaParcial()) {
@@ -308,7 +312,7 @@ public class RemuxarLoteUseCase {
             } catch (FaixaUnicaPendenteException e) {
                 relatorio.registrarFaixaUnicaPendente(e.situacao());
                 console.aviso("[FAIXA ÚNICA] " + tarefa.nomeVideo() + " não foi montado. " + e.getMessage()
-                    + " Para montar sem ela, desmarque a opção.");
+                    + " Para montar sem ela, escolha \"Montar o MKV final só com a legenda completa\".");
             } catch (ExtratorException e) {
                 relatorio.registrarErroLegendaInvalida();
                 console.erro("[LEGENDA INVÁLIDA] " + tarefa.caminhoLegenda().getFileName() + " — " + e.getMessage());

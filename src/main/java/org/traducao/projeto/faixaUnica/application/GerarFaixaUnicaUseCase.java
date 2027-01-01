@@ -4,10 +4,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.core.execucao.RodadaAtual;
+import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
 import org.traducao.projeto.core.util.DuracaoUtil;
 import org.traducao.projeto.faixaUnica.domain.EstadoDaFaixa;
 import org.traducao.projeto.faixaUnica.domain.FatiaDaFaixa;
 import org.traducao.projeto.faixaUnica.domain.IdiomaDaFrase;
+import org.traducao.projeto.faixaUnica.domain.PapelDaFala;
 import org.traducao.projeto.faixaUnica.domain.RelatorioDaFaixa;
 import org.traducao.projeto.faixaUnica.domain.ResultadoDaFaixa;
 import org.traducao.projeto.faixaUnica.domain.Selecao;
@@ -20,8 +22,10 @@ import org.traducao.projeto.faixaUnica.domain.ports.TelemetriaFaixaPort;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.legenda.domain.CarimboCabecalhoLegenda;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
+import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.legenda.domain.FaixaUnicaPtBr;
 import org.traducao.projeto.legenda.domain.ImpressaoDasFalas;
+import org.traducao.projeto.legenda.domain.JanelaDoEvento;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -56,6 +60,8 @@ public class GerarFaixaUnicaUseCase {
     /** O que o televisor mostrou inteiro na menor letra. */
     private static final int LINHAS_NA_TELA = 6;
     private static final int EXEMPLOS = 3;
+    /** Nas 1.333 legendas traduzidas medidas, no máximo 3,6% das falas têm jeito de inglês, e são nomes próprios. */
+    private static final double PARTE_EM_INGLES = 0.05;
 
     private final FonteDaLegendaPort fonte;
     private final SaidaDaFaixaPort gravador;
@@ -125,7 +131,7 @@ public class GerarFaixaUnicaUseCase {
      */
     private RelatorioDaFaixa percorrer(Path entrada, Path saida, boolean gravar) {
         long inicio = System.currentTimeMillis();
-        List<Path> arquivos = fonte.arquivos(entrada);
+        List<Path> arquivos = fonte.arquivos(entrada).stream().filter(a -> !faixaDaSaida(a, saida)).toList();
         if (arquivos.isEmpty()) {
             throw new FaixaUnicaException(EstadoDaFaixa.RECUSADA,
                 "Nenhuma legenda .ass ou .srt e nenhum vídeo .mkv em " + entrada + ".");
@@ -209,15 +215,18 @@ public class GerarFaixaUnicaUseCase {
         if (FaixaUnicaPtBr.temCarimbo(origem.cabecalho())) {
             throw recusa("este arquivo já é uma faixa única. Indique a pasta da legenda completa");
         }
+        exigirTempos(origem);
         String impressao = ImpressaoDasFalas.de(origem);
         Optional<DocumentoLegenda> existente = gravador.existente(destino);
         if (existente.isPresent()) {
             String cabecalho = existente.get().cabecalho();
             if (!FaixaUnicaPtBr.temCarimbo(cabecalho)) {
                 throw recusa("o arquivo " + destino.getFileName()
-                    + " já existe na saída e não foi feito pelo KRONOS. Ele ficou como estava");
+                    + " já existe na saída e não tem a marca do KRONOS: foi feito por outro programa, ou salvo num"
+                    + " editor que apagou a marca. Ele ficou como estava. Para gerar de novo, renomeie ou apague esse arquivo");
             }
-            if (FaixaUnicaPtBr.impressaoDaOrigem(cabecalho).filter(impressao::equals).isPresent()) {
+            if (existente.get().eventos().stream().anyMatch(EventoLegenda::isDialogo)
+                && FaixaUnicaPtBr.impressaoDaOrigem(cabecalho).filter(impressao::equals).isPresent()) {
                 return new ResultadoDaFaixa(nome, EstadoDaFaixa.EM_DIA, List.of(), existente.get().eventos().size());
             }
         }
@@ -240,9 +249,61 @@ public class GerarFaixaUnicaUseCase {
         } else {
             exigirSemDefeitos(conferencia.defeitos(origem, faixa, idiomas));
         }
+        if (!selecao.descartes().isEmpty()) {
+            console.info("  Fora da faixa em " + nome + ": " + selecao.descartes().entrySet().stream().sorted(Map.Entry.comparingByKey())
+                .map(d -> d.getValue() + " " + d.getKey().rotulo()).collect(Collectors.joining(", ")));
+        }
         List<String> avisos = avisos(selecao, fatias);
+        avisos.addAll(falasEmIngles(selecao, idiomas));
         return new ResultadoDaFaixa(nome, avisos.isEmpty() ? EstadoDaFaixa.GERADA : EstadoDaFaixa.GERADA_COM_AVISO,
             avisos, fatias.size());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a faixa que o próprio KRONOS gravou na pasta de saída não é legenda para tratar.
+     * <p>INVARIANTES DO DOMÍNIO: só sai da conta o arquivo que está na saída e tem o final de nome da faixa; legenda
+     * completa guardada na mesma pasta continua sendo tratada.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    private static boolean faixaDaSaida(Path arquivo, Path saida) {
+        return arquivo.toAbsolutePath().normalize().startsWith(saida.toAbsolutePath().normalize())
+            && arquivo.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(FaixaUnicaPtBr.SUFIXO);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: impede a fala com a linha do tempo estragada de sumir da faixa sem ninguém saber.
+     * <p>INVARIANTES DO DOMÍNIO: só o tempo ilegível impede; linha sem texto e fala de duração zero não mostram nada e
+     * não impedem.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link FaixaUnicaException} com a quantidade e a primeira fala.
+     */
+    private static void exigirTempos(DocumentoLegenda origem) {
+        List<EventoLegenda> semTempo = origem.eventos().stream()
+            .filter(e -> e.isDialogo() && e.temTexto() && !e.texto().isBlank() && JanelaDoEvento.de(e).isEmpty()).toList();
+        if (!semTempo.isEmpty()) {
+            throw new FaixaUnicaException(EstadoDaFaixa.NAO_VERIFICADA, semTempo.size()
+                + (semTempo.size() == 1 ? " fala sem tempo legível, que ficaria" : " falas sem tempo legível, que ficariam")
+                + " fora da faixa. A primeira: \"" + semTempo.getFirst().texto()
+                + "\". Corrija o tempo num editor de legenda e examine de novo");
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: avisa quando um pedaço da conversa ficou sem tradução no meio da legenda em português.
+     * <p>INVARIANTES DO DOMÍNIO: conta frases diferentes de duas palavras ou mais, e só as que têm palavra de ligação
+     * inglesa: nome próprio estrangeiro também parece inglês ao dicionário. Música tem o aviso dela.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: abaixo do limite não avisa; um trecho pequeno pode passar sem aviso.
+     */
+    private static List<String> falasEmIngles(Selecao selecao, Map<String, IdiomaDaFrase> idiomas) {
+        List<String> frases = selecao.falas().stream().filter(f -> f.papel() != PapelDaFala.MUSICA)
+            .flatMap(f -> Stream.of(f.texto().split("\\\\N"))).distinct()
+            .filter(f -> CorretorOrtograficoLegenda.palavrasDe(f).size() > 1).toList();
+        List<String> emIngles = frases.stream().filter(f -> idiomas.get(f) == IdiomaDaFrase.INGLES
+            && PalavrasDeLigacao.saldo(CorretorOrtograficoLegenda.palavrasDe(f)) < 0).toList();
+        List<String> avisos = new ArrayList<>();
+        if (emIngles.size() >= PARTE_EM_INGLES * frases.size()) {
+            exemplos(avisos, "falas em inglês, sem tradução", emIngles);
+        }
+        return avisos;
     }
 
     /**
@@ -305,6 +366,8 @@ public class GerarFaixaUnicaUseCase {
         List<String> avisos = new ArrayList<>();
         exemplos(avisos, "versos só em inglês, sem tradução ao lado", selecao.versosSemTraducao());
         exemplos(avisos, "versos em língua não reconhecida", selecao.versosIncertos());
+        exemplos(avisos, "palavras de música em português fora da faixa, porque a letra está desenhada palavra por palavra",
+            selecao.palavrasPerdidas());
         long altas = fatias.stream().filter(f -> f.linhas() > LINHAS_NA_TELA).count();
         if (altas > 0) {
             int maior = fatias.stream().mapToInt(FatiaDaFaixa::linhas).max().orElse(0);

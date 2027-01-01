@@ -13,6 +13,7 @@ import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaSrt;
 import org.traducao.projeto.remuxer.domain.FaixaUnicaPendenteException;
 import org.traducao.projeto.remuxer.domain.FaixaUnicaPendenteException.Situacao;
+import org.traducao.projeto.remuxer.domain.PastaDeLegendaDoRemux;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -66,7 +67,8 @@ public class LocalizadorDaFaixaUnica {
 
     /**
      * PROPÓSITO DE NEGÓCIO: onde a tela 1.6 pode ter gravado as faixas destes vídeos.
-     * <p>INVARIANTES DO DOMÍNIO: só pastas com o nome reservado para as faixas.
+     * <p>INVARIANTES DO DOMÍNIO: só pastas com o nome reservado para as faixas, dentro ou ao lado dos vídeos, das
+     * legendas e da pasta padrão da tradução.
      * <p>COMPORTAMENTO EM CASO DE FALHA: pasta que não existe fica de fora depois, na leitura.
      */
     public static List<Path> pastasHabituais(Path videos, Path legendas) {
@@ -75,8 +77,10 @@ public class LocalizadorDaFaixaUnica {
             if (base != null) {
                 Path absoluta = base.toAbsolutePath().normalize();
                 pastas.add(absoluta.resolve(FaixaUnicaPtBr.PASTA));
+                pastas.add(absoluta.resolve(PastaDeLegendaDoRemux.PADRAO).resolve(FaixaUnicaPtBr.PASTA));
                 if (absoluta.getParent() != null) {
                     pastas.add(absoluta.resolveSibling(FaixaUnicaPtBr.PASTA));
+                    pastas.add(absoluta.resolveSibling(PastaDeLegendaDoRemux.PADRAO).resolve(FaixaUnicaPtBr.PASTA));
                 }
             }
         }
@@ -148,6 +152,11 @@ public class LocalizadorDaFaixaUnica {
         if (!prontas.pastasComErro().isEmpty()) {
             throw new FaixaUnicaPendenteException(Situacao.NAO_VERIFICADA,
                 "Não deu para procurar a faixa única: " + prontas.pastasComErro().getFirst());
+        }
+        if (!prontas.nomes().isEmpty()) {
+            throw new FaixaUnicaPendenteException(Situacao.AUSENTE, "Foram achadas " + prontas.nomes().size()
+                + " faixa(s) " + FaixaUnicaPtBr.NOME_DA_FAIXA + ", mas nenhuma foi feita desta legenda: o texto ou os tempos"
+                + " são outros. Gere a faixa na tela 1.6 Faixa Única para TV a partir desta mesma legenda e rode de novo.");
         }
         throw new FaixaUnicaPendenteException(Situacao.AUSENTE, "A faixa " + FaixaUnicaPtBr.NOME_DA_FAIXA
             + " deste episódio ainda não existe." + COMO_RESOLVER);

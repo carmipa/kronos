@@ -15,6 +15,7 @@ import org.traducao.projeto.faixaUnica.domain.ports.SaidaDaFaixaPort;
 import org.traducao.projeto.faixaUnica.infrastructure.SaidaDaFaixaAdapter;
 import org.traducao.projeto.legenda.application.DetectorEfeitoKaraokeService;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
+import org.traducao.projeto.legenda.domain.EventoLegenda;
 import org.traducao.projeto.legenda.domain.FaixaUnicaPtBr;
 import org.traducao.projeto.legenda.infrastructure.EscritorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
@@ -151,6 +152,108 @@ class GerarFaixaUnicaUseCaseTest {
     }
 
     @Test
+    void nomeCompridoTambemEGravado() {
+        String nome = "n".repeat(190);
+        origem(nome + ".ass", dialogo());
+        ResultadoDaFaixa r = unico(gerar());
+        assertEquals(EstadoDaFaixa.GERADA, r.estado(), r.motivos().toString());
+    }
+
+    @Test
+    void falaSemTempoLegivelNaoSomeCalada() {
+        DocumentoLegenda d = dialogo().pronta();
+        List<EventoLegenda> eventos = new ArrayList<>(d.eventos());
+        eventos.add(new EventoLegenda(eventos.size(), "Dialogue", "Default", "linha quebrada", "Volte aqui agora."));
+        origens.put(pasta.resolve("ep01.ass"), new DocumentoLegenda(d.cabecalho(), eventos, "\n", true));
+        ResultadoDaFaixa r = unico(gerar());
+        assertEquals(EstadoDaFaixa.NAO_VERIFICADA, r.estado(), r.motivos().toString());
+        assertTrue(r.motivos().getFirst().contains("1 fala sem tempo legível")
+            && r.motivos().getFirst().contains("Volte aqui agora."), r.motivos().toString());
+        assertFalse(Files.exists(saida.resolve("ep01.unica.ass")));
+    }
+
+    @Test
+    void faixaEsvaziadaNaoContaComoEmDia() throws Exception {
+        origem("ep01.ass", dialogo());
+        gerar();
+        Path faixa = saida.resolve("ep01.unica.ass");
+        String inteira = Files.readString(faixa);
+        Files.writeString(faixa, inteira.substring(0, inteira.indexOf("Dialogue:")));
+        ResultadoDaFaixa r = unico(gerar());
+        assertEquals(EstadoDaFaixa.GERADA, r.estado(), r.motivos().toString());
+        assertEquals(inteira, Files.readString(faixa));
+        assertEquals(EstadoDaFaixa.EM_DIA, unico(gerar()).estado());
+    }
+
+    @Test
+    void oQueNaoMostraNadaNaoImpedeAFaixa() {
+        DocumentoLegenda d = dialogo().com(9000, 9000, "Default", "Volte aqui agora.").pronta();
+        List<EventoLegenda> eventos = new ArrayList<>(d.eventos());
+        eventos.add(new EventoLegenda(eventos.size(), "Dialogue", "Default", "", " "));
+        origens.put(pasta.resolve("ep01.ass"), new DocumentoLegenda(d.cabecalho(), eventos, "\n", true));
+        assertEquals(EstadoDaFaixa.GERADA, unico(gerar()).estado());
+    }
+
+    @Test
+    void blocoDeFalasEmInglesEAvisadoENomeProprioNao() {
+        LegendaDeTeste meio = dialogo();
+        for (int i = 0; i < 6; i++) {
+            meio = meio.com(10_000 + i * 1000, 10_900 + i * 1000, "Default", "Esta é a fala " + "x".repeat(i + 1));
+        }
+        linguas.put("Mobile Suit Gundam", IdiomaDaFrase.INGLES);
+        origem("nomes.ass", meio.com(20_000, 21_000, "Default", "Mobile Suit Gundam"));
+        ResultadoDaFaixa nomes = unico(gerar());
+        assertEquals(EstadoDaFaixa.GERADA, nomes.estado(), nomes.motivos().toString());
+
+        origens.clear();
+        linguas.put("We have to leave.", IdiomaDaFrase.INGLES);
+        origem("ingles.ass", meio.com(22_000, 23_000, "Default", "We have to leave."));
+        ResultadoDaFaixa r = unico(gerar());
+        assertEquals(EstadoDaFaixa.GERADA_COM_AVISO, r.estado(), r.motivos().toString());
+        assertTrue(r.motivos().getFirst().contains("falas em inglês, sem tradução: We have to leave."), r.motivos().toString());
+    }
+
+    @Test
+    void musicaDesenhadaPalavraPorPalavraEAvisada() {
+        LegendaDeTeste l = dialogo();
+        String[] palavras = {"vento", "leva", "embora", "minha", "saudade"};
+        for (int i = 0; i < palavras.length; i++) {
+            l = l.com(20_000 + i * 50L, 24_000 + i * 50L, "Opening Song", "{\\pos(" + (100 + i * 120) + ",60)}" + palavras[i]);
+        }
+        origem("ep01.ass", l);
+        ResultadoDaFaixa r = unico(gerar());
+        assertEquals(EstadoDaFaixa.GERADA_COM_AVISO, r.estado(), r.motivos().toString());
+        assertTrue(r.motivos().getFirst().contains("letra está desenhada palavra por palavra")
+            && r.motivos().getFirst().contains("vento"), r.motivos().toString());
+        assertTrue(linhasDoConsole.stream().anyMatch(c -> c.contains("Fora da faixa em ep01.ass: 5 sílabas")), linhasDoConsole.toString());
+    }
+
+    @Test
+    void silabaIgualAPalavraPortuguesaNaoEAvisada() {
+        LegendaDeTeste l = dialogo();
+        String[] silabas = {"ki", "mi", "shi", "tsu", "kun", "ver", "goes"};
+        for (int i = 0; i < silabas.length; i++) {
+            l = l.com(20_000 + i * 50L, 24_000 + i * 50L, "Opening Song", "{\\pos(" + (100 + i * 120) + ",60)}" + silabas[i]);
+            if (i < 5) {
+                linguas.put(silabas[i], IdiomaDaFrase.INCERTO);
+            }
+        }
+        origem("ep01.ass", l);
+        ResultadoDaFaixa r = unico(gerar());
+        assertEquals(EstadoDaFaixa.GERADA, r.estado(), r.motivos().toString());
+    }
+
+    @Test
+    void faixaDentroDaPastaDeSaidaNaoEExaminadaMasALegendaCompletaE() {
+        origem("ep01.ass", dialogo());
+        origens.put(saida.resolve("velho.unica.ass"), dialogo().pronta());
+        origens.put(saida.resolve("ep02.ass"), dialogo().pronta());
+        RelatorioDaFaixa r = gerar();
+        assertEquals(2, r.resultados().size(), r.toString());
+        assertEquals(2, r.quantos(EstadoDaFaixa.GERADA), r.toString());
+    }
+
+    @Test
     void faixaUnicaNaoServeDeOrigem() {
         DocumentoLegenda d = dialogo().pronta();
         origens.put(pasta.resolve("ep01.ass"), new DocumentoLegenda(org.traducao.projeto.legenda.domain
@@ -164,7 +267,7 @@ class GerarFaixaUnicaUseCaseTest {
         Files.createDirectories(saida);
         new EscritorLegendaAss().escrever(saida.resolve("ep01.unica.ass"), dialogo().pronta());
         byte[] antes = Files.readAllBytes(saida.resolve("ep01.unica.ass"));
-        recusada("não foi feito pelo KRONOS");
+        recusada("não tem a marca do KRONOS");
         assertEquals(antes.length, Files.size(saida.resolve("ep01.unica.ass")));
     }
 

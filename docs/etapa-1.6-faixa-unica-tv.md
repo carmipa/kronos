@@ -58,16 +58,22 @@ A medição foi em um aparelho. Outro modelo pode errar em outras situações.
 | **pode gerar** | **gerada** | Passou em todas as conferências | Nada |
 | **pode gerar, com aviso** | **gerada com aviso** | A faixa serve, mas há algo para olhar | Ler o aviso (abaixo) |
 | **em dia** | **em dia** | A faixa já existe e foi feita desta mesma legenda | Nada: ela não é refeita |
-| **recusada** | **recusada** | A legenda não serve, e o motivo aparece ao lado | Corrigir o motivo e examinar de novo |
-| **não verificada** | **não verificada** | Não deu para conferir. **Não quer dizer que está certa** | Resolver o que impediu, como o dicionário ausente |
+| **Fica de fora** | **recusada** | A legenda não serve, e o motivo aparece ao lado | Corrigir o motivo e examinar de novo |
+| **Não deu para verificar** | **não verificada** | Não deu para conferir. **Não quer dizer que está certa** | Resolver o que impediu, como o dicionário ausente |
 
-Motivos de recusa: a legenda não está em português, a tradução está incompleta (`.parcial`), há dois arquivos com o mesmo nome na pasta, o arquivo já é uma faixa única, ou existe na saída um `.unica.ass` que não foi feito pelo KRONOS. Este último nunca é substituído.
+Motivos de recusa: a legenda não está em português, a tradução está incompleta (`.parcial`), há dois arquivos com o mesmo nome na pasta, o arquivo já é uma faixa única, ou existe na saída um `.unica.ass` sem a marca do KRONOS. Esse arquivo nunca é substituído: foi feito por outro programa, ou salvo num editor que apagou a marca. Para gerar de novo, renomeie ou apague.
 
-Os avisos são três:
+Motivos de "não verificada": falta o dicionário, a legenda está numa codificação que não dá para reconhecer (salve em UTF-8), há fala com o tempo ilegível, ou o `.srt` tem um bloco fora do formato — quase sempre uma linha em branco no meio da fala, que faria a fala sumir.
+
+Os avisos são cinco:
 
 - **versos só em inglês, sem tradução ao lado**: a letra não foi traduzida, e vai em inglês;
 - **versos em língua não reconhecida**: pode ser letra em japonês que entrou junto com a tradução. Confira;
+- **palavras de música em português fora da faixa**: o verso foi desenhado palavra por palavra, e as palavras soltas não entram. Se a tradução da música não aparecer, é isto;
+- **falas em inglês, sem tradução**: 5% ou mais das falas continuam em inglês. Um trecho menor que isso pode passar sem aviso;
 - **legenda com mais de 6 linhas**: muita coisa ao mesmo tempo. Seis linhas couberam na TV testada, com a letra no tamanho "Pequeno"; acima disso não foi testado.
+
+O console mostra também, para cada arquivo, quantos textos ficaram de fora e por quê: desenhos, sílabas de karaokê, letra original. Placa ou música desenhada letra por letra também fica de fora, e só essa linha conta isso: não há aviso.
 
 ---
 
@@ -131,7 +137,7 @@ flowchart LR
 - **Mudou a legenda? Gere de novo.** A faixa guarda no cabeçalho uma impressão das falas de onde saiu. Se elas mudarem, a 5.1 percebe e não monta o episódio com a faixa velha.
 - **Precisa do dicionário de português.** É ele que separa a tradução da letra original. Sem ele, o arquivo fica como "não verificada" e nada é gravado. Como instalar está em [Instalação](instalacao.md#pré-requisitos).
 - **Letra em japonês pode escapar.** Algumas palavras japonesas escritas com as nossas letras parecem português ou não são reconhecidas. Na dúvida o verso entra, para não perder tradução.
-- **Editou a faixa à mão?** Enquanto a legenda de origem for a mesma, ela conta como "em dia" e não é refeita. Se a origem mudar, gerar de novo substitui a sua edição: guarde uma cópia com outro nome.
+- **Editou a faixa à mão?** Enquanto a legenda de origem for a mesma, ela conta como "em dia" e não é refeita, a não ser que tenha ficado sem nenhuma fala. Se a origem mudar, gerar de novo substitui a sua edição: guarde uma cópia com outro nome. Alguns editores apagam a marca do KRONOS ao salvar; nesse caso a faixa editada é recusada e fica como está.
 
 ---
 

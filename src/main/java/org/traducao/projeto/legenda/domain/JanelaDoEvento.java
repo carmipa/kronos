@@ -9,7 +9,8 @@ import java.util.regex.Pattern;
  * (centésimos) quanto na {@code .srt} (milésimos).
  *
  * <p>INVARIANTES DO DOMÍNIO: o primeiro tempo do prefixo é a entrada e o segundo, a saída; a fração é lida pela
- * quantidade de dígitos, de modo que {@code .5} é meio segundo.
+ * quantidade de dígitos, de modo que {@code .5} é meio segundo. Tempo com letra ou algarismo a mais não é lido pela
+ * metade: {@code 0:00:3x.00} não vira três segundos.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: evento sem dois tempos legíveis não tem janela.
  *
@@ -18,7 +19,7 @@ import java.util.regex.Pattern;
  */
 public record JanelaDoEvento(long inicioMs, long fimMs) {
 
-    private static final Pattern INSTANTE = Pattern.compile("(\\d+):(\\d{1,2}):(\\d{1,2})(?:[.,](\\d{1,3}))?(?!\\d)");
+    private static final Pattern INSTANTE = Pattern.compile("(?<![\\w:.])(\\d+):(\\d{1,2}):(\\d{1,2})(?:[.,](\\d{1,3}))?(?![\\w:.])");
 
     /**
      * PROPÓSITO DE NEGÓCIO: lê a janela do evento como a legenda a declara.

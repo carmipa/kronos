@@ -52,6 +52,8 @@ class RetratoDoMkvTest {
     void aceitaALegendaCompletaQueEntrouJunto() {
         RetratoDoMkv semCompleta = mkv(VIDEO, SOM, INGLES);
         assertEquals(Optional.empty(), semCompleta.problemaDe(mkv(VIDEO, SOM, UNICA, INGLES, COMPLETA), true));
+        Trilha semMarca = new Trilha(COMPLETA.id(), "subtitles", "Português (Brasil)", true, false);
+        assertTrue(semCompleta.problemaDe(mkv(VIDEO, SOM, UNICA, INGLES, semMarca), true).orElse("").contains("ser a padrão"));
         assertTrue(semCompleta.problemaDe(mkv(VIDEO, SOM, UNICA, INGLES), true).orElse("").contains("Português (Brasil)"));
         assertTrue(semCompleta.problemaDe(mkv(VIDEO, SOM, UNICA, INGLES, COMPLETA), false).orElse("").contains("não devia"));
     }

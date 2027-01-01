@@ -14,12 +14,12 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 > |---|---|---|
 > | fatias funcionais | **24** | 31 pacotes de topo sob `org.traducao.projeto`, menos 5 peers, `core` e `config` |
 > | peers | **5** | `legenda` · `cachetraducao` · `lore` · `qualidadeTraducao` · `llm` |
-> | classes / linhas em `src/main` | **785** / **122.516** | `find … -name '*.java'` |
-> | classes / linhas em `src/test` | **711** / **157.118** | idem — o teste já pesa mais que o código |
+> | classes / linhas em `src/main` | **785** / **122.673** | `find … -name '*.java'` |
+> | classes / linhas em `src/test` | **712** / **157.372** | idem — o teste já pesa mais que o código |
 > | rotas `/api` | **75** | 65 em **27** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
 > | lore | **116** arquivos SQL, um por obra: **115** do lado da tradução, **114** do lado da revisão; **113** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
 > | guardas executáveis | **56** | 43 `Catraca*Test` + 13 `Fronteira*`, somando 237 testes (contado em 01/01/2027) — mais as 7 classes de guarda da vitrine |
-> | suíte completa | **6.229** testes | `gradlew test`: 0 falhas, 82 pulados (medições condicionadas) |
+> | suíte completa | **6.257** testes | `gradlew test`: 0 falhas, 82 pulados (medições condicionadas) |
 >
 > Divergência entre um número aqui e o código é bug de documentação, não licença poética.
 > O primeiro número desta página (72 lores) vinha de contagem de classes Java; a lore virou

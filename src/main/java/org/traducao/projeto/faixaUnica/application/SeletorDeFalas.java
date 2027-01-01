@@ -14,6 +14,7 @@ import org.traducao.projeto.legenda.domain.PadraoEstiloMusical;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +40,7 @@ public class SeletorDeFalas {
     private static final int ROMAJI_QUASE_CERTO = 70;
     private static final int SILABAS_DE_UMA_LETRA_DE_MUSICA = 2;
     private static final int LETRAS_DE_UMA_SILABA = 2;
+    private static final int PALAVRAS_DE_UM_VERSO = 3;
     private static final int OUTRAS_SILABAS_NA_TELA = 3;
     /** Abaixo disto a palavra costuma existir também em inglês, e não prova que a linha de baixo é tradução. */
     private static final int LETRAS_DE_UMA_TRADUCAO = 4;
@@ -100,14 +102,19 @@ public class SeletorDeFalas {
         List<FalaNoTempo> falas = new ArrayList<>();
         Set<String> semTraducao = new LinkedHashSet<>();
         Set<String> incertos = new LinkedHashSet<>();
+        Set<String> perdidas = new LinkedHashSet<>();
         for (Candidata c : ficam) {
             String texto = juntas(c.linhas);
             if (c.papel == PapelDaFala.MUSICA) {
                 IdiomaDaFrase idioma = idioma(c, idiomas);
                 boolean solta = c.palavras() == 1;
-                if (solta && entreSilabas(c, candidatas)
-                    || (solta ? !versoDeUmaPalavra(c, idioma, portugues) : idioma == IdiomaDaFrase.INGLES)
-                    && coberto.aoMenosMetade(c.janela)) {
+                boolean silaba = solta && entreSilabas(c, candidatas);
+                boolean verso = solta ? versoDeUmaPalavra(c, idioma, portugues) : idioma != IdiomaDaFrase.INGLES;
+                boolean coberta = coberto.aoMenosMetade(c.janela);
+                if (silaba || !verso && coberta) {
+                    if (silaba && verso && !coberta && entrePalavrasPortuguesas(c, candidatas, idiomas)) {
+                        perdidas.add(texto);
+                    }
                     descartes.merge(solta ? MotivoDescarte.SILABA : MotivoDescarte.INGLES_REPETIDO, 1, Integer::sum);
                     continue;
                 }
@@ -119,7 +126,8 @@ public class SeletorDeFalas {
             }
             falas.add(new FalaNoTempo(c.janela.inicioMs(), c.janela.fimMs(), c.papel, c.altura, c.lado, texto));
         }
-        return new Selecao(falas, descartes, List.copyOf(semTraducao), List.copyOf(incertos));
+        return new Selecao(falas, descartes, List.copyOf(semTraducao), List.copyOf(incertos),
+            List.copyOf(perdidas));
     }
 
     /**
@@ -265,6 +273,21 @@ public class SeletorDeFalas {
                 && o.palavras() == 1)
             .map(o -> juntas(o.linhas)).filter(o -> !o.equals(texto)).distinct()
             .limit(OUTRAS_SILABAS_NA_TELA).count() == OUTRAS_SILABAS_NA_TELA;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: se a palavra solta faz parte de um verso em português desenhado palavra por palavra.
+     * <p>INVARIANTES DO DOMÍNIO: sílaba japonesa ou pedaço de palavra inglesa às vezes é igual a uma palavra portuguesa;
+     * por isso o resto do que está na tela também tem de ser português, com pelo menos três palavras que não sejam curtas.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: na dúvida devolve {@code false}, e a palavra só aparece na conta do que saiu.
+     */
+    private boolean entrePalavrasPortuguesas(Candidata c, List<Candidata> candidatas, Map<String, IdiomaDaFrase> idiomas) {
+        Map<String, Candidata> naTela = new HashMap<>();
+        candidatas.stream().filter(o -> o.papel == PapelDaFala.MUSICA && o.estilo.equals(c.estilo) && o.aoMesmoTempo(c)
+            && o.palavras() == 1).forEach(o -> naTela.putIfAbsent(juntas(o.linhas), o));
+        List<Candidata> portuguesas = naTela.values().stream().filter(o -> idioma(o, idiomas) == IdiomaDaFrase.PORTUGUES).toList();
+        return portuguesas.size() * 2 >= naTela.size()
+            && portuguesas.stream().filter(o -> o.letras() > LETRAS_DE_UMA_SILABA).count() >= PALAVRAS_DE_UM_VERSO;
     }
 
     /**

@@ -175,9 +175,9 @@ graph TD
     class GUARD g
 ```
 
-> **122.516 linhas de Java em 785 classes** em `src/main`, cobertas por **6.229 testes** em 690
+> **122.673 linhas de Java em 785 classes** em `src/main`, cobertas por **6.257 testes** em 691
 > classes de teste (01/01/2027: 0 falhas, 82 pulados) — e o teste já pesa mais
-> que o código: 157.118 linhas em `src/test`. Os números acima são contados, não
+> que o código: 157.372 linhas em `src/test`. Os números acima são contados, não
 > estimados; se algum divergir do código, é bug de documentação.
 
 > Diagrama completo com fluxo de dados e decisões de arquitetura em [docs/arquitetura.md](docs/arquitetura.md).
@@ -314,7 +314,7 @@ kronos/
 │
 ├── src/main/resources/static/   ← SPA (HTML/CSS/JS por painel) + img/screenshots
 ├── src/main/resources/application.yml  ← Configuração principal
-├── src/test/                    ← 6.229 testes em 690 classes, incluindo:
+├── src/test/                    ← 6.257 testes em 691 classes, incluindo:
 │   ├── **/arquitetura/          ←   catracas (Catraca*Test) — padrão perigoso não voltou
 │   ├── **/Fronteira*ArchTest    ←   13 fronteiras: quem pode importar quem
 │   └── **/medicao/              ←   harnesses de medição sobre o acervo (desligados por padrão)

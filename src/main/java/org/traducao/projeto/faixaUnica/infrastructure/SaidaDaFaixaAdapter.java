@@ -51,7 +51,7 @@ public class SaidaDaFaixaAdapter implements SaidaDaFaixaPort {
 
     @Override
     public Path preparar(Path destino, DocumentoLegenda faixa) {
-        Path provisorio = destino.resolveSibling(destino.getFileName() + "." + UUID.randomUUID() + ".provisorio");
+        Path provisorio = destino.resolveSibling(UUID.randomUUID() + ".provisorio");
         try {
             escritor.escrever(provisorio, faixa);
             return provisorio;

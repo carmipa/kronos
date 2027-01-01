@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * PROPÓSITO DE NEGÓCIO: encontra as legendas de uma pasta e lê cada uma, esteja ela solta ou dentro do vídeo.
@@ -36,6 +37,9 @@ import java.util.Locale;
 public class FonteDaLegendaAdapter implements FonteDaLegendaPort {
 
     private static final Logger log = LoggerFactory.getLogger(FonteDaLegendaAdapter.class);
+    private static final Pattern SEPARADOR_SRT = Pattern.compile("\n\\s*\n");
+    private static final Pattern TEMPO_SRT = Pattern.compile("^\\s*\\d+:\\d+:\\d+\\S*\\s*-->\\s*\\d+:\\d+:\\d+");
+    private static final String MARCA_UTF8 = String.valueOf((char) 0xFEFF);
     private static final List<String> EXTENSOES = List.of(".ass", ".srt", ".mkv");
 
     private final LeitorLegendaAss ass;
@@ -93,6 +97,7 @@ public class FonteDaLegendaAdapter implements FonteDaLegendaPort {
     private DocumentoLegenda lerLegenda(Path arquivo) {
         try {
             if (extensao(arquivo).equals(".srt")) {
+                exigirSrtInteiro(Files.readAllBytes(arquivo));
                 return srt.ler(arquivo);
             }
             if (letrasTrocadas(Files.readAllBytes(arquivo))) {
@@ -104,6 +109,33 @@ public class FonteDaLegendaAdapter implements FonteDaLegendaPort {
             throw e;
         } catch (IOException | RuntimeException e) {
             throw falha("a legenda não pôde ser lida: " + MotivoDaFalha.doSistema(e), e);
+        }
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: não deixa sumir calada a fala do {@code .srt} que foi partida por uma linha em branco.
+     * <p>INVARIANTES DO DOMÍNIO: todo bloco é número, tempo e fala, nessa ordem. Fora disso o leitor comum toma uma linha
+     * pela outra e perde a fala. Número sozinho é legenda vazia, e passa.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: bloco fora do formato, ou texto fora do UTF-8, lança {@link FaixaUnicaException} dizendo
+     * como corrigir.
+     */
+    private static void exigirSrtInteiro(byte[] bytes) {
+        String texto;
+        try {
+            texto = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+        } catch (CharacterCodingException e) {
+            throw falha("a legenda não está em UTF-8. Abra num editor de legenda e salve em UTF-8", e);
+        }
+        for (String bloco : SEPARADOR_SRT.split(texto.replace(MARCA_UTF8, "").replace("\r\n", "\n").replace('\r', '\n').strip())) {
+            List<String> linhas = bloco.strip().lines().toList();
+            boolean soNumero = bloco.strip().chars().allMatch(Character::isDigit);
+            boolean inteiro = linhas.size() > 1 && TEMPO_SRT.matcher(linhas.get(1)).find()
+                && linhas.stream().filter(l -> TEMPO_SRT.matcher(l).find()).count() == 1;
+            if (!soNumero && !inteiro) {
+                throw new FaixaUnicaException(EstadoDaFaixa.NAO_VERIFICADA, "há um bloco fora do formato do .srt, que perderia"
+                    + " fala: \"" + String.join(" / ", linhas) + "\". Quase sempre é uma linha em branco no meio da fala, ou a"
+                    + " falta dela entre duas legendas. Corrija num editor de legenda e examine de novo");
+            }
         }
     }
 

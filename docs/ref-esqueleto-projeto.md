@@ -27,7 +27,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | peers | **5** |
 | infra transversal | **2** |
 | classes em `src/main` | **785** |
-| classes em `src/test` | **711** |
+| classes em `src/test` | **712** |
 
 ---
 
@@ -1253,7 +1253,7 @@ core/
 
 ---
 
-## Testes — 711 classes
+## Testes — 712 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1518,7 +1518,7 @@ faixaUnica/
 └── LegendaDeTeste.java
 ```
 
-#### `legenda` — 21 classes
+#### `legenda` — 22 classes
 
 ```text
 legenda/
@@ -1537,6 +1537,7 @@ legenda/
 │   ├── FaixaUnicaPtBrTest.java
 │   ├── HierarquiaExcecaoLegendaTest.java
 │   ├── ImpressaoDasFalasTest.java
+│   ├── JanelaDoEventoTest.java
 │   ├── LegendaDeOcrPendenteTest.java
 │   ├── PadraoEstiloMusicalTest.java
 │   ├── PareamentoCamadasMusicaisTest.java

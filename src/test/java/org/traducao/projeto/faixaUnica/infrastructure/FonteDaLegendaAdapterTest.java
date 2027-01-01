@@ -70,6 +70,45 @@ class FonteDaLegendaAdapterTest {
     }
 
     @Test
+    void srtComLinhaEmBrancoNoMeioDaFalaNaoPerdeFalaCalado() throws IOException {
+        String antes = "1\n00:00:01,000 --> 00:00:02,000\nNão é você.\n\n2\n00:00:03,000 --> 00:00:04,000\nEu sei";
+        String depois = "\n\n3\n00:00:05,000 --> 00:00:06,000\nVamos.\n";
+        // Uma linha solta, duas linhas soltas e a fala que ficou no fim do arquivo: o leitor perde cada uma de um jeito.
+        for (String solta : List.of("\n\ndo que falo.", "\n\ndo que falo,\ne você também.")) {
+            for (String fim : List.of(depois, "\n")) {
+                FaixaUnicaException e = falhaAoLer(Files.writeString(pasta.resolve("branco.srt"), antes + solta + fim));
+                assertEquals(EstadoDaFaixa.NAO_VERIFICADA, e.estado());
+                assertTrue(e.getMessage().contains("do que falo") && e.getMessage().contains("linha em branco"), e.getMessage());
+            }
+        }
+        // O mesmo sinal, linhas em branco a mais, sem nenhuma fala partida.
+        Path legitima = Files.writeString(pasta.resolve("espacada.srt"), "\uFEFF\n" + antes + "\n\n" + depois + "\n\n\n4\n");
+        assertEquals(List.of("Não é você.", "Eu sei", "Vamos.", ""), textos(fonte.ler(legitima)));
+    }
+
+    @Test
+    void srtSemNumeroOuComLegendasGrudadasNaoPerdeFalaCalado() throws IOException {
+        for (String texto : List.of("00:00:01,000 --> 00:00:02,000\nNão é você.\n",
+            "1\n00:00:01,000 --> 00:00:02,000\nNão é você.\n2\n00:00:03,000 --> 00:00:04,000\nEu sei.\n")) {
+            FaixaUnicaException e = falhaAoLer(Files.writeString(pasta.resolve("torta.srt"), texto));
+            assertEquals(EstadoDaFaixa.NAO_VERIFICADA, e.estado());
+            assertTrue(e.getMessage().contains("fora do formato"), e.getMessage());
+        }
+        // A mesma seta, numa placa de verdade.
+        Path placa = Files.writeString(pasta.resolve("placa.srt"), "1\n00:00:01,000 --> 00:00:02,000\nTerra <--> Galáxia\n");
+        assertEquals(List.of("Terra <--> Galáxia"), textos(fonte.ler(placa)));
+    }
+
+    @Test
+    void srtForaDoUtf8DizComoCorrigir() throws IOException {
+        Path antiga = Files.write(pasta.resolve("antiga.srt"),
+            "1\n00:00:01,000 --> 00:00:02,000\nNão é você.\n".getBytes(Charset.forName("windows-1252")));
+        FaixaUnicaException e = falhaAoLer(antiga);
+        assertEquals(EstadoDaFaixa.NAO_VERIFICADA, e.estado());
+        assertTrue(e.getMessage().contains("salve em UTF-8"), e.getMessage());
+    }
+
+    @Test
     void naoAdivinhaALegendaGravadaEmOutraPaginaDeCodigo() throws IOException {
         Path japonesa = ass("japonesa.ass", Charset.forName("Shift_JIS"), "今日は月曜日です。");
         Path russa = ass("russa.ass", Charset.forName("windows-1251"), "Привет, как твои дела?");

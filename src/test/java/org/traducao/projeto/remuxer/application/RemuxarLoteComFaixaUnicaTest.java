@@ -41,6 +41,7 @@ class RemuxarLoteComFaixaUnicaTest {
     private final List<RemuxTarefa> montados = new ArrayList<>();
     private final List<String> avisos = new ArrayList<>();
     private final List<String> telemetria = new ArrayList<>();
+    private boolean jaTinha;
     private Path videos;
     private Path legendas;
     private Path legenda;
@@ -48,6 +49,11 @@ class RemuxarLoteComFaixaUnicaTest {
     private final RemuxarLoteUseCase useCase = new RemuxarLoteUseCase(new MkvmergeAdapter(new RemuxerProperties("mkvmerge")) {
         @Override
         public void validarInfraestrutura() {
+        }
+
+        @Override
+        public boolean jaTemFaixaUnica(Path video) {
+            return jaTinha;
         }
 
         @Override
@@ -83,11 +89,22 @@ class RemuxarLoteComFaixaUnicaTest {
         return useCase.executar(videos, legendas, 0, null, true);
     }
 
+    @Test
+    void montarSemAFaixaAvisaQuandoOVideoJaTinhaUma() {
+        useCase.executar(videos, legendas, 0, null, false);
+        assertEquals(1, montados.size());
+        assertTrue(avisos.stream().noneMatch(a -> a.contains("[FAIXA ÚNICA]")), avisos.toString());
+        jaTinha = true;
+        useCase.executar(videos, legendas, 0, pasta.resolve("outra"), false);
+        assertEquals(2, montados.size());
+        assertTrue(avisos.stream().anyMatch(a -> a.contains("já tinha uma pt_br_unica")), avisos.toString());
+    }
+
     private void pendente(RelatorioRemux relatorio, String motivo) {
         assertEquals(List.of(), montados);
         assertEquals("CONCLUIDO_COM_PENDENCIAS", relatorio.getStatusFinal());
         String aviso = String.join("\n", avisos);
-        assertTrue(aviso.contains("[FAIXA ÚNICA]") && aviso.contains(motivo) && aviso.contains("desmarque a opção"), aviso);
+        assertTrue(aviso.contains("[FAIXA ÚNICA]") && aviso.contains(motivo) && aviso.contains("Montar o MKV final só com a legenda completa"), aviso);
     }
 
     @Test

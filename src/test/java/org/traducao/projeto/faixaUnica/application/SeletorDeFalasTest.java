@@ -92,6 +92,8 @@ class SeletorDeFalasTest {
         {\\alpha&HFF&\\3a&H00&}Contorno¦Contorno
         {\\1a&HFF&\\fad(200,0)}Tudo¦Tudo
         {\\alpha&H6C&}Em 2022¦Em 2022
+        {\\alpha&HFF&}E{\\alpha}u nunca fui¦Eu nunca fui
+        {\\1a&HFF&}E{\\1a\\b1}u nunca fui¦Eu nunca fui
         É?¦É?
         E¦E
         {\\pos(74,62)}72¦72

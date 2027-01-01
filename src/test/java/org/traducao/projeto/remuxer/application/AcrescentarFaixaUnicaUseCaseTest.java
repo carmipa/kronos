@@ -36,9 +36,15 @@ class AcrescentarFaixaUnicaUseCaseTest {
     Path pasta;
 
     private final List<String> telemetria = new ArrayList<>();
+    private final List<String> avisos = new ArrayList<>();
     private final AcrescentarFaixaUnicaUseCase useCase = new AcrescentarFaixaUnicaUseCase(
         new MkvmergeAdapter(new RemuxerProperties("mkvmerge")), new LegendaDoVideo("mkvmerge", "mkvextract", new ObjectMapper()),
-        new LocalizadorDaFaixaUnica(new LeitorLegendaAss(), new LeitorLegendaSrt()), new ConsoleRemuxerLogger(),
+        new LocalizadorDaFaixaUnica(new LeitorLegendaAss(), new LeitorLegendaSrt()), new ConsoleRemuxerLogger() {
+            @Override
+            public void aviso(String mensagem) {
+                avisos.add(mensagem);
+            }
+        },
         (detalhe, duracao, videos, publicados) -> telemetria.add(videos + ">" + publicados + " " + detalhe));
     private Path videos;
     private Path video;
@@ -98,6 +104,34 @@ class AcrescentarFaixaUnicaUseCaseTest {
         assertEquals(1, relatorio.getVideosSemLegenda());
         assertEquals("CONCLUIDO_COM_PENDENCIAS", relatorio.getStatusFinal());
         assertFalse(Files.exists(videos.resolve("mkv_com_pt_br_unica")));
+    }
+
+    @Test
+    void sabeSeOVideoJaTemAFaixa() throws Exception {
+        faixaDaTela16(legenda);
+        useCase.executar(videos, null, null);
+        MkvmergeAdapter mkvmerge = new MkvmergeAdapter(new RemuxerProperties("mkvmerge"));
+        assertTrue(mkvmerge.jaTemFaixaUnica(videos.resolve("mkv_com_pt_br_unica/ep01.mkv")));
+        assertFalse(mkvmerge.jaTemFaixaUnica(video));
+        assertFalse(mkvmerge.jaTemFaixaUnica(legenda));
+        assertFalse(mkvmerge.jaTemFaixaUnica(pasta.resolve("nao-existe.mkv")));
+    }
+
+    @Test
+    void achaAFaixaGeradaDentroDaPastaDaTraducao() throws Exception {
+        MkvDeTeste.faixa(videos.resolve("traducao_ptbr/traducao_ptbr_unica"), "ep01.ass", legenda);
+        assertEquals("CONCLUIDO", useCase.executar(videos, null, null).getStatusFinal());
+        assertTrue(Files.exists(videos.resolve("mkv_com_pt_br_unica/ep01.mkv")));
+    }
+
+    @Test
+    void faixaDeOutraLegendaNaoEDadaComoInexistente() throws Exception {
+        MkvDeTeste.faixa(videos.resolve("traducao_ptbr_unica"), "outro nome.mkv",
+            MkvDeTeste.legenda(pasta.resolve("velha.ass"), "Bom dia, capitão."));
+        RelatorioRemux relatorio = useCase.executar(videos, null, null);
+        assertEquals(1, relatorio.getFaixasUnicasAusentes());
+        String aviso = String.join("\n", avisos);
+        assertTrue(aviso.contains("nenhuma foi feita desta legenda") && !aviso.contains("ainda não existe"), aviso);
     }
 
     @Test

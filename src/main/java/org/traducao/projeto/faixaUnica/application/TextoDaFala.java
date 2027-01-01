@@ -22,7 +22,7 @@ record TextoDaFala(List<String> linhas, boolean temDesenho, String comandos, boo
 
     private static final Pattern DESENHO = Pattern.compile("\\\\p(\\d+)");
     private static final Pattern TRANSPARENCIA = Pattern.compile("\\\\(alpha|[1-4]a)&?[Hh]?([0-9a-fA-F]+)");
-    private static final Pattern PODE_APARECER = Pattern.compile("\\\\(?:t\\(|r|fad)");
+    private static final Pattern PODE_APARECER = Pattern.compile("\\\\(?:t\\(|r|fad|(?:alpha|[1-4]a)\\s*(?=[\\\\}]))");
     private static final Pattern MARCA_DO_SRT = Pattern.compile("(?i)</?(?:i|b|u|s|font)(?:\\s[^<>]*)?>");
     private static final int LETRAS_DE_UMA_VERTICAL = 3;
 
@@ -43,7 +43,7 @@ record TextoDaFala(List<String> linhas, boolean temDesenho, String comandos, boo
             int fim = texto.charAt(i) == '{' ? texto.indexOf('}', i) : -1;
             if (fim > 0) {
                 String bloco = texto.substring(i + 1, fim);
-                comandos.append(bloco);
+                comandos.append(bloco).append('}');
                 Matcher m = DESENHO.matcher(bloco);
                 while (m.find()) {
                     desenhando = !m.group(1).matches("0+");

@@ -68,7 +68,7 @@ A tela tem três opções:
 | Opção | O que sai |
 |-------|-----------|
 | **Montar o MKV final e incluir a faixa** (vem marcada) | A `pt_br_unica` é a **primeira legenda** do arquivo, sem a marca de padrão; a "Português (Brasil)" vem depois dela e é a padrão; as originais ficam |
-| **Montar o MKV final só com a legenda completa** | O MKV de sempre, sem a faixa |
+| **Montar o MKV final só com a legenda completa** | O MKV de sempre. Se o vídeo já tiver uma `pt_br_unica`, ela continua nele como estava, e o console avisa |
 | **Só acrescentar a faixa a MKVs já prontos** | Uma cópia de cada MKV, em `mkv_com_pt_br_unica/`, com a faixa a mais |
 
 Ela vai em primeiro lugar porque a TV em que o problema foi medido (uma Samsung QN55Q80A) abriu a primeira legenda do arquivo, e não a marcada como padrão. Isso foi visto uma vez, em um aparelho: outro modelo pode se comportar de outro jeito, e nele basta escolher a legenda no menu.
@@ -80,7 +80,7 @@ Ela vai em primeiro lugar porque a TV em que o problema foi medido (uma Samsung 
 - não existe faixa para o episódio: também fica pendente. Para montar mesmo assim, use a opção "só com a legenda completa";
 - o arquivo não pôde ser lido: fica como "não verificada", que não é aprovação.
 
-**Só acrescentar.** O MKV de entrada não é alterado. A cópia sai com as mesmas faixas de vídeo, áudio e legenda, as mesmas fontes, os mesmos capítulos e uma faixa a mais. Antes de publicar, o KRONOS compara o arquivo de origem com o novo; se algo sumiu ou mudou de nome, idioma ou marca, a cópia é descartada e o item conta como falha. Se o MKV já tinha uma `pt_br_unica`, a nova entra no lugar da antiga. O sincronismo manual não vale nesta opção, porque a faixa tem os mesmos tempos da legenda que já está no arquivo.
+**Só acrescentar.** O MKV de entrada não é alterado. A cópia sai com as mesmas faixas de vídeo, áudio e legenda, as mesmas fontes, os mesmos capítulos e uma faixa a mais. Antes de publicar, o KRONOS compara o arquivo de origem com o novo; se sumiu alguma faixa, fonte ou capítulo, se uma faixa mudou de nome, ou se a `pt_br_unica` não ficou em primeiro entre as legendas, a cópia é descartada e o item conta como falha. Se o MKV já tinha uma `pt_br_unica`, a nova entra no lugar da antiga. O sincronismo manual não vale nesta opção, porque a faixa tem os mesmos tempos da legenda que já está no arquivo.
 
 No CLI, as chaves são `remuxer.incluir-faixa-unica` e `remuxer.so-acrescentar-faixa-unica` ([configuração](ref-configuracao.md)).
 
@@ -207,7 +207,7 @@ Um disco em FAT32 não aceita arquivo com **4 GiB ou mais** (o maior possível t
 | `pastaDestino` | ⚪ | Onde gravar os `.mkv` finais. Vazio ⇒ `mkv_final_ptbr/` dentro da pasta de vídeos. Precisa existir, e **não pode ser** a pasta de vídeos nem a de legendas |
 | `syncOffsetMs` | ⚪ | Inteiro entre -86.400.000 e 86.400.000 ms, aplicado a todo o lote |
 | `incluirFaixaUnica` | ⚪ | Inclui a `pt_br_unica` como primeira legenda. Ausente vale `true` |
-| `soAcrescentarFaixaUnica` | ⚪ | `true` só põe a faixa em MKVs já prontos: `entrada` é a pasta dos MKVs, `saida` é a pasta das faixas (vazia, procura `traducao_ptbr_unica`), e o destino padrão é `mkv_com_pt_br_unica/`. `syncOffsetMs` não é usado. Ausente vale `false` |
+| `soAcrescentarFaixaUnica` | ⚪ | `true` só põe a faixa em MKVs já prontos: `entrada` é a pasta dos MKVs, `saida` é a pasta das faixas (vazia, procura `traducao_ptbr_unica` dentro ou ao lado da pasta dos MKVs e da `traducao_ptbr`), e o destino padrão é `mkv_com_pt_br_unica/`. `syncOffsetMs` não é usado. Ausente vale `false` |
 | `preservarLegendasOriginais` | ⚪ | **Aceito e ignorado.** Continua no contrato para não quebrar cliente antigo; não existe caminho que apague faixa |
 
 **Saída:** novos `.mkv` na pasta de destino — `mkv_final_ptbr/` dentro da pasta de vídeos por padrão, ou a pasta escolhida no campo *"Pasta onde salvar os MKVs finais"* da tela (botão **Procurar...**, seletor nativo do Windows).
