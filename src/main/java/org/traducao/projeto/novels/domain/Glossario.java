@@ -9,10 +9,10 @@ import java.util.Objects;
 /**
  * PROPÓSITO DE NEGÓCIO: os nomes da série, para o mesmo personagem sair igual em todos os volumes.
  *
- * <p>INVARIANTES DO DOMÍNIO: cada forma japonesa aparece uma vez só, senão a tradução teria duas respostas certas.
+ * <p>INVARIANTES DO DOMÍNIO: cada forma do original aparece uma vez só, senão a tradução teria duas respostas certas.
  * Linha toda em branco não é guardada.
  *
- * <p>COMPORTAMENTO EM CASO DE FALHA: forma japonesa repetida ou nome comprido demais lança {@link NovelException}
+ * <p>COMPORTAMENTO EM CASO DE FALHA: forma do original repetida ou nome comprido demais lança {@link NovelException}
  * dizendo as linhas.
  */
 public record Glossario(List<Termo> termos) {
@@ -39,7 +39,7 @@ public record Glossario(List<Termo> termos) {
             Integer anterior = termo.japones().isEmpty() ? null : linhaDaForma.putIfAbsent(termo.japones(), linha);
             if (anterior != null) {
                 throw new NovelException("As linhas " + anterior + " e " + linha
-                    + " têm a mesma forma em japonês. Deixe só uma.");
+                    + " têm a mesma forma no original. Deixe só uma.");
             }
             guardados.add(termo);
         }

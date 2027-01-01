@@ -2,6 +2,7 @@ package org.traducao.projeto.novels.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.traducao.projeto.novels.domain.Glossario;
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
 import org.traducao.projeto.novels.domain.NovelException;
 import org.traducao.projeto.novels.domain.Termo;
 import org.traducao.projeto.novels.domain.ports.AcervoPort;
@@ -17,7 +18,6 @@ import org.traducao.projeto.novels.domain.traducao.ParagrafoTraduzido;
 import org.traducao.projeto.novels.domain.traducao.ParagrafoTraduzido.Situacao;
 import org.traducao.projeto.novels.domain.traducao.PromptDeNovel;
 import org.traducao.projeto.novels.domain.traducao.TermosDoTexto;
-import org.traducao.projeto.novels.domain.traducao.TextoJapones;
 import org.traducao.projeto.novels.domain.traducao.TraducaoDoCapitulo;
 
 import java.time.OffsetDateTime;
@@ -158,6 +158,7 @@ public class TraduzirNovelUseCase {
         private Desfecho capitulo(int numero, int ordem) {
             Glossario glossario = acervo.glossario(pedido.serie()).glossario();
             CapituloEmTraducao capitulo = new CapituloEmTraducao(
+                acervo.ficha(pedido.serie(), pedido.obra()).idioma(),
                 acervo.capitulo(pedido.serie(), pedido.obra(), numero), glossario, pedido.modelo());
             TraducaoDoCapitulo traducao = acervo.traducao(pedido.serie(), pedido.obra(), numero);
             List<Integer> fila = new ArrayList<>();
@@ -186,7 +187,7 @@ public class TraduzirNovelUseCase {
                 ParagrafoTraduzido novo;
                 try {
                     novo = capitulo.precisaDoModelo(i) ? traduzir(capitulo, i, traducao, glossario)
-                        : new ParagrafoTraduzido(i, Situacao.TRADUZIDO, Acabamento.pontuacao(capitulo.original(i)),
+                        : new ParagrafoTraduzido(i, Situacao.TRADUZIDO, capitulo.copia(i),
                             List.of(), null, "", capitulo.base(i), List.of(), agora());
                 } catch (SemResposta e) {
                     return ligacao.parar().getAsBoolean() ? Desfecho.PARADA : Desfecho.SEM_SERVIDOR;
@@ -195,7 +196,7 @@ public class TraduzirNovelUseCase {
                 traducao = acervo.guardarParagrafo(pedido.serie(), pedido.obra(), numero, novo);
                 if (novo.serve()) {
                     traduzidos++;
-                    if (AvaliadorDeTraducao.daParaCompararTamanho(capitulo.original(i))) {
+                    if (AvaliadorDeTraducao.daParaCompararTamanho(capitulo.idioma(), capitulo.original(i))) {
                         tamanhos.add(AvaliadorDeTraducao.razaoDeTamanho(capitulo.original(i), novo.texto()));
                     }
                 } else {
@@ -227,7 +228,7 @@ public class TraduzirNovelUseCase {
             if (!tamanhos.isEmpty()) {
                 List<Double> emOrdem = tamanhos.stream().sorted().toList();
                 ligacao.console().accept(String.format(Locale.of("pt", "BR"),
-                    "  Letras em português para cada letra japonesa: %.1f no meio, de %.1f a %.1f.",
+                    "  Letras em português para cada letra do original: %.1f no meio, de %.1f a %.1f.",
                     emOrdem.get(emOrdem.size() / 2), emOrdem.getFirst(), emOrdem.getLast()));
             }
         }
@@ -243,10 +244,10 @@ public class TraduzirNovelUseCase {
             StringBuilder texto = new StringBuilder();
             Set<String> alertas = new LinkedHashSet<>();
             Avaliacao recusa = null;
-            for (String pedaco : TextoJapones.pedacos(capitulo.original(numero), TextoJapones.TAMANHO_DO_PEDACO)) {
-                List<Termo> termos = TermosDoTexto.em(pedaco, glossario);
-                Tentativa melhor = tentar(pedaco, termos, PromptDeNovel.montar(termos, PromptDeNovel.queCabem(contexto)),
-                    vistos);
+            for (String pedaco : capitulo.pedacos(numero)) {
+                List<Termo> termos = TermosDoTexto.em(capitulo.idioma(), pedaco, glossario);
+                Tentativa melhor = tentar(capitulo.idioma(), pedaco, termos,
+                    PromptDeNovel.montar(capitulo.idioma(), termos, PromptDeNovel.queCabem(contexto)), vistos);
                 texto.append(texto.isEmpty() || melhor.texto().isEmpty() ? "" : " ").append(melhor.texto());
                 alertas.addAll(melhor.avaliacao().alertas());
                 if (!melhor.avaliacao().aceita()) {
@@ -256,7 +257,7 @@ public class TraduzirNovelUseCase {
                 contexto.add(melhor.texto());
                 vistos.add(new AvaliadorDeTraducao.Anterior(pedaco, melhor.texto()));
             }
-            String pronto = Acabamento.fala(capitulo.original(numero), texto.toString());
+            String pronto = Acabamento.fala(capitulo.idioma(), capitulo.original(numero), texto.toString());
             return new ParagrafoTraduzido(numero, recusa == null ? Situacao.TRADUZIDO : Situacao.PENDENTE, pronto,
                 List.copyOf(alertas), recusa == null ? null : recusa.motivo(), recusa == null ? "" : recusa.detalhe(),
                 capitulo.base(numero), anteriores, agora());
@@ -269,7 +270,7 @@ public class TraduzirNovelUseCase {
          * <p>COMPORTAMENTO EM CASO DE FALHA: se nenhuma serve, devolve a última, com o motivo da recusa. Servidor sem
          * resposta lança {@link SemResposta}, e nada é gravado.
          */
-        private Tentativa tentar(String pedaco, List<Termo> termos, String instrucoes,
+        private Tentativa tentar(IdiomaDeOrigem idioma, String pedaco, List<Termo> termos, String instrucoes,
                                  List<AvaliadorDeTraducao.Anterior> vistos) {
             Tentativa aceita = null;
             Tentativa ultima = null;
@@ -291,7 +292,7 @@ public class TraduzirNovelUseCase {
                     }
                     continue;
                 }
-                ultima = avaliada(resposta.linhas(), pedaco, termos, vistos);
+                ultima = avaliada(idioma, resposta.linhas(), pedaco, termos, vistos);
                 if (ultima.avaliacao().aceita() && (aceita == null
                     || ultima.avaliacao().alertas().size() < aceita.avaliacao().alertas().size())) {
                     aceita = ultima;
@@ -303,13 +304,13 @@ public class TraduzirNovelUseCase {
             return aceita != null ? aceita : ultima;
         }
 
-        private Tentativa avaliada(List<String> linhas, String pedaco, List<Termo> termos,
+        private Tentativa avaliada(IdiomaDeOrigem idioma, List<String> linhas, String pedaco, List<Termo> termos,
                                    List<AvaliadorDeTraducao.Anterior> vistos) {
             List<String> cheias = linhas.stream().map(String::strip).filter(linha -> !linha.isEmpty()).toList();
             String texto = Acabamento.semAspasDeFora(pedaco, Acabamento.pontuacao(String.join(" ", cheias)));
-            Avaliacao avaliacao = AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(pedaco, texto, termos,
-                vistos,
-                conferencia.suspeita(TermosDoTexto.semOsTermos(texto, termos))));
+            Avaliacao avaliacao = AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(idioma, pedaco, texto,
+                termos, vistos, conferencia.suspeita(idioma, TermosDoTexto.semOsTermos(pedaco, termos),
+                TermosDoTexto.semOsTermos(texto, termos))));
             if (cheias.size() > 1 && avaliacao.aceita()) {
                 List<String> alertas = new ArrayList<>(avaliacao.alertas());
                 alertas.add(VARIAS_LINHAS);

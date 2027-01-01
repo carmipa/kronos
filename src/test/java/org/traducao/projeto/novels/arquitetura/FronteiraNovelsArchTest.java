@@ -49,6 +49,7 @@ class FronteiraNovelsArchTest {
         "lore.domain.SnapshotContexto",
         "lore.infrastructure.GerenciadorContexto",
         // As mesmas suspeitas de texto que as legendas levantam.
+        "qualidadeTraducao.application.DetectorTraducaoIdenticaService",
         "qualidadeTraducao.application.ValidadorTraducaoService",
         "qualidadeTraducao.domain.AlucinacaoDetectadaException",
         "qualidadeTraducao.domain.MotivoReprovacao");

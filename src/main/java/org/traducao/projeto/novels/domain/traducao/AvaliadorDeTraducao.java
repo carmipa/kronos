@@ -1,5 +1,6 @@
 package org.traducao.projeto.novels.domain.traducao;
 
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
 import org.traducao.projeto.novels.domain.Termo;
 
 import java.util.ArrayList;
@@ -15,9 +16,9 @@ import static org.traducao.projeto.novels.domain.traducao.MotivoDaPendencia.SOBR
 import static org.traducao.projeto.novels.domain.traducao.MotivoDaPendencia.VAZIA;
 
 /**
- * PROPÓSITO DE NEGÓCIO: confere a tradução de um parágrafo contra o japonês, sem precisar que alguém leia japonês.
+ * PROPÓSITO DE NEGÓCIO: confere a tradução de um parágrafo contra o original, sem precisar que alguém leia o idioma dele.
  *
- * <p>INVARIANTES DO DOMÍNIO: recusa só o que não pode ser tradução: vazio, japonês sobrando, mesmo escrito com as nossas
+ * <p>INVARIANTES DO DOMÍNIO: recusa só o que não pode ser tradução: vazio, original sobrando, mesmo escrito com as nossas
  * letras, conversa do modelo, nome do glossário ausente. O que pode estar certo de outro jeito (número, pergunta,
  * negação, tamanho, trecho repetido) vira alerta, para a pessoa conferir.
  *
@@ -30,6 +31,10 @@ public final class AvaliadorDeTraducao {
     private static final int LETRAS_PARA_COMPARAR_TAMANHO = 15;
     private static final double MENOR_RAZAO = 1.0;
     private static final double MAIOR_RAZAO = 6.0;
+    /** O português sai um pouco mais comprido que o inglês; em frase curta a razão não diz nada. */
+    private static final int LETRAS_PARA_COMPARAR_TAMANHO_DO_INGLES = 40;
+    private static final double MENOR_RAZAO_DO_INGLES = 0.6;
+    private static final double MAIOR_RAZAO_DO_INGLES = 2.0;
 
     private static final Pattern FALA_DE_TRADUCAO = Pattern.compile("訳|言語");
     /** Três letras ou mais: sigla como MS não explica uma palavra em inglês na tradução. */
@@ -55,17 +60,20 @@ public final class AvaliadorDeTraducao {
         + "ela|seu|sua|foi|era|ao|pelo|pela|como|mas|porque|quando|disse|chama\\p{L}*)(?!\\p{L})");
     private static final Pattern ENTRE_ASPAS = Pattern.compile("“[^”]*”");
     private static final Pattern FALA_JAPONESA = Pattern.compile("[「『][^」』]*[」』]");
+    private static final Pattern FALA_INGLESA = Pattern.compile("“[^“”]*”");
+    private static final Pattern MARCA_DE_FALA = Pattern.compile("[“\"]|^[-–—]|[—–] ");
     /** Contadas sem espaço nem pontuação. */
     private static final int LETRAS_DE_UM_TRECHO = 35;
     private static final int LETRAS_DE_UM_TRECHO_JAPONES = 8;
+    private static final int LETRAS_DE_UM_TRECHO_INGLES = 20;
 
     /** Um parágrafo que o modelo recebeu como contexto, já sem leitura. */
     public record Anterior(String original, String traducao) {
     }
 
-    /** O que se compara. O original já vem sem leitura; {@code anteriores} é vazio no primeiro parágrafo. */
-    public record Exame(String original, String traducao, List<Termo> termos, List<Anterior> anteriores,
-                        Suspeita suspeita) {
+    /** O que se compara. O original já vem preparado; {@code anteriores} é vazio no primeiro parágrafo. */
+    public record Exame(IdiomaDeOrigem idioma, String original, String traducao, List<Termo> termos,
+                        List<Anterior> anteriores, Suspeita suspeita) {
     }
 
     private AvaliadorDeTraducao() {
@@ -77,29 +85,37 @@ public final class AvaliadorDeTraducao {
      * <p>COMPORTAMENTO EM CASO DE FALHA: devolve o motivo; não lança.
      */
     public static Avaliacao avaliar(Exame exame) {
+        boolean ingles = exame.idioma() == IdiomaDeOrigem.INGLES;
         String original = exame.original();
         String traducao = exame.traducao().strip();
         if (traducao.isEmpty()) {
             return Avaliacao.recusada(VAZIA, "");
         }
-        if (!semPontuacao(original).isEmpty() && semPontuacao(traducao).equals(semPontuacao(original))) {
+        boolean igual = !semPontuacao(original).isEmpty() && semPontuacao(traducao).equals(semPontuacao(original));
+        String semNomes = TermosDoTexto.semOsTermos(traducao, exame.termos());
+        // Com os nomes trocados o texto já não é igual, e mesmo assim pode ter voltado sem traduzir.
+        boolean copia = exame.suspeita() == Suspeita.COPIA && TextoIngles.temLetra(semNomes);
+        if (ingles ? copia : igual) {
             return Avaliacao.recusada(IGUAL_AO_ORIGINAL, "");
         }
         if (TextoJapones.temLetraJaponesa(traducao) || traducao.indexOf('ー') >= 0
-            || japonesComNossasLetras(TermosDoTexto.semOsTermos(traducao, exame.termos()))) {
-            return Avaliacao.recusada(SOBROU_JAPONES, "");
+            || !ingles && japonesComNossasLetras(semNomes)) {
+            return Avaliacao.recusada(ingles ? OUTRO_IDIOMA : SOBROU_JAPONES, "");
         }
         List<String> alertas = new ArrayList<>();
+        if (igual && TextoIngles.temLetra(semNomes)) {
+            alertas.add("Ficou igual ao original. Confira se é nome ou palavra que não se traduz.");
+        }
         switch (exame.suspeita()) {
             case OUTRO_IDIOMA -> {
-                if (PALAVRA_DO_NOSSO_ALFABETO.matcher(TextoJapones.larguraComum(original)).find()) {
+                if (!ingles && PALAVRA_DO_NOSSO_ALFABETO.matcher(TextoJapones.larguraComum(original)).find()) {
                     alertas.add("Tem palavra de outro idioma, e o original também. Confira.");
                     break;
                 }
                 return Avaliacao.recusada(OUTRO_IDIOMA, "");
             }
             case CONVERSA_DO_MODELO -> {
-                if (!FALA_DE_TRADUCAO.matcher(original).find()) {
+                if (!(ingles ? SentidoDoIngles.falaDeTraducao(original) : FALA_DE_TRADUCAO.matcher(original).find())) {
                     return Avaliacao.recusada(CONVERSA_DO_MODELO, "");
                 }
                 alertas.add("Fala de tradução. Confira se é do livro ou do modelo.");
@@ -110,14 +126,14 @@ public final class AvaliadorDeTraducao {
                 }
             }
             case TALVEZ_CONVERSA -> alertas.add("Pode ser o modelo pedindo informação, e não a fala do livro. Confira.");
-            case NENHUMA -> {
+            case COPIA, NENHUMA -> {
             }
         }
         for (Termo termo : exame.termos()) {
             if (TermosDoTexto.presente(termo, traducao)) {
                 continue;
             }
-            if (TermosDoTexto.obrigatorio(termo)) {
+            if (TermosDoTexto.obrigatorio(exame.idioma(), termo)) {
                 return Avaliacao.recusada(FALTOU_NOME, termo.japones() + " = " + termo.portugues());
             }
             alertas.add("O nome " + termo.portugues() + " não aparece. Confira se é dele que o original fala.");
@@ -128,14 +144,19 @@ public final class AvaliadorDeTraducao {
                 return Avaliacao.recusada(REPETIU_O_ANTERIOR, "");
             }
         }
-        if (exame.anteriores().stream().anyMatch(anterior -> repeteUmTrecho(original, traducao, anterior))) {
+        if (exame.anteriores().stream().anyMatch(anterior -> repeteUmTrecho(original, traducao, anterior,
+            ingles ? LETRAS_DE_UM_TRECHO_INGLES : LETRAS_DE_UM_TRECHO_JAPONES))) {
             alertas.add("Repete um trecho de um parágrafo anterior, e o original não repete. Confira.");
         }
-        if (narracaoDentroDaFala(original, traducao)) {
+        if (narracaoDentroDaFala(ingles ? FALA_INGLESA : FALA_JAPONESA, original, traducao)) {
             alertas.add("A narração ficou dentro das aspas da fala. Confira onde a fala termina.");
         }
-        alertas.addAll(NumerosDoTexto.diferencas(original, traducao));
-        alertas.addAll(doSentido(original, traducao));
+        if (ingles && FALA_INGLESA.matcher(original).find() && !MARCA_DE_FALA.matcher(traducao).find()
+            && !Acabamento.inteiraEntre(original, '“', '”')) {
+            alertas.add("As aspas da fala sumiram. Confira onde a fala começa e termina.");
+        }
+        alertas.addAll(NumerosDoTexto.diferencas(exame.idioma(), original, traducao));
+        alertas.addAll(doSentido(exame.idioma(), original, traducao));
         return new Avaliacao(null, "", alertas);
     }
 
@@ -145,8 +166,11 @@ public final class AvaliadorDeTraducao {
     }
 
     /** A razão de tamanho só diz algo em parágrafo que não é muito curto. */
-    public static boolean daParaCompararTamanho(String original) {
-        return original.length() >= LETRAS_PARA_COMPARAR_TAMANHO;
+    public static boolean daParaCompararTamanho(IdiomaDeOrigem idioma, String original) {
+        return original.length() >= switch (idioma) {
+            case JAPONES -> LETRAS_PARA_COMPARAR_TAMANHO;
+            case INGLES -> LETRAS_PARA_COMPARAR_TAMANHO_DO_INGLES;
+        };
     }
 
     /**
@@ -167,9 +191,10 @@ public final class AvaliadorDeTraducao {
     }
 
     /** Um trecho longo de um parágrafo anterior voltou, sem que o original dos dois tenha trecho igual. */
-    private static boolean repeteUmTrecho(String original, String traducao, Anterior anterior) {
+    private static boolean repeteUmTrecho(String original, String traducao, Anterior anterior,
+                                          int letrasNoOriginal) {
         return temTrechoIgual(semPontuacao(anterior.traducao()), semPontuacao(traducao), LETRAS_DE_UM_TRECHO)
-            && !temTrechoIgual(semPontuacao(anterior.original()), semPontuacao(original), LETRAS_DE_UM_TRECHO_JAPONES);
+            && !temTrechoIgual(semPontuacao(anterior.original()), semPontuacao(original), letrasNoOriginal);
     }
 
     private static boolean temTrechoIgual(String um, String outro, int letras) {
@@ -181,30 +206,34 @@ public final class AvaliadorDeTraducao {
         return false;
     }
 
-    private static boolean narracaoDentroDaFala(String original, String traducao) {
+    private static boolean narracaoDentroDaFala(Pattern fala, String original, String traducao) {
         boolean semLetraFora = ENTRE_ASPAS.matcher(traducao).replaceAll("").codePoints().noneMatch(Character::isLetter);
         return (semLetraFora || Acabamento.inteiraEntre(traducao, '“', '”'))
-            && FALA_JAPONESA.matcher(original).lookingAt()
-            && TextoJapones.temLetraJaponesa(FALA_JAPONESA.matcher(original).replaceAll(""));
+            && fala.matcher(original).lookingAt()
+            && (fala == FALA_INGLESA ? TextoIngles.temLetra(fala.matcher(original).replaceAll(""))
+            : TextoJapones.temLetraJaponesa(fala.matcher(original).replaceAll("")));
     }
 
-    private static List<String> doSentido(String original, String traducao) {
+    private static List<String> doSentido(IdiomaDeOrigem idioma, String original, String traducao) {
+        boolean ingles = idioma == IdiomaDeOrigem.INGLES;
         List<String> alertas = new ArrayList<>();
         if ((original.indexOf('？') >= 0 || original.indexOf('?') >= 0) && traducao.indexOf('?') < 0) {
             alertas.add("O original tem uma pergunta e a tradução não.");
         }
-        if (nega(original) && !NEGACAO_PORTUGUESA.matcher(TermosDoTexto.semAcento(traducao)).find()) {
+        if ((ingles ? SentidoDoIngles.nega(original) : nega(original))
+            && !NEGACAO_PORTUGUESA.matcher(TermosDoTexto.semAcento(traducao)).find()) {
             alertas.add("O original parece negar algo e a tradução não.");
         }
-        if (daParaCompararTamanho(original)) {
+        if (daParaCompararTamanho(idioma, original)) {
             double razao = razaoDeTamanho(original, traducao);
-            if (razao < MENOR_RAZAO) {
+            if (razao < (ingles ? MENOR_RAZAO_DO_INGLES : MENOR_RAZAO)) {
                 alertas.add("Curta demais para o original. Pode faltar um trecho.");
-            } else if (razao > MAIOR_RAZAO) {
+            } else if (razao > (ingles ? MAIOR_RAZAO_DO_INGLES : MAIOR_RAZAO)) {
                 alertas.add("Comprida demais para o original. Pode ter texto a mais.");
             }
         }
-        long doOriginal = FIM_DE_FRASE_JAPONES.matcher(original).results().count();
+        long doOriginal = ingles ? SentidoDoIngles.frases(original)
+            : FIM_DE_FRASE_JAPONES.matcher(original).results().count();
         if (doOriginal >= 3 && FIM_DE_FRASE_PORTUGUES.matcher(traducao).results().count() * 2 < doOriginal) {
             alertas.add("Tem menos da metade das frases do original.");
         }

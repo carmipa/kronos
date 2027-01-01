@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.traducao.projeto.novels.domain.GeneroPessoa;
 import org.traducao.projeto.novels.domain.Glossario;
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
 import org.traducao.projeto.novels.domain.Termo;
 import org.traducao.projeto.novels.domain.TipoTermo;
 
@@ -54,10 +55,10 @@ class TextoDaNovelTest {
         Termo porto = termo("港", "Porto", TipoTermo.LUGAR);
         Glossario glossario = new Glossario(List.of(porto, aru, cidade, termo("猫", "", TipoTermo.TERMO)));
 
-        assertEquals(List.of(aru), TermosDoTexto.em("アルは猫を見た。", glossario));
-        assertEquals(List.of(), TermosDoTexto.em("アルバイトは空港だ。", glossario));
-        assertEquals(List.of(cidade), TermosDoTexto.em("霧の港に着いた。", glossario));
-        assertEquals(List.of(porto, cidade), TermosDoTexto.em("霧の港は小さな港だ。", glossario));
+        assertEquals(List.of(aru), TermosDoTexto.em(IdiomaDeOrigem.JAPONES, "アルは猫を見た。", glossario));
+        assertEquals(List.of(), TermosDoTexto.em(IdiomaDeOrigem.JAPONES, "アルバイトは空港だ。", glossario));
+        assertEquals(List.of(cidade), TermosDoTexto.em(IdiomaDeOrigem.JAPONES, "霧の港に着いた。", glossario));
+        assertEquals(List.of(porto, cidade), TermosDoTexto.em(IdiomaDeOrigem.JAPONES, "霧の港は小さな港だ。", glossario));
     }
 
     @Test
@@ -86,11 +87,11 @@ class TextoDaNovelTest {
     @Test
     @DisplayName("só o parágrafo que é inteiro uma fala ganha travessão")
     void fala() {
-        assertEquals("— Vamos!", Acabamento.fala("「行こう！」", "“Vamos!”"));
-        assertEquals("— Vamos!", Acabamento.fala("「行こう！」", "- Vamos!"));
-        assertEquals("— “Sim” ou “não”", Acabamento.fala("「はいかいいえ」", "“Sim” ou “não”"));
-        assertEquals("“Vamos!”, disse ela.", Acabamento.fala("「行こう！」と言った。", "“Vamos!”, disse ela."));
-        assertEquals("“Sim”, “não”", Acabamento.fala("「はい」「いいえ」", "“Sim”, “não”"));
+        assertEquals("— Vamos!", Acabamento.fala(IdiomaDeOrigem.JAPONES, "「行こう！」", "“Vamos!”"));
+        assertEquals("— Vamos!", Acabamento.fala(IdiomaDeOrigem.JAPONES, "「行こう！」", "- Vamos!"));
+        assertEquals("— “Sim” ou “não”", Acabamento.fala(IdiomaDeOrigem.JAPONES, "「はいかいいえ」", "“Sim” ou “não”"));
+        assertEquals("“Vamos!”, disse ela.", Acabamento.fala(IdiomaDeOrigem.JAPONES, "「行こう！」と言った。", "“Vamos!”, disse ela."));
+        assertEquals("“Sim”, “não”", Acabamento.fala(IdiomaDeOrigem.JAPONES, "「はい」「いいえ」", "“Sim”, “não”"));
     }
 
     @Test
@@ -106,12 +107,12 @@ class TextoDaNovelTest {
     @Test
     @DisplayName("o modelo recebe os nomes do parágrafo e o contexto só quando existem")
     void prompt() {
-        String vazio = PromptDeNovel.montar(List.of(), List.of());
+        String vazio = PromptDeNovel.montar(IdiomaDeOrigem.JAPONES, List.of(), List.of());
         assertFalse(vazio.contains("Nomes desta série"));
         assertFalse(vazio.contains("logo antes no livro"));
 
-        String cheio = PromptDeNovel.montar(List.of(new Termo("ミナト", "Minato", TipoTermo.PESSOA, GeneroPessoa.FEMININO)),
-            List.of("Chovia.", "Ela saiu."));
+        String cheio = PromptDeNovel.montar(IdiomaDeOrigem.JAPONES,
+            List.of(new Termo("ミナト", "Minato", TipoTermo.PESSOA, GeneroPessoa.FEMININO)), List.of("Chovia.", "Ela saiu."));
         assertTrue(cheio.startsWith(vazio));
         assertTrue(cheio.contains("- ミナト = Minato (pessoa, feminino)"));
         assertTrue(cheio.endsWith("Chovia.\nEla saiu."));

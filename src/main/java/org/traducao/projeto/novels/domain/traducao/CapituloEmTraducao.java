@@ -2,6 +2,7 @@ package org.traducao.projeto.novels.domain.traducao;
 
 import org.traducao.projeto.novels.domain.Capitulo;
 import org.traducao.projeto.novels.domain.Glossario;
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
 import org.traducao.projeto.novels.domain.Termo;
 
 import java.util.ArrayList;
@@ -19,14 +20,18 @@ import java.util.List;
  */
 public final class CapituloEmTraducao {
 
+    private final IdiomaDeOrigem idioma;
     private final List<String> originais;
     private final List<List<Termo>> termos;
     private final String modelo;
 
-    public CapituloEmTraducao(Capitulo capitulo, Glossario glossario, String modelo) {
-        this.originais = capitulo.paragrafos().stream().map(paragrafo -> TextoJapones.semLeitura(paragrafo.texto()))
-            .toList();
-        this.termos = originais.stream().map(original -> TermosDoTexto.em(original, glossario)).toList();
+    public CapituloEmTraducao(IdiomaDeOrigem idioma, Capitulo capitulo, Glossario glossario, String modelo) {
+        this.idioma = idioma;
+        this.originais = capitulo.paragrafos().stream().map(paragrafo -> switch (idioma) {
+            case JAPONES -> TextoJapones.semLeitura(paragrafo.texto());
+            case INGLES -> TextoIngles.limpo(paragrafo.texto());
+        }).toList();
+        this.termos = originais.stream().map(original -> TermosDoTexto.em(idioma, original, glossario)).toList();
         this.modelo = modelo;
     }
 
@@ -34,7 +39,11 @@ public final class CapituloEmTraducao {
         return originais.size();
     }
 
-    /** O parágrafo sem a leitura das palavras. */
+    public IdiomaDeOrigem idioma() {
+        return idioma;
+    }
+
+    /** O parágrafo como o modelo o recebe: sem a leitura das palavras japonesas e com as aspas do inglês no lugar. */
     public String original(int numero) {
         return originais.get(numero - 1);
     }
@@ -45,11 +54,28 @@ public final class CapituloEmTraducao {
 
     /** Precisa do modelo. Separador de cena e reticências são só copiados. */
     public boolean precisaDoModelo(int numero) {
-        return TextoJapones.temLetraJaponesa(original(numero));
+        return switch (idioma) {
+            case JAPONES -> TextoJapones.temLetraJaponesa(original(numero));
+            case INGLES -> TextoIngles.temLetra(original(numero));
+        };
+    }
+
+    /** O parágrafo em partes que o modelo traduz sem resumir. */
+    public List<String> pedacos(int numero) {
+        return switch (idioma) {
+            case JAPONES -> TextoJapones.pedacos(original(numero), TextoJapones.TAMANHO_DO_PEDACO);
+            case INGLES -> TextoIngles.pedacos(original(numero), TextoIngles.TAMANHO_DO_PEDACO);
+        };
+    }
+
+    /** O que se grava quando não há o que traduzir. Em inglês, a fala só de reticências também ganha travessão. */
+    public String copia(int numero) {
+        String texto = Acabamento.pontuacao(original(numero));
+        return idioma == IdiomaDeOrigem.INGLES ? Acabamento.fala(idioma, original(numero), texto) : texto;
     }
 
     public Base base(int numero) {
-        return precisaDoModelo(numero) ? Base.traduzida(original(numero), termos(numero), modelo)
+        return precisaDoModelo(numero) ? Base.traduzida(idioma, original(numero), termos(numero), modelo)
             : Base.copiada(original(numero));
     }
 

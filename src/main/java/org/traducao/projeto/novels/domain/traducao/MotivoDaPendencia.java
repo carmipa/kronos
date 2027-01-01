@@ -12,7 +12,7 @@ public enum MotivoDaPendencia {
     VAZIA("o modelo não respondeu nada"),
     CORTADA("a resposta parou no meio"),
     RECUSADA("o modelo recusou o pedido"),
-    IGUAL_AO_ORIGINAL("o modelo devolveu o japonês sem traduzir"),
+    IGUAL_AO_ORIGINAL("o modelo devolveu o original sem traduzir"),
     SOBROU_JAPONES("sobrou japonês na tradução"),
     OUTRO_IDIOMA("sobrou palavra de outro idioma"),
     CONVERSA_DO_MODELO("o modelo comentou o pedido em vez de traduzir"),

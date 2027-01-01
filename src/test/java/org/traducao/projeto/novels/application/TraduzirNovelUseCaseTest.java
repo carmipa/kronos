@@ -132,6 +132,32 @@ class TraduzirNovelUseCaseTest {
     }
 
     @Test
+    @DisplayName("livro em inglês: aspas consertadas na ida, travessão na volta, separador copiado, cópia vira pendência")
+    void livroEmIngles() {
+        String fala = "“Wait,” she said. “It is late.”";
+        List<Capitulo> capitulos = List.of(new Capitulo(1, "One", List.of(
+            new Paragrafo("”Wait,” she said. ”It is late.”", false), new Paragrafo("* * *", true),
+            new Paragrafo("The boat left the harbor.", false))));
+        AcervoPort.Local ingles = acervo.guardar("Outra série", new Obra("Book", "book.txt", "bb", "UTF-8",
+            "2027-01-01T10:00:00-03:00", 0, List.of(), List.of(new Obra.ResumoCapitulo(1, "One", 3)),
+            IdiomaDeOrigem.INGLES), capitulos);
+        modelo.combinar(fala, linhas("“Espere”, disse ela. “É tarde.”"));
+        modelo.combinar("The boat left the harbor.", linhas("The boat left the harbor."), linhas("O barco saiu do porto."));
+        TraduzirNovelUseCase caso = new TraduzirNovelUseCase(acervo, modelo, (idioma, original, traducao) ->
+            idioma == IdiomaDeOrigem.INGLES && original.equals(traducao) ? Suspeita.COPIA : Suspeita.NENHUMA);
+
+        caso.traduzir(new Pedido(ingles.serie(), ingles.obra(), List.of(1), "modelo-a", false),
+            new Ligacao(console::add, passo -> {
+            }, () -> false));
+
+        assertEquals(List.of("— Espere — disse ela. — É tarde.", "* * *", "O barco saiu do porto."),
+            new AcervoEmJson(new ObjectMapper()).traducao(ingles.serie(), ingles.obra(), 1).paragrafos().stream()
+                .map(ParagrafoTraduzido::texto).toList());
+        assertEquals(fala, modelo.textos.getFirst(), "a aspa trocada do livro não chega ao modelo");
+        assertTrue(modelo.instrucoes.getFirst().contains("do inglês"), modelo.instrucoes.getFirst());
+    }
+
+    @Test
     @DisplayName("traduz, copia o separador de cena sem gastar o modelo e grava tudo; de novo, não pede nada")
     void traduzEGrava() {
         assertEquals(new Fim(Desfecho.CONCLUIDA, "Os capítulos escolhidos estão traduzidos.", 5, 0), rodar(false, 1, 2));
@@ -307,7 +333,7 @@ class TraduzirNovelUseCaseTest {
         rodar(false, 1, 2);
 
         String tudo = String.join("\n", console);
-        assertTrue(tudo.contains("[PENDENTE] parágrafo 2: o modelo devolveu o japonês sem traduzir."), tudo);
+        assertTrue(tudo.contains("[PENDENTE] parágrafo 2: o modelo devolveu o original sem traduzir."), tudo);
         for (String proibido : List.of("secret", "第", "猫", "雨", "gato", "Kiri", "janela")) {
             assertFalse(tudo.contains(proibido), proibido + " em " + tudo);
         }
@@ -344,7 +370,7 @@ class TraduzirNovelUseCaseTest {
     }
 
     private TraduzirNovelUseCase casoDeUso() {
-        return new TraduzirNovelUseCase(acervo, modelo, traducao -> Suspeita.NENHUMA);
+        return new TraduzirNovelUseCase(acervo, modelo, (idioma, original, traducao) -> Suspeita.NENHUMA);
     }
 
     private Pedido pedido(boolean refazer, Integer... capitulos) {

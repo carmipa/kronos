@@ -2,6 +2,7 @@ package org.traducao.projeto.novels.domain.traducao;
 
 import org.junit.jupiter.api.Test;
 import org.traducao.projeto.novels.domain.GeneroPessoa;
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
 import org.traducao.projeto.novels.domain.Termo;
 import org.traducao.projeto.novels.domain.TipoTermo;
 import org.traducao.projeto.novels.domain.traducao.ParagrafoTraduzido.Situacao;
@@ -22,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class TraducaoDoCapituloTest {
 
     private static final Termo LYRA = new Termo("ライラ", "Lyra", TipoTermo.PESSOA, GeneroPessoa.FEMININO);
-    private static final Base BASE = Base.traduzida("ライラだ。", List.of(LYRA), "aya");
+    private static final Base BASE = Base.traduzida(IdiomaDeOrigem.JAPONES, "ライラだ。", List.of(LYRA), "aya");
 
     @Test
     void textoDaPessoaNaoETrocadoPorModelo() {
@@ -56,9 +57,9 @@ class TraducaoDoCapituloTest {
         ParagrafoTraduzido traduzido = paragrafo(1, Situacao.TRADUZIDO, "É a Lyra.");
         ParagrafoTraduzido editado = paragrafo(1, Situacao.EDITADO, "É a Lyra.");
         Termo laila = new Termo("ライラ", "Laila", TipoTermo.PESSOA, GeneroPessoa.FEMININO);
-        Base outroNome = Base.traduzida("ライラだ。", List.of(laila), "aya");
-        Base outroModelo = Base.traduzida("ライラだ。", List.of(LYRA), "tower");
-        Base semModelo = Base.traduzida("ライラだ。", List.of(LYRA), "");
+        Base outroNome = Base.traduzida(IdiomaDeOrigem.JAPONES, "ライラだ。", List.of(laila), "aya");
+        Base outroModelo = Base.traduzida(IdiomaDeOrigem.JAPONES, "ライラだ。", List.of(LYRA), "tower");
+        Base semModelo = Base.traduzida(IdiomaDeOrigem.JAPONES, "ライラだ。", List.of(LYRA), "");
         Base outraRegra = new Base(BASE.original(), BASE.termos(), BASE.regras() + 1, BASE.modelo());
 
         assertEquals(EstadoDoParagrafo.VALE, traduzido.estado(BASE));
@@ -75,7 +76,7 @@ class TraducaoDoCapituloTest {
     void separadorCopiadoNaoDependeDoModelo() {
         ParagrafoTraduzido copiado = new ParagrafoTraduzido(1, Situacao.TRADUZIDO, "***", List.of(), null, "",
             Base.copiada("***"), List.of(), "");
-        assertEquals(EstadoDoParagrafo.VALE, copiado.estado(Base.traduzida("***", List.of(), "tower")));
+        assertEquals(EstadoDoParagrafo.VALE, copiado.estado(Base.traduzida(IdiomaDeOrigem.JAPONES, "***", List.of(), "tower")));
     }
 
     @Test

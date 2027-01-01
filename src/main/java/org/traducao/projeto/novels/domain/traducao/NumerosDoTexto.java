@@ -1,5 +1,7 @@
 package org.traducao.projeto.novels.domain.traducao;
 
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
+
 import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -73,7 +75,8 @@ final class NumerosDoTexto {
         PRONTAS.put("centesimo", List.of(100));
     }
 
-    private record Achado(BigDecimal valor, boolean certo, boolean hora) {
+    /** Só o {@code certo} é cobrado da tradução. {@code hora} aceita 12 ou 24 horas. */
+    record Achado(BigDecimal valor, boolean certo, boolean hora) {
     }
 
     private NumerosDoTexto() {
@@ -85,9 +88,11 @@ final class NumerosDoTexto {
      * também o contrário: algarismo na tradução que o original não tem.
      * <p>COMPORTAMENTO EM CASO DE FALHA: sem número dos dois lados, lista vazia.
      */
-    static List<String> diferencas(String original, String traducao) {
-        String japones = Normalizer.normalize(original, Normalizer.Form.NFKC);
-        List<Achado> achados = emJapones(japones);
+    static List<String> diferencas(IdiomaDeOrigem idioma, String original, String traducao) {
+        boolean ingles = idioma == IdiomaDeOrigem.INGLES;
+        String texto = Normalizer.normalize(original, Normalizer.Form.NFKC);
+        List<Achado> achados = ingles ? NumerosDoIngles.em(texto) : emJapones(texto);
+        boolean temHora = ingles ? achados.stream().anyMatch(Achado::hora) : texto.contains("時");
         Set<BigDecimal> naTraducao = emPortugues(traducao);
         List<String> avisos = new ArrayList<>();
         for (Achado achado : achados) {
@@ -97,12 +102,12 @@ final class NumerosDoTexto {
         }
         Set<BigDecimal> noOriginal = new LinkedHashSet<>();
         achados.forEach(achado -> noOriginal.add(achado.valor()));
-        if (japones.contains("半")) {
+        if (ingles ? NumerosDoIngles.temMeio(texto) : texto.contains("半")) {
             noOriginal.add(BigDecimal.valueOf(30));
             noOriginal.add(new BigDecimal("0.5"));
         }
         for (BigDecimal algarismo : algarismos(traducao)) {
-            if (!tem(noOriginal, algarismo, japones.contains("時")) && !fazParteDe(algarismo, noOriginal)) {
+            if (!tem(noOriginal, algarismo, temHora) && !fazParteDe(algarismo, noOriginal)) {
                 avisos.add("O número " + escrito(algarismo) + " da tradução não está no original.");
             }
         }

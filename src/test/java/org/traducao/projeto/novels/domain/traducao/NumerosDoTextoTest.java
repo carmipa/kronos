@@ -3,6 +3,8 @@ package org.traducao.projeto.novels.domain.traducao;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
+
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * PROPÓSITO DE NEGÓCIO: o aviso de número só ajuda se acusar a troca e calar no resto.
  *
- * <p>INVARIANTES DO DOMÍNIO: o valor esperado vem da leitura do número em japonês, e não do código. Toda frase é inventada.
+ * <p>INVARIANTES DO DOMÍNIO: o valor esperado vem da leitura do número no original, e não do código. Toda frase é inventada.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: o par de frases que errou aparece no nome do teste.
  */
@@ -48,7 +50,7 @@ class NumerosDoTextoTest {
         五分前に来た。 | Chegou há cinco minutos.
         """)
     void naoAvisaQuandoONumeroEOMesmoOuNaoENumero(String original, String traducao) {
-        assertEquals(List.of(), NumerosDoTexto.diferencas(original, traducao));
+        assertEquals(List.of(), NumerosDoTexto.diferencas(IdiomaDeOrigem.JAPONES, original, traducao));
     }
 
     @ParameterizedTest
@@ -62,7 +64,57 @@ class NumerosDoTextoTest {
         23機だ。 | São vinte, três delas novas. | 1
         """)
     void avisaQuandoONumeroMudaSomeOuAparece(String original, String traducao, int avisos) {
-        List<String> diferencas = NumerosDoTexto.diferencas(original, traducao);
+        List<String> diferencas = NumerosDoTexto.diferencas(IdiomaDeOrigem.JAPONES, original, traducao);
+        assertEquals(avisos, diferencas.size(), diferencas::toString);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+        Three hundred people gathered. | Trezentas pessoas se reuniram.
+        It took 35,000 soldiers. | Foram 35 mil soldados.
+        It cost 1.5 million dollars. | Custou 1,5 milhão de dólares.
+        Two hundred and fifty-six crates. | Duzentas e cinquenta e seis caixas.
+        It was nineteen eighty-four. | Era 1984.
+        Meet me at three o'clock. | Me encontre às 15h.
+        We leave at 3:30 p.m. | Partimos às 15:30.
+        He waited half an hour. | Esperou meia hora.
+        He waited half an hour. | Esperou 30 minutos.
+        Two or three men stayed. | Alguns homens ficaram.
+        The two men said nothing. | Os homens ficaram calados.
+        The two of them laughed. | Os dois riram.
+        The two of them laughed. | O casal riu.
+        A dozen ships were there. | Havia doze navios.
+        A dozen ships were there. | Havia uma dúzia de navios.
+        It was a song from the 1980s. | Era uma música dos anos 80.
+        The twenty-third ship sank. | O 23º navio afundou.
+        The twenty-first ship sank. | O 21º navio afundou.
+        At first he said nothing. | A princípio ficou calado.
+        The Third Fleet lost three ships. | A Terceira Frota perdeu três naves.
+        One moment, please. | Espere, por favor.
+        He came back a second later. | Voltou logo depois.
+        Hundreds of people came. | Veio muita gente.
+        He often goes alone. | Ele vai sempre só.
+        The MS-06 is coming. | O MS-06 vem aí.
+        Room 105, please. | Quarto 105, por favor.
+        One third of the crew left. | Um terço da tripulação partiu.
+        The five-year-old slept. | A criança de cinco anos dormia.
+        """)
+    void emInglesNaoAvisaQuandoONumeroEOMesmoOuNaoECobrado(String original, String traducao) {
+        assertEquals(List.of(), NumerosDoTexto.diferencas(IdiomaDeOrigem.INGLES, original, traducao));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+        Three hundred people gathered. | Trinta pessoas se reuniram. | 1
+        Three ships sank. | As naves afundaram. | 1
+        There are 15 machines. | São 50 máquinas. | 2
+        It cost 1.5 million dollars. | Custou 15 milhões de dólares. | 2
+        Meet me at three o'clock. | Me encontre às 16h. | 2
+        There were soldiers. | Havia 40 soldados. | 1
+        The five ships left. | Os navios partiram. | 1
+        """)
+    void emInglesAvisaQuandoONumeroMudaSomeOuAparece(String original, String traducao, int avisos) {
+        List<String> diferencas = NumerosDoTexto.diferencas(IdiomaDeOrigem.INGLES, original, traducao);
         assertEquals(avisos, diferencas.size(), diferencas::toString);
     }
 }

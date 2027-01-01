@@ -311,7 +311,7 @@ class AcervoEmJsonTest {
 
     private static ParagrafoTraduzido paragrafo(int numero, Situacao situacao, String texto) {
         return new ParagrafoTraduzido(numero, situacao, texto, List.of("Confira."), null, "",
-            Base.traduzida("猫がいた。", List.of(), "modelo"), List.of(1), "2026-12-28T10:00:00-03:00");
+            Base.traduzida(IdiomaDeOrigem.JAPONES, "猫がいた。", List.of(), "modelo"), List.of(1), "2026-12-28T10:00:00-03:00");
     }
 
     /** O JSON quebra, ou grava outra coisa, quando chega neste texto: é o disco falhando no meio. */

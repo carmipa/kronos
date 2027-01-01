@@ -1,11 +1,12 @@
 package org.traducao.projeto.novels.domain.traducao;
 
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
 import org.traducao.projeto.novels.domain.Termo;
 
 import java.util.List;
 
 /**
- * PROPÓSITO DE NEGÓCIO: do que a tradução foi feita: o japonês, os nomes do glossário que estavam nele, as regras e o
+ * PROPÓSITO DE NEGÓCIO: do que a tradução foi feita: o original, os nomes do glossário que estavam nele, as regras e o
  * modelo. É a comparação com o que vale hoje que diz se a tradução guardada ficou velha.
  *
  * <p>INVARIANTES DO DOMÍNIO: sem modelo, o parágrafo foi copiado (separador de cena, por exemplo) e só o original importa.
@@ -21,9 +22,9 @@ public record Base(String original, List<String> termos, int regras, String mode
         modelo = modelo == null ? "" : modelo;
     }
 
-    public static Base traduzida(String original, List<Termo> termos, String modelo) {
+    public static Base traduzida(IdiomaDeOrigem idioma, String original, List<Termo> termos, String modelo) {
         return new Base(original, termos.stream().map(termo -> termo.japones() + "=" + termo.portugues()
-            + " (" + termo.tipo() + ", " + termo.genero() + ")").toList(), PromptDeNovel.VERSAO, modelo);
+            + " (" + termo.tipo() + ", " + termo.genero() + ")").toList(), PromptDeNovel.versao(idioma), modelo);
     }
 
     public static Base copiada(String original) {

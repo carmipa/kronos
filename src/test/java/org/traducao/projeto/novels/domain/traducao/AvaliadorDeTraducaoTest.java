@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.traducao.projeto.novels.domain.GeneroPessoa;
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
 import org.traducao.projeto.novels.domain.Termo;
 import org.traducao.projeto.novels.domain.TipoTermo;
 
@@ -120,14 +121,14 @@ class AvaliadorDeTraducaoTest {
         List<AvaliadorDeTraducao.Anterior> antes = List.of(
             new AvaliadorDeTraducao.Anterior("雨だった。彼女は灯台の扉の前に立っていた。", "Chovia. " + frase),
             new AvaliadorDeTraducao.Anterior("風が吹いた。", "Ventou."));
-        Avaliacao copiada = AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame("船が港を出て、朝の海へ消えた。",
+        Avaliacao copiada = AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(IdiomaDeOrigem.JAPONES, "船が港を出て、朝の海へ消えた。",
             frase + " O navio partiu.", List.of(), antes, Suspeita.NENHUMA));
         assertTrue(copiada.aceita());
         assertEquals(1, copiada.alertas().stream().filter(alerta -> alerta.contains("Repete")).count());
-        assertEquals(1, AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame("船が港を出て、朝の海へ消えた。",
+        assertEquals(1, AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(IdiomaDeOrigem.JAPONES, "船が港を出て、朝の海へ消えた。",
             "O navio partiu, e ela, que ficou parada diante da porta fechada do farol, sumiu.", List.of(), antes,
             Suspeita.NENHUMA)).alertas().stream().filter(alerta -> alerta.contains("Repete")).count());
-        assertEquals(List.of(), AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(
+        assertEquals(List.of(), AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(IdiomaDeOrigem.JAPONES, 
             "彼女は灯台の扉の前に立っていた。船が出た。", frase + " O navio partiu.", List.of(), antes, Suspeita.NENHUMA))
             .alertas());
     }
@@ -164,17 +165,17 @@ class AvaliadorDeTraducaoTest {
     }
 
     private static Avaliacao comTermos(String original, String traducao, Termo... termos) {
-        return AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(original, traducao, List.of(termos), List.of(),
+        return AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(IdiomaDeOrigem.JAPONES, original, traducao, List.of(termos), List.of(),
             Suspeita.NENHUMA));
     }
 
     private static Avaliacao comAnterior(String original, String traducao, String antes, String traducaoAntes) {
-        return AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(original, traducao, List.of(),
+        return AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(IdiomaDeOrigem.JAPONES, original, traducao, List.of(),
             List.of(new AvaliadorDeTraducao.Anterior(antes, traducaoAntes)), Suspeita.NENHUMA));
     }
 
     private static Avaliacao comSuspeita(String original, String traducao, Suspeita suspeita) {
-        return AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(original, traducao, List.of(), List.of(),
+        return AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(IdiomaDeOrigem.JAPONES, original, traducao, List.of(), List.of(),
             suspeita));
     }
 }

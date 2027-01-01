@@ -4,6 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.traducao.projeto.novels.domain.Capitulo;
 import org.traducao.projeto.novels.domain.Glossario;
 import org.traducao.projeto.novels.domain.NovelException;
+import org.traducao.projeto.novels.domain.Obra;
 import org.traducao.projeto.novels.domain.Obra.ResumoCapitulo;
 import org.traducao.projeto.novels.domain.ports.AcervoPort;
 import org.traducao.projeto.novels.domain.traducao.CapituloEmTraducao;
@@ -48,12 +49,13 @@ public class AndamentoDaTraducaoUseCase {
     public List<ResumoDoCapitulo> volume(String serie, String obra, String modelo) {
         Glossario glossario = acervo.glossario(serie).glossario();
         List<ResumoDoCapitulo> resumos = new ArrayList<>();
-        for (ResumoCapitulo capitulo : acervo.ficha(serie, obra).capitulos()) {
+        Obra ficha = acervo.ficha(serie, obra);
+        for (ResumoCapitulo capitulo : ficha.capitulos()) {
             Map<EstadoDoParagrafo, Integer> quantos = new EnumMap<>(EstadoDoParagrafo.class);
             String problema = "";
             try {
-                CapituloEmTraducao hoje = new CapituloEmTraducao(acervo.capitulo(serie, obra, capitulo.numero()),
-                    glossario, modelo);
+                CapituloEmTraducao hoje = new CapituloEmTraducao(ficha.idioma(),
+                    acervo.capitulo(serie, obra, capitulo.numero()), glossario, modelo);
                 TraducaoDoCapitulo traducao = acervo.traducao(serie, obra, capitulo.numero());
                 for (int i = 1; i <= hoje.quantos(); i++) {
                     quantos.merge(hoje.estado(i, traducao), 1, Integer::sum);
@@ -68,7 +70,8 @@ public class AndamentoDaTraducaoUseCase {
 
     public Leitura capitulo(String serie, String obra, int numero, String modelo) {
         Capitulo capitulo = acervo.capitulo(serie, obra, numero);
-        CapituloEmTraducao hoje = new CapituloEmTraducao(capitulo, acervo.glossario(serie).glossario(), modelo);
+        CapituloEmTraducao hoje = new CapituloEmTraducao(acervo.ficha(serie, obra).idioma(), capitulo,
+            acervo.glossario(serie).glossario(), modelo);
         TraducaoDoCapitulo traducao = acervo.traducao(serie, obra, numero);
         List<Linha> linhas = new ArrayList<>();
         for (int i = 1; i <= hoje.quantos(); i++) {

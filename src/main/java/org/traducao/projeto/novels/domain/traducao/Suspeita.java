@@ -1,8 +1,8 @@
 package org.traducao.projeto.novels.domain.traducao;
 
 /**
- * PROPÓSITO DE NEGÓCIO: o que o validador das legendas estranhou na tradução. Ele não lê japonês; quem decide com o
- * original na mão é {@link AvaliadorDeTraducao}.
+ * PROPÓSITO DE NEGÓCIO: o que o validador das legendas estranhou na tradução. Quem decide com o original na mão é
+ * {@link AvaliadorDeTraducao}.
  *
  * <p>INVARIANTES DO DOMÍNIO: suspeita não é recusa.
  *
@@ -10,6 +10,8 @@ package org.traducao.projeto.novels.domain.traducao;
  */
 public enum Suspeita {
     NENHUMA,
+    /** O texto em inglês voltou como foi, e não é nome nem sigla. */
+    COPIA,
     /** Palavra em inglês ou em francês. */
     OUTRO_IDIOMA,
     /** Fala da tarefa de traduzir: "nenhuma linha para traduzir". */

@@ -1,5 +1,9 @@
 package org.traducao.projeto.novels.domain.traducao;
 
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -7,7 +11,8 @@ import java.util.regex.Pattern;
  * PROPÓSITO DE NEGÓCIO: deixa a tradução com a pontuação de um livro brasileiro: travessão na fala e aspas curvas.
  *
  * <p>INVARIANTES DO DOMÍNIO: muda só pontuação, espaço e largura das letras; nenhuma palavra entra ou sai. A fala é
- * reconhecida no original: só o parágrafo que é inteiro {@code 「…」} ganha travessão.
+ * reconhecida no original: do japonês, só o parágrafo que é inteiro {@code 「…」} ganha travessão; do inglês, também a fala
+ * seguida de narração, quando dá para saber onde cada uma termina.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: aspas que não fecham ficam como vieram.
  */
@@ -18,6 +23,8 @@ public final class Acabamento {
     private static final Pattern HORA = Pattern.compile("(?<=[0-9０-９])：(?=[0-9０-９])");
     private static final Pattern ESPACO_ANTES = Pattern.compile("[ \\t]+([,.!?;:”)])");
     private static final Pattern ENTRADA_DE_FALA = Pattern.compile("^(?:[-–—―][ \\t]*)+");
+    private static final Pattern TRACO_SOLTO = Pattern.compile(" [-–―] ");
+    private static final Pattern ENTRE_ASPAS = Pattern.compile("“([^“”]*)”");
 
     private Acabamento() {
     }
@@ -34,11 +41,81 @@ public final class Acabamento {
 
     /**
      * PROPÓSITO DE NEGÓCIO: escreve a fala de um personagem com travessão, como nos livros daqui.
-     * <p>INVARIANTES DO DOMÍNIO: vale quando o original é uma fala do começo ao fim. As aspas ou o traço que o modelo pôs
-     * em volta saem, para não haver marca dupla.
+     * <p>INVARIANTES DO DOMÍNIO: vale quando o original é uma fala do começo ao fim, ou, em inglês, quando começa por uma.
+     * As aspas ou o traço que o modelo pôs em volta saem, para não haver marca dupla.
      * <p>COMPORTAMENTO EM CASO DE FALHA: parágrafo que não é só fala volta como veio.
      */
-    public static String fala(String original, String traducao) {
+    public static String fala(IdiomaDeOrigem idioma, String original, String traducao) {
+        return switch (idioma) {
+            case JAPONES -> falaDoJapones(original, traducao);
+            case INGLES -> falaDoIngles(original, traducao);
+        };
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: troca as aspas do livro em inglês pelo travessão: “Sim”, disse ele. “Eu sei.” vira
+     * — Sim — disse ele. — Eu sei.
+     * <p>INVARIANTES DO DOMÍNIO: só troca quando a tradução tem o mesmo número de trechos entre aspas que o original e a
+     * narração entre eles termina em ponto ou vírgula. Trecho citado no meio da narração não é fala.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: na dúvida as aspas ficam, que também estão certas.
+     */
+    private static String falaDoIngles(String original, String traducao) {
+        if (!original.startsWith("“") || traducao.isEmpty()) {
+            return traducao;
+        }
+        String texto = ENTRADA_DE_FALA.matcher(traducao).replaceFirst("");
+        boolean soFala = inteiraEntre(original, '“', '”') || original.indexOf('”') < 0;
+        if (soFala) {
+            String semAspas = inteiraEntre(texto, '“', '”') ? texto.substring(1, texto.length() - 1)
+                : texto.startsWith("“") && texto.indexOf('”') < 0 ? texto.substring(1)
+                : texto.endsWith("”") && texto.indexOf('“') < 0 ? texto.substring(0, texto.length() - 1) : texto;
+            return semAspas.isBlank() ? traducao : "— " + semAspas.strip();
+        }
+        if (!texto.equals(traducao)) {
+            return "— " + TRACO_SOLTO.matcher(texto).replaceAll(" — ");
+        }
+        return texto.startsWith("“") && trechos(original) == trechos(texto) ? comTravessoes(texto) : traducao;
+    }
+
+    private static long trechos(String texto) {
+        return ENTRE_ASPAS.matcher(texto).results().count();
+    }
+
+    private static String comTravessoes(String traducao) {
+        List<String> falas = new ArrayList<>();
+        List<String> narracoes = new ArrayList<>();
+        Matcher trecho = ENTRE_ASPAS.matcher(traducao);
+        int fim = 0;
+        while (trecho.find()) {
+            if (!falas.isEmpty()) {
+                narracoes.add(traducao.substring(fim, trecho.start()).strip());
+            }
+            falas.add(trecho.group(1).strip());
+            fim = trecho.end();
+        }
+        narracoes.add(traducao.substring(fim).strip());
+        StringBuilder saida = new StringBuilder();
+        for (int i = 0; i < falas.size(); i++) {
+            String narracao = narracoes.get(i).replaceFirst("^,\\s*", "");
+            boolean ultima = i == falas.size() - 1;
+            boolean temLetra = narracao.codePoints().anyMatch(Character::isLetter);
+            if (!ultima && !(temLetra && narracao.matches("(?s).*[.!?…,]")) || falas.get(i).isEmpty()) {
+                return traducao;
+            }
+            String fala = falas.get(i).replaceFirst(",$", "");
+            saida.append(i == 0 ? "— " : " — ");
+            if (!temLetra) {
+                saida.append(fala).append(fala.matches("(?s).*[.!?…]") ? "" : narracao);
+                continue;
+            }
+            boolean continuaAFrase = Character.isLowerCase(narracao.codePointAt(0));
+            saida.append(continuaAFrase ? fala.replaceFirst("(?<!\\.)\\.$", "") : fala).append(" — ")
+                .append(ultima ? narracao : narracao.replaceFirst(",$", ""));
+        }
+        return saida.toString();
+    }
+
+    private static String falaDoJapones(String original, String traducao) {
         if (!inteiraEntre(original, '「', '」')) {
             return traducao;
         }
