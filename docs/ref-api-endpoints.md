@@ -287,12 +287,12 @@ Respondem na hora, fora da fila; só a tradução em si entra nela, na mesma dos
 
 | Rota | Pedido | Resposta |
 |------|--------|----------|
-| `GET /api/novels/obras` | | `series` (`pasta`, `nome`, `obras`) e `problemas`, com as fichas que não abriram |
-| `POST /api/novels/examinar` | `arquivo`, `codificacao` (`null`, `UTF-8` ou `Shift_JIS`) | `sha256`, `jaImportadoEm` e `leitura`, que tem o `livro` **ou** as `amostras` para escolher a codificação. Não grava nada |
+| `GET /api/novels/obras` | | `series` (`pasta`, `nome`, `obras`, cada uma com a `ficha`, que traz o `idioma`: `JAPONES` ou `INGLES`) e `problemas`, com as fichas que não abriram |
+| `POST /api/novels/examinar` | `arquivo`, `codificacao` (`null`, `UTF-8` ou `Shift_JIS`) | `sha256`, `jaImportadoEm` e `leitura`, que tem o `livro` (com o `idioma`, nulo quando não é japonês nem inglês) **ou** as `amostras` para escolher a codificação. Não grava nada |
 | `POST /api/novels/importar` | `arquivo`, `codificacao`, `sha256` do exame, `serie`, `titulo` e `capitulos` (`titulo`, `inicio`, `fim`; o `fim` não entra) | `serie` e `obra`, que são os nomes das pastas |
 | `POST /api/novels/remover` | `serie`, `obra` | `mensagem`. O volume vai para `.removidas` |
 | `GET /api/novels/glossario?serie=` | | `glossario` (`termos`) e `versao` |
-| `POST /api/novels/glossario` | `serie`, `versao` que veio ao abrir e `termos` (`japones`, `portugues`, `tipo`, `genero`) | o glossário salvo e a versão nova |
+| `POST /api/novels/glossario` | `serie`, `versao` que veio ao abrir e `termos` (`japones`, que é a forma do original em qualquer idioma, `portugues`, `tipo`, `genero`) | o glossário salvo e a versão nova |
 | `GET /api/novels/grafias` | | as obras de anime de onde trazer nomes (`id`, `nome`) |
 | `GET /api/novels/grafias/nomes?obra=` | | a lista de grafias oficiais dessa obra |
 | `GET /api/novels/traducao/modelo` | | `modelo`, `pronto` e `mensagem`: o que o LM Studio tem carregado agora |

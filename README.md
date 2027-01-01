@@ -42,7 +42,7 @@ O **KRONOS CORE** é uma plataforma de automação para **tradução industrial 
 - 📦 **Remuxagem automatizada** com preservação total de qualidade original
 - 🧹 **Renomeação em lote de arquivos** — nomes de tracker viram o padrão `Nome - S01E01`, com dry-run e undo
 - 📊 **Telemetria em tempo real** (SSE) de todas as etapas do pipeline
-- 📚 **Mangás e Novels** — área à parte, para livro: importa novel em japonês (TXT e EPUB), guarda o glossário da série e traduz por capítulo com o mesmo modelo local, com o original ao lado. O texto não sai do computador
+- 📚 **Mangás e Novels** — área à parte, para livro: importa novel em japonês ou em inglês (TXT e EPUB), guarda o glossário da série e traduz por capítulo com o mesmo modelo local, com o original ao lado. O texto não sai do computador
 - 🌗 **Tema claro e escuro** no painel inteiro e nas páginas de erro
 
 Tudo rodando sobre **Java 25 + Quarkus** com uma SPA própria (HTML/CSS/JS puro, sem framework de frontend), pensado para operação **desktop-first e 100% offline** — a única dependência de rede é opcional (metadados de anime via Jikan/TMDB).
@@ -92,7 +92,7 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | 📊 | [**Telemetria**](docs/modulo-telemetria.md) | Rastreamento de operações e métricas de JVM em tempo real |
 | ⚡ | [**Desempenho do Pipeline**](docs/ref-desempenho.md) | Onde o tempo é gasto, por operação e por elo — medido sobre o acervo real, com caso-controle do relógio |
 | 🎬 | [**Metadados de Anime**](docs/modulo-metadados-anime.md) | Integração Jikan/MAL e TMDB para pôster/sinopse na UI |
-| 📖 | [**Mangás e Novels**](docs/modulo-novels.md) | Importa uma novel em japonês (TXT ou EPUB) por capítulo, guarda o glossário da série e traduz com o modelo local, só na sua máquina |
+| 📖 | [**Mangás e Novels**](docs/modulo-novels.md) | Importa uma novel em japonês ou em inglês (TXT ou EPUB) por capítulo, guarda o glossário da série e traduz com o modelo local, só na sua máquina |
 | 🗺️ | [**Mapa do Projeto**](docs/modulo-mapa-projeto.md) | Gerador automático do índice de código-fonte |
 | 📋 | [**API REST — Referência**](docs/ref-api-endpoints.md) | Todos os endpoints documentados com exemplos |
 | ⚙️ | [**Configuração**](docs/ref-configuracao.md) | Referência completa de `application.yml` |

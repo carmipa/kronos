@@ -128,7 +128,7 @@ class AvaliadorDeTraducaoTest {
         assertEquals(1, AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(IdiomaDeOrigem.JAPONES, "船が港を出て、朝の海へ消えた。",
             "O navio partiu, e ela, que ficou parada diante da porta fechada do farol, sumiu.", List.of(), antes,
             Suspeita.NENHUMA)).alertas().stream().filter(alerta -> alerta.contains("Repete")).count());
-        assertEquals(List.of(), AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(IdiomaDeOrigem.JAPONES, 
+        assertEquals(List.of(), AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(IdiomaDeOrigem.JAPONES,
             "彼女は灯台の扉の前に立っていた。船が出た。", frase + " O navio partiu.", List.of(), antes, Suspeita.NENHUMA))
             .alertas());
     }

@@ -46,6 +46,11 @@ export function comLeitura(texto) {
     return [...partes, texto.slice(fim)];
 }
 
+const IDIOMAS = { JAPONES: { lang: 'ja', nome: 'japonês' }, INGLES: { lang: 'en', nome: 'inglês' } };
+
+/** A língua do original: a etiqueta para o navegador e o leitor de tela, e o nome para a pessoa. Nulos quando não se sabe. */
+export const idiomaDe = (idioma) => IDIOMAS[idioma] || { lang: null, nome: null };
+
 /** "1 capítulo" ou "3 capítulos". */
 export const quantos = (numero, um, varios) => `${numero.toLocaleString('pt-BR')} ${numero === 1 ? um : varios}`;
 

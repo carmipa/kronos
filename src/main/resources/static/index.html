@@ -720,10 +720,10 @@
                 <div class="panel" id="panel-leitura-inicio">
                     <div class="glass-card">
                         <h2><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">import_contacts</span> Mangás e Novels</h2>
-                        <p class="card-desc">Esta área traduz livros do japonês para o português com a IA que roda no
-                            seu computador.</p>
+                        <p class="card-desc">Esta área traduz livros do japonês ou do inglês para o português com a IA
+                            que roda no seu computador.</p>
                         <p>Já dá para importar um volume em TXT ou EPUB, montar o glossário da série, traduzir os
-                            capítulos e ler o resultado ao lado do japonês. A revisão e o livro pronto em EPUB ainda
+                            capítulos e ler o resultado ao lado do original. A revisão e o livro pronto em EPUB ainda
                             estão em construção.</p>
                         <div class="nov-botoes">
                             <button type="button" class="btn btn-primary" data-abrir-tela="novels-obras">
@@ -757,8 +757,8 @@
                         <form id="form-novels-examinar" class="standard-form">
                             <div class="form-group">
                                 <label for="novels-arquivo"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">folder_open</span> Arquivo do livro:</label>
-                                <small id="novels-ajuda-arquivo">Um TXT ou EPUB em japonês, sem proteção contra cópia. PDF e
-                                    página escaneada não servem.</small>
+                                <small id="novels-ajuda-arquivo">Um TXT ou EPUB em japonês ou inglês, sem proteção contra
+                                    cópia. PDF e página escaneada não servem.</small>
                                 <div class="input-with-button">
                                     <input type="text" id="novels-arquivo" aria-describedby="novels-ajuda-arquivo"
                                         placeholder="Ex: C:\livros\Minha Novel 01.epub" required>
@@ -870,8 +870,8 @@
 
                     <section class="glass-card" id="glossario-quadro" aria-labelledby="glossario-titulo" hidden>
                         <h2 id="glossario-titulo"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">list_alt</span> Termos</h2>
-                        <p class="card-desc">Escreva o japonês como aparece no livro, sem a leitura em cima do kanji. Linha com
-                            um lado em branco fica guardada, mas ainda não vale na tradução.</p>
+                        <p class="card-desc">Escreva o original como aparece no livro. Se for japonês, sem a leitura em cima do
+                            kanji. Linha com um lado em branco fica guardada, mas ainda não vale na tradução.</p>
                         <div class="nov-campos">
                             <div class="form-group">
                                 <label for="glossario-busca"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">search</span> Procurar um termo:</label>
@@ -882,7 +882,7 @@
                             <div class="form-group">
                                 <label for="glossario-anime"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">auto_stories</span> Trazer nomes de um anime:</label>
                                 <small id="glossario-ajuda-anime">Traz só a forma em português que o KRONOS usa nas legendas.
-                                    O japonês você completa.</small>
+                                    O original você completa.</small>
                                 <select id="glossario-anime" aria-describedby="glossario-ajuda-anime">
                                     <option value="">Escolha o anime</option>
                                 </select>
@@ -991,7 +991,7 @@
 
                     <section class="glass-card" id="novels-leitura-quadro" aria-labelledby="novels-leitura-titulo" hidden>
                         <h2 id="novels-leitura-titulo" tabindex="-1"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">chrome_reader_mode</span> <span id="novels-leitura-capitulo"></span></h2>
-                        <p class="card-desc">O japonês do livro fica ao lado do português. Editar e aprovar chegam na próxima etapa.</p>
+                        <p class="card-desc">O texto original do livro fica ao lado do português. Editar e aprovar chegam na próxima etapa.</p>
                         <div class="nov-botoes">
                             <label class="nov-escolha"><input type="checkbox" id="novels-leitura-filtro"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">filter_alt</span><span>Mostrar só o que pede conferência</span></label>
                             <button type="button" class="btn btn-secondary" id="btn-novels-leitura-fechar">
@@ -1027,7 +1027,7 @@
                                 <span class="op-marca"><span class="material-symbols-outlined">rule</span></span>
                                 <div class="op-texto">
                                     <span class="op-titulo">Conferir: recusa o erro claro e avisa sobre a dúvida</span>
-                                    <span class="op-desc">Sobra de japonês, resposta cortada ou nome fora do glossário ficam como pendentes, com o motivo. Número diferente ou tamanho estranho viram aviso, e a decisão é sua.</span>
+                                    <span class="op-desc">Trecho sem traduzir, resposta cortada ou nome fora do glossário ficam como pendentes, com o motivo. Número diferente ou tamanho estranho viram aviso, e a decisão é sua.</span>
                                     <span class="op-selos">
                                         <span class="op-selo op-selo-seguro">nada pendente passa por pronto</span>
                                     </span>
@@ -3170,7 +3170,7 @@
                                             <span class="wc-icon"><span
                                                     class="material-symbols-outlined">import_contacts</span></span>
                                             <div class="wc-title">Mangás e Novels</div>
-                                            <div class="wc-desc">Livro em japonês, glossário e tradução por capítulo</div>
+                                            <div class="wc-desc">Livro em japonês ou inglês, glossário e tradução por capítulo</div>
                                         </a>
                                         <a class="doc-welcome-card" data-pagina="ref-api-endpoints"
                                             data-titulo="API REST — Referência" href="javascript:void(0)">

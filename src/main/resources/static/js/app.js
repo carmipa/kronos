@@ -9,9 +9,9 @@ import { initExtracao } from '../extracao/extracao.js?v=3.1';
 import { initAuditorConteudo } from '../auditorConteudoLegendas/auditorConteudoLegendas.js?v=4.4';
 import { initLegendasOcr } from '../legendasOcr/legendasOcr.js?v=1.0';
 import { initFaixaUnica } from '../faixaUnica/faixaUnica.js?v=1.0';
-import { initNovelsObras } from '../novels/obras.js?v=1.1';
-import { initNovelsGlossario } from '../novels/glossario.js?v=1.1';
-import { initNovelsTraducao } from '../novels/traducaoNovels.js?v=1.0';
+import { initNovelsObras } from '../novels/obras.js?v=1.2';
+import { initNovelsGlossario } from '../novels/glossario.js?v=1.2';
+import { initNovelsTraducao } from '../novels/traducaoNovels.js?v=1.1';
 import { initTraducao } from '../traducao/traducao.js?v=3.4';
 import { initTraducaoSemLore } from '../traducaoSemLore/traducaoSemLore.js?v=1.2';
 import { initCorrecao } from '../correcao/correcao.js?v=3.4';
@@ -123,7 +123,7 @@ const CONFIG_SECOES = {
     // --- MANGÁS E NOVELS --- (a outra área, ver js/areas.js)
     "leitura-inicio": {
         titulo: "Mangás e Novels",
-        subtitulo: "Tradução de livros do japonês para o português com a IA deste computador"
+        subtitulo: "Tradução de livros do japonês ou do inglês para o português com a IA deste computador"
     },
     "novels-obras": {
         titulo: "N1 Obras",
@@ -135,7 +135,7 @@ const CONFIG_SECOES = {
     },
     "novels-traducao": {
         titulo: "N3 Tradução",
-        subtitulo: "Tradução por capítulo e leitura ao lado do japonês"
+        subtitulo: "Tradução por capítulo e leitura ao lado do original"
     },
 
     // --- SISTEMA --- (fora da sequência: não são passos do pipeline)

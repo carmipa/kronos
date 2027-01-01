@@ -1,7 +1,7 @@
 /**
  * N3 Tradução: escolher capítulos, traduzir com o modelo deste computador e ler o resultado.
  *
- * PROPÓSITO DE NEGÓCIO: a pessoa traduz um capítulo, lê ao lado do japonês e decide se vale seguir com o volume.
+ * PROPÓSITO DE NEGÓCIO: a pessoa traduz um capítulo, lê ao lado do original e decide se vale seguir com o volume.
  *
  * INVARIANTES DO DOMÍNIO: refazer o que já foi traduzido só depois de uma pergunta. O modelo que vai ao servidor é o que
  * a tela conferiu na hora do clique. Os números vêm sempre do servidor: a tela não calcula o que falta.
@@ -11,8 +11,8 @@
  */
 import { armarAvisoSonoro, tocarAvisoSonoro } from '../js/avisoSonoro.js';
 import { mostrarAlerta } from '../js/app.js';
-import { abrirTela, aviso, avisoDaRecusa, botao, comLeitura, criar, daObra, icone, pedir, perguntar, quantos,
-    umaVez } from './elementosNovels.js?v=1.1';
+import { abrirTela, aviso, avisoDaRecusa, botao, comLeitura, criar, daObra, icone, idiomaDe, pedir, perguntar,
+    quantos, umaVez } from './elementosNovels.js?v=1.2';
 
 const CANAL = 'novels-traducao';
 const INTERVALO_MS = 3000;
@@ -30,9 +30,9 @@ const ESTADO = {
 const el = (id) => document.getElementById(id);
 const consulta = (rota, parametros) => pedir(`traducao/${rota}?${new URLSearchParams(parametros)}`);
 
-/** Os volumes da estante, na ordem do seletor: `{ serie, obra, nome }`. */
+/** Os volumes da estante, na ordem do seletor: `{ serie, obra, nome, nomeDaSerie, lang }`. */
 let volumes = [];
-/** O volume aberto: `{ serie, obra, nome, capitulos }`, ou nulo. */
+/** O volume aberto: o mesmo de `volumes`, com os `capitulos`, ou nulo. */
 let aberto = null;
 /** O volume que outra tela pediu para abrir. */
 let pedido = null;
@@ -67,7 +67,7 @@ async function aoAbrir() {
     }
     avisos.replaceChildren();
     volumes = obras.dados.series.flatMap(serie => serie.obras.map(obra => ({ serie: serie.pasta, obra: obra.pasta,
-        nome: obra.ficha.titulo, nomeDaSerie: serie.nome })));
+        nome: obra.ficha.titulo, nomeDaSerie: serie.nome, lang: idiomaDe(obra.ficha.idioma).lang })));
     if (!volumes.length) {
         avisos.replaceChildren(aviso('info', 'A estante está vazia. Importe um volume para poder traduzir.'),
             criar('div', { class: 'nov-botoes' }, botao('Importar um volume', 'library_books', () => abrirTela('novels-obras'))));
@@ -163,7 +163,7 @@ function capituloNaLista(capitulo) {
     if (soma(capitulo, 'A_REFAZER')) partes.push(`${soma(capitulo, 'A_REFAZER')} de outra versão`);
     return criar('li', { class: 'nov-cartao' },
         criar('label', { class: 'nov-escolha' }, marca, icone('article'), criar('span', {}, `Capítulo ${capitulo.numero}: `,
-            daObra(capitulo.titulo, { lang: 'ja' }))),
+            daObra(capitulo.titulo, { lang: aberto.lang }))),
         capitulo.problema ? aviso('erro', capitulo.problema) : criar('p', { class: 'nov-ajuda' }, `${partes.join(', ')}.`),
         capitulo.problema ? null : criar('div', { class: 'nov-botoes' },
             botao('Ler', 'chrome_reader_mode', () => abrirLeitura(capitulo.numero))));
@@ -309,7 +309,7 @@ function fecharLeitura() {
     el('novels-leitura-quadro').hidden = true;
 }
 
-/** Abre um capítulo com o japonês ao lado do português. Depois de uma rodada ele é relido sem levar o foco. */
+/** Abre um capítulo com o original ao lado do português. Depois de uma rodada ele é relido sem levar o foco. */
 async function abrirLeitura(numero, comFoco = true) {
     const deste = aberto;
     const resposta = await consulta('capitulo', { serie: deste.serie, obra: deste.obra, numero, modelo });
@@ -318,9 +318,9 @@ async function abrirLeitura(numero, comFoco = true) {
         el('novels-traducao-avisos').replaceChildren(avisoDaRecusa(resposta));
         return;
     }
-    lendo = resposta.dados;
+    lendo = { ...resposta.dados, lang: deste.lang };
     el('novels-leitura-quadro').hidden = false;
-    el('novels-leitura-capitulo').replaceChildren(`Capítulo ${lendo.numero}: `, daObra(lendo.titulo, { lang: 'ja' }));
+    el('novels-leitura-capitulo').replaceChildren(`Capítulo ${lendo.numero}: `, daObra(lendo.titulo, { lang: lendo.lang }));
     mostrarLeitura();
     if (comFoco) el('novels-leitura-titulo').focus();
 }
@@ -351,7 +351,7 @@ function linhaDaLeitura(linha) {
     const explicacao = pendente ? `${frase} ${linha.motivo}.${linha.detalhe ? ` ${linha.detalhe}` : ''}`
         : [frase, ...linha.alertas].filter(Boolean).join(' ');
     return criar('li', { class: 'nov-linha', 'data-estado': linha.estado, 'data-pausa': linha.pausaAntes || null, tabindex: '-1' },
-        criar('p', { class: 'nov-original', lang: 'ja', translate: 'no' }, comLeitura(linha.original)),
+        criar('p', { class: 'nov-original', lang: lendo.lang, translate: 'no' }, comLeitura(linha.original)),
         criar('div', { class: 'nov-traduzido' },
             linha.traducao && !pendente ? criar('p', { lang: 'pt-BR', translate: 'no' }, linha.traducao) : null,
             explicacao ? criar('p', { class: 'nov-nota' }, icone(simbolo), criar('span', {}, explicacao)) : null,

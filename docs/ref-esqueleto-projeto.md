@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **24** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **785** |
-| classes em `src/test` | **712** |
+| classes em `src/main` | **789** |
+| classes em `src/test` | **714** |
 
 ---
 
@@ -962,7 +962,7 @@ vitrine/
 
 ### Sem grupo declarado no menu
 
-#### `novels` — 55 classes
+#### `novels` — 59 classes
 
 ```text
 novels/
@@ -988,11 +988,14 @@ novels/
 │   │   ├── CapituloEmTraducao.java
 │   │   ├── EstadoDoParagrafo.java
 │   │   ├── MotivoDaPendencia.java
+│   │   ├── NumerosDoIngles.java
 │   │   ├── NumerosDoTexto.java
 │   │   ├── ParagrafoTraduzido.java
 │   │   ├── PromptDeNovel.java
+│   │   ├── SentidoDoIngles.java
 │   │   ├── Suspeita.java
 │   │   ├── TermosDoTexto.java
+│   │   ├── TextoIngles.java
 │   │   ├── TextoJapones.java
 │   │   └── TraducaoDoCapitulo.java
 │   ├── AcervoMudouException.java
@@ -1003,6 +1006,7 @@ novels/
 │   ├── Estante.java
 │   ├── GeneroPessoa.java
 │   ├── Glossario.java
+│   ├── IdiomaDeOrigem.java
 │   ├── JaTraduzindoException.java
 │   ├── Leitura.java
 │   ├── LivroLido.java
@@ -1253,7 +1257,7 @@ core/
 
 ---
 
-## Testes — 712 classes
+## Testes — 714 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1755,7 +1759,7 @@ medicao/
 └── SpikeLanguageToolContraGoldSetIT.java
 ```
 
-#### `novels` — 19 classes
+#### `novels` — 21 classes
 
 ```text
 novels/
@@ -1768,10 +1772,12 @@ novels/
 ├── domain/
 │   ├── traducao/
 │   │   ├── AvaliadorDeTraducaoTest.java
+│   │   ├── InglesNaNovelTest.java
 │   │   ├── NumerosDoTextoTest.java
 │   │   ├── TextoDaNovelTest.java
 │   │   └── TraducaoDoCapituloTest.java
 │   ├── DivisorDeCapitulosTest.java
+│   ├── IdiomaDeOrigemTest.java
 │   └── RegrasDoAcervoTest.java
 ├── infrastructure/
 │   ├── epub/

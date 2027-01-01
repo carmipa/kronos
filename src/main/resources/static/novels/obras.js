@@ -1,18 +1,18 @@
 /**
  * N1 Obras: a estante e a importação de um livro.
  *
- * PROPÓSITO DE NEGÓCIO: põe um volume japonês (TXT ou EPUB) no acervo, com os capítulos conferidos pela pessoa.
+ * PROPÓSITO DE NEGÓCIO: põe um volume em japonês ou inglês (TXT ou EPUB) no acervo, com os capítulos conferidos pela pessoa.
  *
  * INVARIANTES DO DOMÍNIO: nada é gravado antes de clicar em Importar. O que vai ao servidor são posições de capítulo,
  * nunca o texto. A importação usa o arquivo que foi examinado, mesmo que o campo tenha mudado depois.
  *
  * COMPORTAMENTO EM CASO DE FALHA: a recusa aparece junto do que a causou, e a divisão feita à mão continua na tela.
  */
-import { abrirTela, aviso, avisarAntesDeSair, avisoDaRecusa, botao, campo, comLeitura, criar, daObra, icone, pedir,
-    perguntar, quantos, umaVez } from './elementosNovels.js?v=1.1';
+import { abrirTela, aviso, avisarAntesDeSair, avisoDaRecusa, botao, campo, comLeitura, criar, daObra, icone, idiomaDe,
+    pedir, perguntar, quantos, umaVez } from './elementosNovels.js?v=1.2';
 import { alternar, comecar, dividir, juntar, paragrafos, paraImportar } from './divisaoNovels.js?v=1.1';
-import { abrirGlossarioDa } from './glossario.js?v=1.1';
-import { abrirTraducaoDe } from './traducaoNovels.js?v=1.0';
+import { abrirGlossarioDa } from './glossario.js?v=1.2';
+import { abrirTraducaoDe } from './traducaoNovels.js?v=1.1';
 
 const PARAGRAFOS_POR_VEZ = 200;
 const TAMANHO_DO_TITULO = 40;
@@ -72,7 +72,7 @@ function volume(serie, { pasta, ficha }) {
             { rotulo: 'Tirar da estante', icone: 'delete', acao: () => tirarDaEstante(serie.pasta, pasta) }]));
     return criar('li', { class: 'nov-cartao' },
         criar('h4', {}, icone('book_2'), daObra(ficha.titulo)),
-        criar('p', {}, `${quantos(ficha.capitulos.length, 'capítulo', 'capítulos')}, `
+        criar('p', {}, `Em ${idiomaDe(ficha.idioma).nome}, com ${quantos(ficha.capitulos.length, 'capítulo', 'capítulos')}, `
             + `${quantos(total, 'parágrafo', 'parágrafos')}${deFora}.`),
         criar('p', { class: 'nov-ajuda' }, 'Veio de ', daObra(ficha.arquivoDeOrigem), ` em ${dataCurta(ficha.importadaEm)}.`),
         ...ficha.avisos.map(texto => aviso('aviso', texto)),
@@ -139,7 +139,7 @@ async function examinar(arquivo, codificacao = null) {
 }
 
 function escolhaDaCodificacao(arquivo, amostras) {
-    return [aviso('aviso', 'O arquivo não diz como as letras japonesas foram gravadas. Escolha o trecho que está legível.'),
+    return [aviso('aviso', 'O arquivo não diz como as letras foram gravadas. Escolha o trecho que está legível.'),
         criar('ul', { class: 'nov-lista nov-grade' }, amostras.map(amostra => {
             const usar = botao('Usar esta', 'check', () => umaVez(usar, 'Lendo o livro…', () => examinar(arquivo, amostra.codificacao)));
             return criar('li', { class: 'nov-cartao' },
@@ -163,6 +163,7 @@ function guardarNaMesa(nova) {
     el('novels-conferir-avisos').replaceChildren(
         ...(mesa.jaImportadoEm ? [aviso('aviso', 'Este arquivo já está na estante, em ', daObra(mesa.jaImportadoEm),
             '. Para importar de novo, tire esse volume antes.')] : []),
+        ...(mesa.livro.idioma ? [aviso('info', `O texto está em ${idiomaDe(mesa.livro.idioma).nome}.`)] : []),
         ...mesa.livro.avisos.map(texto => aviso('aviso', texto)));
     mostrarPartes();
 }
@@ -190,7 +191,7 @@ function mostrarResumo() {
 }
 
 function parteNaLista(parte, i) {
-    const titulo = criar('input', { type: 'text', lang: 'ja', translate: 'no', maxlength: '200' });
+    const titulo = criar('input', { type: 'text', lang: idiomaDe(mesa.livro.idioma).lang, translate: 'no', maxlength: '200' });
     titulo.value = parte.titulo;
     titulo.addEventListener('input', () => {
         mesa.partes[i].titulo = titulo.value;
@@ -216,10 +217,11 @@ function parteNaLista(parte, i) {
 function mostrarTexto(regiao, i, desde) {
     const parte = mesa.partes[i];
     const ate = Math.min(desde + PARAGRAFOS_POR_VEZ, parte.fim);
+    const { lang } = idiomaDe(mesa.livro.idioma);
     const novos = [];
     for (let p = desde; p < ate; p++) {
         const { texto } = mesa.livro.paragrafos[p];
-        novos.push(criar('div', { class: 'nov-paragrafo' }, criar('p', { lang: 'ja', translate: 'no' }, comLeitura(texto)),
+        novos.push(criar('div', { class: 'nov-paragrafo' }, criar('p', { lang, translate: 'no' }, comLeitura(texto)),
             p === parte.inicio ? null : botao('Começar capítulo aqui', 'splitscreen',
                 () => mudarPartes(dividir(mesa.partes, i, p, comoTitulo(texto)), i + 1))));
     }

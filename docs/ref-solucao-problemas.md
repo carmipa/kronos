@@ -254,6 +254,14 @@ Os casos abaixo são da área de livros. O passo a passo dela está em [Mangás 
 | `O EPUB não tem texto, só imagens.` | O livro é digitalizado | O KRONOS ainda não lê texto dentro de imagem |
 | `O EPUB está estragado` ou `incompleto` | O arquivo veio cortado ou com defeito | Baixe de novo e confira se ele abre em outro leitor |
 
+### O livro é recusado por causa do idioma
+
+**Sintoma:** o exame avisa `Não reconheci a língua do livro`, e a importação não aceita o volume.
+
+**Causa:** o KRONOS traduz novels do japonês e do inglês. Livro em outro idioma, ou com quase nenhum texto, não é reconhecido.
+
+**Como resolver:** use uma edição em japonês ou em inglês.
+
 ### O livro já está na estante
 
 **Sintoma:** depois do exame, a tela diz em que série e volume o arquivo já está.
@@ -270,8 +278,8 @@ Os casos abaixo são da área de livros. O passo a passo dela está em [Mangás 
 
 **Como resolver:**
 
-1. **`um nome do glossário não saiu com a grafia escolhida`**: confira o termo na **N2 Glossário**. Um nome japonês muito curto pode aparecer dentro de outra palavra.
-2. **`sobrou japonês na tradução`** ou **`sobrou palavra de outro idioma`**: traduza de novo; só os pendentes são tentados. O primeiro motivo vale também para japonês escrito com as nossas letras. Se voltar, o modelo lê mal esse japonês, e vale testar outro.
+1. **`um nome do glossário não saiu com a grafia escolhida`**: confira o termo na **N2 Glossário**. Um nome muito curto pode aparecer dentro de outra palavra.
+2. **`sobrou japonês na tradução`** ou **`sobrou palavra de outro idioma`**: traduza de novo; só os pendentes são tentados. O primeiro motivo vale também para japonês escrito com as nossas letras. Se voltar, o modelo lê mal esse trecho, e vale testar outro.
 3. **`o modelo recusou o pedido`**: a causa é o conteúdo do trecho para aquele modelo. Outro modelo pode aceitar.
 
 ### A tela diz que há parágrafos de outra versão

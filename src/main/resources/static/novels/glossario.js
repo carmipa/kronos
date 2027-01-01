@@ -8,8 +8,8 @@
  *
  * COMPORTAMENTO EM CASO DE FALHA: a recusa aparece ao lado do botão, e o que foi digitado continua na tela.
  */
-import { abrirTela, aviso, avisarAntesDeSair, avisoDaRecusa, botao, campo, criar, icone, pedir, perguntar, quantos, umaVez }
-    from './elementosNovels.js?v=1.1';
+import { abrirTela, aviso, avisarAntesDeSair, avisoDaRecusa, botao, campo, criar, icone, idiomaDe, pedir, perguntar, quantos,
+    umaVez } from './elementosNovels.js?v=1.2';
 
 const TIPOS = { PESSOA: 'Pessoa', MAQUINA: 'Máquina', FACCAO: 'Facção', LUGAR: 'Lugar', PATENTE: 'Patente', TERMO: 'Outro termo' };
 const GENEROS = { NAO_INFORMADO: 'Não informado', FEMININO: 'Feminino', MASCULINO: 'Masculino' };
@@ -18,6 +18,8 @@ const el = (id) => document.getElementById(id);
 
 /** A série aberta: `{ pasta, versao, mexeu }`, ou nulo. */
 let aberta = null;
+/** As séries da estante, com os volumes de cada uma. */
+let series = [];
 let quandoAbrir = null;
 
 /** Abre a N2 já na série pedida. */
@@ -44,12 +46,19 @@ function texto(parte, valor, atributos) {
     return entrada;
 }
 
+/** A língua dos volumes da série aberta, ou nulo quando ela tem volumes em línguas diferentes ou nenhum. */
+function linguaDoOriginal() {
+    const volumes = series.find(serie => serie.pasta === aberta.pasta)?.obras || [];
+    const linguas = new Set(volumes.map(volume => idiomaDe(volume.ficha.idioma).lang));
+    return linguas.size === 1 ? [...linguas][0] : null;
+}
+
 /** Uma linha do glossário. O gênero só aparece em pessoa, que é quem o português precisa concordar. */
 function novaLinha({ japones = '', portugues = '', tipo = 'TERMO', genero = 'NAO_INFORMADO' } = {}) {
     const linha = criar('li', { class: 'nov-cartao nov-termo' });
     const campoGenero = campo('Gênero', 'wc', escolha('genero', GENEROS, genero));
     linha.append(criar('strong', { class: 'nov-numero' }),
-        campo('Japonês', 'translate', texto('japones', japones, { lang: 'ja' })),
+        campo('Original', 'translate', texto('japones', japones, { lang: linguaDoOriginal() })),
         campo('Português', 'spellcheck', texto('portugues', portugues, { lang: 'pt-BR' })),
         campo('O que é', 'category', escolha('tipo', TIPOS, tipo)), campoGenero,
         botao('Apagar linha', 'delete', () => {
@@ -67,7 +76,7 @@ function atualizar() {
     let aCompletar = 0;
     linhas().forEach((linha, i) => {
         const { japones, portugues, tipo } = lerLinha(linha);
-        const falta = [japones.trim() ? null : 'o japonês', portugues.trim() ? null : 'o português'].filter(Boolean);
+        const falta = [japones.trim() ? null : 'o original', portugues.trim() ? null : 'o português'].filter(Boolean);
         linha.querySelector('.nov-numero').textContent = `Linha ${i + 1}`;
         linha.querySelector('[data-parte="genero"]').closest('.nov-campo').hidden = tipo !== 'PESSOA';
         linha.querySelector('.nov-falta').textContent = falta.length === 2 ? 'Linha em branco: não será salva.'
@@ -157,7 +166,7 @@ async function salvar() {
     avisos.replaceChildren(aviso('sucesso', 'Glossário salvo.'));
 }
 
-/** Traz os nomes que o anime da mesma série já usa. O japonês fica em branco, porque a lore não o tem. */
+/** Traz os nomes que o anime da mesma série já usa. O original fica em branco: a pessoa escreve como está no livro. */
 async function trazerNomes() {
     const avisos = el('glossario-avisos');
     const obra = el('glossario-anime').value;
@@ -180,8 +189,8 @@ async function trazerNomes() {
     el('glossario-termos').append(...novos.map(nome => novaLinha({ portugues: nome })));
     limparBusca();
     mudou();
-    avisos.replaceChildren(aviso('sucesso', `${quantos(novos.length, 'nome trazido', 'nomes trazidos')}. Escreva a forma em `
-        + 'japonês de cada um que aparece no livro e clique em Salvar. Os outros podem ser apagados.'));
+    avisos.replaceChildren(aviso('sucesso', `${quantos(novos.length, 'nome trazido', 'nomes trazidos')}. No campo `
+        + 'Original, escreva cada um como aparece no livro e clique em Salvar. Os outros podem ser apagados.'));
 }
 
 /* --- séries --- */
@@ -195,7 +204,7 @@ async function mostrarSeries() {
         return;
     }
     const lista = el('glossario-serie');
-    const { series } = estante.dados;
+    series = estante.dados.series;
     lista.replaceChildren(criar('option', { value: '' }, 'Escolha a série'),
         ...series.map(serie => criar('option', { value: serie.pasta, translate: 'no' }, serie.nome)));
     if (!animes.erro) {
