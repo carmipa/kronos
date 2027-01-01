@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
@@ -76,13 +77,35 @@ public final class IdiomaDaLetra {
      * @param palavras as palavras de todas as letras em dúvida, por {@link CorretorOrtograficoLegenda#palavrasDe}
      */
     public static IdiomaDaLetra consultar(CorretorOrtograficoLegenda corretor, Collection<String> palavras) {
+        return consultar(corretor, palavras, c -> c.classificarPalavras(palavras));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mesma pergunta para quem não usa o nome dos outros idiomas em {@link #veredictos()}, em
+     * menos da metade do tempo.
+     * <p>INVARIANTES DO DOMÍNIO: as perguntas desta classe respondem igual, porque para elas alemão, francês, romaji e
+     * espanhol são todos "de fora".
+     * <p>COMPORTAMENTO EM CASO DE FALHA: igual a {@link #consultar}.
+     */
+    public static IdiomaDaLetra consultarSoPortuguesEIngles(CorretorOrtograficoLegenda corretor,
+            Collection<String> palavras) {
+        return consultar(corretor, palavras, c -> c.classificarSoPortuguesEIngles(palavras));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as duas consultas tratam a resposta do dicionário do mesmo jeito; só muda a pergunta.
+     * <p>INVARIANTES DO DOMÍNIO: faz uma pergunta só, com todas as palavras.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: igual a {@link #consultar(CorretorOrtograficoLegenda, Collection)}.
+     */
+    private static IdiomaDaLetra consultar(CorretorOrtograficoLegenda corretor, Collection<String> palavras,
+            Function<CorretorOrtograficoLegenda, Map<String, VeredictoPalavra>> pergunta) {
         if (palavras.isEmpty()) {
             return new IdiomaDaLetra(Map.of(), Set.of());
         }
         Map<String, VeredictoPalavra> veredictos = new HashMap<>();
         try {
             if (corretor != null) {
-                veredictos.putAll(corretor.classificarPalavras(palavras));
+                veredictos.putAll(pergunta.apply(corretor));
             }
         } catch (RuntimeException e) {
             veredictos.clear();

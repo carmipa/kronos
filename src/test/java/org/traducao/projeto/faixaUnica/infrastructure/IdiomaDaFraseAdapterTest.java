@@ -66,11 +66,22 @@ class IdiomaDaFraseAdapterTest {
     }
 
     @Test
+    void umaPalavraSoTambemTemLingua() {
+        dicionario.portuguesas.addAll(List.of("Paraíso", "for", "me"));
+        assertEquals(PORTUGUES, idioma("Paraíso"));
+        assertEquals(INGLES, idioma("Blooming"));
+        assertEquals(INCERTO, idioma("sakura"));
+        assertEquals(INCERTO, idioma("for"), "existe nas duas línguas");
+        assertEquals(INCERTO, idioma("me"), "existe nas duas línguas");
+    }
+
+    @Test
     void perguntaTudoDeUmaVezEDevolveTodasAsFrases() {
         Map<String, IdiomaDaFrase> r = adapter.idiomas(Set.of("Vamos para Side Seven", "sakura saku", "...")).orElseThrow();
         assertEquals(3, r.size());
         assertEquals(INCERTO, r.get("..."));
         assertEquals(1, dicionario.perguntas);
+        assertEquals(1, dicionario.perguntasSoDosDois, "os outros quatro idiomas não mudam a resposta e custam mais da metade do tempo");
     }
 
     @Test

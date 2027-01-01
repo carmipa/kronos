@@ -116,6 +116,47 @@ class ConferenciaDaFaixaTest {
         assertTrue(achados.stream().anyMatch(d -> d.contains("dicionário")), achados::toString);
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: a marca de itálico da legenda {@code .srt} não é texto.
+     * <p>INVARIANTES DO DOMÍNIO: a frase em itálico é encontrada sem a marca, e continua cobrada quando falta; palavra
+     * entre sinais de menor e maior, que não é marca, é texto.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: frase presente dada como perdida, ou perdida sem acusação, reprova.
+     */
+    @Test
+    @DisplayName("itálico da legenda .srt")
+    void italicoDoSrt() {
+        idiomas.put("Quem é que me chama?", IdiomaDaFrase.PORTUGUES);
+        idiomas.put("Arquivo <secreto> da casa", IdiomaDaFrase.PORTUGUES);
+        DocumentoLegenda srt = new LegendaDeTeste().com(0, 1000, "Default", "<i>Quem é que me chama?</i>")
+            .com(2000, 3000, "Default", "<font color=\"#fff\">Arquivo <secreto> da casa</font>").pronta();
+        assertEquals(java.util.Set.of("Quem é que me chama?", "Arquivo <secreto> da casa"), conferencia.frases(srt));
+        assertEquals(List.of(), conferencia.defeitos(srt, escrita.escrever(List.of(f(0, 1000, "Quem é que me chama?"),
+            f(2000, 3000, "Arquivo <secreto> da casa"))), idiomas));
+        List<String> achados = conferencia.defeitos(srt,
+            escrita.escrever(List.of(f(0, 1000, "Outra"), f(2000, 3000, "Arquivo da casa"))), idiomas);
+        assertTrue(achados.size() == 1 && achados.get(0).contains("perdidas: 2"), achados::toString);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a tradução guardada num estilo de nome japonês também é cobrada.
+     * <p>INVARIANTES DO DOMÍNIO: palavra de ligação portuguesa separa a tradução da letra cantada, que no mesmo estilo
+     * não é cobrada nem quando o dicionário a toma por português.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: tradução perdida em silêncio, ou letra cobrada, reprova.
+     */
+    @Test
+    @DisplayName("tradução em estilo de nome japonês")
+    void traducaoEmEstiloJapones() {
+        idiomas.put("Voe como o vento.", IdiomaDaFrase.PORTUGUES);
+        idiomas.put("ai suru anata ni sou", IdiomaDaFrase.PORTUGUES);
+        DocumentoLegenda canto = new LegendaDeTeste().com(0, 1000, "Song JP", "Voe como o vento.")
+            .com(2000, 3000, "Song JP", "ai suru anata ni sou").pronta();
+        conferencia.frases(canto).forEach(x -> idiomas.putIfAbsent(x, IdiomaDaFrase.INCERTO));
+        List<String> semNada = conferencia.defeitos(canto, escrita.escrever(List.of(f(0, 1000, "Outra"))), idiomas);
+        assertTrue(semNada.size() == 1 && semNada.get(0).contains("Voe como o vento."), semNada::toString);
+        assertEquals(List.of(),
+            conferencia.defeitos(canto, escrita.escrever(List.of(f(0, 1000, "Voe como o vento."))), idiomas));
+    }
+
     private void acusa(String nome, FatiaDaFaixa... fatias) {
         List<String> achados = defeitos(fatias);
         assertTrue(achados.size() == 1 && achados.get(0).contains(nome), () -> nome + ": " + achados);

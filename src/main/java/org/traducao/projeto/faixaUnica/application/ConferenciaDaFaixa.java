@@ -28,6 +28,8 @@ import java.util.regex.Pattern;
 public class ConferenciaDaFaixa {
 
     private static final Pattern ENTRE_CHAVES = Pattern.compile("\\{[^}]*\\}");
+    /** Itálico, negrito e cor da legenda .srt, que ficam no texto quando ela é lida. */
+    private static final Pattern MARCA_DE_ESTILO = Pattern.compile("(?i)</?(?:[ibus]|font)\\b[^<>]*>");
     private static final Pattern QUEBRA = Pattern.compile("\\\\[Nn]");
     private static final Pattern DESENHO = Pattern.compile("\\\\p0*[1-9]");
     private static final long FOLGA_MS = 200;
@@ -98,7 +100,8 @@ public class ConferenciaDaFaixa {
 
     /**
      * PROPÓSITO DE NEGÓCIO: as frases que a legenda original põe na tela.
-     * <p>INVARIANTES DO DOMÍNIO: ficam de fora desenho, texto invisível, texto sem tempo e letra japonesa.
+     * <p>INVARIANTES DO DOMÍNIO: ficam de fora desenho, texto invisível, texto sem tempo e letra japonesa. O nome
+     * do estilo não dispensa a frase com palavra de ligação portuguesa.
      * <p>COMPORTAMENTO EM CASO DE FALHA: linha ilegível não vira frase.
      */
     private List<Cobrada> cobradas(DocumentoLegenda origem) {
@@ -110,10 +113,12 @@ public class ConferenciaDaFaixa {
                 continue;
             }
             boolean romaji = detector.eEstiloDeRomaji(e.estilo());
-            for (String linha : QUEBRA.split(ENTRE_CHAVES.matcher(e.texto()).replaceAll(""))) {
+            String semComando = ENTRE_CHAVES.matcher(e.texto()).replaceAll("");
+            for (String linha : QUEBRA.split(MARCA_DE_ESTILO.matcher(semComando).replaceAll(""))) {
                 String frase = linha.replace("\\h", " ").replaceAll("\\s+", " ").strip();
                 if (TextoDaFala.palavras(frase) > 1 && !detector.temEscritaJaponesa(frase)
-                    && !(romaji && detector.proporcaoRomaji(frase) >= ROMAJI_QUASE_CERTO)) {
+                    && (PalavrasDeLigacao.portuguesa(frase)
+                    || !(romaji && detector.proporcaoRomaji(frase) >= ROMAJI_QUASE_CERTO))) {
                     saida.add(new Cobrada(janela.get(), frase));
                 }
             }

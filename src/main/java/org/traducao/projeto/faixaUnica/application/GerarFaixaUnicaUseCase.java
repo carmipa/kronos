@@ -33,6 +33,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * PROPÓSITO DE NEGÓCIO: gera, para cada legenda em português de uma pasta, a faixa única para televisores que se perdem
@@ -49,7 +51,7 @@ public class GerarFaixaUnicaUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(GerarFaixaUnicaUseCase.class);
     private static final String REGUA = "=".repeat(72);
-    /** Nas legendas traduzidas, 92% das frases ou mais saem como português; nas originais, no máximo 25%. */
+    /** Nas legendas traduzidas, 92% das frases ou mais saem como português; nas originais, no máximo 29%. */
     private static final double PARTE_EM_PORTUGUES = 0.60;
     /** O que o televisor mostrou inteiro na menor letra. */
     private static final int LINHAS_NA_TELA = 6;
@@ -216,9 +218,8 @@ public class GerarFaixaUnicaUseCase {
         frases.addAll(seletor.frases(origem));
         Map<String, IdiomaDaFrase> idiomas = dicionario.idiomas(frases).orElseThrow(() -> new FaixaUnicaException(
             EstadoDaFaixa.NAO_VERIFICADA, "o dicionário não respondeu, e sem ele não dá para separar a tradução da letra original"));
-        exigirPortugues(cobradas, idiomas);
-
         Selecao selecao = seletor.selecionar(origem, idiomas);
+        exigirPortugues(cobradas, selecao, idiomas);
         List<FatiaDaFaixa> fatias = montador.montar(selecao.falas());
         if (fatias.isEmpty()) {
             throw recusa("não sobrou nenhuma fala para mostrar");
@@ -238,10 +239,13 @@ public class GerarFaixaUnicaUseCase {
 
     /**
      * PROPÓSITO DE NEGÓCIO: impede gerar a faixa da legenda que ainda não foi traduzida.
-     * <p>INVARIANTES DO DOMÍNIO: conta as frases diferentes da legenda, sem a letra japonesa.
+     * <p>INVARIANTES DO DOMÍNIO: conta as frases diferentes que vão para a tela. A letra original com a tradução embaixo
+     * não vai, e por isso não conta contra a legenda.
      * <p>COMPORTAMENTO EM CASO DE FALHA: pouca frase em português é recusa; nenhuma frase para julgar é não verificada.
      */
-    private static void exigirPortugues(Set<String> frases, Map<String, IdiomaDaFrase> idiomas) {
+    private static void exigirPortugues(Set<String> cobradas, Selecao selecao, Map<String, IdiomaDaFrase> idiomas) {
+        Set<String> frases = selecao.falas().stream().flatMap(f -> Stream.of(f.texto().split("\\\\N")))
+            .filter(cobradas::contains).collect(Collectors.toSet());
         if (frases.isEmpty()) {
             throw new FaixaUnicaException(EstadoDaFaixa.NAO_VERIFICADA,
                 "a legenda não tem nenhuma frase para saber se está em português");

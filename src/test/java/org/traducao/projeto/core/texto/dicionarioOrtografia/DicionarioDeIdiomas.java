@@ -32,6 +32,8 @@ public final class DicionarioDeIdiomas extends CorretorOrtograficoLegenda {
     public boolean comIngles = true;
     /** Quantas vezes perguntaram: cada pergunta sobe os processos do hunspell. */
     public int perguntas;
+    /** Quantas dessas foram só ao português e ao inglês. */
+    public int perguntasSoDosDois;
 
     /**
      * PROPÓSITO DE NEGÓCIO: o idioma de cada palavra, pelas listas do teste.
@@ -47,6 +49,17 @@ public final class DicionarioDeIdiomas extends CorretorOrtograficoLegenda {
             : semAcento.contains(p) ? VeredictoPalavra.ACENTO_FALTANDO
             : portuguesas.contains(p) ? VeredictoPalavra.PORTUGUES_OK : VeredictoPalavra.DESCONHECIDA));
         return veredictos;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a mesma resposta, contando a pergunta que poupa os outros idiomas.
+     * <p>INVARIANTES DO DOMÍNIO: também conta em {@link #perguntas}.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: igual a {@link #classificarPalavras}.
+     */
+    @Override
+    public Map<String, VeredictoPalavra> classificarSoPortuguesEIngles(Collection<String> palavras) {
+        perguntasSoDosDois++;
+        return classificarPalavras(palavras);
     }
 
     /**

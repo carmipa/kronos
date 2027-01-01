@@ -123,10 +123,27 @@ class SeletorDeFalasTest {
         New Frontier¦¦{\\k56}Fu{\\k21}ri{\\k32}mu{\\k43}ku na¦¦LETRA_ORIGINAL
         Menus¦¦{\\2a&HFF&\\k5\\pos(786,442)}Adaga¦Adaga¦
         ED¦¦Adeus¦Adeus¦
+        Song JP¦¦Fly like the wind\\NVoe como o vento.¦Voe como o vento.¦
+        Song JP¦¦ai suru anata ni sou¦¦LETRA_ORIGINAL
+        Song JP¦¦Dreamer...\\NSonhador...¦Sonhador...¦
+        Song JP¦¦Paradise\\NParaíso¦Paraíso¦
+        Song JP¦¦Neh,¦¦SILABA
+        Song JP¦¦Sono...¦¦SILABA
+        Songs¦¦Pureza¦Pureza¦
+        Songs¦¦Oi!¦Oi!¦
+        Songs¦¦de¦¦SILABA
+        Opening¦¦{\\pos(9,9)}E¦¦SILABA
+        Songs¦¦kimi no\\Nsono¦¦LETRA_ORIGINAL
+        Songs¦¦Take me\\Nfor¦Take me\\Nfor¦
         """)
     void musica(String estilo, String efeito, String original, String esperado, MotivoDescarte motivo) {
-        for (String pt : List.of("amo a vida", "Ouço a sua voz", "Ouço a sua voz\\Nno meio da noite", "Adeus", "Adaga")) {
+        for (String pt : List.of("amo a vida", "Ouço a sua voz", "Ouço a sua voz\\Nno meio da noite", "Adeus", "Adaga",
+            "Voe como o vento.", "ai suru anata ni sou", "Sonhador...", "Paraíso", "Pureza", "Oi!", "Sono...", "sono",
+            "for", "de", "E")) {
             idiomas.put(pt, IdiomaDaFrase.PORTUGUES);
+        }
+        for (String en : List.of("Dreamer...", "Paradise", "Take me")) {
+            idiomas.put(en, IdiomaDaFrase.INGLES);
         }
         Selecao s = selecionar(new LegendaDeTeste()
             .com("Dialogue", 0, 1000, estilo, efeito == null ? "" : efeito, original).pronta());
@@ -166,6 +183,45 @@ class SeletorDeFalasTest {
             .com(0, 2000, "ED", "Adeus, meu amor").com(4000, 5000, "ED", "Adeus").pronta());
         assertEquals(List.of("Adeus, meu amor", "Adeus"), s.falas().stream().map(FalaNoTempo::texto).toList());
         assertEquals(Map.of(MotivoDescarte.SILABA, 1), s.descartes());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: na pausa entre duas traduções, as sílabas da letra não viram texto da faixa.
+     * <p>INVARIANTES DO DOMÍNIO: o sinal é haver várias outras palavras soltas do mesmo estilo na tela; a palavra traduzida
+     * em outro estilo, ou repetida em camadas, fica.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sílaba dentro da faixa, ou "Adeus" perdido, reprova.
+     */
+    @Test
+    @DisplayName("sílabas da letra sem frase na tela")
+    void silabasSemFrase() {
+        Selecao s = selecionar(new LegendaDeTeste().com(0, 500, "Opening", "{\\pos(1,1)}ka")
+            .com(100, 900, "Opening", "{\\pos(2,1)}sen").com(200, 900, "Opening", "{\\pos(3,1)}no")
+            .com(300, 900, "Opening", "{\\pos(4,1)}PROUD").com(0, 900, "Traducao OP", "Adeus")
+            .com(5000, 6000, "Opening", "Adeus").com(5000, 6000, "Opening", "{\\blur3}Adeus")
+            .com(5000, 6000, "Opening", "{\\blur5}Adeus").com(5000, 6000, "Opening", "{\\blur7}Adeus").pronta());
+        assertEquals(List.of("Adeus"), s.falas().stream().map(FalaNoTempo::texto).distinct().toList());
+        assertEquals(5, s.falas().size());
+        assertEquals(Map.of(MotivoDescarte.SILABA, 4), s.descartes());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a palavra traduzida que aparece junto de outro verso em português também se lê.
+     * <p>INVARIANTES DO DOMÍNIO: palavra portuguesa que o outro verso não diz fica; a que também soa japonesa, e a que não
+     * é portuguesa, saem.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: "(Nós)" perdido, ou "Sono..." dentro, reprova.
+     */
+    @Test
+    @DisplayName("palavra traduzida ao lado de outro verso")
+    void palavraTraduzidaAoLadoDeOutroVerso() {
+        for (String pt : List.of("(Nós)", "nos encontramos", "Sono...", "Suave")) {
+            idiomas.put(pt, IdiomaDaFrase.PORTUGUES);
+        }
+        Selecao s = selecionar(new LegendaDeTeste().com(0, 2000, "Songs", "(Nós)").com(0, 2000, "Songs", "nos encontramos")
+            .com(0, 2000, "Songs", "Suave")
+            .com(0, 2000, "Opening", "Sono...").com(0, 2000, "Opening", "verz").pronta());
+        assertEquals(List.of("(Nós)", "nos encontramos", "Suave"), s.falas().stream().map(FalaNoTempo::texto).toList());
+        assertEquals(Map.of(MotivoDescarte.SILABA, 2), s.descartes());
+        assertEquals(List.of(), s.versosIncertos());
     }
 
     /**

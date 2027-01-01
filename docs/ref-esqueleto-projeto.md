@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **24** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **777** |
-| classes em `src/test` | **704** |
+| classes em `src/main` | **778** |
+| classes em `src/test` | **705** |
 
 ---
 
@@ -35,7 +35,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 ```mermaid
 graph TB
-    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (30)<br/>legendasOcr (64)<br/>trocaTipoLegenda (33)<br/>faixaUnica (30)<br/>auditorConteudoLegendas (25)"]:::fatia
+    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (30)<br/>legendasOcr (64)<br/>trocaTipoLegenda (33)<br/>faixaUnica (31)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (97)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
@@ -271,7 +271,7 @@ trocaTipoLegenda/
     └── TrocaTipoLegendaController.java
 ```
 
-#### `faixaUnica` — 30 classes
+#### `faixaUnica` — 31 classes
 
 ```text
 faixaUnica/
@@ -281,6 +281,7 @@ faixaUnica/
 │   ├── GerarFaixaUnicaUseCase.java
 │   ├── LugarNaTela.java
 │   ├── MontadorDeTempos.java
+│   ├── PalavrasDeLigacao.java
 │   ├── SeletorDeFalas.java
 │   ├── TempoCoberto.java
 │   └── TextoDaFala.java
@@ -1244,7 +1245,7 @@ core/
 
 ---
 
-## Testes — 704 classes
+## Testes — 705 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1409,7 +1410,7 @@ config/
 └── ModoExecucaoDispatcherTest.java
 ```
 
-#### `core` — 48 classes
+#### `core` — 49 classes
 
 ```text
 core/
@@ -1454,7 +1455,8 @@ core/
 │   │   ├── PalavrasDeSeparaQuebraAssTest.java
 │   │   ├── PortaoDeIdiomaEcandidataUnicaTest.java
 │   │   ├── ReparoDeTerminacaoAoTest.java
-│   │   └── RomajiRotulaMasNaoIsentaTest.java
+│   │   ├── RomajiRotulaMasNaoIsentaTest.java
+│   │   └── SoPortuguesEInglesTest.java
 │   ├── gramatica/
 │   │   ├── LanguageToolRevisorAdapterTest.java
 │   │   └── RevisorGramaticalMudo.java

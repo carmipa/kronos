@@ -46,6 +46,8 @@ public class CorretorOrtograficoLegenda {
     private static final Logger log = LoggerFactory.getLogger(CorretorOrtograficoLegenda.class);
 
     private final ClassificadorQuatroIdiomas classificador;
+    /** Os mesmos adaptadores do {@link #classificador}, sem os idiomas que só rotulam. */
+    private final ClassificadorQuatroIdiomas soPortuguesEIngles;
     private final DicionarioOrtograficoPort portugues;
 
     /**
@@ -103,6 +105,7 @@ public class CorretorOrtograficoLegenda {
             // DESCONHECIDA junto com termo de franquia e nome de personagem. Nenhuma obra foi
             // traduzida a partir dele — quando aparece, e deriva do modelo.
             new HunspellDicionarioAdapter("hunspell", "es_ES"));
+        this.soPortuguesEIngles = new ClassificadorQuatroIdiomas(portugues, ingles, null);
     }
 
     /**
@@ -142,6 +145,7 @@ public class CorretorOrtograficoLegenda {
         this.romaji = portugues;
         this.classificador = new ClassificadorQuatroIdiomas(
             portugues, portugues, portugues, portugues, portugues);
+        this.soPortuguesEIngles = new ClassificadorQuatroIdiomas(portugues, ingles, null);
     }
 
     /**
@@ -173,6 +177,19 @@ public class CorretorOrtograficoLegenda {
      */
     public Map<String, VeredictoPalavra> classificarPalavras(java.util.Collection<String> palavras) {
         return classificador.classificar(palavras);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a classificação para quem só separa português de inglês. Alemão, francês, romaji e espanhol
+     * não mudam essa resposta e levam mais da metade do tempo da consulta completa.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: português, acento faltando e inglês saem iguais a {@link #classificarPalavras}; a palavra
+     * de outro idioma sai {@link VeredictoPalavra#DESCONHECIDA}. Usa os mesmos dicionários, e a resposta já dada vale aqui.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: igual a {@link #classificarPalavras}.
+     */
+    public Map<String, VeredictoPalavra> classificarSoPortuguesEIngles(java.util.Collection<String> palavras) {
+        return soPortuguesEIngles.classificar(palavras);
     }
 
     /**

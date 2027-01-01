@@ -1,5 +1,6 @@
 package org.traducao.projeto.faixaUnica.application;
 
+import org.traducao.projeto.core.texto.dicionarioOrtografia.CorretorOrtograficoLegenda;
 import org.traducao.projeto.faixaUnica.domain.FalaNoTempo;
 import org.traducao.projeto.faixaUnica.domain.IdiomaDaFrase;
 import org.traducao.projeto.faixaUnica.domain.MotivoDescarte;
@@ -15,17 +16,19 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * PROPÓSITO DE NEGÓCIO: escolhe, da legenda completa, o que vai para a faixa única: as falas, as placas e a tradução das
  * músicas. Desenhos, sílabas de karaokê e letra original ficam de fora.
  *
- * <p>INVARIANTES DO DOMÍNIO: fala comum entra sempre, em qualquer língua. Da música entra a frase em português; verso sem
- * tradução ao lado também entra, e é avisado. Todo texto deixado de fora é contado com o motivo.
+ * <p>INVARIANTES DO DOMÍNIO: fala comum entra sempre, em qualquer língua. Da música entra o verso em português, mesmo de
+ * uma palavra; verso sem tradução ao lado também entra, e é avisado. Todo texto deixado de fora é contado com o motivo.
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: frase sobre a qual o dicionário não respondeu conta como incerta: entra e é avisada.
  */
@@ -36,6 +39,11 @@ public class SeletorDeFalas {
     private static final int ROMAJI_QUASE_CERTO = 70;
     private static final int SILABAS_DE_UMA_LETRA_DE_MUSICA = 2;
     private static final int LETRAS_DE_UMA_SILABA = 2;
+    private static final int OUTRAS_SILABAS_NA_TELA = 3;
+    /** Abaixo disto a palavra costuma existir também em inglês, e não prova que a linha de baixo é tradução. */
+    private static final int LETRAS_DE_UMA_TRADUCAO = 4;
+    /** Palavra japonesa que o dicionário português também aceita é curta: "sono", "ano", "nai". */
+    private static final int LETRAS_ALEM_DO_ROMAJI = 5;
 
     private final DetectorEfeitoKaraokeService detector;
 
@@ -75,7 +83,7 @@ public class SeletorDeFalas {
         Map<MotivoDescarte, Integer> descartes = new EnumMap<>(MotivoDescarte.class);
         List<Candidata> candidatas = candidatas(legenda, descartes);
         List<Candidata> ficam = new ArrayList<>();
-        List<JanelaDoEvento> portugues = new ArrayList<>();
+        List<Candidata> portugues = new ArrayList<>();
         for (Candidata c : candidatas) {
             Candidata limpa = c.papel == PapelDaFala.MUSICA ? semLetraOriginal(c, idiomas) : c;
             if (limpa == null) {
@@ -85,10 +93,10 @@ public class SeletorDeFalas {
             ficam.add(limpa);
             if (limpa.papel == PapelDaFala.MUSICA && limpa.palavras() > 1
                 && idioma(limpa, idiomas) == IdiomaDaFrase.PORTUGUES) {
-                portugues.add(limpa.janela);
+                portugues.add(limpa);
             }
         }
-        TempoCoberto coberto = new TempoCoberto(portugues);
+        TempoCoberto coberto = new TempoCoberto(portugues.stream().map(Candidata::janela).toList());
         List<FalaNoTempo> falas = new ArrayList<>();
         Set<String> semTraducao = new LinkedHashSet<>();
         Set<String> incertos = new LinkedHashSet<>();
@@ -97,7 +105,9 @@ public class SeletorDeFalas {
             if (c.papel == PapelDaFala.MUSICA) {
                 IdiomaDaFrase idioma = idioma(c, idiomas);
                 boolean solta = c.palavras() == 1;
-                if ((solta || idioma == IdiomaDaFrase.INGLES) && coberto.aoMenosMetade(c.janela)) {
+                if (solta && entreSilabas(c, candidatas)
+                    || (solta ? !versoDeUmaPalavra(c, idioma, portugues) : idioma == IdiomaDaFrase.INGLES)
+                    && coberto.aoMenosMetade(c.janela)) {
                     descartes.merge(solta ? MotivoDescarte.SILABA : MotivoDescarte.INGLES_REPETIDO, 1, Integer::sum);
                     continue;
                 }
@@ -190,17 +200,20 @@ public class SeletorDeFalas {
      * <p>COMPORTAMENTO EM CASO DE FALHA: devolve {@code null} quando não sobra nada além da letra original.
      */
     private Candidata semLetraOriginal(Candidata c, Map<String, IdiomaDaFrase> idiomas) {
-        if (c.palavras() == 1 && c.letras() <= LETRAS_DE_UMA_SILABA) {
+        String texto = juntas(c.linhas);
+        boolean versoPortugues = idiomas.get(texto) == IdiomaDaFrase.PORTUGUES;
+        boolean pontuada = !Character.isLetterOrDigit(texto.codePointBefore(texto.length()));
+        if (c.palavras() == 1 && c.letras() <= LETRAS_DE_UMA_SILABA && !(versoPortugues && pontuada)) {
             return null;
         }
-        boolean temPortugues = c.linhas.stream().anyMatch(l -> idiomas.get(l) == IdiomaDaFrase.PORTUGUES);
+        boolean temPortugues = c.linhas.stream().anyMatch(l -> idiomas.get(l) == IdiomaDaFrase.PORTUGUES
+            && (TextoDaFala.palavras(l) > 1 || letras(List.of(l)) >= LETRAS_DE_UMA_TRADUCAO));
         List<String> linhas = new ArrayList<>(c.linhas);
-        while (!linhas.isEmpty() && (original(c.estilo, linhas.getFirst(), idiomas)
+        while (!linhas.isEmpty() && (original(c, linhas.getFirst(), idiomas)
             || temPortugues && linhas.size() > 1 && idiomas.get(linhas.getFirst()) == IdiomaDaFrase.INGLES)) {
             linhas.removeFirst();
         }
-        boolean versoPortugues = idiomas.get(juntas(c.linhas)) == IdiomaDaFrase.PORTUGUES;
-        while (!versoPortugues && !linhas.isEmpty() && original(c.estilo, linhas.getLast(), idiomas)) {
+        while (!versoPortugues && !linhas.isEmpty() && original(c, linhas.getLast(), idiomas)) {
             linhas.removeLast();
         }
         return linhas.isEmpty() ? null : c.comLinhas(linhas);
@@ -209,16 +222,23 @@ public class SeletorDeFalas {
     /**
      * PROPÓSITO DE NEGÓCIO: se a linha é a letra como se canta em japonês.
      * <p>INVARIANTES DO DOMÍNIO: português ou inglês pelo dicionário não é letra original, a menos que o estilo se chame
-     * romaji e a linha também pareça romaji: várias palavras curtas, como "me" e "take", existem nas duas línguas.
+     * romaji e a linha também pareça romaji: várias palavras curtas, como "me" e "take", existem nas duas línguas. Pelo
+     * mesmo motivo, palavra sozinha numa linha de um verso maior não é salva pelo dicionário. Linha com palavra de ligação
+     * portuguesa nunca é original.
      * <p>COMPORTAMENTO EM CASO DE FALHA: na dúvida a linha não é original, e entra.
      */
-    private boolean original(String estilo, String linha, Map<String, IdiomaDaFrase> idiomas) {
+    private boolean original(Candidata c, String linha, Map<String, IdiomaDaFrase> idiomas) {
         if (detector.temEscritaJaponesa(linha)) {
             return true;
         }
+        if (PalavrasDeLigacao.portuguesa(linha)) {
+            return false;
+        }
         boolean pareceRomaji = detector.proporcaoRomaji(linha) >= ROMAJI_QUASE_CERTO;
-        boolean estiloRomaji = detector.eEstiloDeRomaji(estilo);
-        boolean conhecida = idiomas.getOrDefault(linha, IdiomaDaFrase.INCERTO) != IdiomaDaFrase.INCERTO;
+        boolean estiloRomaji = detector.eEstiloDeRomaji(c.estilo);
+        boolean restoDeVerso = c.linhas.size() > 1 && TextoDaFala.palavras(linha) == 1;
+        boolean conhecida = idiomas.getOrDefault(linha, IdiomaDaFrase.INCERTO) != IdiomaDaFrase.INCERTO
+            && !(restoDeVerso && pareceRomaji);
         return conhecida ? pareceRomaji && estiloRomaji : pareceRomaji || estiloRomaji;
     }
 
@@ -230,6 +250,56 @@ public class SeletorDeFalas {
     private MotivoDescarte motivoDaMusica(Candidata c) {
         boolean versoJapones = c.letras() > LETRAS_DE_UMA_SILABA && detector.temEscritaJaponesa(juntas(c.linhas));
         return c.palavras() == 1 && !versoJapones ? MotivoDescarte.SILABA : MotivoDescarte.LETRA_ORIGINAL;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: se a palavra é um pedaço da letra que aparece sílaba a sílaba, e não um verso de uma palavra.
+     * <p>INVARIANTES DO DOMÍNIO: conta só palavras diferentes, do mesmo estilo e na tela ao mesmo tempo; camadas do mesmo
+     * texto não contam.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: com poucas palavras em volta, a palavra fica.
+     */
+    private static boolean entreSilabas(Candidata c, List<Candidata> candidatas) {
+        String texto = juntas(c.linhas);
+        return candidatas.stream()
+            .filter(o -> o.papel == PapelDaFala.MUSICA && o.estilo.equals(c.estilo) && o.aoMesmoTempo(c)
+                && o.palavras() == 1)
+            .map(o -> juntas(o.linhas)).filter(o -> !o.equals(texto)).distinct()
+            .limit(OUTRAS_SILABAS_NA_TELA).count() == OUTRAS_SILABAS_NA_TELA;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: se a palavra traduzida é um verso próprio, e não um pedaço do verso que está ao lado.
+     * <p>INVARIANTES DO DOMÍNIO: palavra que outro verso em português já diz naquele momento, ou que é curta e também
+     * soa japonesa, não é verso próprio.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: palavra que o dicionário não reconhece devolve {@code false}.
+     */
+    private boolean versoDeUmaPalavra(Candidata c, IdiomaDaFrase idioma, List<Candidata> portugues) {
+        boolean curtaERomaji = c.letras() < LETRAS_ALEM_DO_ROMAJI
+            && detector.proporcaoRomaji(juntas(c.linhas)) >= ROMAJI_QUASE_CERTO;
+        if (idioma != IdiomaDaFrase.PORTUGUES || curtaERomaji) {
+            return false;
+        }
+        Set<String> palavra = palavrasDe(c);
+        return portugues.stream().noneMatch(p -> p.aoMesmoTempo(c) && palavrasDe(p).containsAll(palavra));
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: as palavras do verso, para saber se um repete o outro.
+     * <p>INVARIANTES DO DOMÍNIO: maiúscula e pontuação não diferenciam.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: verso sem letras devolve conjunto vazio.
+     */
+    private static Set<String> palavrasDe(Candidata c) {
+        return CorretorOrtograficoLegenda.palavrasDe(juntas(c.linhas)).stream().map(p -> p.toLowerCase(Locale.ROOT))
+            .collect(Collectors.toSet());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: quantas letras há nas linhas.
+     * <p>INVARIANTES DO DOMÍNIO: sinais e a marca de quebra não contam.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: sem linhas, devolve zero.
+     */
+    private static long letras(List<String> linhas) {
+        return linhas.stream().flatMapToInt(String::codePoints).filter(Character::isLetterOrDigit).count();
     }
 
     /**
@@ -299,11 +369,20 @@ public class SeletorDeFalas {
 
         /**
          * PROPÓSITO DE NEGÓCIO: quantas letras o texto tem, para reconhecer sílaba.
-         * <p>INVARIANTES DO DOMÍNIO: sinais e a marca de quebra não contam.
+         * <p>INVARIANTES DO DOMÍNIO: conta todas as linhas.
          * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
          */
         private long letras() {
-            return linhas.stream().flatMapToInt(String::codePoints).filter(Character::isLetterOrDigit).count();
+            return SeletorDeFalas.letras(linhas);
+        }
+
+        /**
+         * PROPÓSITO DE NEGÓCIO: se os dois textos estão juntos na tela em algum momento.
+         * <p>INVARIANTES DO DOMÍNIO: um que começa quando o outro acaba não está junto.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: não há caminho de falha.
+         */
+        private boolean aoMesmoTempo(Candidata outra) {
+            return janela.inicioMs() < outra.janela.fimMs() && janela.fimMs() > outra.janela.inicioMs();
         }
     }
 }

@@ -114,6 +114,16 @@ class GerarFaixaUnicaUseCaseTest {
     }
 
     @Test
+    void clipeComALetraOriginalEmCimaDaTraducaoNaoERecusado() {
+        linguas.put("kimi no koe ga kikoeru", IdiomaDaFrase.INCERTO);
+        linguas.put("Take me home tonight", IdiomaDaFrase.INGLES);
+        origem("ep01.ass", new LegendaDeTeste().com(1000, 2000, "OP", "kimi no koe ga kikoeru\\NOuço a sua voz")
+            .com(3000, 4000, "OP", "Take me home tonight\\NMe leve para casa"));
+        ResultadoDaFaixa r = unico(gerar());
+        assertEquals(EstadoDaFaixa.GERADA, r.estado(), r.motivos().toString());
+    }
+
+    @Test
     void traducaoIncompletaERecusada() {
         origem("ep01_PT-BR.parcial.ass", dialogo());
         recusada("incompleta");
