@@ -10,7 +10,10 @@ package org.traducao.projeto.remuxer.presentation.web;
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: campos ausentes recebem fallback seguro ou
  * geram HTTP 400 antes de entrar na fila. {@code pastaDestino} vazio mantém o
- * padrão histórico {@code <pasta de vídeos>/mkv_final_ptbr}.
+ * padrão histórico {@code <pasta de vídeos>/mkv_final_ptbr}. {@code incluirFaixaUnica} ausente vale ligado: sair sem
+ * a faixa em silêncio faria a pessoa descobrir só na TV. {@code soAcrescentarFaixaUnica} ausente vale desligado; ligado,
+ * {@code saida} passa a ser a pasta das faixas prontas e pode ficar vazia.
  */
 public record RemuxRequest(String entrada, String saida, Long syncOffsetMs,
-                           Boolean preservarLegendasOriginais, String pastaDestino) {}
+                           Boolean preservarLegendasOriginais, String pastaDestino,
+                           Boolean incluirFaixaUnica, Boolean soAcrescentarFaixaUnica) {}

@@ -38,11 +38,57 @@ async function acompanharConclusao() {
 }
 
 /**
+ * PROPÓSITO DE NEGÓCIO: diz qual das três opções da faixa pt_br_unica está marcada.
+ *
+ * INVARIANTES DO DOMÍNIO: 'com' (montar com a faixa) é o padrão; 'sem' monta sem ela e
+ * 'acrescentar' só a põe em MKVs já prontos.
+ *
+ * COMPORTAMENTO EM CASO DE FALHA: página antiga em cache, sem as opções, devolve 'com', que é
+ * também o padrão do servidor.
+ *
+ * @returns {'com'|'sem'|'acrescentar'}
+ */
+function modoDaFaixaUnica() {
+    return document.querySelector('input[name="remuxer-modo"]:checked')?.value || 'com';
+}
+
+/** Pasta que o servidor cria quando o destino fica em branco, conforme a opção marcada. */
+function pastaPadraoDoModo() {
+    return modoDaFaixaUnica() === 'acrescentar' ? 'mkv_com_pt_br_unica' : 'mkv_final_ptbr';
+}
+
+/**
+ * PROPÓSITO DE NEGÓCIO: troca os rótulos e as ajudas dos campos conforme a opção marcada, para a
+ * pessoa saber que pasta cada campo espera.
+ *
+ * INVARIANTES DO DOMÍNIO: os textos dos dois modos já estão na página e só um aparece por vez; o
+ * sincronismo fica desligado, com o motivo escrito, quando só se acrescenta a faixa.
+ *
+ * COMPORTAMENTO EM CASO DE FALHA: campo que não existir na página é pulado; o envio lê a opção
+ * marcada, e não o que a tela mostra.
+ */
+function aplicarModo() {
+    const acrescentar = modoDaFaixaUnica() === 'acrescentar';
+    document.querySelectorAll('#panel-remuxer [data-remuxer-modo]').forEach(el => {
+        el.hidden = (el.dataset.remuxerModo === 'acrescentar') !== acrescentar;
+    });
+    const sincronismo = document.getElementById('remuxer-sync-offset');
+    if (sincronismo) sincronismo.disabled = acrescentar;
+    const legendas = document.getElementById('remuxer-legendas');
+    if (legendas) {
+        legendas.placeholder = acrescentar
+            ? "Vazio = procura 'traducao_ptbr_unica' dentro da pasta dos MKVs"
+            : "Vazio = procura 'traducao_ptbr' dentro da pasta de vídeos";
+    }
+}
+
+/**
  * PROPÓSITO DE NEGÓCIO: mantém o cartão de destino dizendo, em português e antes do clique,
  * para onde os MKVs vão — a subpasta padrão ou a pasta escolhida.
  *
  * INVARIANTES DO DOMÍNIO: campo em branco SEMPRE significa a subpasta padrão dentro da pasta de
- * vídeos, nunca "não vai gravar"; o texto exibido é o caminho digitado, sem reinterpretação.
+ * vídeos, nunca "não vai gravar"; o texto exibido é o caminho digitado, sem reinterpretação. O
+ * cartão acompanha a opção marcada e o botão Limpar, que volta à opção inicial.
  *
  * COMPORTAMENTO EM CASO DE FALHA: se o cartão não existir na página (tela antiga em cache), a
  * função não faz nada e o envio do formulário continua funcionando — o resumo é conveniência,
@@ -62,18 +108,29 @@ function sincronizarCartaoDeDestino() {
         etiqueta.classList.toggle('escolhido', Boolean(escolhido));
         if (!alvoTexto) return;
         alvoTexto.innerHTML = escolhido
-            ? `Vai gravar em <code></code>.`
-            : 'Vai gravar em <code>mkv_final_ptbr</code>, dentro da pasta de vídeos.';
-        if (escolhido) {
-            // textContent, não interpolação: nome de pasta do acervo tem colchete e acento, e
-            // um caminho digitado não pode virar HTML.
-            alvoTexto.querySelector('code').textContent = escolhido;
-        }
+            ? 'Vai gravar em <code translate="no"></code>.'
+            : 'Vai gravar em <code translate="no"></code>, dentro da pasta de vídeos.';
+        // textContent, não interpolação: nome de pasta do acervo tem colchete e acento, e
+        // um caminho digitado não pode virar HTML.
+        alvoTexto.querySelector('code').textContent = escolhido || pastaPadraoDoModo();
     };
 
     campo.addEventListener('input', atualizar);
     campo.addEventListener('change', atualizar);
-    atualizar();
+
+    const trocarModo = () => { aplicarModo(); atualizar(); };
+    const form = document.getElementById('form-remuxer');
+    form?.querySelectorAll('input[name="remuxer-modo"]').forEach(opcao =>
+        opcao.addEventListener('change', trocarModo));
+    // O Limpar geral (app.js) só esvazia textos e listas, e sem avisar ninguém.
+    form?.querySelector('.btn-clear-form')?.addEventListener('click', () => {
+        const inicial = document.getElementById('remuxer-modo-com');
+        if (inicial) inicial.checked = true;
+        const sincronismo = document.getElementById('remuxer-sync-offset');
+        if (sincronismo) sincronismo.value = '';
+        setTimeout(trocarModo, 0);
+    });
+    trocarModo();
 }
 
 /**
@@ -82,7 +139,8 @@ function sincronizarCartaoDeDestino() {
  * INVARIANTES DO DOMÍNIO: offset é inteiro dentro de 24 horas; política de
  * preservação das legendas é sempre enviada explicitamente; o destino do MKV é
  * declarado no console ANTES do envio, dizendo se é o padrão ou o escolhido — o
- * operador não deve descobrir onde o arquivo foi parar procurando no disco.
+ * operador não deve descobrir onde o arquivo foi parar procurando no disco. A opção da faixa
+ * pt_br_unica é lida uma vez, no clique, e vale para o lote inteiro.
  * COMPORTAMENTO EM CASO DE FALHA: HTTP 400/409 e falha de rede são exibidos sem
  * anunciar que o remux começou.
  */
@@ -133,7 +191,10 @@ export function initRemuxer() {
         const campoDestino = document.getElementById('remuxer-destino');
         const pastaDestino = campoDestino ? campoDestino.value.trim() : '';
         const syncOffsetRaw = document.getElementById('remuxer-sync-offset').value.trim();
-        const syncOffsetMs = syncOffsetRaw ? parseInt(syncOffsetRaw, 10) : null;
+        const modo = modoDaFaixaUnica();
+        const soAcrescentarFaixaUnica = modo === 'acrescentar';
+        const incluirFaixaUnica = modo !== 'sem';
+        const syncOffsetMs = syncOffsetRaw && !soAcrescentarFaixaUnica ? parseInt(syncOffsetRaw, 10) : null;
         // As legendas originais SEMPRE sobrevivem (decisão do Paulo, 2026-07-29). O campo segue
         // no corpo para não quebrar contrato, e o servidor o ignora — não existe mais caminho
         // que apague faixa. O checkbox da tela é só informativo, marcado e desabilitado.
@@ -157,22 +218,31 @@ export function initRemuxer() {
         logNoConsole('console-remuxer', mensagemDoAviso(estadoAviso),
             estadoAviso === 'armado' ? 'info' : 'aviso');
 
-        logNoConsole('console-remuxer', 'Solicitando remux de vídeos com legendas traduzidas...', 'info');
+        logNoConsole('console-remuxer', soAcrescentarFaixaUnica
+            ? 'Solicitando a faixa pt_br_unica em MKVs já prontos...'
+            : 'Solicitando remux de vídeos com legendas traduzidas...', 'info');
         logNoConsole('console-remuxer', `Obra: ${nomeDaObra}`, 'info');
         logNoConsole('console-remuxer', `Pasta de Vídeos: ${entrada}`, 'info');
-        if (saida) logNoConsole('console-remuxer', `Pasta de Legendas: ${saida}`, 'info');
+        if (saida) logNoConsole('console-remuxer', `${soAcrescentarFaixaUnica ? 'Pasta das faixas pt_br_unica' : 'Pasta de Legendas'}: ${saida}`, 'info');
         logNoConsole('console-remuxer', pastaDestino
             ? `Destino dos MKVs finais: ${pastaDestino} (escolhido)`
-            : 'Destino dos MKVs finais: subpasta "mkv_final_ptbr" dentro da pasta de vídeos (padrão)', 'info');
+            : `Destino dos MKVs finais: subpasta "${pastaPadraoDoModo()}" dentro da pasta de vídeos (padrão)`, 'info');
         if (syncOffsetMs) logNoConsole('console-remuxer', `Sincronismo manual: ${syncOffsetMs}ms`, 'info');
-        logNoConsole('console-remuxer',
-            'Faixas originais: preservadas. A PT-BR entra como primeira opção.', 'info');
+        logNoConsole('console-remuxer', soAcrescentarFaixaUnica
+            ? 'Faixas do MKV: todas preservadas. Só entra a pt_br_unica, como primeira legenda.'
+            : 'Faixas originais: preservadas. A PT-BR completa entra como legenda padrão.', 'info');
+        if (!soAcrescentarFaixaUnica) {
+            logNoConsole('console-remuxer', incluirFaixaUnica
+                ? 'Faixa pt_br_unica: incluída como primeira legenda. Episódio sem ela pronta fica pendente.'
+                : 'Faixa pt_br_unica: não incluída.', 'info');
+        }
 
         try {
             const res = await fetch('/api/remuxar', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ entrada, saida, syncOffsetMs, preservarLegendasOriginais, pastaDestino })
+                body: JSON.stringify({ entrada, saida, syncOffsetMs, preservarLegendasOriginais, pastaDestino,
+                    incluirFaixaUnica, soAcrescentarFaixaUnica })
             });
 
             if (!res.ok) {

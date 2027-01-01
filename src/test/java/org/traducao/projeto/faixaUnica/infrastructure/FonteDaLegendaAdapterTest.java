@@ -10,6 +10,7 @@ import org.traducao.projeto.faixaUnica.domain.exceptions.FaixaUnicaException;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaSrt;
+import org.traducao.projeto.legenda.infrastructure.LegendaDoVideo;
 
 import java.io.IOException;
 import java.nio.charset.Charset;

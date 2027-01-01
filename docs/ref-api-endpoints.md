@@ -324,8 +324,10 @@ Renomeação em lote de arquivos para o padrão `Nome - S01E01` (dry-run, aplica
 Combina vídeo + legenda em MKV final. Ver [Remuxer](etapa-5.1-remuxer.md).
 
 ```json
-{ "entrada": "C:/animes/Gundam-Narrative-NT", "saida": "C:/animes/Gundam-Narrative-NT/traducao_ptbr", "pastaDestino": "E:/prontos", "syncOffsetMs": 0 }
+{ "entrada": "C:/animes/Gundam-Narrative-NT", "saida": "C:/animes/Gundam-Narrative-NT/traducao_ptbr", "pastaDestino": "E:/prontos", "syncOffsetMs": 0, "incluirFaixaUnica": true, "soAcrescentarFaixaUnica": false }
 ```
+`incluirFaixaUnica` (ausente = `true`) põe a `pt_br_unica` como primeira legenda; episódio sem ela pronta, ou com ela desatualizada, fica pendente. `soAcrescentarFaixaUnica` (ausente = `false`) só acrescenta a faixa a MKVs já prontos, em cópias na `mkv_com_pt_br_unica/`.
+
 `saida` é a pasta das **legendas** (nome herdado do contrato); vazio procura `traducao_ptbr` ao lado dos vídeos. `pastaDestino` é onde os `.mkv` finais são gravados — vazio ⇒ `mkv_final_ptbr/` dentro da pasta de vídeos; precisa existir e não pode ser a pasta de vídeos nem a de legendas. `preservarLegendasOriginais` é aceito e **ignorado**: as originais nunca são apagadas.
 
 O pareamento vídeo ↔ legenda respeita a temporada: com `SxxEyy` nos dois nomes, a temporada tem de ser igual, e legenda **sem** temporada não vai para o especial `S00` quando o lote tem o episódio regular de mesmo número. Legenda com fonte vietnamita legada (TCVN3/VNI) é recusada e o MKV daquele episódio não é gerado — rode antes a [1.3 Troca de Tipo de Legenda](etapa-1.3-troca-tipo-legenda.md). `409` se a fila estiver ocupada.

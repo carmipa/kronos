@@ -10,6 +10,7 @@ import org.traducao.projeto.core.util.ProcessoExternoUtil;
 import org.traducao.projeto.legenda.domain.FaixaUnicaPtBr;
 import org.traducao.projeto.remuxer.domain.RemuxTarefa;
 import org.traducao.projeto.remuxer.domain.RemuxerException;
+import org.traducao.projeto.remuxer.domain.RetratoDoMkv;
 import org.traducao.projeto.remuxer.domain.SaidaRemuxJaExisteException;
 import org.traducao.projeto.remuxer.infrastructure.config.RemuxerProperties;
 
@@ -21,8 +22,11 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 
 /**
  * PROPÓSITO DE NEGÓCIO: executa o mkvmerge sem reencodar, valida o container
@@ -152,7 +156,8 @@ public class MkvmergeAdapter {
      * SEMPRE preservadas como segunda escolha.
      *
      * <p>INVARIANTES DO DOMÍNIO: saída final não preexistente; temporário fica na mesma pasta;
-     * container final contém vídeo, áudio, a legenda PT-BR e todas as originais.
+     * container final contém vídeo, áudio, a legenda PT-BR e todas as originais. Com a faixa única, o
+     * resultado também é comparado com a origem ({@link RetratoDoMkv#problemaDe}).
      *
      * <p>Havia um caminho que emitia {@code --no-subtitles} e descartava as faixas de legenda do
      * MKV. Ele foi REMOVIDO em 2026-07-29 (decisão do Paulo), não desligado: perder a legenda de
@@ -170,14 +175,14 @@ public class MkvmergeAdapter {
         }
         Path temporario = criarCaminhoTemporario(destinoFinal);
         try {
-            List<Integer> legendasOriginais = identificarIdsLegendas(tarefa.caminhoVideo());
-            List<String> comando = montarComando(tarefa, temporario, sincronismoMs, legendasOriginais);
+            RetratoDoMkv origem = retratar(tarefa.caminhoVideo(), "Não foi possível identificar as legendas originais de: ");
+            List<String> comando = montarComando(tarefa, temporario, sincronismoMs, origem);
             ProcessoExternoUtil.Resultado resultado = processoRunner.executar(comando, TIMEOUT_REMUX, true);
             if (resultado.codigoSaida() != 0) {
                 throw new RemuxerException("mkvmerge falhou com código " + resultado.codigoSaida()
                     + ": " + new String(resultado.stdout()));
             }
-            validarSaidaTemporaria(temporario);
+            validarSaidaTemporaria(temporario, tarefa, origem);
             publicarSemSobrescrever(temporario, destinoFinal);
         } catch (RemuxerException e) {
             throw e;
@@ -197,63 +202,100 @@ public class MkvmergeAdapter {
      * PROPÓSITO DE NEGÓCIO: monta argumentos sem shell, com metadata regional PT-BR genérica.
      * As legendas originais permanecem no container e apenas deixam de ser a faixa padrão.
      *
-     * <p>INVARIANTES DO DOMÍNIO: vídeo/áudio nunca são recodificados; offset atua
-     * somente na faixa externa; nome de faixa não cita modelo de IA.
+     * <p>INVARIANTES DO DOMÍNIO: vídeo/áudio nunca são recodificados; offset atua somente nas
+     * faixas externas; nome de faixa não cita modelo de IA. Sem a faixa única, o comando é o de
+     * sempre. Com ela, a faixa única antiga do vídeo sai, a nova vira a primeira legenda da lista
+     * e não é a padrão. Sem a legenda completa, nenhuma marca das originais é tocada.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lista é apenas construída; validação
      * ocorre na execução.
      */
-    List<String> montarComando(RemuxTarefa tarefa, Path saidaTemporaria, long sincronismoMs,
-                               List<Integer> legendasOriginais) {
-        List<String> comando = new ArrayList<>();
-        comando.add(mkvmergePath);
-        comando.add("-o");
-        comando.add(saidaTemporaria.toString());
-        // As originais ficam, mas perdem o "padrão": quem abre primeiro é a PT-BR.
-        for (Integer idLegenda : legendasOriginais) {
-            comando.add("--default-track-flag");
-            comando.add(idLegenda + ":0");
+    private List<String> montarComando(RemuxTarefa tarefa, Path saidaTemporaria, long sincronismoMs, RetratoDoMkv origem) {
+        boolean comFaixa = tarefa.caminhoFaixaUnica() != null;
+        List<Integer> antigas = comFaixa
+            ? origem.trilhas().stream().filter(RetratoDoMkv.Trilha::faixaUnica).map(RetratoDoMkv.Trilha::id).toList() : List.of();
+        List<String> comando = new ArrayList<>(List.of(mkvmergePath, "-o", saidaTemporaria.toString()));
+        if (tarefa.caminhoLegenda() != null) {
+            // As originais ficam, mas perdem o "padrão": quem abre primeiro é a PT-BR.
+            origem.trilhas().stream().filter(t -> t.legenda() && !antigas.contains(t.id()))
+                .forEach(t -> comando.addAll(List.of("--default-track-flag", t.id() + ":0")));
+        }
+        if (!antigas.isEmpty()) {
+            comando.addAll(List.of("--subtitle-tracks",
+                "!" + antigas.stream().map(String::valueOf).collect(Collectors.joining(","))));
         }
         comando.add(tarefa.caminhoVideo().toString());
-        comando.add("--language");
-        comando.add("0:" + IDIOMA_FAIXA_PTBR);
-        comando.add("--track-name");
-        comando.add("0:" + NOME_FAIXA_PTBR);
-        comando.add("--default-track-flag");
-        comando.add("0:1");
-        if (sincronismoMs != 0) {
-            comando.add("--sync");
-            comando.add("0:" + sincronismoMs);
+        if (tarefa.caminhoLegenda() != null) {
+            acrescentarLegenda(comando, tarefa.caminhoLegenda(), NOME_FAIXA_PTBR, true, sincronismoMs);
         }
-        comando.add(tarefa.caminhoLegenda().toString());
+        if (comFaixa) {
+            acrescentarLegenda(comando, tarefa.caminhoFaixaUnica(), FaixaUnicaPtBr.NOME_DA_FAIXA, false, sincronismoMs);
+            comando.addAll(List.of("--track-order", ordem(origem, antigas, tarefa.caminhoLegenda() != null)));
+        }
         return comando;
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: descobre as faixas de legenda já presentes no vídeo
-     * para mantê-las como alternativas sem concorrer com a nova PT-BR padrão.
-     *
-     * <p>INVARIANTES DO DOMÍNIO: somente IDs cujo tipo informado pelo mkvmerge é
-     * {@code subtitles} são devolvidos; nenhuma faixa de áudio/vídeo é alterada.
-     *
-     * <p>COMPORTAMENTO EM CASO DE FALHA: identificação inválida ou código não
-     * zero aborta o remux, preserva a origem e não publica destino incompleto.
+     * PROPÓSITO DE NEGÓCIO: acrescenta ao comando uma legenda que vem de arquivo.
+     * <p>INVARIANTES DO DOMÍNIO: sempre em português do Brasil; o acerto de tempo só entra quando não é zero.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só monta a lista.
      */
-    private List<Integer> identificarIdsLegendas(Path video)
-            throws IOException, InterruptedException, TimeoutException {
+    private static void acrescentarLegenda(List<String> comando, Path arquivo, String nome, boolean padrao, long sincronismoMs) {
+        comando.addAll(List.of("--language", "0:" + IDIOMA_FAIXA_PTBR, "--track-name", "0:" + nome,
+            "--default-track-flag", padrao ? "0:1" : "0:0"));
+        if (sincronismoMs != 0) {
+            comando.addAll(List.of("--sync", "0:" + sincronismoMs));
+        }
+        comando.add(arquivo.toString());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a ordem das trilhas com a faixa única na frente das outras legendas. Há televisão que abre a
+     * primeira legenda da lista, e não a marcada como padrão.
+     * <p>INVARIANTES DO DOMÍNIO: vídeo e áudio continuam na ordem deles; as legendas originais também.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: só monta o texto.
+     */
+    private static String ordem(RetratoDoMkv origem, List<Integer> antigas, boolean comLegendaCompleta) {
+        List<String> ordem = new ArrayList<>();
+        origem.trilhas().stream().filter(t -> !t.legenda()).forEach(t -> ordem.add("0:" + t.id()));
+        ordem.add(comLegendaCompleta ? "2:0" : "1:0");
+        origem.trilhas().stream().filter(t -> t.legenda() && !antigas.contains(t.id())).forEach(t -> ordem.add("0:" + t.id()));
+        if (comLegendaCompleta) {
+            ordem.add("1:0");
+        }
+        return String.join(",", ordem);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: lista o que há dentro de um MKV: trilhas, fontes anexadas e capítulos.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o arquivo só é lido; nada é deduzido do que o mkvmerge não informou.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: código diferente de zero aborta o remux com a mensagem recebida;
+     * a origem fica intacta e nenhum destino é publicado.
+     */
+    private RetratoDoMkv retratar(Path arquivo, String seFalhar) throws IOException, InterruptedException, TimeoutException {
         ProcessoExternoUtil.Resultado identificacao = processoRunner.executar(
-            List.of(mkvmergePath, "-J", video.toString()), TIMEOUT_VALIDACAO, true);
+            List.of(mkvmergePath, "-J", arquivo.toString()), TIMEOUT_VALIDACAO, true);
         if (identificacao.codigoSaida() != 0) {
-            throw new RemuxerException("Não foi possível identificar as legendas originais de: " + video);
+            throw new RemuxerException(seFalhar + arquivo);
         }
-        List<Integer> ids = new ArrayList<>();
         JsonNode raiz = JSON.readTree(identificacao.stdout());
-        for (JsonNode faixa : raiz.path("tracks")) {
-            if ("subtitles".equals(faixa.path("type").asText()) && faixa.has("id")) {
-                ids.add(faixa.path("id").asInt());
-            }
+        List<RetratoDoMkv.Trilha> trilhas = new ArrayList<>();
+        for (JsonNode trilha : raiz.path("tracks")) {
+            JsonNode dados = trilha.path("properties");
+            boolean portugues = "por".equalsIgnoreCase(dados.path("language").asText())
+                || dados.path("language_ietf").asText().toLowerCase(Locale.ROOT).startsWith("pt");
+            trilhas.add(new RetratoDoMkv.Trilha(trilha.path("id").asInt(), trilha.path("type").asText(),
+                dados.path("track_name").asText(""), portugues, dados.path("default_track").asBoolean()));
         }
-        return List.copyOf(ids);
+        Set<String> anexos = new TreeSet<>();
+        raiz.path("attachments").forEach(anexo -> anexos.add(anexo.path("file_name").asText()));
+        int capitulos = 0;
+        for (JsonNode edicao : raiz.path("chapters")) {
+            capitulos += edicao.path("num_entries").asInt();
+        }
+        return new RetratoDoMkv(trilhas, anexos, capitulos);
     }
 
     /**
@@ -290,40 +332,30 @@ public class MkvmergeAdapter {
      * temporário, então o verde vinha da faixa preexistente. Verificação que
      * nunca foi vista reprovando o caso doente pode estar aprovando por cegueira.
      *
+     * <p>Com a faixa única, tudo o que havia na origem também tem de estar no temporário.
+     *
      * <p>COMPORTAMENTO EM CASO DE FALHA: lança exceção e deixa o {@code finally}
      * remover o temporário — o destino final nunca chega a existir.
      */
-    private void validarSaidaTemporaria(Path temporario)
+    private void validarSaidaTemporaria(Path temporario, RemuxTarefa tarefa, RetratoDoMkv origem)
             throws IOException, InterruptedException, TimeoutException {
         if (!Files.isRegularFile(temporario) || Files.size(temporario) == 0) {
             throw new RemuxerException("mkvmerge não produziu um arquivo temporário válido: " + temporario);
         }
-        ProcessoExternoUtil.Resultado identificacao = processoRunner.executar(
-            List.of(mkvmergePath, "-J", temporario.toString()), TIMEOUT_VALIDACAO, true);
-        if (identificacao.codigoSaida() != 0) {
-            throw new RemuxerException("MKV temporário não pôde ser identificado: " + temporario);
-        }
-        JsonNode raiz = JSON.readTree(identificacao.stdout());
-        boolean video = false;
-        boolean audio = false;
-        boolean legendaNossa = false;
-        for (JsonNode faixa : raiz.path("tracks")) {
-            String tipo = faixa.path("type").asText();
-            video |= "video".equals(tipo);
-            audio |= "audio".equals(tipo);
-            if ("subtitles".equals(tipo)) {
-                JsonNode propriedades = faixa.path("properties");
-                String idioma = propriedades.path("language").asText();
-                String idiomaIetf = propriedades.path("language_ietf").asText();
-                boolean ehPortugues = "por".equalsIgnoreCase(idioma)
-                    || idiomaIetf.toLowerCase(Locale.ROOT).startsWith("pt");
-                boolean temNossoCarimbo = NOME_FAIXA_PTBR.equals(propriedades.path("track_name").asText());
-                legendaNossa |= ehPortugues && temNossoCarimbo;
-            }
-        }
-        if (!video || !audio || !legendaNossa) {
+        RetratoDoMkv montado = retratar(temporario, "MKV temporário não pôde ser identificado: ");
+        boolean video = montado.trilhas().stream().anyMatch(t -> "video".equals(t.tipo()));
+        boolean audio = montado.trilhas().stream().anyMatch(t -> "audio".equals(t.tipo()));
+        boolean legendaNossa = montado.trilhas().stream()
+            .anyMatch(t -> t.legenda() && t.emPortugues() && NOME_FAIXA_PTBR.equals(t.nome()));
+        boolean entrouLegenda = tarefa.caminhoLegenda() != null;
+        if (entrouLegenda && (!video || !audio || !legendaNossa)) {
             throw new RemuxerException("Validação do MKV temporário falhou: vídeo=" + video
                 + ", áudio=" + audio + ", faixa \"" + NOME_FAIXA_PTBR + "\"=" + legendaNossa + ".");
+        }
+        if (tarefa.caminhoFaixaUnica() != null) {
+            origem.problemaDe(montado, entrouLegenda).ifPresent(problema -> {
+                throw new RemuxerException("O MKV montado não foi publicado: " + problema + ".");
+            });
         }
     }
 

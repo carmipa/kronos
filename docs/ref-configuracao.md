@@ -70,6 +70,8 @@ tradutor:
 
 remuxer:
   mkvmerge-path: mkvmerge            # Caminho/comando do mkvmerge (MKVToolNix)
+  incluir-faixa-unica: true          # CLI: inclui a faixa pt_br_unica no MKV montado
+  so-acrescentar-faixa-unica: false  # CLI: só põe a faixa em MKVs já prontos
 
 extrator:
   formato: ASS                       # Formato padrão de extração de legenda
@@ -188,6 +190,8 @@ quarkus.http.static-resources.caching-enabled=false
 | `correcao-cache.reforco-terminologia-aplicar-habilitado` | `false` | Autoriza `POST /api/reforcar-terminologia-aplicar` a escrever no acervo. Desligada, a rota responde `409` e só o ensaio roda |
 | `navegador.raizes` | `C:/animes`, `/acervo`, `.` | Raízes que o navegador de pastas pode listar. Caminho fora delas é recusado com `403`; raiz inexistente é ignorada; lista vazia recusa tudo |
 | `remuxer.mkvmerge-path` | `mkvmerge` | Ajuste se não estiver no `PATH` |
+| `remuxer.incluir-faixa-unica` | `true` | Só na linha de comando: inclui a faixa `pt_br_unica`; episódio sem ela pronta fica pendente (ver [5.1 Remuxer](etapa-5.1-remuxer.md)) |
+| `remuxer.so-acrescentar-faixa-unica` | `false` | Só na linha de comando: põe a faixa em MKVs já prontos, numa cópia. `tradutor.diretorio-saida` passa a ser a pasta das faixas; vazio procura `traducao_ptbr_unica` |
 | `extrator.formato` | `ASS` | Formato padrão quando não especificado na requisição |
 | `extrator.mkvmerge-path` / `mkvextract-path` | `mkvmerge` / `mkvextract` | Ajuste se não estiver no `PATH` |
 | `extrator.ffmpeg-path` / `ffprobe-path` | `ffmpeg` / `ffprobe` | Ajuste se não estiver no `PATH` |

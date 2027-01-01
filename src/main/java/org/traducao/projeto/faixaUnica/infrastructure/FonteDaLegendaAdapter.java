@@ -8,10 +8,13 @@ import org.traducao.projeto.core.io.MotivoDaFalha;
 import org.traducao.projeto.faixaUnica.domain.EstadoDaFaixa;
 import org.traducao.projeto.faixaUnica.domain.exceptions.FaixaUnicaException;
 import org.traducao.projeto.faixaUnica.domain.ports.FonteDaLegendaPort;
+import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legenda.domain.DocumentoLegenda;
 import org.traducao.projeto.legenda.domain.FaixaUnicaPtBr;
+import org.traducao.projeto.legenda.domain.SemLegendaEmPortuguesException;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
 import org.traducao.projeto.legenda.infrastructure.LeitorLegendaSrt;
+import org.traducao.projeto.legenda.infrastructure.LegendaDoVideo;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -73,14 +76,12 @@ public class FonteDaLegendaAdapter implements FonteDaLegendaPort {
         if (!extensao(arquivo).equals(".mkv")) {
             return lerLegenda(arquivo);
         }
-        Path pasta = null;
         try {
-            pasta = Files.createTempDirectory("kronos-faixa-unica");
-            return lerLegenda(video.extrair(arquivo, pasta));
-        } catch (IOException e) {
-            throw falha("a pasta temporária não pôde ser criada: " + MotivoDaFalha.doSistema(e), e);
-        } finally {
-            apagar(pasta);
+            return video.comLegenda(arquivo, this::lerLegenda);
+        } catch (SemLegendaEmPortuguesException e) {
+            throw new FaixaUnicaException(EstadoDaFaixa.RECUSADA, e.getMessage());
+        } catch (ArquivoLegendaException e) {
+            throw falha(e.getMessage(), e);
         }
     }
 
@@ -178,25 +179,6 @@ public class FonteDaLegendaAdapter implements FonteDaLegendaPort {
             }
         }
         return false;
-    }
-
-    /**
-     * PROPÓSITO DE NEGÓCIO: apaga a pasta temporária da extração.
-     * <p>INVARIANTES DO DOMÍNIO: só a pasta criada nesta leitura.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: avisa no log e segue; a legenda já foi lida.
-     */
-    private static void apagar(Path pasta) {
-        if (pasta == null) {
-            return;
-        }
-        try (var conteudo = Files.list(pasta)) {
-            for (Path arquivo : conteudo.toList()) {
-                Files.delete(arquivo);
-            }
-            Files.delete(pasta);
-        } catch (IOException e) {
-            log.warn("A pasta temporária {} não pôde ser apagada", pasta, e);
-        }
     }
 
     /**

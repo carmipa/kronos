@@ -5,3 +5,63 @@
    ========================================================================== */
 
 /* Estilos compartilhados: css/base.css (.glass-card, .standard-form, .correcao-actions) */
+
+#panel-remuxer .remuxer-ajuda {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+#panel-remuxer .remuxer-modo {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0.875rem 2%;
+    border: 1px solid rgb(var(--realce-rgb) / 0.10);
+    border-radius: 0.5rem;
+}
+
+#panel-remuxer .remuxer-modo legend {
+    padding-inline: 0.375rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+/* O botão de opção fica numa coluna própria; a ajuda alinha com o texto, não com o botão. */
+#panel-remuxer .remuxer-opcao {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 0.625rem;
+    align-items: start;
+}
+
+#panel-remuxer .remuxer-opcao input {
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0.125rem 0 0;
+    accent-color: var(--accent-cyan);
+}
+
+#panel-remuxer .remuxer-opcao label {
+    font-size: 0.875rem;
+    color: var(--text-primary);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+#panel-remuxer .remuxer-opcao .remuxer-ajuda {
+    grid-column: 2;
+}
+
+#panel-remuxer :is(input, button, select):focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+}
+
+#panel-remuxer #remuxer-sync-offset:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}

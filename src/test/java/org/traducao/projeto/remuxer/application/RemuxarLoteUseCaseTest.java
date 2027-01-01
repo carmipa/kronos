@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
+import org.traducao.projeto.legenda.infrastructure.LeitorLegendaSrt;
 import org.traducao.projeto.remuxer.domain.RelatorioRemux;
 import org.traducao.projeto.remuxer.domain.RemuxTarefa;
 import org.traducao.projeto.remuxer.domain.RemuxerException;
@@ -333,7 +335,7 @@ class RemuxarLoteUseCaseTest {
             public void aviso(String mensagem) {
                 avisos.add(mensagem);
             }
-        }, telemetria);
+        }, telemetria, new LocalizadorDaFaixaUnica(new LeitorLegendaAss(), new LeitorLegendaSrt()));
     }
 
     /**

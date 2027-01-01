@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.traducao.projeto.core.execucao.FilaExecucaoPipeline;
+import org.traducao.projeto.remuxer.application.AcrescentarFaixaUnicaUseCase;
 import org.traducao.projeto.remuxer.application.RemuxarLoteUseCase;
 import org.traducao.projeto.remuxer.domain.PastaDeLegendaDoRemux;
 import org.traducao.projeto.remuxer.domain.RelatorioRemux;
@@ -53,6 +54,7 @@ public class RemuxerController {
 
     private final PipelineWebSupport pipelineWebSupport;
     private final RemuxarLoteUseCase remuxarLoteUseCase;
+    private final AcrescentarFaixaUnicaUseCase acrescentarFaixaUnica;
     // Fila única compartilhada por todos os módulos (ver FilaExecucaoPipeline):
     // consultada aqui para recusar o Remuxer quando já há trabalho em andamento.
     private final FilaExecucaoPipeline filaExecucao;
@@ -60,9 +62,11 @@ public class RemuxerController {
     public RemuxerController(
             PipelineWebSupport pipelineWebSupport,
             RemuxarLoteUseCase remuxarLoteUseCase,
+            AcrescentarFaixaUnicaUseCase acrescentarFaixaUnica,
             FilaExecucaoPipeline filaExecucao) {
         this.pipelineWebSupport = pipelineWebSupport;
         this.remuxarLoteUseCase = remuxarLoteUseCase;
+        this.acrescentarFaixaUnica = acrescentarFaixaUnica;
         this.filaExecucao = filaExecucao;
     }
 
@@ -72,7 +76,8 @@ public class RemuxerController {
      *
      * <p>INVARIANTES DO DOMÍNIO: pastas existem antes da aceitação; offset fica em
      * faixa operacional; nenhuma segunda operação entra enquanto a fila está
-     * ocupada.
+     * ocupada. No modo "só acrescentar a faixa", o campo das legendas é a pasta das
+     * faixas prontas, pode ficar vazio, e o sincronismo não se aplica.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: entrada inválida retorna 400, fila ocupada
      * retorna 409 e falha do lote aparece no status final do console.
@@ -86,10 +91,16 @@ public class RemuxerController {
         if (pathVideos == null || !Files.isDirectory(pathVideos)) {
             return ResponseEntity.badRequest().body(new RespostaPadrao("Pasta de vídeos inválida: " + req.entrada()));
         }
-        Path pathLegendas = req.saida() == null || req.saida().isBlank()
-            ? localizarPastaLegendasAutomatica(pathVideos)
-            : pipelineWebSupport.normalizarCaminho(req.saida());
-        if (pathLegendas == null || !Files.isDirectory(pathLegendas)) {
+        boolean soAcrescentar = Boolean.TRUE.equals(req.soAcrescentarFaixaUnica());
+        boolean semPastaDeLegendas = req.saida() == null || req.saida().isBlank();
+        Path pathLegendas = !semPastaDeLegendas ? pipelineWebSupport.normalizarCaminho(req.saida())
+            : soAcrescentar ? null : localizarPastaLegendasAutomatica(pathVideos);
+        boolean pastaDeLegendasValida = pathLegendas != null && Files.isDirectory(pathLegendas);
+        if (soAcrescentar && !semPastaDeLegendas && !pastaDeLegendasValida) {
+            return ResponseEntity.badRequest().body(new RespostaPadrao("Pasta das faixas pt_br_unica inválida: "
+                + req.saida() + ". Deixe o campo vazio para procurar onde a tela 1.6 grava."));
+        }
+        if (!soAcrescentar && !pastaDeLegendasValida) {
             return ResponseEntity.badRequest().body(new RespostaPadrao(
                 "Pasta de legendas inválida. Informe-a ou crie uma subpasta como 'legendas pt' dentro da pasta de vídeos."));
         }
@@ -111,9 +122,12 @@ public class RemuxerController {
                 return ResponseEntity.badRequest().body(new RespostaPadrao(
                     "Pasta de destino inválida ou inexistente: " + req.pastaDestino()
                         + ". Escolha uma pasta existente ou deixe o campo vazio para usar a subpasta padrão '"
-                        + RemuxarLoteUseCase.PASTA_SAIDA_PADRAO + "'."));
+                        + (soAcrescentar ? AcrescentarFaixaUnicaUseCase.PASTA_SAIDA_PADRAO
+                            : RemuxarLoteUseCase.PASTA_SAIDA_PADRAO) + "'."));
             }
-            String motivo = RemuxarLoteUseCase.motivoDestinoRecusado(pathVideos, pathLegendas, pathDestino);
+            String motivo = soAcrescentar
+                ? AcrescentarFaixaUnicaUseCase.motivoDestinoRecusado(pathVideos, pathDestino)
+                : RemuxarLoteUseCase.motivoDestinoRecusado(pathVideos, pathLegendas, pathDestino);
             if (motivo != null) {
                 return ResponseEntity.badRequest().body(new RespostaPadrao(motivo));
             }
@@ -136,10 +150,13 @@ public class RemuxerController {
         // booleano saiu também do caso de uso, onde tinha virado enfeite que fazia o console
         // anunciar "remover legendas originais" enquanto o adaptador preservava tudo.
         Path destinoEscolhido = pathDestino;
+        boolean incluirFaixaUnica = !Boolean.FALSE.equals(req.incluirFaixaUnica());
         pipelineWebSupport.submeterJobComRelatorio("remuxer", "Remuxer (mkvmerge)", () -> {
             try {
-                RelatorioRemux relatorio = remuxarLoteUseCase.executar(
-                    pathVideos, pathLegendas, sincronismoMs, destinoEscolhido);
+                RelatorioRemux relatorio = soAcrescentar
+                    ? acrescentarFaixaUnica.executar(pathVideos, pathLegendas, destinoEscolhido)
+                    : remuxarLoteUseCase.executar(
+                        pathVideos, pathLegendas, sincronismoMs, destinoEscolhido, incluirFaixaUnica);
                 String status = relatorio.getStatusFinal();
                 String resumo = "status=" + status
                     + ", sucessos=" + relatorio.getMkvProcessadosSucesso()
@@ -148,7 +165,8 @@ public class RemuxerController {
                     + ", semLegenda=" + relatorio.getVideosSemLegenda()
                     + ", ambíguos=" + relatorio.getPareamentosAmbiguos()
                     + ", existentesPreservados=" + relatorio.getSaidasJaExistentes()
-                    + ", comLegendaParcial=" + relatorio.getMkvComLegendaParcial();
+                    + ", comLegendaParcial=" + relatorio.getMkvComLegendaParcial()
+                    + ", " + relatorio.resumoDaFaixaUnica().replace("; ", ", ");
                 String linhaSeparadora = "========================================================================";
                 if ("CONCLUIDO".equals(status)) {
                     System.out.println("\n" + AnsiCores.GREEN + linhaSeparadora + AnsiCores.RESET);

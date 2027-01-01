@@ -283,6 +283,11 @@ traducao-karaoke:
 
 remuxer:
   mkvmerge-path: mkvmerge
+  # So para a linha de comando: poe no MKV a faixa pt_br_unica, feita na tela 1.6. Na tela 5.1 e a caixa marcada.
+  incluir-faixa-unica: true
+  # So para a linha de comando: acrescenta a faixa a MKVs ja publicados, sem mexer no resto deles.
+  # A pasta de saida passa a ser a das faixas prontas; vazia, procura onde a tela 1.6 grava.
+  so-acrescentar-faixa-unica: false
 
 faixa-unica:
   mkvmerge-path: mkvmerge

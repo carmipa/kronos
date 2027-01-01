@@ -2,6 +2,8 @@ package org.traducao.projeto.remuxer.application;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.legenda.infrastructure.LeitorLegendaAss;
+import org.traducao.projeto.legenda.infrastructure.LeitorLegendaSrt;
 import org.traducao.projeto.remuxer.domain.PastaDeLegendaDoRemux;
 import org.traducao.projeto.remuxer.domain.RelatorioRemux;
 import org.traducao.projeto.remuxer.domain.RemuxTarefa;
@@ -182,7 +184,8 @@ class DestinoEscolhidoDoRemuxTest {
             }
         };
         return new RemuxarLoteUseCase(cenario.adapter, new MapeadorMidiaService(),
-            new ConsoleRemuxerLogger(), telemetria);
+            new ConsoleRemuxerLogger(), telemetria,
+            new LocalizadorDaFaixaUnica(new LeitorLegendaAss(), new LeitorLegendaSrt()));
     }
 
     /**

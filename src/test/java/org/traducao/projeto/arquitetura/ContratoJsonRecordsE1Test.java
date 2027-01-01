@@ -47,7 +47,7 @@ class ContratoJsonRecordsE1Test {
     @Test
     @DisplayName("RemuxRequest: campos JSON exatos e round-trip preservado")
     void contratoRemuxRequest() throws Exception {
-        RemuxRequest original = new RemuxRequest("videos", "saida", 500L, true, "destino/mkv");
+        RemuxRequest original = new RemuxRequest("videos", "saida", 500L, true, "destino/mkv", true, false);
         String json = mapper.writeValueAsString(original);
 
         // AMPLIADO em 2026-09-02: `pastaDestino` entrou para o operador escolher onde o MKV
@@ -55,8 +55,11 @@ class ContratoJsonRecordsE1Test {
         // mudança, como devia; o conjunto congelado é atualizado no MESMO commit em que o
         // campo nasce. Os quatro campos anteriores continuam intocados — cliente antigo que
         // não mande `pastaDestino` recebe o comportamento de sempre.
+        // AMPLIADO em 2026-12-31: `incluirFaixaUnica` e `soAcrescentarFaixaUnica`, as duas opções
+        // da faixa pt_br_unica. Ausentes, valem ligado e desligado.
         assertEquals(new TreeSet<>(java.util.List.of(
-                "entrada", "saida", "syncOffsetMs", "preservarLegendasOriginais", "pastaDestino")),
+                "entrada", "saida", "syncOffsetMs", "preservarLegendasOriginais", "pastaDestino",
+                "incluirFaixaUnica", "soAcrescentarFaixaUnica")),
             campos(mapper.readTree(json)),
             "Campos JSON de RemuxRequest não podem mudar (contrato da SPA): " + json);
 
@@ -66,12 +69,14 @@ class ContratoJsonRecordsE1Test {
         // Desserialização a partir do contrato canônico enviado pela interface.
         RemuxRequest doContrato = mapper.readValue(
             "{\"entrada\":\"v\",\"saida\":\"s\",\"syncOffsetMs\":250,\"preservarLegendasOriginais\":false,"
-                + "\"pastaDestino\":\"destino/mkv\"}",
+                + "\"pastaDestino\":\"destino/mkv\",\"incluirFaixaUnica\":false,\"soAcrescentarFaixaUnica\":true}",
             RemuxRequest.class);
         assertEquals("v", doContrato.entrada());
         assertEquals(250L, doContrato.syncOffsetMs());
         assertEquals(false, doContrato.preservarLegendasOriginais());
         assertEquals("destino/mkv", doContrato.pastaDestino());
+        assertEquals(false, doContrato.incluirFaixaUnica());
+        assertEquals(true, doContrato.soAcrescentarFaixaUnica());
     }
 
     @Test

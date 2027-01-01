@@ -30,6 +30,10 @@ public class RelatorioRemux {
     private int saidasJaExistentes;
     private int legendasComFonteVietnamita;
     private int mkvComLegendaParcial;
+    private int faixasUnicasIncluidas;
+    private int faixasUnicasAusentes;
+    private int faixasUnicasDesatualizadas;
+    private int faixasUnicasNaoVerificadas;
     private long bytesMkvGeradosTotal;
     private boolean cancelado;
 
@@ -117,6 +121,27 @@ public class RelatorioRemux {
     public void registrarMkvComLegendaParcial() { this.mkvComLegendaParcial++; }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: conta o MKV publicado com a faixa pt_br_unica.
+     * INVARIANTES DO DOMÍNIO: é também um sucesso.
+     * COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    public void registrarFaixaUnicaIncluida() { this.faixasUnicasIncluidas++; }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: conta o episódio que não foi montado por causa da faixa pt_br_unica.
+     * INVARIANTES DO DOMÍNIO: é pendência de quem opera, separada pela situação; nenhum MKV sai.
+     * COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    public void registrarFaixaUnicaPendente(FaixaUnicaPendenteException.Situacao situacao) {
+        this.arquivosIgnorados++;
+        switch (situacao) {
+            case AUSENTE -> this.faixasUnicasAusentes++;
+            case DESATUALIZADA -> this.faixasUnicasDesatualizadas++;
+            case NAO_VERIFICADA -> this.faixasUnicasNaoVerificadas++;
+        }
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: marca parada solicitada pelo Paulo ou encerramento da fila.
      * INVARIANTES DO DOMÍNIO: cancelamento prevalece no status final.
      * COMPORTAMENTO EM CASO DE FALHA: flag idempotente.
@@ -135,13 +160,13 @@ public class RelatorioRemux {
 
     /**
      * PROPÓSITO DE NEGÓCIO: soma itens que exigem correção ou decisão posterior.
-     * INVARIANTES DO DOMÍNIO: inclui ausência, ambiguidade, saída preservada, MKV com legenda parcial e
-     * legenda reprovada por fonte vietnamita antiga (pede a 1.3 antes do remux).
+     * INVARIANTES DO DOMÍNIO: inclui ausência, ambiguidade, saída preservada, MKV com legenda parcial,
+     * legenda reprovada por fonte vietnamita antiga (pede a 1.3 antes do remux) e faixa única pendente.
      * COMPORTAMENTO EM CASO DE FALHA: sempre devolve inteiro não negativo.
      */
     public int getTotalPendencias() {
         return videosSemLegenda + pareamentosAmbiguos + saidasJaExistentes + legendasComFonteVietnamita
-            + mkvComLegendaParcial;
+            + mkvComLegendaParcial + faixasUnicasAusentes + faixasUnicasDesatualizadas + faixasUnicasNaoVerificadas;
     }
 
     /**
@@ -192,6 +217,25 @@ public class RelatorioRemux {
     public int getLegendasComFonteVietnamita() { return legendasComFonteVietnamita; }
     /** PROPÓSITO DE NEGÓCIO: expõe os MKVs que saíram com fala sem tradução. INVARIANTES DO DOMÍNIO: subconjunto dos publicados e das pendências. COMPORTAMENTO EM CASO DE FALHA: nunca negativo. */
     public int getMkvComLegendaParcial() { return mkvComLegendaParcial; }
+    /** PROPÓSITO DE NEGÓCIO: expõe os episódios sem a faixa única gerada. INVARIANTES DO DOMÍNIO: subconjunto das pendências. COMPORTAMENTO EM CASO DE FALHA: nunca negativo. */
+    public int getFaixasUnicasAusentes() { return faixasUnicasAusentes; }
+    /** PROPÓSITO DE NEGÓCIO: expõe as faixas únicas feitas de outra versão da legenda. INVARIANTES DO DOMÍNIO: subconjunto das pendências. COMPORTAMENTO EM CASO DE FALHA: nunca negativo. */
+    public int getFaixasUnicasDesatualizadas() { return faixasUnicasDesatualizadas; }
+    /** PROPÓSITO DE NEGÓCIO: expõe as faixas únicas que não puderam ser conferidas. INVARIANTES DO DOMÍNIO: subconjunto das pendências. COMPORTAMENTO EM CASO DE FALHA: nunca negativo. */
+    public int getFaixasUnicasNaoVerificadas() { return faixasUnicasNaoVerificadas; }
+    /** PROPÓSITO DE NEGÓCIO: expõe os MKVs que saíram com a faixa única. INVARIANTES DO DOMÍNIO: subconjunto dos publicados. COMPORTAMENTO EM CASO DE FALHA: nunca negativo. */
+    public int getFaixasUnicasIncluidas() { return faixasUnicasIncluidas; }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: os números da faixa única, iguais na telemetria dos dois modos do remux.
+     * INVARIANTES DO DOMÍNIO: nomes de campo estáveis, porque o histórico os compara.
+     * COMPORTAMENTO EM CASO DE FALHA: não lança.
+     */
+    public String resumoDaFaixaUnica() {
+        return "faixaUnicaIncluida=" + faixasUnicasIncluidas + "; faixaUnicaAusente=" + faixasUnicasAusentes
+            + "; faixaUnicaDesatualizada=" + faixasUnicasDesatualizadas
+            + "; faixaUnicaNaoVerificada=" + faixasUnicasNaoVerificadas;
+    }
     /** PROPÓSITO DE NEGÓCIO: informa cancelamento. INVARIANTES DO DOMÍNIO: estado é idempotente. COMPORTAMENTO EM CASO DE FALHA: retorna falso até cancelamento. */
     public boolean isCancelado() { return cancelado; }
 }

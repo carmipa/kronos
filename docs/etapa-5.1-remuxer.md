@@ -8,7 +8,7 @@
 
 Última etapa do pipeline: combina o **vídeo original** com a **legenda traduzida** (já revisada/curada) num novo arquivo `.mkv`, via `mkvmerge` (MKVToolNix), preservando vídeo e áudio sem recodificação.
 
-**As legendas originais nunca são removidas.** A PT-BR entra como faixa **padrão** — é a que abre no player — e as que já estavam no arquivo continuam disponíveis como segunda escolha. Não existe modo, opção ou flag que descarte faixa: o caminho que emitia `--no-subtitles` foi **removido** em 2026-07-29, porque perder a legenda de origem é irreversível a partir do MKV remuxado e o material bruto pode não existir mais.
+**As legendas originais nunca são removidas.** A PT-BR completa entra como faixa **padrão** — é a que abre no player — e as que já estavam no arquivo continuam disponíveis como segunda escolha. Não existe modo, opção ou flag que descarte faixa: o caminho que emitia `--no-subtitles` foi **removido** em 2026-07-29, porque perder a legenda de origem é irreversível a partir do MKV remuxado e o material bruto pode não existir mais.
 
 > Esta seção afirmava o contrário até 2026-09-02 — dizia que "por padrão as legendas antigas são removidas". A frase sobreviveu cinco semanas à remoção do caminho destrutivo, em três lugares ao mesmo tempo: aqui, na ficha da tela e no console do CLI, que anunciava "remover legendas originais" enquanto o adaptador preservava tudo.
 
@@ -53,6 +53,36 @@ O alerta visual vem **sempre**, e primeiro: som depende de permissão, de volume
 | `PastaDeLegendaDoRemux` (`domain`) | Dono único da pergunta "onde estão as legendas traduzidas?", consultado pela tela e pelo CLI |
 | `PlanoRemux` (`domain`) | Expõe tarefas, ausências, ambiguidades e avisos antes da execução |
 | `RelatorioRemux` (`domain`) | Consolida sucessos, pendências, falhas, cancelamento e telemetria |
+| `LocalizadorDaFaixaUnica` (`application`) | Acha a faixa `pt_br_unica` do episódio e confere se ela foi feita a partir da legenda atual |
+| `AcrescentarFaixaUnicaUseCase` (`application`) | Põe a faixa `pt_br_unica` em MKVs já prontos, sem mexer no resto |
+| `RetratoDoMkv` (`domain`) | Lista de faixas, fontes e capítulos de um MKV; compara o antes e o depois |
+
+---
+
+## A faixa `pt_br_unica`, para televisores
+
+Há televisores que não mostram direito duas legendas ao mesmo tempo: o texto pisca, some ou aparece com os comandos de estilo à vista. A faixa `pt_br_unica` é uma legenda extra, com **uma linha de cada vez e sem efeitos**, feita pela tela 1.6 a partir da legenda traduzida. Ela é uma alternativa: a legenda completa continua no arquivo e continua sendo a padrão.
+
+A tela tem três opções:
+
+| Opção | O que sai |
+|-------|-----------|
+| **Montar o MKV final e incluir a faixa** (vem marcada) | A `pt_br_unica` é a **primeira legenda** do arquivo, sem a marca de padrão; a "Português (Brasil)" vem depois dela e é a padrão; as originais ficam |
+| **Montar o MKV final só com a legenda completa** | O MKV de sempre, sem a faixa |
+| **Só acrescentar a faixa a MKVs já prontos** | Uma cópia de cada MKV, em `mkv_com_pt_br_unica/`, com a faixa a mais |
+
+Ela vai em primeiro lugar porque a TV em que o problema foi medido (uma Samsung QN55Q80A) abriu a primeira legenda do arquivo, e não a marcada como padrão. Isso foi visto uma vez, em um aparelho: outro modelo pode se comportar de outro jeito, e nele basta escolher a legenda no menu.
+
+**A faixa precisa combinar com a legenda.** A tela 1.6 grava no cabeçalho da faixa uma impressão das falas de origem. Antes de montar, o remux refaz essa conta com a legenda que vai entrar no MKV:
+
+- combina: a faixa entra;
+- não combina, porque a tradução mudou depois: o episódio fica pendente, **não é montado**, e o console pede para gerar a faixa de novo;
+- não existe faixa para o episódio: também fica pendente. Para montar mesmo assim, use a opção "só com a legenda completa";
+- o arquivo não pôde ser lido: fica como "não verificada", que não é aprovação.
+
+**Só acrescentar.** O MKV de entrada não é alterado. A cópia sai com as mesmas faixas de vídeo, áudio e legenda, as mesmas fontes, os mesmos capítulos e uma faixa a mais. Antes de publicar, o KRONOS compara o arquivo de origem com o novo; se algo sumiu ou mudou de nome, idioma ou marca, a cópia é descartada e o item conta como falha. Se o MKV já tinha uma `pt_br_unica`, a nova entra no lugar da antiga. O sincronismo manual não vale nesta opção, porque a faixa tem os mesmos tempos da legenda que já está no arquivo.
+
+No CLI, as chaves são `remuxer.incluir-faixa-unica` e `remuxer.so-acrescentar-faixa-unica` ([configuração](ref-configuracao.md)).
 
 ---
 
@@ -98,7 +128,7 @@ O formulário do Remuxer aceita um campo opcional de **sincronismo manual em mil
 - Positivo → **atrasa** a legenda
 - Negativo → **adianta** a legenda
 
-Esse valor é passado como `--sync 0:<ms>` ao `mkvmerge`, que desloca **linearmente todos os timestamps** da faixa de legenda pelo valor informado.
+Esse valor é passado como `--sync 0:<ms>` ao `mkvmerge`, que desloca **linearmente todos os timestamps** da faixa de legenda pelo valor informado. A `pt_br_unica`, quando entra junto, recebe o mesmo valor.
 
 > ⚠️ O offset é aplicado **igualmente a todos os itens da fila do lote** — não é por arquivo individual. Se o valor foi calculado/ajustado para um episódio específico e a mesma execução processa um lote com outros arquivos (ou um filme com timing diferente), todos recebem o mesmo deslocamento. Confira o campo antes de cada execução, especialmente ao misturar um filme com uma leva de episódios na mesma operação.
 
@@ -126,11 +156,12 @@ sequenceDiagram
     UC->>Map: construirPlano(videos, legendas, destino)
     Map-->>UC: PlanoRemux auditável
     loop Para cada tarefa da fila
+        UC->>UC: achar a pt_br_unica e conferir se é da legenda atual
         UC->>AD: executarRemux(tarefa, offset)
         AD->>MKV: identificar a ORIGEM com mkvmerge -J
         AD->>MKV: gerar arquivo .part-UUID.mkv
         AD->>MKV: identificar o TEMPORÁRIO com mkvmerge -J
-        AD->>AD: exigir vídeo + áudio + a faixa "Português (Brasil)"
+        AD->>AD: exigir vídeo + áudio + a faixa "Português (Brasil)" e, se incluída, a pt_br_unica
         AD->>AD: mover para o nome final sem substituir
     end
 ```
@@ -163,7 +194,9 @@ Um disco em FAT32 não aceita arquivo com **4 GiB ou mais** (o maior possível t
   "entrada": "C:/animes/Gundam Narrative NT",
   "saida": "C:/animes/Gundam Narrative NT/traducao_ptbr",
   "pastaDestino": "E:/prontos/Gundam NT",
-  "syncOffsetMs": 0
+  "syncOffsetMs": 0,
+  "incluirFaixaUnica": true,
+  "soAcrescentarFaixaUnica": false
 }
 ```
 
@@ -173,6 +206,8 @@ Um disco em FAT32 não aceita arquivo com **4 GiB ou mais** (o maior possível t
 | `saida` | ⚪ | Pasta com `.ass`/`.srt` **traduzidos** — nome herdado do contrato, não é a saída do remux. Vazio procura uma subpasta **dentro** da pasta de vídeos, nesta ordem de preferência: `traducao_ptbr`, `legenda_ptbr`, `legendas ptbr`, `legendas pt`, `legendas portugues` (sem diferenciar caixa nem `-`, `_` e espaço) |
 | `pastaDestino` | ⚪ | Onde gravar os `.mkv` finais. Vazio ⇒ `mkv_final_ptbr/` dentro da pasta de vídeos. Precisa existir, e **não pode ser** a pasta de vídeos nem a de legendas |
 | `syncOffsetMs` | ⚪ | Inteiro entre -86.400.000 e 86.400.000 ms, aplicado a todo o lote |
+| `incluirFaixaUnica` | ⚪ | Inclui a `pt_br_unica` como primeira legenda. Ausente vale `true` |
+| `soAcrescentarFaixaUnica` | ⚪ | `true` só põe a faixa em MKVs já prontos: `entrada` é a pasta dos MKVs, `saida` é a pasta das faixas (vazia, procura `traducao_ptbr_unica`), e o destino padrão é `mkv_com_pt_br_unica/`. `syncOffsetMs` não é usado. Ausente vale `false` |
 | `preservarLegendasOriginais` | ⚪ | **Aceito e ignorado.** Continua no contrato para não quebrar cliente antigo; não existe caminho que apague faixa |
 
 **Saída:** novos `.mkv` na pasta de destino — `mkv_final_ptbr/` dentro da pasta de vídeos por padrão, ou a pasta escolhida no campo *"Pasta onde salvar os MKVs finais"* da tela (botão **Procurar...**, seletor nativo do Windows).

@@ -5,9 +5,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.traducao.projeto.core.execucao.RodadaAtual;
 import org.traducao.projeto.core.texto.FonteVietnamitaLegada;
+import org.traducao.projeto.legenda.domain.FaixaUnicaPtBr;
 import org.traducao.projeto.legendasExtracao.application.ValidadorSaidaExtracao;
 import org.traducao.projeto.legendasExtracao.domain.ExtratorException;
 import org.traducao.projeto.legendasExtracao.domain.FormatoLegenda;
+import org.traducao.projeto.remuxer.domain.FaixaUnicaPendenteException;
 import org.traducao.projeto.remuxer.domain.LegendaComFonteVietnamitaException;
 import org.traducao.projeto.remuxer.domain.PlanoRemux;
 import org.traducao.projeto.remuxer.domain.RelatorioRemux;
@@ -52,6 +54,7 @@ public class RemuxarLoteUseCase {
     private final MapeadorMidiaService mapeadorMidiaService;
     private final ConsoleRemuxerLogger console;
     private final TelemetriaService telemetriaService;
+    private final LocalizadorDaFaixaUnica localizadorDaFaixa;
 
     /**
      * PROPÓSITO DE NEGÓCIO: recebe as fronteiras responsáveis por planejamento,
@@ -63,11 +66,13 @@ public class RemuxarLoteUseCase {
      * <p>COMPORTAMENTO EM CASO DE FALHA: dependência ausente é erro de bootstrap.
      */
     public RemuxarLoteUseCase(MkvmergeAdapter mkvmergeAdapter, MapeadorMidiaService mapeadorMidiaService,
-            ConsoleRemuxerLogger console, TelemetriaService telemetriaService) {
+            ConsoleRemuxerLogger console, TelemetriaService telemetriaService,
+                              LocalizadorDaFaixaUnica localizadorDaFaixa) {
         this.mkvmergeAdapter = mkvmergeAdapter;
         this.mapeadorMidiaService = mapeadorMidiaService;
         this.console = console;
         this.telemetriaService = telemetriaService;
+        this.localizadorDaFaixa = localizadorDaFaixa;
     }
 
     /**
@@ -115,12 +120,26 @@ public class RemuxarLoteUseCase {
      */
     public RelatorioRemux executar(Path pastaVideos, Path pastaLegendas, long sincronismoMs,
                                    Path pastaDestinoEscolhida) {
+        return executar(pastaVideos, pastaLegendas, sincronismoMs, pastaDestinoEscolhida, false);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: o mesmo lote, podendo pôr também a faixa pt_br_unica, a alternativa de uma
+     * linha só para televisão que erra com duas legendas na tela.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: com a opção ligada, episódio sem a faixa em dia não é montado e vira
+     * pendência; sair sem ela em silêncio faria a pessoa descobrir só na TV.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: o mesmo dos outros modos: captura, conta e devolve o relatório.
+     */
+    public RelatorioRemux executar(Path pastaVideos, Path pastaLegendas, long sincronismoMs,
+                                   Path pastaDestinoEscolhida, boolean incluirFaixaUnica) {
         long inicioMs = System.currentTimeMillis();
         RelatorioRemux relatorio = new RelatorioRemux();
         Path destinoEfetivo = pastaDestinoEscolhida;
         try {
             destinoEfetivo = executarInterno(pastaVideos, pastaLegendas, sincronismoMs,
-                pastaDestinoEscolhida, relatorio);
+                pastaDestinoEscolhida, incluirFaixaUnica, relatorio);
         } catch (Exception e) {
             log.error("Falha inesperada no lote de remux", e);
             console.erro("Falha inesperada no lote de remux: " + e.getMessage());
@@ -193,7 +212,7 @@ public class RemuxarLoteUseCase {
      * lote não chega ao fim.
      */
     private Path executarInterno(Path pastaVideos, Path pastaLegendas, long sincronismoMs,
-                                 Path pastaDestinoEscolhida, RelatorioRemux relatorio) {
+                                 Path pastaDestinoEscolhida, boolean incluirFaixaUnica, RelatorioRemux relatorio) {
         Path pastaSaida = resolverPastaDestino(pastaVideos, pastaDestinoEscolhida);
         if (!Files.isDirectory(pastaVideos) || !Files.isDirectory(pastaLegendas)) {
             console.erro("Pasta de vídeos ou legendas não encontrada. Vídeos=" + pastaVideos
@@ -242,11 +261,14 @@ public class RemuxarLoteUseCase {
             + " | Pareados=" + plano.tarefas().size() + " | Sem legenda=" + plano.videosSemLegenda()
             + " | Ambíguos=" + plano.pareamentosAmbiguos());
         // Uma frase só, porque só existe uma política: nenhum caminho apaga faixa.
-        console.info("Política de faixas: as legendas originais são preservadas; a PT-BR entra como padrão.");
+        console.info("Política de faixas: as legendas originais são preservadas; a PT-BR entra como padrão"
+            + (incluirFaixaUnica ? "; a " + FaixaUnicaPtBr.NOME_DA_FAIXA + " entra como primeira da lista, sem ser a padrão." : "."));
         console.info("Destino dos MKVs finais: " + pastaSaida
             + (pastaDestinoEscolhida == null ? " (padrão)" : " (escolhido)"));
         if (sincronismoMs != 0) console.info("Sincronismo manual do lote: " + sincronismoMs + "ms");
 
+        LocalizadorDaFaixaUnica.FaixasProntas faixas = incluirFaixaUnica
+            ? localizadorDaFaixa.ler(LocalizadorDaFaixaUnica.pastasHabituais(pastaVideos, pastaLegendas)) : null;
         List<String> comLegendaParcial = new ArrayList<>();
         for (int indice = 0; indice < plano.tarefas().size(); indice++) {
             if (Thread.currentThread().isInterrupted()) {
@@ -261,9 +283,14 @@ public class RemuxarLoteUseCase {
                 + " -> " + tarefa.caminhoSaida().getFileName());
             try {
                 validarLegenda(tarefa.caminhoLegenda());
+                if (faixas != null && !Files.exists(tarefa.caminhoSaida())) {
+                    tarefa = tarefa.comFaixaUnica(localizadorDaFaixa.exigir(faixas,
+                        localizadorDaFaixa.legenda(tarefa.caminhoLegenda()), tarefa.caminhoLegenda(), tarefa.caminhoVideo()));
+                }
                 mkvmergeAdapter.executarRemux(tarefa, sincronismoMs);
                 long bytes = Files.size(tarefa.caminhoSaida());
                 relatorio.registrarSucesso(bytes);
+                if (tarefa.caminhoFaixaUnica() != null) relatorio.registrarFaixaUnicaIncluida();
                 console.sucesso("[OK " + (indice + 1) + "/" + plano.tarefas().size()
                     + "] MKV validado: " + tarefa.caminhoSaida().getFileName());
                 if (tarefa.legendaParcial()) {
@@ -278,6 +305,10 @@ public class RemuxarLoteUseCase {
                 relatorio.registrarLegendaComFonteVietnamita();
                 console.erro("[REPROVADA — FONTE VIETNAMITA] " + tarefa.caminhoLegenda().getFileName() + " — "
                     + e.getMessage());
+            } catch (FaixaUnicaPendenteException e) {
+                relatorio.registrarFaixaUnicaPendente(e.situacao());
+                console.aviso("[FAIXA ÚNICA] " + tarefa.nomeVideo() + " não foi montado. " + e.getMessage()
+                    + " Para montar sem ela, desmarque a opção.");
             } catch (ExtratorException e) {
                 relatorio.registrarErroLegendaInvalida();
                 console.erro("[LEGENDA INVÁLIDA] " + tarefa.caminhoLegenda().getFileName() + " — " + e.getMessage());
@@ -336,7 +367,7 @@ public class RemuxarLoteUseCase {
      * ASS em UTF-16 nem chega aqui: o validador de entrada o recusa antes.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: formato desconhecido ou assinatura
-     * inválida lança {@link ExtratorException}; fonte vietnamita antiga lança
+     * inválida lança {@link ExtratorException}, e a faixa única no lugar da legenda completa também; fonte vietnamita antiga lança
      * {@link LegendaComFonteVietnamitaException}; nos dois, a tarefa é pulada.
      */
     private void validarLegenda(Path legenda) throws IOException {
@@ -354,6 +385,10 @@ public class RemuxarLoteUseCase {
             // Leitura tolerante, como a do ValidadorSaidaExtracao: legenda externa em ANSI continua
             // passando (os nomes de fonte são ASCII); Files.readString lançaria e viraria FALHA I/O.
             String conteudo = new String(Files.readAllBytes(legenda), StandardCharsets.UTF_8);
+            if (FaixaUnicaPtBr.temCarimbo(conteudo)) {
+                throw new ExtratorException("este arquivo é a faixa " + FaixaUnicaPtBr.NOME_DA_FAIXA
+                    + ", não a legenda completa. Aponte a pasta da legenda completa.");
+            }
             List<String> achados = FonteVietnamitaLegada.achadosNoAss(conteudo);
             if (!achados.isEmpty()) {
                 throw new LegendaComFonteVietnamitaException("fonte vietnamita antiga na legenda ("
@@ -386,6 +421,7 @@ public class RemuxarLoteUseCase {
             + "; existentes=" + relatorio.getSaidasJaExistentes()
             + "; fonteVietnamita=" + relatorio.getLegendasComFonteVietnamita()
             + "; legendaParcial=" + relatorio.getMkvComLegendaParcial()
+            + "; " + relatorio.resumoDaFaixaUnica()
             + "; falhas=" + relatorio.getTotalErros()
             + "; bytes=" + relatorio.getBytesMkvGeradosTotal();
         try {

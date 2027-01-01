@@ -45,7 +45,7 @@
     <link rel="stylesheet" href="cura/cura.css?v=4.0">
     <link rel="stylesheet" href="revisaoLore/revisaoLore.css?v=4.0">
     <link rel="stylesheet" href="trocaTipoLegenda/trocaTipoLegenda.css?v=4.3">
-    <link rel="stylesheet" href="remuxer/remuxer.css?v=4.0">
+    <link rel="stylesheet" href="remuxer/remuxer.css?v=4.1">
     <link rel="stylesheet" href="renomearArquivos/renomearArquivos.css?v=4.0">
     <link rel="stylesheet" href="traducaoKaraoke/traducaoKaraoke.css?v=1.2">
     <!-- 192x192: o Google só mostra no resultado de busca ícone quadrado com lado múltiplo de 48 -->
@@ -2429,12 +2429,30 @@
                                     <option value="" disabled selected>Carregando contextos...</option>
                                 </select>
                             </div>
+                            <fieldset class="remuxer-modo" aria-describedby="remuxer-modo-ajuda">
+                                <legend><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">tune</span> O que fazer com a faixa <code translate="no">pt_br_unica</code></legend>
+                                <p class="remuxer-ajuda" id="remuxer-modo-ajuda">É uma legenda extra, de uma linha só e sem efeitos, para televisores que erram quando há duas legendas ao mesmo tempo na tela. Quem gera essa faixa é a tela 1.6.</p>
+                                <div class="remuxer-opcao">
+                                    <input type="radio" name="remuxer-modo" id="remuxer-modo-com" value="com" checked aria-describedby="remuxer-modo-com-ajuda">
+                                    <label for="remuxer-modo-com"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">tv</span> Montar o MKV final e incluir a faixa <code translate="no">pt_br_unica</code></label>
+                                    <p class="remuxer-ajuda" id="remuxer-modo-com-ajuda">Ela entra como primeira legenda do arquivo, e a legenda completa continua sendo a padrão. Episódio sem a faixa pronta, ou com ela desatualizada, fica pendente e não é montado.</p>
+                                </div>
+                                <div class="remuxer-opcao">
+                                    <input type="radio" name="remuxer-modo" id="remuxer-modo-sem" value="sem" aria-describedby="remuxer-modo-sem-ajuda">
+                                    <label for="remuxer-modo-sem"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">subtitles</span> Montar o MKV final só com a legenda completa</label>
+                                    <p class="remuxer-ajuda" id="remuxer-modo-sem-ajuda">Para quem não usa um desses televisores. Dá para acrescentar a faixa depois, com a opção de baixo.</p>
+                                </div>
+                                <div class="remuxer-opcao">
+                                    <input type="radio" name="remuxer-modo" id="remuxer-modo-acrescentar" value="acrescentar" aria-describedby="remuxer-modo-acrescentar-ajuda">
+                                    <label for="remuxer-modo-acrescentar"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">add</span> Só acrescentar a faixa <code translate="no">pt_br_unica</code> a MKVs já prontos</label>
+                                    <p class="remuxer-ajuda" id="remuxer-modo-acrescentar-ajuda">Copia cada MKV para outra pasta com a faixa a mais. Vídeo, áudio, legendas, fontes e capítulos ficam como estão. Se o MKV já tinha a faixa, a nova entra no lugar da antiga.</p>
+                                </div>
+                            </fieldset>
                             <div class="form-group">
-                                <label for="remuxer-videos"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">folder_open</span> Pasta com os arquivos de VÍDEO ORIGINAIS (.mkv): <span
-                                        class="help-icon"
-                                        data-tooltip="Caminho da pasta que contém os episódios de vídeo em formato MKV (sem legenda em português).">?</span></label>
+                                <label for="remuxer-videos"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">folder_open</span> <span data-remuxer-modo="montar">Pasta com os arquivos de VÍDEO ORIGINAIS (.mkv):</span><span data-remuxer-modo="acrescentar" hidden>Pasta com os MKVs já prontos:</span></label>
+                                <p class="remuxer-ajuda" id="remuxer-videos-ajuda"><span data-remuxer-modo="montar">Pasta dos episódios em MKV, ainda sem a legenda em português.</span><span data-remuxer-modo="acrescentar" hidden>Pasta dos MKVs que já têm a legenda em português. Eles não são alterados: o resultado vai para outra pasta.</span></p>
                                 <div class="input-with-button">
-                                    <input type="text" id="remuxer-videos"
+                                    <input type="text" id="remuxer-videos" aria-describedby="remuxer-videos-ajuda"
                                         placeholder="Ex: C:\animes\[Sokudo] DanMachi\Season 04" required>
                                     <button type="button" class="btn-procurar" data-target="remuxer-videos"
                                         data-type="pasta"><span
@@ -2442,11 +2460,10 @@
                                 </div>
                             </div>
                             <div class="form-group">
-                                <label for="remuxer-legendas"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">folder_open</span> Pasta com as legendas traduzidas (.ass/.srt): <span
-                                        class="help-icon"
-                                        data-tooltip="Pasta das legendas ASS traduzidas. Vazio: o KRONOS procura a traducao_ptbr ao lado dos vídeos, que é onde a Tradução Local grava.">?</span></label>
+                                <label for="remuxer-legendas"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">folder_open</span> <span data-remuxer-modo="montar">Pasta com as legendas traduzidas (.ass/.srt):</span><span data-remuxer-modo="acrescentar" hidden>Pasta com as faixas <code translate="no">pt_br_unica</code> prontas (opcional):</span></label>
+                                <p class="remuxer-ajuda" id="remuxer-legendas-ajuda"><span data-remuxer-modo="montar">Vazio: o KRONOS procura a <code translate="no">traducao_ptbr</code> dentro da pasta de vídeos, que é onde a Tradução Local grava.</span><span data-remuxer-modo="acrescentar" hidden>Vazio: o KRONOS procura a <code translate="no">traducao_ptbr_unica</code> dentro da pasta dos MKVs, que é onde a tela 1.6 grava.</span></p>
                                 <div class="input-with-button">
-                                    <input type="text" id="remuxer-legendas"
+                                    <input type="text" id="remuxer-legendas" aria-describedby="remuxer-legendas-ajuda"
                                         placeholder="Vazio = procura 'traducao_ptbr' dentro da pasta de vídeos">
                                     <button type="button" class="btn-procurar" data-target="remuxer-legendas"
                                         data-type="pasta"><span
@@ -2465,10 +2482,10 @@
                                 <div class="form-group">
                                     <label for="remuxer-destino"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">folder_open</span> Pasta de destino (opcional): <span
                                             class="help-icon"
-                                            data-tooltip="Vazio: grava em mkv_final_ptbr dentro da pasta de vídeos. Não use a pasta de vídeos nem a das legendas: o MKV viraria entrada depois.">?</span></label>
+                                            data-tooltip="Vazio: grava na pasta padrão escrita logo abaixo. Não use a pasta de vídeos nem a das legendas: o MKV viraria entrada depois.">?</span></label>
                                     <div class="input-with-button">
                                         <input type="text" id="remuxer-destino"
-                                            placeholder="Deixe vazio p/ criar 'mkv_final_ptbr' dentro da pasta de vídeos">
+                                            placeholder="Deixe vazio para usar a pasta padrão, dentro da pasta de vídeos">
                                         <button type="button" class="btn-procurar" data-target="remuxer-destino"
                                             data-type="pasta"><span
                                                 class="material-symbols-outlined btn-inline-icon">folder_open</span>Procurar...</button>
@@ -2476,14 +2493,15 @@
                                 </div>
                                 <p class="destino-card-rodape" id="remuxer-destino-resumo">
                                     <span class="material-symbols-outlined">folder</span>
-                                    <span>Vai gravar em <code>mkv_final_ptbr</code>, dentro da pasta de vídeos.</span>
+                                    <span>Vai gravar em <code translate="no">mkv_final_ptbr</code>, dentro da pasta de vídeos.</span>
                                 </p>
                             </div>
                             <div class="form-group">
                                 <label for="remuxer-sync-offset"><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">timer</span> Sincronismo manual da legenda (ms, opcional): <span
                                         class="help-icon"
                                         data-tooltip="Para legenda de outra release fora de tempo: positivo atrasa a legenda, negativo adianta. Em milissegundos, ex.: 350 ou -1200.">?</span></label>
-                                <input type="number" id="remuxer-sync-offset"
+                                <p class="remuxer-ajuda" id="remuxer-sync-motivo" data-remuxer-modo="acrescentar" hidden>Desligado nesta opção: a faixa foi feita a partir da legenda que já está no MKV, com os mesmos tempos.</p>
+                                <input type="number" id="remuxer-sync-offset" aria-describedby="remuxer-sync-motivo"
                                     placeholder="Ex: 350 (atrasa) ou -1200 (adianta)" step="1"
                                     min="-86400000" max="86400000">
                             </div>
@@ -2492,7 +2510,7 @@
                                     <input type="checkbox" id="remuxer-preservar-legendas" checked disabled>
                                     <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">subtitles</span> As legendas originais do MKV são sempre preservadas
                                     <span class="help-icon"
-                                        data-tooltip="A PT-BR entra como primeira faixa, a que o player abre. As antigas continuam como opção; nenhuma sai, porque perdê-la no MKV é irreversível.">?</span>
+                                        data-tooltip="A PT-BR completa entra como legenda padrão. As antigas continuam como opção; nenhuma sai, porque perdê-la no MKV é irreversível.">?</span>
                                 </label>
                             </div>
                             <div class="correcao-actions">
@@ -2540,10 +2558,21 @@
                                     </span>
                                 </div>
                             </li>
+                            <li class="op-linha">
+                                <span class="op-marca"><span class="material-symbols-outlined" aria-hidden="true" translate="no">tv</span></span>
+                                <div class="op-texto">
+                                    <span class="op-titulo">Faixa <code translate="no">pt_br_unica</code> para televisores</span>
+                                    <span class="op-desc">Entra como <strong>primeira legenda</strong>, sem ser a padrão, ao lado da legenda completa. Só entra se foi feita a partir da legenda atual: se a tradução mudou depois, o episódio fica pendente e o console pede para gerar a faixa de novo. Em MKV já pronto, a opção <strong>Só acrescentar</strong> confere, faixa por faixa, que nada saiu do arquivo.</span>
+                                    <span class="op-selos">
+                                        <span class="op-selo op-selo-escreve">cria .mkv novo</span>
+                                        <span class="op-selo op-selo-seguro">recusa faixa desatualizada</span>
+                                    </span>
+                                </div>
+                            </li>
                         </ol>
                         <p class="op-escopo">
                             <span class="material-symbols-outlined">folder_open</span>
-                            <span>O MKV final vai para <code>mkv_final_ptbr</code>, <strong>dentro da pasta de vídeos</strong>, a menos que você escolha outra pasta no campo de destino. Em nenhum dos dois casos o vídeo original é tocado, e destino que já existe é <strong>preservado</strong>, não sobrescrito.</span>
+                            <span>O MKV final vai para <code translate="no">mkv_final_ptbr</code> (ou <code translate="no">mkv_com_pt_br_unica</code>, na opção Só acrescentar), <strong>dentro da pasta de vídeos</strong>, a menos que você escolha outra pasta no campo de destino. Em nenhum dos dois casos o vídeo original é tocado, e destino que já existe é <strong>preservado</strong>, não sobrescrito.</span>
                         </p>
                     </div>
 

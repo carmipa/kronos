@@ -1,14 +1,16 @@
-package org.traducao.projeto.faixaUnica.infrastructure;
+package org.traducao.projeto.legenda.infrastructure;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.traducao.projeto.core.io.MotivoDaFalha;
 import org.traducao.projeto.core.util.ProcessoExternoUtil;
-import org.traducao.projeto.faixaUnica.domain.EstadoDaFaixa;
-import org.traducao.projeto.faixaUnica.domain.exceptions.FaixaUnicaException;
+import org.traducao.projeto.legenda.domain.ArquivoLegendaException;
 import org.traducao.projeto.legenda.domain.FaixaUnicaPtBr;
+import org.traducao.projeto.legenda.domain.SemLegendaEmPortuguesException;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -19,10 +21,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * PROPÓSITO DE NEGÓCIO: tira de dentro do vídeo a legenda completa em português, para gerar a faixa sem pedir o arquivo solto.
+ * PROPÓSITO DE NEGÓCIO: tira de dentro do vídeo a legenda completa em português, sem pedir o arquivo solto. Quem gera a
+ * faixa única e quem a monta no vídeo usam a mesma escolha; se cada um tivesse a sua, a conferência da faixa erraria.
  *
  * <p>INVARIANTES DO DOMÍNIO: o vídeo só é lido. Havendo mais de uma legenda em português, só vale a que o KRONOS nomeou;
  * na dúvida nenhuma é escolhida, porque a errada geraria uma faixa boa do texto errado.
@@ -33,6 +37,7 @@ import java.util.stream.Collectors;
 @Component
 public class LegendaDoVideo {
 
+    private static final Logger log = LoggerFactory.getLogger(LegendaDoVideo.class);
     private static final Map<String, String> EXTENSOES = Map.of("S_TEXT/ASS", ".ass", "S_TEXT/SSA", ".ass", "S_TEXT/UTF8", ".srt");
     private static final Duration PRAZO_PARA_LISTAR = Duration.ofSeconds(60);
     private static final Duration PRAZO_PARA_EXTRAIR = Duration.ofMinutes(5);
@@ -63,11 +68,29 @@ public class LegendaDoVideo {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: entrega a legenda em português do vídeo, como arquivo, a quem vai lê-la.
+     * <p>INVARIANTES DO DOMÍNIO: o arquivo só existe durante a leitura; a extensão dele diz o formato da legenda.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: {@link SemLegendaEmPortuguesException} quando a legenda não serve e
+     * {@link ArquivoLegendaException} quando não deu para ler. A pasta temporária é apagada nos dois casos.
+     */
+    public <T> T comLegenda(Path video, Function<Path, T> leitura) {
+        Path pasta = null;
+        try {
+            pasta = Files.createTempDirectory("kronos-legenda-do-video");
+            return leitura.apply(extrair(video, pasta));
+        } catch (IOException e) {
+            throw new ArquivoLegendaException("a pasta temporária não pôde ser criada: " + MotivoDaFalha.doSistema(e), e);
+        } finally {
+            apagar(pasta);
+        }
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: extrai a legenda em português do vídeo para a pasta indicada.
      * <p>INVARIANTES DO DOMÍNIO: a extensão do arquivo devolvido diz o formato da legenda.
-     * <p>COMPORTAMENTO EM CASO DE FALHA: lança {@link FaixaUnicaException}; quem chama apaga a pasta.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: as mesmas exceções de {@link #comLegenda}; quem chama apaga a pasta.
      */
-    Path extrair(Path video, Path pasta) {
+    private Path extrair(Path video, Path pasta) {
         Faixa faixa = escolher(legendas(video));
         Path destino = pasta.resolve("legenda" + faixa.extensao());
         ProcessoExternoUtil.Resultado r = rodar(List.of(programa(mkvextract), "tracks", video.toString(),
@@ -77,6 +100,25 @@ public class LegendaDoVideo {
             throw semVerificar("a legenda não pôde ser tirada do vídeo: " + ultimaLinha(r));
         }
         return destino;
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: apaga a pasta temporária da extração.
+     * <p>INVARIANTES DO DOMÍNIO: só a pasta criada nesta leitura.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: avisa no log e segue; a legenda já foi lida.
+     */
+    private static void apagar(Path pasta) {
+        if (pasta == null) {
+            return;
+        }
+        try (var conteudo = Files.list(pasta)) {
+            for (Path arquivo : conteudo.toList()) {
+                Files.delete(arquivo);
+            }
+            Files.delete(pasta);
+        } catch (IOException e) {
+            log.warn("A pasta temporária {} não pôde ser apagada", pasta, e);
+        }
     }
 
     /**
@@ -188,8 +230,8 @@ public class LegendaDoVideo {
      * <p>INVARIANTES DO DOMÍNIO: o vídeo foi lido por inteiro.
      * <p>COMPORTAMENTO EM CASO DE FALHA: só monta a exceção.
      */
-    private static FaixaUnicaException recusa(String motivo) {
-        return new FaixaUnicaException(EstadoDaFaixa.RECUSADA, motivo);
+    private static SemLegendaEmPortuguesException recusa(String motivo) {
+        return new SemLegendaEmPortuguesException(motivo);
     }
 
     /**
@@ -197,7 +239,7 @@ public class LegendaDoVideo {
      * <p>INVARIANTES DO DOMÍNIO: nunca sai como recusa.
      * <p>COMPORTAMENTO EM CASO DE FALHA: só monta a exceção.
      */
-    private static FaixaUnicaException semVerificar(String motivo) {
-        return new FaixaUnicaException(EstadoDaFaixa.NAO_VERIFICADA, motivo);
+    private static ArquivoLegendaException semVerificar(String motivo) {
+        return new ArquivoLegendaException(motivo);
     }
 }

@@ -26,8 +26,8 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **24** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **778** |
-| classes em `src/test` | **705** |
+| classes em `src/main` | **785** |
+| classes em `src/test` | **711** |
 
 ---
 
@@ -35,13 +35,13 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 
 ```mermaid
 graph TB
-    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (30)<br/>legendasOcr (64)<br/>trocaTipoLegenda (33)<br/>faixaUnica (31)<br/>auditorConteudoLegendas (25)"]:::fatia
+    G0["<b>Preparação</b><br/>analisadorMidia (21)<br/>legendasExtracao (30)<br/>legendasOcr (64)<br/>trocaTipoLegenda (33)<br/>faixaUnica (30)<br/>auditorConteudoLegendas (25)"]:::fatia
     G1["<b>Tradução</b><br/>traducao (97)<br/>traducaoCorrige (30)<br/>raspagemCorrecao (11)<br/>correcaoLegendas (15)"]:::fatia
     G2["<b>Qualidade</b><br/>raspagemRevisao (66)<br/>revisaoLore (26)<br/>revisaoConcordancia (9)"]:::fatia
     G3["<b>Karaokê</b><br/>traducaoKaraoke (38)<br/>novoKaraoke (11)"]:::fatia
-    G4["<b>Finalização</b><br/>remuxer (16)<br/>renomearArquivos (9)"]:::fatia
+    G4["<b>Finalização</b><br/>remuxer (22)<br/>renomearArquivos (9)"]:::fatia
     G5["<b>Sistema</b><br/>telemetria (34)<br/>mapaProjeto (6)<br/>apiDadosAnime (11)<br/>mcp (1)<br/>sistema (3)<br/>vitrine (5)"]:::fatia
-    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (22)<br/>llm (6)<br/>lore (24)<br/>qualidadeTraducao (21)"]:::peer
+    PEERS["<b>🧱 peers</b><br/><i>importáveis por qualquer fatia</i><br/>cachetraducao (10)<br/>legenda (24)<br/>llm (6)<br/>lore (24)<br/>qualidadeTraducao (21)"]:::peer
     BASE["<b>⚙️ infra transversal</b><br/>config (2)<br/>core (46)"]:::base
     G0 --> PEERS
     G1 --> PEERS
@@ -271,7 +271,7 @@ trocaTipoLegenda/
     └── TrocaTipoLegendaController.java
 ```
 
-#### `faixaUnica` — 31 classes
+#### `faixaUnica` — 30 classes
 
 ```text
 faixaUnica/
@@ -307,7 +307,6 @@ faixaUnica/
 │   ├── ConsoleFaixaAnsiAdapter.java
 │   ├── FonteDaLegendaAdapter.java
 │   ├── IdiomaDaFraseAdapter.java
-│   ├── LegendaDoVideo.java
 │   ├── SaidaDaFaixaAdapter.java
 │   └── TelemetriaFaixaAdapter.java
 └── presentation/
@@ -781,14 +780,19 @@ novoKaraoke/
 
 ### Finalização
 
-#### `remuxer` — 16 classes
+#### `remuxer` — 22 classes
 
 ```text
 remuxer/
 ├── application/
+│   ├── AcrescentarFaixaUnicaUseCase.java
+│   ├── LocalizadorDaFaixaUnica.java
 │   ├── MapeadorMidiaService.java
 │   └── RemuxarLoteUseCase.java
 ├── domain/
+│   ├── ports/
+│   │   └── TelemetriaRemuxPort.java
+│   ├── FaixaUnicaPendenteException.java
 │   ├── LegendaComFonteVietnamitaException.java
 │   ├── MkvToolNixNaoEncontradoException.java
 │   ├── PastaDeLegendaDoRemux.java
@@ -796,12 +800,14 @@ remuxer/
 │   ├── RelatorioRemux.java
 │   ├── RemuxTarefa.java
 │   ├── RemuxerException.java
+│   ├── RetratoDoMkv.java
 │   └── SaidaRemuxJaExisteException.java
 ├── infrastructure/
 │   ├── adapters/
 │   │   └── MkvmergeAdapter.java
-│   └── config/
-│       └── RemuxerProperties.java
+│   ├── config/
+│   │   └── RemuxerProperties.java
+│   └── TelemetriaRemuxAdapter.java
 └── presentation/
     ├── ui/
     │   └── ConsoleRemuxerLogger.java
@@ -1052,7 +1058,7 @@ cachetraducao/
     └── TextosDoRegistro.java
 ```
 
-#### `legenda` — 22 classes
+#### `legenda` — 24 classes
 
 ```text
 legenda/
@@ -1073,13 +1079,15 @@ legenda/
 │   ├── LegendaDeOcrPendente.java
 │   ├── PadraoEstiloMusical.java
 │   ├── PareamentoCamadasMusicais.java
-│   └── PoliticaEstiloMusical.java
+│   ├── PoliticaEstiloMusical.java
+│   └── SemLegendaEmPortuguesException.java
 └── infrastructure/
     ├── config/
     │   └── PoliticaEstiloMusicalProducer.java
     ├── CopiaDaLegenda.java
     ├── EscritorLegendaAss.java
     ├── EscritorLegendaSrt.java
+    ├── LegendaDoVideo.java
     ├── LeitorLegendaAss.java
     └── LeitorLegendaSrt.java
 ```
@@ -1245,7 +1253,7 @@ core/
 
 ---
 
-## Testes — 705 classes
+## Testes — 711 classes
 
 O teste pesa quase tanto quanto o código. As `Catraca*` e `Fronteira*` moram aqui.
 
@@ -1927,19 +1935,27 @@ raspagemRevisao/
     └── PoliticaRetraducaoTest.java
 ```
 
-#### `remuxer` — 5 classes
+#### `remuxer` — 11 classes
 
 ```text
 remuxer/
 ├── application/
+│   ├── AcrescentarFaixaUnicaUseCaseTest.java
 │   ├── DestinoEscolhidoDoRemuxTest.java
 │   ├── MapeadorMidiaServiceTest.java
+│   ├── RemuxarLoteComFaixaUnicaTest.java
 │   └── RemuxarLoteUseCaseTest.java
+├── domain/
+│   └── RetratoDoMkvTest.java
 ├── infrastructure/
 │   └── adapters/
+│       ├── FaixaUnicaNoMkvmergeTest.java
 │       └── MkvmergeAdapterTest.java
-└── presentation/
-    └── RemuxerCLITest.java
+├── presentation/
+│   ├── web/
+│   │   └── RemuxerControllerTest.java
+│   └── RemuxerCLITest.java
+└── MkvDeTeste.java
 ```
 
 #### `renomearArquivos` — 5 classes
