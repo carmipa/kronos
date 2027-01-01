@@ -2,6 +2,7 @@ package org.traducao.projeto.novels.infrastructure.txt;
 
 import org.traducao.projeto.novels.domain.Amostra;
 import org.traducao.projeto.novels.domain.DivisorDeCapitulos;
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
 import org.traducao.projeto.novels.domain.Leitura;
 import org.traducao.projeto.novels.domain.LivroLido;
 import org.traducao.projeto.novels.domain.NovelException;
@@ -21,8 +22,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * PROPÓSITO DE NEGÓCIO: lê uma novel em texto puro, em UTF-8 ou Shift_JIS, com a furigana no formato que os textos
- * japoneses usam ({@code 漢字《かんじ》}).
+ * PROPÓSITO DE NEGÓCIO: lê uma novel em texto puro, em japonês ou em inglês, em UTF-8 ou Shift_JIS. No japonês, a
+ * furigana vem no formato que os textos usam ({@code 漢字《かんじ》}).
  *
  * <p>INVARIANTES DO DOMÍNIO: cada linha com texto é um parágrafo. Letra ilegível nunca passa calada: na dúvida, a
  * pessoa vê uma amostra de cada codificação e decide. As anotações de diagramação {@code ［＃…］} saem e são contadas; a
@@ -44,7 +45,7 @@ public final class LeitorTxt {
     private static final Pattern ANOTACAO = Pattern.compile("(?<!※)［＃[^］\\n]*］");
     private static final Pattern LEGENDA_DE_SIMBOLOS = Pattern.compile(
         "(?m)^-{10,}[ \\t]*\\R【テキスト中に現れる記号について】[\\s\\S]*?^-{10,}[ \\t]*$");
-    private static final Pattern FIM_DE_LINHA_COMPLETA = Pattern.compile(".*[。．.！？!?」』）)】》…―—～〜*＊◇◆○●☆★]");
+    private static final Pattern FIM_DE_LINHA_COMPLETA = Pattern.compile(".*[。．.！？!?」』）)】》…―—～〜*＊◇◆○●☆★”\"’']");
 
     private LeitorTxt() {
     }
@@ -110,13 +111,12 @@ public final class LeitorTxt {
         if (paragrafos.isEmpty()) {
             throw new NovelException("O arquivo não tem texto.");
         }
-        if (paragrafos.stream().noneMatch(paragrafo -> temKana(paragrafo.texto()))) {
-            avisos.add("Nenhum texto em japonês foi encontrado. Confira se é o arquivo certo.");
-        } else if (parecemLinhasCortadas(paragrafos)) {
+        if (parecemLinhasCortadas(paragrafos)) {
             avisos.add("Muitas linhas param no meio da frase. O arquivo parece ter quebra de linha dentro do parágrafo, e "
                 + "cada linha viraria um parágrafo.");
         }
-        return new LivroLido(titulo, codificacao, paragrafos, DivisorDeCapitulos.dividir(paragrafos), avisos);
+        return new LivroLido(titulo, codificacao, paragrafos, DivisorDeCapitulos.dividir(paragrafos), avisos,
+            IdiomaDeOrigem.doTexto(paragrafos));
     }
 
     /**
@@ -183,10 +183,6 @@ public final class LeitorTxt {
         long hiragana = texto.chars().filter(letra -> letra >= 0x3041 && letra <= 0x309F).count();
         long meiaLargura = texto.chars().filter(letra -> letra >= 0xFF61 && letra <= 0xFF9F).count();
         return hiragana > 0 && meiaLargura * 5 < hiragana;
-    }
-
-    private static boolean temKana(String texto) {
-        return texto.chars().anyMatch(letra -> letra >= 0x3041 && letra <= 0x30FF);
     }
 
     private static String semMarcaInicial(String texto) {

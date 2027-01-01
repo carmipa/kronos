@@ -3,6 +3,7 @@ package org.traducao.projeto.novels.infrastructure.txt;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
 import org.traducao.projeto.novels.domain.Leitura;
 import org.traducao.projeto.novels.domain.LivroLido;
 import org.traducao.projeto.novels.domain.NovelException;
@@ -112,7 +113,11 @@ class LeitorTxtTest {
         assertTrue(ler(cortado.getBytes(StandardCharsets.UTF_8)).avisos().getFirst().contains("quebra de linha"));
         String inteiro = "彼は駅の前で長い時間ずっと待っていたのだ。\n".repeat(25);
         assertEquals(List.of(), ler(inteiro.getBytes(StandardCharsets.UTF_8)).avisos());
-        assertTrue(ler("Only English.".getBytes(StandardCharsets.UTF_8)).avisos().getFirst().contains("japonês"));
+        assertEquals(List.of(LivroLido.SEM_IDIOMA), ler("O gato saiu de casa.".getBytes(StandardCharsets.UTF_8)).avisos());
+
+        LivroLido ingles = ler("“The cat was on the roof,” she said.\n".repeat(25).getBytes(StandardCharsets.UTF_8));
+        assertEquals(List.of(), ingles.avisos());
+        assertEquals(IdiomaDeOrigem.INGLES, ingles.idioma());
     }
 
     @Test

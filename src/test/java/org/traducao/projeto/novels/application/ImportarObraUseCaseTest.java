@@ -9,7 +9,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.novels.domain.AcervoMudouException;
 import org.traducao.projeto.novels.domain.DivisaoCapitulo;
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
 import org.traducao.projeto.novels.domain.Leitura;
+import org.traducao.projeto.novels.domain.LivroLido;
 import org.traducao.projeto.novels.domain.NovelException;
 import org.traducao.projeto.novels.domain.Obra;
 import org.traducao.projeto.novels.infrastructure.AcervoEmJson;
@@ -66,7 +68,27 @@ class ImportarObraUseCaseTest {
         assertEquals(List.of(new Obra.ResumoCapitulo(1, "Os dois", 4)), ficha.capitulos());
         assertEquals(3, ficha.paragrafosForaDaImportacao());
         assertEquals("猫.txt", ficha.arquivoDeOrigem());
+        assertEquals(IdiomaDeOrigem.JAPONES, ficha.idioma());
         assertEquals("Gato, Volume 1", examinar.examinar(livro, null).jaImportadoEm());
+    }
+
+    @Test
+    @DisplayName("livro em inglês entra como inglês; livro em outra língua é avisado no exame e recusado na importação")
+    void outrasLinguas() throws IOException {
+        ExaminarLivroUseCase examinar = new ExaminarLivroUseCase(new LeitorDeLivro(), acervo);
+        Files.writeString(livro, "Chapter 1\nIt was the morning of the fair.\nShe was not at home.\n");
+        ExaminarLivroUseCase.Exame ingles = examinar.examinar(livro, null);
+        assertEquals(IdiomaDeOrigem.INGLES, ingles.leitura().livro().idioma());
+        importador(new LeitorDeLivro()).importar(pedido(ingles.sha256(), new DivisaoCapitulo("Um", 0, 3)));
+        assertEquals(IdiomaDeOrigem.INGLES,
+            acervo.estante().series().getFirst().obras().getFirst().ficha().idioma());
+
+        Files.writeString(livro, "Capítulo 1\nEra manhã de feira.\nEla não estava em casa.\n");
+        ExaminarLivroUseCase.Exame outro = examinar.examinar(livro, null);
+        assertEquals(List.of(LivroLido.SEM_IDIOMA), outro.leitura().livro().avisos());
+        assertEquals(LivroLido.SEM_IDIOMA, assertThrows(NovelException.class, () -> importador(new LeitorDeLivro())
+            .importar(pedido(outro.sha256(), new DivisaoCapitulo("Um", 0, 3)))).getMessage());
+        assertEquals(1, acervo.estante().series().getFirst().obras().size());
     }
 
     @Test

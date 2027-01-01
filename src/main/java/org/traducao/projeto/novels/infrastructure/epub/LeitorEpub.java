@@ -2,6 +2,7 @@ package org.traducao.projeto.novels.infrastructure.epub;
 
 import org.traducao.projeto.novels.domain.DivisorDeCapitulos;
 import org.traducao.projeto.novels.domain.DivisorDeCapitulos.Marca;
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
 import org.traducao.projeto.novels.domain.Leitura;
 import org.traducao.projeto.novels.domain.LivroLido;
 import org.traducao.projeto.novels.domain.NovelException;
@@ -91,7 +92,8 @@ public final class LeitorEpub {
         if (marcas.size() < 2) {
             marcas = marcasDasPaginas(paginas);
         }
-        return new LivroLido(titulo, null, paragrafos, DivisorDeCapitulos.cortar(marcas, paragrafos.size()), avisos(paginas));
+        return new LivroLido(titulo, null, paragrafos, DivisorDeCapitulos.cortar(marcas, paragrafos.size()),
+            avisos(paginas), IdiomaDeOrigem.doTexto(paragrafos));
     }
 
     private void recusarCifrado() {

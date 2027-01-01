@@ -2,6 +2,7 @@ package org.traducao.projeto.novels.infrastructure;
 
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.SerializerProvider;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.std.StdSerializer;
@@ -16,6 +17,7 @@ import org.traducao.projeto.novels.domain.Capitulo;
 import org.traducao.projeto.novels.domain.Estante;
 import org.traducao.projeto.novels.domain.Glossario;
 import org.traducao.projeto.novels.domain.NovelException;
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
 import org.traducao.projeto.novels.domain.Obra;
 import org.traducao.projeto.novels.domain.Paragrafo;
 import org.traducao.projeto.novels.domain.Termo;
@@ -223,6 +225,21 @@ class AcervoEmJsonTest {
     }
 
     @Test
+    @DisplayName("ficha gravada antes de existir o idioma abre como livro em japonês")
+    void fichaSemIdioma() throws IOException {
+        acervo.guardar("Gato", ficha("Volume 1", "aa"), CAPITULOS);
+        Path ficha = raiz().resolve("Gato/Volume 1/obra.json");
+        ObjectMapper json = new ObjectMapper();
+        ObjectNode antiga = (ObjectNode) json.readTree(ficha.toFile());
+        assertEquals("INGLES", ((ObjectNode) antiga.get("conteudo")).remove("idioma").asText());
+        json.writeValue(ficha.toFile(), antiga);
+
+        Estante estante = outraInstancia().estante();
+        assertEquals(List.of(), estante.problemas());
+        assertEquals(IdiomaDeOrigem.JAPONES, estante.series().getFirst().obras().getFirst().ficha().idioma());
+    }
+
+    @Test
     @DisplayName("ficha estragada vira aviso, e os outros volumes continuam na estante")
     void fichaEstragada() throws IOException {
         acervo.guardar("Gato", ficha("Volume 1", "aa"), CAPITULOS);
@@ -312,7 +329,8 @@ class AcervoEmJsonTest {
 
     private static Obra ficha(String titulo, String sha256) {
         return new Obra(titulo, "livro.epub", sha256, "EPUB", "2026-12-28T10:00:00-03:00", 0, List.of("Um aviso."),
-            CAPITULOS.stream().map(c -> new Obra.ResumoCapitulo(c.numero(), c.titulo(), c.paragrafos().size())).toList());
+            CAPITULOS.stream().map(c -> new Obra.ResumoCapitulo(c.numero(), c.titulo(), c.paragrafos().size())).toList(),
+            IdiomaDeOrigem.INGLES);
     }
 
     private static Glossario glossario(String... formas) {

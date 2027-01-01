@@ -15,6 +15,7 @@ import org.traducao.projeto.core.execucao.FilaExecucaoPipeline;
 import org.traducao.projeto.core.io.DiretorioBaseKronos;
 import org.traducao.projeto.lore.infrastructure.GerenciadorContexto;
 import org.traducao.projeto.novels.domain.Capitulo;
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
 import org.traducao.projeto.novels.domain.Obra;
 import org.traducao.projeto.novels.domain.Paragrafo;
 import org.traducao.projeto.novels.domain.ports.AcervoPort;
@@ -85,7 +86,7 @@ class TraducaoDeNovelControllerTest {
         }, TradutorLocal.class);
         Capitulo capitulo = new Capitulo(1, "第一章", List.of(new Paragrafo(GATO, false), new Paragrafo(CHUVA, false)));
         volume = acervo.guardar("Série", new Obra("Volume 1", "livro.txt", "aa", "UTF-8", "2026-12-28T10:00:00-03:00", 0,
-            List.of(), List.of(new Obra.ResumoCapitulo(1, "第一章", 2))), List.of(capitulo));
+            List.of(), List.of(new Obra.ResumoCapitulo(1, "第一章", 2)), IdiomaDeOrigem.JAPONES), List.of(capitulo));
     }
 
     @AfterEach

@@ -23,8 +23,8 @@ import java.util.List;
  * <p>INVARIANTES DO DOMÍNIO: o texto vem do arquivo, relido agora, e nunca da tela. As posições dos capítulos só valem
  * para o arquivo que foi examinado; por isso o conteúdo é conferido antes e depois da leitura.
  *
- * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo trocado desde o exame lança {@link AcervoMudouException}; campo faltando
- * lança {@link NovelException}. Nos dois casos nada é gravado.
+ * <p>COMPORTAMENTO EM CASO DE FALHA: arquivo trocado desde o exame lança {@link AcervoMudouException}; campo faltando ou
+ * livro em língua que o KRONOS não traduz lança {@link NovelException}. Nos três casos nada é gravado.
  */
 @ApplicationScoped
 public class ImportarObraUseCase {
@@ -53,6 +53,9 @@ public class ImportarObraUseCase {
         if (livro == null) {
             throw new NovelException("Escolha a codificação do arquivo antes de importar.");
         }
+        if (livro.idioma() == null) {
+            throw new NovelException(LivroLido.SEM_IDIOMA);
+        }
         DivisaoCapitulo.conferir(pedido.capitulos(), livro.paragrafos().size());
 
         List<Capitulo> capitulos = new ArrayList<>();
@@ -67,7 +70,7 @@ public class ImportarObraUseCase {
         }
         return acervo.guardar(serie, new Obra(titulo, pedido.arquivo().getFileName().toString(), pedido.sha256(),
             livro.codificacao(), OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString(),
-            livro.paragrafos().size() - dentro, livro.avisos(), resumos), capitulos);
+            livro.paragrafos().size() - dentro, livro.avisos(), resumos, livro.idioma()), capitulos);
     }
 
     private void conferirArquivo(Pedido pedido) {

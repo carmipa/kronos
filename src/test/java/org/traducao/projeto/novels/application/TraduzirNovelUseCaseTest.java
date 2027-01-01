@@ -16,6 +16,7 @@ import org.traducao.projeto.novels.domain.Capitulo;
 import org.traducao.projeto.novels.domain.GeneroPessoa;
 import org.traducao.projeto.novels.domain.Glossario;
 import org.traducao.projeto.novels.domain.NovelException;
+import org.traducao.projeto.novels.domain.IdiomaDeOrigem;
 import org.traducao.projeto.novels.domain.Obra;
 import org.traducao.projeto.novels.domain.Paragrafo;
 import org.traducao.projeto.novels.domain.Termo;
@@ -120,7 +121,7 @@ class TraduzirNovelUseCaseTest {
             new Capitulo(2, "第二章", List.of(new Paragrafo(GATO, false))));
         volume = acervo.guardar("Série secreta", new Obra("Volume secreto", "livro.txt", "aa", "UTF-8",
             "2026-12-28T10:00:00-03:00", 0, List.of(), capitulos.stream()
-            .map(c -> new Obra.ResumoCapitulo(c.numero(), c.titulo(), c.paragrafos().size())).toList()), capitulos);
+            .map(c -> new Obra.ResumoCapitulo(c.numero(), c.titulo(), c.paragrafos().size())).toList(), IdiomaDeOrigem.JAPONES), capitulos);
         glossario("Kiri");
     }
 
