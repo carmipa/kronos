@@ -17,6 +17,7 @@ import org.traducao.projeto.novels.domain.traducao.MotivoDaPendencia;
 import org.traducao.projeto.novels.domain.traducao.ParagrafoTraduzido;
 import org.traducao.projeto.novels.domain.traducao.ParagrafoTraduzido.Situacao;
 import org.traducao.projeto.novels.domain.traducao.PromptDeNovel;
+import org.traducao.projeto.novels.domain.traducao.RespostaEmLinhas;
 import org.traducao.projeto.novels.domain.traducao.TermosDoTexto;
 import org.traducao.projeto.novels.domain.traducao.TraducaoDoCapitulo;
 
@@ -30,8 +31,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
  * PROPÓSITO DE NEGÓCIO: traduz os capítulos escolhidos, um parágrafo por vez, e grava cada um assim que fica pronto.
@@ -114,7 +117,8 @@ public class TraduzirNovelUseCase {
         }
     }
 
-    private record Tentativa(String texto, Avaliacao avaliacao) {
+    /** {@code sobrou} diz que o modelo escreveu outra versão ou uma nota, e que ela ficou fora do texto. */
+    private record Tentativa(String texto, Avaliacao avaliacao, boolean sobrou) {
     }
 
     private final class Rodada {
@@ -125,6 +129,8 @@ public class TraduzirNovelUseCase {
         private int pendentes;
         private int mantidos;
         private final Set<String> motivosDosMantidos = new LinkedHashSet<>();
+        /** Do capítulo em andamento. */
+        private final Set<Integer> comSobra = new TreeSet<>();
         private String modeloCarregado = "";
 
         private Rodada(Pedido pedido, Ligacao ligacao) {
@@ -176,6 +182,7 @@ public class TraduzirNovelUseCase {
             if (refaz) {
                 acervo.copiarTraducao(pedido.serie(), pedido.obra(), numero);
             }
+            comSobra.clear();
             avisar(numero, ordem, 0, fila.size());
             Map<MotivoDaPendencia, Integer> motivos = new EnumMap<>(MotivoDaPendencia.class);
             List<Double> tamanhos = new ArrayList<>();
@@ -225,6 +232,11 @@ public class TraduzirNovelUseCase {
                 feitos - semTraducao, semTraducao));
             motivos.forEach((motivo, vezes) -> ligacao.console().accept("  %d vez(es): %s.".formatted(vezes,
                 motivo.frase())));
+            if (!comSobra.isEmpty()) {
+                ligacao.console().accept(("  O modelo escreveu outra versão ou uma nota junto da tradução, e eu deixei "
+                    + "fora: parágrafo(s) %s.").formatted(comSobra.stream().map(String::valueOf)
+                    .collect(Collectors.joining(", "))));
+            }
             if (!tamanhos.isEmpty()) {
                 List<Double> emOrdem = tamanhos.stream().sorted().toList();
                 ligacao.console().accept(String.format(Locale.of("pt", "BR"),
@@ -250,6 +262,9 @@ public class TraduzirNovelUseCase {
                     PromptDeNovel.montar(capitulo.idioma(), termos, PromptDeNovel.queCabem(contexto)), vistos);
                 texto.append(texto.isEmpty() || melhor.texto().isEmpty() ? "" : " ").append(melhor.texto());
                 alertas.addAll(melhor.avaliacao().alertas());
+                if (melhor.sobrou()) {
+                    comSobra.add(numero);
+                }
                 if (!melhor.avaliacao().aceita()) {
                     recusa = melhor.avaliacao();
                     break;
@@ -286,7 +301,7 @@ public class TraduzirNovelUseCase {
                     default -> null;
                 };
                 if (motivo != null) {
-                    ultima = new Tentativa("", new Avaliacao(motivo, "", List.of()));
+                    ultima = new Tentativa("", new Avaliacao(motivo, "", List.of()), false);
                     if (motivo == MotivoDaPendencia.RECUSADA) {
                         break;
                     }
@@ -304,19 +319,44 @@ public class TraduzirNovelUseCase {
             return aceita != null ? aceita : ultima;
         }
 
+        /**
+         * PROPÓSITO DE NEGÓCIO: transforma as linhas da resposta em um texto só e o confere.
+         * <p>INVARIANTES DO DOMÍNIO: no inglês, a primeira linha fica sozinha quando é aceita, é a tradução inteira e não
+         * traz mais alertas que tudo junto. Nos outros casos as linhas são juntadas, e a pessoa é avisada.
+         * <p>COMPORTAMENTO EM CASO DE FALHA: devolve a tentativa com o motivo da recusa; não lança.
+         */
         private Tentativa avaliada(IdiomaDeOrigem idioma, List<String> linhas, String pedaco, List<Termo> termos,
                                    List<AvaliadorDeTraducao.Anterior> vistos) {
+            boolean ingles = idioma == IdiomaDeOrigem.INGLES;
             List<String> cheias = linhas.stream().map(String::strip).filter(linha -> !linha.isEmpty()).toList();
-            String texto = Acabamento.semAspasDeFora(pedaco, Acabamento.pontuacao(String.join(" ", cheias)));
-            Avaliacao avaliacao = AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(idioma, pedaco, texto,
-                termos, vistos, conferencia.suspeita(idioma, TermosDoTexto.semOsTermos(pedaco, termos),
-                TermosDoTexto.semOsTermos(texto, termos))));
-            if (cheias.size() > 1 && avaliacao.aceita()) {
-                List<String> alertas = new ArrayList<>(avaliacao.alertas());
-                alertas.add(VARIAS_LINHAS);
-                avaliacao = new Avaliacao(null, avaliacao.detalhe(), alertas);
+            List<String> uteis = ingles ? RespostaEmLinhas.semNotas(pedaco, cheias) : cheias;
+            Tentativa todas = conferida(idioma, String.join(" ", uteis), pedaco, termos, vistos, !uteis.equals(cheias));
+            if (uteis.size() < 2) {
+                return todas;
             }
-            return new Tentativa(texto, avaliacao);
+            if (ingles) {
+                Tentativa primeira = conferida(idioma, uteis.getFirst(), pedaco, termos, vistos, true);
+                if (primeira.avaliacao().aceita() && (!todas.avaliacao().aceita()
+                    || primeira.avaliacao().alertas().size() <= todas.avaliacao().alertas().size())
+                    && RespostaEmLinhas.primeiraBasta(pedaco, primeira.texto(), todas.texto())) {
+                    return primeira;
+                }
+            }
+            if (!todas.avaliacao().aceita()) {
+                return todas;
+            }
+            List<String> alertas = new ArrayList<>(todas.avaliacao().alertas());
+            alertas.add(VARIAS_LINHAS);
+            return new Tentativa(todas.texto(), new Avaliacao(null, todas.avaliacao().detalhe(), alertas),
+                todas.sobrou());
+        }
+
+        private Tentativa conferida(IdiomaDeOrigem idioma, String resposta, String pedaco, List<Termo> termos,
+                                    List<AvaliadorDeTraducao.Anterior> vistos, boolean sobrou) {
+            String texto = Acabamento.semAspasDeFora(idioma, pedaco, Acabamento.pontuacao(resposta));
+            return new Tentativa(texto, AvaliadorDeTraducao.avaliar(new AvaliadorDeTraducao.Exame(idioma, pedaco, texto,
+                termos, vistos, conferencia.suspeita(idioma, TermosDoTexto.semOsTermos(pedaco, termos),
+                TermosDoTexto.semOsTermos(texto, termos)))), sobrou);
         }
 
         /** O parágrafo guardado é o antigo e não traz esta recusa; sem dizer aqui, a pessoa não saberia dela. */

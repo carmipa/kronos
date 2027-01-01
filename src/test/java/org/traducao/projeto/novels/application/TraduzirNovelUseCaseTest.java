@@ -35,6 +35,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -291,6 +292,66 @@ class TraduzirNovelUseCaseTest {
         assertEquals(CERTAS.get(GATO), traducoes().getFirst());
         assertEquals(EstadoDoParagrafo.COM_ALERTA, estados().getFirst());
         assertEquals(EstadoDoParagrafo.VALE, estados().get(1));
+    }
+
+    @Test
+    @DisplayName("inglês: segunda versão e nota do modelo ficam fora; parágrafo só quebrado em linhas continua inteiro")
+    void versoesDoIngles() {
+        Map<String, List<String>> respostas = new LinkedHashMap<>();
+        respostas.put("“Would you like some tea?”", List.of("“Você gostaria de um chá?”", "“Quer um chá?”"));
+        respostas.put("The boat left the harbor before sunrise.",
+            List.of("O barco deixou o porto antes do amanhecer.", "(Nota: A tradução mantém o tom do original.)"));
+        respostas.put("He put the cup down and answered, “Not today.”",
+            List.of("“Ele pousou a xícara e respondeu: 'Hoje não.'”", "“Hoje não dá.”"));
+        respostas.put("The boat left. Nobody waved.", List.of("O barco partiu.", "Ninguém acenou."));
+        respostas.put("When the night came, the rain began to fall on the harbor.",
+            List.of("Quando a noite chegou,", "a chuva começou a cair sobre o porto."));
+        respostas.put("He walked along the pier until the lamps went out.",
+            List.of("Ele andou pelo cais.", "Só parou quando as lâmpadas se apagaram."));
+        respostas.put("She read it aloud. (Note: the ship leaves at six.)",
+            List.of("Ela leu em voz alta.", "(Nota: o navio parte às seis.)"));
+        respostas.put("The captain counted 12 lamps on the pier.",
+            List.of("O capitão contou as lâmpadas do cais.", "Eram 12 lâmpadas."));
+        respostas.forEach((original, linhas) -> {
+            TradutorPort.Resposta resposta = new TradutorPort.Resposta(TradutorPort.Desfecho.TEXTO, linhas);
+            modelo.combinar(original, resposta, resposta);
+        });
+        int quantos = respostas.size();
+        AcervoPort.Local ingles = acervo.guardar("Outra série", new Obra("Book", "book.txt", "bb", "UTF-8",
+            "2027-01-01T10:00:00-03:00", 0, List.of(), List.of(new Obra.ResumoCapitulo(1, "One", quantos)),
+            IdiomaDeOrigem.INGLES), List.of(new Capitulo(1, "One", respostas.keySet().stream()
+            .map(original -> new Paragrafo(original, false)).toList())));
+
+        casoDeUso().traduzir(new Pedido(ingles.serie(), ingles.obra(), List.of(1), "modelo-a", false),
+            new Ligacao(console::add, passo -> {
+            }, () -> false));
+
+        List<ParagrafoTraduzido> prontos = new AcervoEmJson(new ObjectMapper())
+            .traducao(ingles.serie(), ingles.obra(), 1).paragrafos();
+        assertEquals(List.of("— Você gostaria de um chá?", "O barco deixou o porto antes do amanhecer.",
+            "Ele pousou a xícara e respondeu: “Hoje não.”", "O barco partiu. Ninguém acenou.",
+            "Quando a noite chegou, a chuva começou a cair sobre o porto.",
+            "Ele andou pelo cais. Só parou quando as lâmpadas se apagaram.",
+            "Ela leu em voz alta. (Nota: o navio parte às seis.)",
+            "O capitão contou as lâmpadas do cais. Eram 12 lâmpadas."),
+            prontos.stream().map(ParagrafoTraduzido::texto).toList());
+        assertEquals(List.of(false, false, false, true, true, true, true, true),
+            prontos.stream().map(pronto -> !pronto.alertas().isEmpty()).toList());
+        assertTrue(console.stream().anyMatch(linha -> linha.contains("parágrafo(s) 1, 2, 3")), console.toString());
+        assertTrue(console.stream().noneMatch(linha -> linha.contains("chá") || linha.contains("barco")),
+            console.toString());
+    }
+
+    @Test
+    @DisplayName("japonês: as linhas continuam sendo juntadas e avisadas, como antes de haver inglês")
+    void versoesDoJapones() {
+        modelo.combinar(GATO, linhas("O gato dormia no jardim.", "O gato cochilava no quintal."),
+            linhas("O gato dormia no jardim.", "O gato cochilava no quintal."));
+
+        rodar(false, 1);
+
+        assertEquals("O gato dormia no jardim. O gato cochilava no quintal.", traducoes().getFirst());
+        assertEquals(EstadoDoParagrafo.COM_ALERTA, estados().getFirst());
     }
 
     @Test

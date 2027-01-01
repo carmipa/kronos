@@ -26,7 +26,7 @@ gradlew test --tests "*CatracaEsqueletoDoProjetoAtualizadoTest*" -Dkronos.esquel
 | fatias funcionais | **24** |
 | peers | **5** |
 | infra transversal | **2** |
-| classes em `src/main` | **789** |
+| classes em `src/main` | **790** |
 | classes em `src/test` | **714** |
 
 ---
@@ -962,7 +962,7 @@ vitrine/
 
 ### Sem grupo declarado no menu
 
-#### `novels` — 59 classes
+#### `novels` — 60 classes
 
 ```text
 novels/
@@ -992,6 +992,7 @@ novels/
 │   │   ├── NumerosDoTexto.java
 │   │   ├── ParagrafoTraduzido.java
 │   │   ├── PromptDeNovel.java
+│   │   ├── RespostaEmLinhas.java
 │   │   ├── SentidoDoIngles.java
 │   │   ├── Suspeita.java
 │   │   ├── TermosDoTexto.java

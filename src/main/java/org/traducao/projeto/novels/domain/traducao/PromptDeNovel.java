@@ -20,7 +20,7 @@ import java.util.List;
 public final class PromptDeNovel {
 
     private static final int VERSAO_DO_JAPONES = 2;
-    private static final int VERSAO_DO_INGLES = 1;
+    private static final int VERSAO_DO_INGLES = 2;
     static final int PARAGRAFOS_DE_CONTEXTO = 3;
     static final int LETRAS_DE_CONTEXTO = 1_200;
 
@@ -47,6 +47,7 @@ public final class PromptDeNovel {
         - Não traduza ao pé da letra expressão que não existe em português.
         - Mantenha as aspas onde começa e onde termina cada fala.
         - Não deixe nenhuma palavra em inglês, a não ser nome próprio, e não use outro idioma.
+        - Dê uma versão só, sem outra opção nem explicação.
         - Responda só com a tradução, em uma linha, sem comentário, nota ou título.""";
 
     private PromptDeNovel() {

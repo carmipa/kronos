@@ -208,6 +208,8 @@ Ninguém precisa saber o idioma do livro para achar estes problemas:
 
 O modelo tem até três chances por parágrafo antes de ele ficar pendente. **Aviso não é erro:** a regra compara sinais do texto, não o sentido. Uma tradução sem aviso ainda pode estar errada.
 
+Em livro em inglês, o modelo às vezes escreve a tradução e, na linha seguinte, outra versão dela ou uma nota. O KRONOS fica com a primeira quando ela tem todas as frases do original e o tamanho mais próximo do dele. O console diz em quais parágrafos isso aconteceu. Se não der para ter certeza, as linhas são juntadas e o parágrafo ganha um aviso. No japonês, as linhas são sempre juntadas, com aviso.
+
 ### Quando a tradução fica velha
 
 Trocou o modelo, mudou no glossário um nome que aparece no parágrafo ou atualizou o KRONOS para uma versão com outras regras de tradução? A tela conta quantos são **de outra versão** e pergunta o que fazer. Refazer só acontece quando você confirma, e a versão de antes é copiada para `traducao/anteriores/`.

@@ -25,6 +25,8 @@ public final class Acabamento {
     private static final Pattern ENTRADA_DE_FALA = Pattern.compile("^(?:[-–—―][ \\t]*)+");
     private static final Pattern TRACO_SOLTO = Pattern.compile(" [-–―] ");
     private static final Pattern ENTRE_ASPAS = Pattern.compile("“([^“”]*)”");
+    private static final Pattern ASPAS_SIMPLES =
+        Pattern.compile("(?<![\\p{L}\\p{N}])['‘]([^'‘’“”]+)['’](?![\\p{L}\\p{N}])");
 
     private Acabamento() {
     }
@@ -137,6 +139,19 @@ public final class Acabamento {
         boolean abreNoOriginal = original.isEmpty() || "「『《〈【（(“\"".indexOf(original.charAt(0)) >= 0;
         return abreNoOriginal || traducao.length() <= 2 || !inteiraEntre(traducao, '“', '”') ? traducao
             : traducao.substring(1, traducao.length() - 1).strip();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: como {@link #semAspasDeFora(String, String)}, e a fala que ficava dentro delas ganha aspas
+     * duplas: “Ele disse: 'Não.'” vira Ele disse: “Não.”
+     * <p>INVARIANTES DO DOMÍNIO: as simples só mudam quando as de fora saíram e, no inglês, o original tem aspas.
+     * Apóstrofo dentro de palavra fica.
+     * <p>COMPORTAMENTO EM CASO DE FALHA: na dúvida, as aspas simples ficam.
+     */
+    public static String semAspasDeFora(IdiomaDeOrigem idioma, String original, String traducao) {
+        String texto = semAspasDeFora(original, traducao);
+        return idioma != IdiomaDeOrigem.INGLES || texto.equals(traducao) || original.indexOf('“') < 0
+            || texto.indexOf('“') >= 0 ? texto : ASPAS_SIMPLES.matcher(texto).replaceAll("“$1”");
     }
 
     /** O texto é um trecho só, da marca que abre à que fecha. */
