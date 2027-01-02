@@ -1886,7 +1886,7 @@ span.icone-rotulo.material-symbols-outlined {
    BARRA DO TOPO E ÁREAS — comportamento em js/areas.js
    Quem decide o que aparece é o data-area do <body>: o menu é um só, filtrado aqui.
    ========================================================================== */
-/* Três colunas com laterais iguais: é isso que põe os botões das áreas no meio exato da tela,
+/* Três colunas com laterais iguais: é isso que põe os botões no meio exato da tela,
    com ou sem o Menu à esquerda. `min-content` impede que uma lateral cubra o meio na tela estreita. */
 .barra-topo {
     flex: 0 0 auto;
@@ -1914,7 +1914,6 @@ span.icone-rotulo.material-symbols-outlined {
 
 .barra-topo-ponta {
     justify-content: flex-end;
-    gap: 0.25rem;
 }
 
 .seletor-area {
@@ -1961,8 +1960,7 @@ span.icone-rotulo.material-symbols-outlined {
     display: inline-block;
 }
 
-.seletor-area-botao,
-.barra-topo-tela {
+.seletor-area-botao {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
@@ -1980,36 +1978,24 @@ span.icone-rotulo.material-symbols-outlined {
     cursor: pointer;
 }
 
-/* Ajuda e Sobre: abrem uma tela, não trocam de área; por isso não repetem o destaque das áreas */
-.barra-topo-tela {
-    padding: 0.25rem 0.625rem;
-}
-
-.barra-topo-tela[aria-current="page"] {
-    color: var(--text-primary);
-    border-color: var(--border-active);
-}
-
-.seletor-area-botao:hover,
-.barra-topo-tela:hover {
+.seletor-area-botao:hover {
     color: var(--text-primary);
     background: rgb(var(--realce-rgb) / 0.04);
 }
 
-.seletor-area-botao[aria-pressed="true"] {
+.seletor-area-botao[aria-pressed="true"],
+.seletor-area-botao[aria-current="page"] {
     color: var(--text-primary);
     background: rgb(var(--ciano-rgb) / 0.12);
     border-color: var(--accent-cyan);
 }
 
-.seletor-area-botao:focus-visible,
-.barra-topo-tela:focus-visible {
+.seletor-area-botao:focus-visible {
     outline: 2px solid var(--accent-cyan);
     outline-offset: 2px;
 }
 
-.seletor-area-botao .material-symbols-outlined,
-.barra-topo-tela .material-symbols-outlined {
+.seletor-area-botao .material-symbols-outlined {
     font-size: 1.25rem;
 }
 
@@ -2046,20 +2032,6 @@ body[data-area="inicio"] .main-content {
     flex-basis: 100%;
 }
 
-/* Ícone em cima e nome embaixo: a ponta direita encolhe e os botões das áreas seguem no meio */
-@media (max-width: 1200px) {
-    .barra-topo-tela {
-        flex-direction: column;
-        justify-content: center;
-        gap: 0.125rem;
-        min-width: 2.75rem;
-        padding: 0.25rem;
-        font-size: 0.75rem;
-        line-height: 1.1;
-        text-align: center;
-    }
-}
-
 @media (max-width: 992px) {
     .barra-topo {
         padding: 0.25rem 4%;
@@ -2070,8 +2042,8 @@ body[data-area="inicio"] .main-content {
     }
 }
 
-/* Ícone em cima e nome embaixo também nas áreas: em linha, os botões saíam do centro abaixo de 860 px */
-@media (max-width: 900px) {
+/* Ícone em cima e nome embaixo: em linha, os seis botões não cabem entre as duas pontas */
+@media (max-width: 1100px) {
     .barra-topo .barra-movel-menu,
     .seletor-area-botao {
         position: relative;
@@ -2107,7 +2079,7 @@ body[data-area="inicio"] .main-content {
     }
 }
 
-/* No celular Ajuda e Sobre saem da barra, que não comporta mais botões em 320 px: estão no Menu de
+/* No celular Telemetria, Ajuda e Sobre saem da barra, que não comporta mais botões em 320 px: estão no Menu de
    cada área e nos cartões do fim da home. */
 @media (max-width: 640px) {
     .barra-topo {
@@ -2115,7 +2087,7 @@ body[data-area="inicio"] .main-content {
         padding: 0.25rem 2%;
     }
     .barra-topo .barra-movel-marca,
-    .barra-topo-tela {
+    .seletor-tela {
         display: none;
     }
     .seletor-area {

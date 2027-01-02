@@ -335,9 +335,9 @@ No centro do topo ficam os três botões que trocam de área. O **Início** não
 | 📺 **Animes** | As etapas do pipeline, nos grupos abaixo |
 | 📚 **Mangás e Novels** | `Início da Leitura` · `N1 Obras` · `N2 Glossário` · `N3 Tradução` |
 
-À direita ficam **Ajuda**, que abre a Documentação, e **Sobre**: os dois servem em qualquer área, inclusive no Início, e não trocam de área. No celular eles saem da barra e continuam no menu de cada área e nos cartões do fim do Início.
+No mesmo grupo, no centro da barra, ficam **Telemetria**, **Ajuda**, que abre a Documentação, e **Sobre**: os três servem em qualquer área, inclusive no Início, e não trocam de área. No celular eles saem da barra e continuam no menu de cada área e nos cartões do fim do Início.
 
-Ao lado deles, o botão de lua ou sol troca entre o **tema escuro** e o **tema claro**, e o navegador lembra a escolha. Enquanto há trabalho rodando, o botão da área dona dele diz `rodando`.
+No canto direito, o botão de lua ou sol troca entre o **tema escuro** e o **tema claro**, e o navegador lembra a escolha. Enquanto há trabalho rodando, o botão da área dona dele diz `rodando`.
 
 Na área Animes, a barra lateral organiza os painéis em **6 grupos acordeão** (recolhíveis, com estado lembrado entre visitas), espelhando a ordem do pipeline. O grupo **Sistema** aparece também em Mangás e Novels:
 

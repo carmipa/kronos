@@ -61,15 +61,15 @@ parou:
 
 ### Navegação na SPA
 
-A barra do topo troca entre **Início**, **Animes** e **Mangás e Novels** (`js/areas.js`), com os três
+A barra do topo troca entre **Início**, **Animes** e **Mangás e Novels** (`js/areas.js`), com os
 botões no centro da tela. A home (Início) não tem menu lateral; ele aparece ao entrar numa área. O menu é um só: cada grupo declara `data-area` (`inicio`, `animes`, `leitura` ou `comum`) e o CSS esconde os da
 outra área. Trocar de área não para trabalho nenhum: quando há trabalho na fila, o botão
 da área dona dele (Animes ou Mangás e Novels) diz "rodando". O navegador lembra a área e a última tela de cada uma, e o endereço explícito
 (`/#traducao`) vence a memória. Quem confere as marcas é a `CatracaAreasDoMenuTest`.
 
-À direita da barra ficam **Ajuda** (abre a Documentação) e **Sobre**, que passam pelo item do menu de mesmo nome
-e não trocam de área: é por eles que se chega às duas telas no Início, que não tem menu lateral. Até 640 px os dois
-saem da barra e continuam no menu de cada área e nos cartões do fim do Início. Até 900 px os botões das áreas ficam
+No mesmo grupo central ficam **Telemetria**, **Ajuda** (abre a Documentação) e **Sobre**, que passam pelo item do menu
+e não trocam de área: é por eles que se chega às três telas no Início, que não tem menu lateral. Só um botão fica
+aceso por vez, e no canto fica só a troca de cores. Até 640 px os três saem da barra e continuam no menu de cada área e nos cartões do fim do Início. Até 1100 px os botões ficam
 no formato compacto, com o ícone em cima do nome, para continuarem no centro da tela.
 
 Na área Mangás e Novels, o menu tem **Início da Leitura**, `N1 Obras`, `N2 Glossário` e `N3 Tradução`

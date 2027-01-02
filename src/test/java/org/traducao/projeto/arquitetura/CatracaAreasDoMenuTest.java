@@ -156,7 +156,7 @@ class CatracaAreasDoMenuTest {
     }
 
     /**
-     * PROPÓSITO DE NEGÓCIO: lê os botões do topo que abrem uma tela (Ajuda, Sobre) e acusa o que não abre.
+     * PROPÓSITO DE NEGÓCIO: lê os botões do topo que abrem uma tela (Telemetria, Ajuda, Sobre) e acusa o que não abre.
      *
      * <p>INVARIANTES DO DOMÍNIO: o destino é o {@code data-target} de um item do menu, porque o clique passa por ele.
      *
@@ -177,7 +177,7 @@ class CatracaAreasDoMenuTest {
     @Test
     @DisplayName("CONTROLE: acusa o botão do topo que aponta para tela inexistente e aceita o que existe")
     void leitorDosAtalhosCalibrado() {
-        String pagina = "<button class=\"barra-topo-tela\" data-tela-do-topo=\"%s\"></button>"
+        String pagina = "<button class=\"seletor-tela\" data-tela-do-topo=\"%s\"></button>"
             + "<nav class=\"nav-menu\"><button class=\"nav-item\" data-target=\"sobre\"></button></nav>"
             + "<section data-target=\"fora-do-menu\"></section>";
         assertEquals(List.of(), atalhosSemTela(pagina.formatted("sobre")));
@@ -186,13 +186,18 @@ class CatracaAreasDoMenuTest {
     }
 
     @Test
-    @DisplayName("Ajuda e Sobre estão no topo, abrem telas do menu e o módulo das áreas os liga")
-    void ajudaEsobreNoTopo() throws IOException {
+    @DisplayName("Telemetria, Ajuda e Sobre ficam no grupo central do topo, abrem telas do menu e estão ligados")
+    void telasNoGrupoCentralDoTopo() throws IOException {
         String html = ler("index.html");
-        assertEquals(List.of("documentacao", "sobre"), atalhosDoTopo(html));
+        List<String> telas = List.of("telemetria", "documentacao", "sobre");
+        assertEquals(telas, atalhosDoTopo(html));
+        int grupo = html.indexOf("<div class=\"seletor-area\"");
+        assertTrue(grupo >= 0, "NAO VERIFICADO: o grupo central do topo não foi achado");
+        assertEquals(telas, atalhosDoTopo(html.substring(grupo, html.indexOf("</div>", grupo))),
+            "botão fora do grupo central: o topo volta a ter menus separados");
         assertEquals(List.of(), atalhosSemTela(html), "botão do topo que não abre nada");
         assertTrue(ler("js/areas.js").contains("querySelectorAll('[data-tela-do-topo]')"),
-            "areas.js não liga os botões Ajuda e Sobre");
+            "areas.js não liga os botões Telemetria, Ajuda e Sobre");
     }
 
     @Test

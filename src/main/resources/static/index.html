@@ -61,8 +61,9 @@
 <body data-area="inicio">
     <div class="app-container">
         <!-- Barra do topo: troca entre as áreas (js/areas.js). Até 992 px traz também o botão que
-             abre o menu lateral como gaveta por cima do conteúdo (js/gaveta.js). Ajuda e Sobre abrem as
-             mesmas telas do grupo Sistema e servem a qualquer área, inclusive à home. -->
+             abre o menu lateral como gaveta por cima do conteúdo (js/gaveta.js). Telemetria, Ajuda e Sobre
+             abrem as mesmas telas do grupo Sistema e servem a qualquer área, inclusive à home. Todos os
+             botões ficam juntos no centro; no canto, só a troca de cores. -->
         <div class="barra-topo">
             <div class="barra-topo-lado">
                 <button type="button" class="barra-movel-menu" id="btn-menu-movel" aria-controls="menu-lateral"
@@ -72,7 +73,7 @@
                 </button>
                 <span class="barra-movel-marca" translate="no">KRONOS CORE</span>
             </div>
-            <div class="seletor-area" role="group" aria-label="Área do KRONOS">
+            <div class="seletor-area" role="group" aria-label="Menu do topo">
                 <button type="button" class="seletor-area-botao" data-abrir-area="inicio" aria-pressed="true">
                     <span class="material-symbols-outlined" aria-hidden="true" translate="no">home</span>
                     <span>Início</span>
@@ -93,16 +94,20 @@
                         <span class="seletor-area-rodando-texto">rodando</span>
                     </span>
                 </button>
-            </div>
-            <div class="barra-topo-ponta">
-                <button type="button" class="barra-topo-tela" data-tela-do-topo="documentacao">
+                <button type="button" class="seletor-area-botao seletor-tela" data-tela-do-topo="telemetria">
+                    <span class="material-symbols-outlined" aria-hidden="true" translate="no">monitoring</span>
+                    <span>Telemetria</span>
+                </button>
+                <button type="button" class="seletor-area-botao seletor-tela" data-tela-do-topo="documentacao">
                     <span class="material-symbols-outlined" aria-hidden="true" translate="no">description</span>
                     <span>Ajuda</span>
                 </button>
-                <button type="button" class="barra-topo-tela" data-tela-do-topo="sobre">
+                <button type="button" class="seletor-area-botao seletor-tela" data-tela-do-topo="sobre">
                     <span class="material-symbols-outlined" aria-hidden="true" translate="no">person</span>
                     <span>Sobre</span>
                 </button>
+            </div>
+            <div class="barra-topo-ponta">
                 <button type="button" class="botao-tema" data-trocar-tema aria-label="Tema escuro" aria-pressed="true"
                     data-tooltip="Troca as cores da tela entre o tema escuro e o tema claro.">
                     <span class="material-symbols-outlined botao-tema-lua" aria-hidden="true" translate="no">dark_mode</span>

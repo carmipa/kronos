@@ -4,15 +4,17 @@
  * PROPÓSITO DE NEGÓCIO: legenda de anime e livro têm etapas diferentes. Com tudo num menu só, quem
  * veio traduzir um episódio teria de procurar no meio das telas de leitura, e o contrário também.
  * Aqui o mesmo menu lateral mostra só os grupos da área aberta, mais os que servem às duas. A home
- * (Início) não tem menu lateral: ele só aparece depois que a pessoa entra numa área. Por isso Ajuda
- * (a Documentação) e Sobre também têm botão no topo: dali se chega a eles de qualquer lugar.
+ * (Início) não tem menu lateral: ele só aparece depois que a pessoa entra numa área. Por isso
+ * Telemetria, Ajuda (a Documentação) e Sobre também têm botão no topo: dali se chega a eles de
+ * qualquer lugar.
  *
  * INVARIANTES DO DOMÍNIO:
  *  - o que esconde os grupos e o menu é o CSS, a partir de `data-area` no `<body>`; o HTML já nasce
  *    em `inicio`, para o menu não piscar na home enquanto a página carrega;
  *  - trocar de área só troca o que está à vista: nenhum trabalho para, nenhum formulário se perde;
  *  - tela `comum` (Telemetria, Documentação…) não muda a área nem é guardada como última tela;
- *  - Ajuda e Sobre passam pelo item do menu de mesmo nome: título, painel e menu mudam juntos;
+ *  - Telemetria, Ajuda e Sobre passam pelo item do menu: título, painel e menu mudam juntos;
+ *  - só um botão do topo fica aceso: o da tela comum aberta por ele ou, sem ela, o da área;
  *  - o navegador lembra a área e a última tela de cada uma, mas a escolha de quem já clicou e o
  *    endereço explícito (`/#traducao`) vencem a memória;
  *  - lembrança que aponta para tela inexistente ou de outra área é descartada.
@@ -95,21 +97,30 @@ const areaAtual = () => document.body.dataset.area;
 function mostrarArea(area) {
     if (!AREAS.includes(area)) return;
     document.body.dataset.area = area;
+    acenderArea(area);
+}
+
+/** Acende o botão da área e apaga os outros; `null` apaga todos. */
+function acenderArea(area) {
     document.querySelectorAll('[data-abrir-area]').forEach((botao) => {
         botao.setAttribute('aria-pressed', String(botao.dataset.abrirArea === area));
     });
 }
 
 /**
- * PROPÓSITO DE NEGÓCIO: diz em Ajuda e em Sobre qual dos dois é a tela aberta.
- * INVARIANTES DO DOMÍNIO: no máximo um fica marcado, também para o leitor de tela.
- * COMPORTAMENTO EM CASO DE FALHA: tela sem botão no topo desmarca os dois.
+ * PROPÓSITO DE NEGÓCIO: mostra no topo onde a pessoa está: Telemetria, Ajuda, Sobre ou a área aberta.
+ * INVARIANTES DO DOMÍNIO: só um botão do topo fica aceso, também para o leitor de tela; a área não muda.
+ * COMPORTAMENTO EM CASO DE FALHA: tela sem botão no topo acende o da área aberta.
  */
 function marcarTelaDoTopo(tela) {
+    let temBotao = false;
     document.querySelectorAll('[data-tela-do-topo]').forEach((botao) => {
-        if (botao.dataset.telaDoTopo === tela) botao.setAttribute('aria-current', 'page');
+        const aberta = botao.dataset.telaDoTopo === tela;
+        temBotao ||= aberta;
+        if (aberta) botao.setAttribute('aria-current', 'page');
         else botao.removeAttribute('aria-current');
     });
+    acenderArea(temBotao ? null : document.body.dataset.area);
 }
 
 /**

@@ -2,7 +2,7 @@
  * VERIFICAÇÃO DO TEMA CLARO/ESCURO E DO MENU CENTRAL NO NAVEGADOR REAL — KRONOS.
  *
  * PROPÓSITO DE NEGÓCIO: quem escolhe o tema claro precisa ler o painel inteiro com a mesma facilidade
- * do escuro, e os botões das áreas precisam ficar no meio da tela. O teste do Gradle lê os arquivos;
+ * do escuro, e os botões do topo precisam ficar no meio da tela. O teste do Gradle lê os arquivos;
  * este roteiro mede o que o Chromium desenha.
  *
  * INVARIANTES DO DOMÍNIO:
@@ -10,9 +10,10 @@
  *  - a página abre no tema lembrado antes de existir `<body>`; valor desconhecido abre no escuro;
  *  - o botão troca o tema, diz se está ligado (`aria-pressed`) e a escolha sobrevive à recarga;
  *  - no toque, a dica do botão não fica aberta por cima da página;
- *  - os botões das áreas ficam no centro da tela e nada rola para o lado, de 320 a 2560 px, também com o
+ *  - os botões do topo ficam juntos, no centro da tela (no canto, só a troca de cores), e nada rola para o lado, de 320 a 2560 px, também com o
  *    aviso "rodando" à vista;
- *  - Ajuda e Sobre abrem a tela deles sem trocar de área, pelo mouse e pelo teclado; no celular saem da barra;
+ *  - Telemetria, Ajuda e Sobre abrem a tela deles sem trocar de área, pelo mouse e pelo teclado; no celular saem da barra;
+ *  - só um botão do topo fica aceso por vez;
  *  - cada detector é calibrado com um defeito e com um caso legítimo: sem isso, sai 2.
  *
  * COMPORTAMENTO EM CASO DE FALHA: sai 0 (passou), 1 (reprovou) ou 2 (não verificou).
@@ -32,7 +33,7 @@ const AXE = readFileSync(join(AQUI, 'node_modules', 'axe-core', 'axe.min.js'), '
 const ESTATICO = join(AQUI, '..', '..', 'src', 'main', 'resources', 'static');
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon' };
-const LARGURAS = [320, 360, 390, 640, 641, 768, 900, 901, 992, 1024, 1200, 1201, 1366, 1920, 2560];
+const LARGURAS = [320, 360, 390, 640, 641, 768, 900, 992, 993, 1024, 1100, 1101, 1200, 1366, 1920, 2560];
 const TEMAS = ['escuro', 'claro'];
 
 const ok = [];
@@ -126,10 +127,13 @@ const contraste = (page) => page.evaluate(async () => {
 
 /* ---------- menu das áreas no meio da tela ---------- */
 const desvio = (page) => page.evaluate(() => {
-  const b = [...document.querySelectorAll('.seletor-area [data-abrir-area]')].map((x) => x.getBoundingClientRect());
+  const b = [...document.querySelectorAll('.barra-topo button:not(.barra-movel-menu):not(.botao-tema)')].map((x) => x.getBoundingClientRect()).filter((x) => x.width);
+  const vaos = b.slice(1).map((x, i) => x.left - b[i].right);
+  const canto = document.querySelector('.botao-tema').getBoundingClientRect().left - Math.max(...b.map((x) => x.right));
   const largura = document.documentElement.clientWidth;
   return { d: Math.abs((Math.min(...b.map((x) => x.left)) + Math.max(...b.map((x) => x.right))) / 2 - largura / 2),
-    rola: document.documentElement.scrollWidth - largura };
+    rola: document.documentElement.scrollWidth - largura, n: b.length, canto,
+    juntos: vaos.every((v) => v >= 0 && v <= 8) };
 });
 await Promise.all(LARGURAS.map(async (largura) => {
   const { ctx, page } = await abrir({ largura });
@@ -142,7 +146,9 @@ await Promise.all(LARGURAS.map(async (largura) => {
     const r = await desvio(page);
     confere(r.d <= 1.5 && r.rola <= 0, `${largura}px ${area} com trabalho rodando: botões no centro (desvio ${r.d.toFixed(1)}px, sobra lateral ${r.rola}px)`);
     await page.evaluate(() => { document.getElementById('area-animes-rodando').hidden = true; });
-    for (const tela of ['documentacao', 'sobre']) {
+    const quantos = largura <= 640 ? 3 : 6;
+    confere(m.n === quantos && m.juntos && r.juntos && m.canto >= 0 && r.canto >= 0, `${largura}px ${area}: ${quantos} botões juntos, sem encostar na troca de cores (${m.n}, canto ${r.canto.toFixed(0)}px)`);
+    for (const tela of ['telemetria', 'documentacao', 'sobre']) {
       const atalho = page.locator(`[data-tela-do-topo="${tela}"]`);
       if (largura <= 640) {
         confere(!(await atalho.isVisible()), `${largura}px ${area}: ${tela} fora da barra no celular`);
@@ -151,12 +157,13 @@ await Promise.all(LARGURAS.map(async (largura) => {
       await atalho.focus();
       await page.keyboard.press(tela === 'sobre' ? 'Space' : 'Enter');
       const aberta = await page.evaluate(() => ({ painel: document.querySelector('.panel.active')?.id, area: document.body.dataset.area,
-        marcados: [...document.querySelectorAll('[data-tela-do-topo][aria-current="page"]')].map((x) => x.dataset.telaDoTopo).join() }));
+        marcados: [...document.querySelectorAll('.seletor-area [aria-current="page"], .seletor-area [aria-pressed="true"]')].map((x) => x.dataset.telaDoTopo || x.dataset.abrirArea).join() }));
       confere(aberta.painel === `panel-${tela}` && aberta.area === area && aberta.marcados === tela,
         `${largura}px ${area}: ${tela} abre pelo topo sem trocar de área (${JSON.stringify(aberta)})`);
     }
     await page.click(`[data-abrir-area="${area}"]`);
-    confere(await page.locator('[data-tela-do-topo][aria-current]').count() === 0, `${largura}px ${area}: voltar à área desmarca Ajuda e Sobre`);
+    const acesos = await page.evaluate(() => [...document.querySelectorAll('.seletor-area [aria-current], .seletor-area [aria-pressed="true"]')].map((x) => x.dataset.telaDoTopo || x.dataset.abrirArea).join());
+    confere(acesos === area, `${largura}px ${area}: voltar à área acende só o botão dela (${acesos})`);
   }
   if (largura === 1366) {
     await page.addStyleTag({ content: '.seletor-area{justify-self:start!important;margin-left:0!important;transform:translateX(-80px)}' });

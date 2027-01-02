@@ -121,7 +121,7 @@ catraca é cega fora do próprio prefixo — foi por isso que precisaram ser qua
 | Guarda | Testes | O que impede |
 |--------|-------:|--------------|
 | `CatracaMenuPadronizadoTest` | 6 | Item de menu sem painel, etapa numerada `N.M` sem `docs/etapa-N.M-*.md`, página de `docs/` fora do painel de documentação e ícone repetido entre itens |
-| `CatracaAreasDoMenuTest` | 6 | Grupo do menu sem a área (`data-area`), tela de uma área aparecendo na lateral da outra, home com menu lateral e botão do topo (Ajuda, Sobre) que não abre nada |
+| `CatracaAreasDoMenuTest` | 6 | Grupo do menu sem a área (`data-area`), tela de uma área aparecendo na lateral da outra, home com menu lateral e botão do topo (Telemetria, Ajuda, Sobre) que não abre nada ou que saiu do grupo central |
 | `CatracaAvisoSonoroNasTelasLongasTest` | 11 | Tela que espera a fila terminar em silêncio, tela que diz que acabou sem ter visto a fila livre (com o servidor respondendo erro ou fora do ar), o “Aplicar” da 2.3 destravado por um ensaio que não terminou — e o aviso virar uma segunda cópia do áudio em vez do módulo compartilhado |
 | `CatracaCartaoDoAlvoTemDonoUnicoTest` | 4 | Cada tela montar o próprio cartão de "para onde vou escrever". Três cópias já tinham divergido |
 | `CatracaConsoleOrfaoNaUiTest` | 3 | Console que nunca recebe nada — o defeito que faz job saudável parecer travado e leva o operador a matar o processo |

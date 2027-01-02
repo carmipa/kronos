@@ -41,7 +41,7 @@ export function inicializarGaveta() {
     const gaveta = document.querySelector('.sidebar');
     const sombra = document.querySelector('.gaveta-sombra');
     const conteudo = document.querySelector('.main-content');
-    const atalhosDoTopo = document.querySelectorAll('.seletor-area, .barra-topo-tela');
+    const atalhosDoTopo = document.querySelectorAll('.seletor-area');
     const fecharDentro = document.getElementById('btn-gaveta-fechar');
     if (!botao || !gaveta || !sombra || !conteudo) return false;
 
