@@ -128,7 +128,8 @@ const contraste = (page) => page.evaluate(async () => {
 /* ---------- menu das áreas no meio da tela ---------- */
 const desvio = (page) => page.evaluate(() => {
   const b = [...document.querySelectorAll('.barra-topo button:not(.barra-movel-menu):not(.botao-tema)')].map((x) => x.getBoundingClientRect()).filter((x) => x.width);
-  const vaos = b.slice(1).map((x, i) => x.left - b[i].right);
+  // no celular são duas linhas de três: o vão só se mede dentro da mesma linha
+  const vaos = b.slice(1).map((x, i) => (x.top > b[i].bottom - 1 ? 0 : x.left - b[i].right));
   const canto = document.querySelector('.botao-tema').getBoundingClientRect().left - Math.max(...b.map((x) => x.right));
   const largura = document.documentElement.clientWidth;
   return { d: Math.abs((Math.min(...b.map((x) => x.left)) + Math.max(...b.map((x) => x.right))) / 2 - largura / 2),
@@ -146,14 +147,10 @@ await Promise.all(LARGURAS.map(async (largura) => {
     const r = await desvio(page);
     confere(r.d <= 1.5 && r.rola <= 0, `${largura}px ${area} com trabalho rodando: botões no centro (desvio ${r.d.toFixed(1)}px, sobra lateral ${r.rola}px)`);
     await page.evaluate(() => { document.getElementById('area-animes-rodando').hidden = true; });
-    const quantos = largura <= 640 ? 3 : 6;
+    const quantos = 6;
     confere(m.n === quantos && m.juntos && r.juntos && m.canto >= 0 && r.canto >= 0, `${largura}px ${area}: ${quantos} botões juntos, sem encostar na troca de cores (${m.n}, canto ${r.canto.toFixed(0)}px)`);
     for (const tela of ['telemetria', 'documentacao', 'sobre']) {
       const atalho = page.locator(`[data-tela-do-topo="${tela}"]`);
-      if (largura <= 640) {
-        confere(!(await atalho.isVisible()), `${largura}px ${area}: ${tela} fora da barra no celular`);
-        continue;
-      }
       await atalho.focus();
       await page.keyboard.press(tela === 'sobre' ? 'Space' : 'Enter');
       const aberta = await page.evaluate(() => ({ painel: document.querySelector('.panel.active')?.id, area: document.body.dataset.area,

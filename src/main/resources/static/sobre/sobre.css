@@ -88,7 +88,6 @@
     color: var(--text-secondary);
     line-height: 1.65;
     font-size: 0.95rem;
-    max-width: 45rem;
 }
 
 #panel-sobre .sobre-personal-grid {
@@ -97,7 +96,6 @@
     grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
     gap: 0.625rem;
     margin-top: 1.125rem;
-    max-width: 48.75rem;
 }
 
 #panel-sobre .sobre-personal-item {
@@ -264,7 +262,7 @@
 
 #panel-sobre .sobre-two-col {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1.25rem;
 }
 
@@ -396,8 +394,6 @@
 
     #panel-sobre .sobre-personal-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        margin-left: auto;
-        margin-right: auto;
     }
 
     /* minmax(0, 1fr): "1fr" sozinho não encolhe abaixo do conteúdo e empurrava o cartão para

@@ -176,9 +176,9 @@ graph TD
     class GUARD g
 ```
 
-> **123.377 linhas de Java em 790 classes** em `src/main`, cobertas por **6.355 testes** em 693
-> classes de teste (01/01/2027: 0 falhas, 83 pulados) — e o teste já pesa mais
-> que o código: 157.864 linhas em `src/test`. Os números acima são contados, não
+> **123.391 linhas de Java em 790 classes** em `src/main`, cobertas por **6.368 testes** em 693
+> classes de teste (02/01/2027: 0 falhas, 82 pulados) — e o teste já pesa mais
+> que o código: 158.014 linhas em `src/test`. Os números acima são contados, não
 > estimados; se algum divergir do código, é bug de documentação.
 
 > Diagrama completo com fluxo de dados e decisões de arquitetura em [docs/arquitetura.md](docs/arquitetura.md).
@@ -315,7 +315,7 @@ kronos/
 │
 ├── src/main/resources/static/   ← SPA (HTML/CSS/JS por painel) + img/screenshots
 ├── src/main/resources/application.yml  ← Configuração principal
-├── src/test/                    ← 6.355 testes em 693 classes, incluindo:
+├── src/test/                    ← 6.368 testes em 693 classes, incluindo:
 │   ├── **/arquitetura/          ←   catracas (Catraca*Test) — padrão perigoso não voltou
 │   ├── **/Fronteira*ArchTest    ←   13 fronteiras: quem pode importar quem
 │   └── **/medicao/              ←   harnesses de medição sobre o acervo (desligados por padrão)
@@ -327,7 +327,7 @@ kronos/
 
 ## Navegação Interna (dentro do app)
 
-No centro do topo ficam os três botões que trocam de área. O **Início** não tem menu lateral; ele aparece ao entrar numa das outras duas.
+No centro do topo ficam os três botões que trocam de área. O **Início** não tem menu lateral; ele aparece ao entrar numa das outras duas. Telemetria, Ajuda e Sobre também ocupam a tela toda, sem menu lateral.
 
 | Área | O que tem no menu lateral |
 |------|---------------------------|
@@ -335,7 +335,7 @@ No centro do topo ficam os três botões que trocam de área. O **Início** não
 | 📺 **Animes** | As etapas do pipeline, nos grupos abaixo |
 | 📚 **Mangás e Novels** | `Início da Leitura` · `N1 Obras` · `N2 Glossário` · `N3 Tradução` |
 
-No mesmo grupo, no centro da barra, ficam **Telemetria**, **Ajuda**, que abre a Documentação, e **Sobre**: os três servem em qualquer área, inclusive no Início, e não trocam de área. No celular eles saem da barra e continuam no menu de cada área e nos cartões do fim do Início.
+No mesmo grupo, no centro da barra, ficam **Telemetria**, **Ajuda**, que abre a Documentação, e **Sobre**: os três servem em qualquer área, inclusive no Início, e não trocam de área. No celular os seis botões ficam em duas linhas.
 
 No canto direito, o botão de lua ou sol troca entre o **tema escuro** e o **tema claro**, e o navegador lembra a escolha. Enquanto há trabalho rodando, o botão da área dona dele diz `rodando`.
 

@@ -14,7 +14,7 @@ Documentação não impõe nada. Um arquivo de instruções pode ser ignorado po
 abra o projeto amanhã. **Um teste vermelho, não.**
 
 Daí a peça central da arquitetura do KRONOS: **56 guardas executáveis** (43 `Catraca*` + 13
-`Fronteira*`), 239 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
+`Fronteira*`), 241 testes — mais as [guardas da vitrine pública](#guardas-da-vitrine-pública) —, que não
 verificam comportamento — verificam que **um padrão perigoso não voltou**. Elas leem o
 código-fonte, a estrutura de pacotes ou o HTML, e **reprovam o build** ao encontrar a forma do
 bug.
@@ -55,7 +55,7 @@ graph TB
         A3["Homologar é decisão consciente:<br/>entra na lista, com justificativa"]
     end
 
-    subgraph B["🔒 Catraca*Test — 43 guardas, 157 testes"]
+    subgraph B["🔒 Catraca*Test — 43 guardas, 159 testes"]
         direction TB
         B1["Varre o FONTE atrás da<br/>forma de um defeito conhecido"]
         B2["Sem número congelado<br/>quando o invariante é universal"]
@@ -81,9 +81,9 @@ do código.
 
 ## O inventário completo
 
-Contado em **01/01/2027** nas anotações `@Test` e `@ParameterizedTest` de cada classe: **56 guardas · 239 testes**
-(43 `Catraca*Test` com 159, 13 `Fronteira*` com 80). A suíte completa de 01/01/2027 rodou
-**6.355 testes, 0 falhas, 83 pulados** (os pulados são medições condicionadas: acervo ausente nesta
+Contado em **02/01/2027** nas anotações `@Test` e `@ParameterizedTest` de cada classe: **56 guardas · 241 testes**
+(43 `Catraca*Test` com 159, 13 `Fronteira*` com 80). A suíte completa de 02/01/2027 rodou
+**6.368 testes, 0 falhas, 82 pulados** (os pulados são medições condicionadas: acervo ausente nesta
 máquina ou LM Studio sem modelo carregado).
 
 ### Fronteiras — congelam *quem pode importar quem* (13 guardas, 80 testes)
@@ -116,12 +116,12 @@ catraca é cega fora do próprio prefixo — foi por isso que precisaram ser qua
 | `CatracaEscritaDeFalaVetaMusicaConcordanciaTest` | 3 | Idem na **3.3** |
 | `CatracaFerramentaDeAcervoVetaMusicaTest` | 2 | Idem nas **ferramentas que varrem o acervo** — o caminho que não passa por tela nenhuma, e que reescreveu 103 linhas de romaji antes desta existir |
 
-### Catracas de interface (16 guardas, 67 testes)
+### Catracas de interface (16 guardas, 69 testes)
 
 | Guarda | Testes | O que impede |
 |--------|-------:|--------------|
 | `CatracaMenuPadronizadoTest` | 6 | Item de menu sem painel, etapa numerada `N.M` sem `docs/etapa-N.M-*.md`, página de `docs/` fora do painel de documentação e ícone repetido entre itens |
-| `CatracaAreasDoMenuTest` | 6 | Grupo do menu sem a área (`data-area`), tela de uma área aparecendo na lateral da outra, home com menu lateral e botão do topo (Telemetria, Ajuda, Sobre) que não abre nada ou que saiu do grupo central |
+| `CatracaAreasDoMenuTest` | 8 | Grupo do menu sem a área (`data-area`), tela de uma área aparecendo na lateral da outra, home com menu lateral e botão do topo (Telemetria, Ajuda, Sobre) que não abre nada, que saiu do grupo central, que mostra o menu de outra área ou que some da barra. No navegador, `ferramentas/navegador/verificar-menus.mjs` confere todas as telas de 320 a 2560 px |
 | `CatracaAvisoSonoroNasTelasLongasTest` | 11 | Tela que espera a fila terminar em silêncio, tela que diz que acabou sem ter visto a fila livre (com o servidor respondendo erro ou fora do ar), o “Aplicar” da 2.3 destravado por um ensaio que não terminou — e o aviso virar uma segunda cópia do áudio em vez do módulo compartilhado |
 | `CatracaCartaoDoAlvoTemDonoUnicoTest` | 4 | Cada tela montar o próprio cartão de "para onde vou escrever". Três cópias já tinham divergido |
 | `CatracaConsoleOrfaoNaUiTest` | 3 | Console que nunca recebe nada — o defeito que faz job saudável parecer travado e leva o operador a matar o processo |

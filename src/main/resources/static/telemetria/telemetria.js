@@ -101,11 +101,10 @@ async function carregarFatias(selecionar) {
         b.className = 'fatia-aba' + (f.fatia === alvo ? ' ativo' : '');
         b.setAttribute('role', 'tab');
         b.setAttribute('aria-selected', String(f.fatia === alvo));
-        b.dataset.tooltip = `Mostra as operações da fatia ${f.fatia}; o número é quantas ela tem registradas.`;
         // ícone da aba antes do nome da fatia (o nome vem do dado, por textContent)
         b.innerHTML = '<span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">analytics</span>'
             + '<span></span><span class="fatia-contagem"></span>';
-        b.children[1].textContent = f.fatia;
+        b.children[1].textContent = rotuloDaFatia(f.fatia);
         b.lastElementChild.textContent = (f.total || 0).toLocaleString('pt-BR');
         b.onclick = () => carregarFatias(f.fatia);
         abas.appendChild(b);
@@ -138,29 +137,30 @@ async function mostrarFatia(fatia) {
 
     const tabela = document.createElement('table');
     tabela.className = 'tabela-fatia';
-    // data-tooltip: js/dicas.js põe o "?" em cada cabeçalho; o ícone vem antes do texto
     const ic = (g) => `<span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">${g}</span>`;
     tabela.innerHTML = '<thead><tr>'
-        + `<th data-tooltip="Que tipo de operação a fatia registrou.">${ic('category')}Tipo</th>`
-        + `<th data-tooltip="Descrição curta da operação, como veio no registro de telemetria.">${ic('notes')}Detalhe</th>`
-        + `<th data-tooltip="Duração total da operação, em milissegundos. Em branco quando o tempo não foi medido.">${ic('timer')}Tempo</th>`
-        + `<th data-tooltip="Quantos arquivos a operação processou.">${ic('description')}Arquivos</th>`
-        + `<th data-tooltip="Quantos itens a operação encontrou para tratar; o que conta como item depende da fatia.">${ic('tag')}Detectados</th>`
-        + `<th data-tooltip="Quantos dos itens encontrados a operação de fato corrigiu.">${ic('build')}Corrigidos</th>`
-        + `<th data-tooltip="Data e hora em que a operação foi registrada.">${ic('schedule')}Quando</th>`
+        + `<th>${ic('category')}Tipo</th>`
+        + `<th>${ic('notes')}Detalhe</th>`
+        + `<th>${ic('timer')}Tempo</th>`
+        + `<th>${ic('description')}Arquivos</th>`
+        + `<th>${ic('tag')}Detectados</th>`
+        + `<th>${ic('build')}Corrigidos</th>`
+        + `<th>${ic('schedule')}Quando</th>`
         + '</tr></thead>';
     const corpo = document.createElement('tbody');
     // Mais recentes primeiro, e teto de 300 linhas: a fatia de auditoria tem
     // 2.930 operações e renderizar tudo trava a aba sem entregar nada a mais.
     const visiveis = [...ops].reverse().slice(0, 300);
+    const colunas = ['Tipo', 'Detalhe', 'Tempo', 'Arquivos', 'Detectados', 'Corrigidos', 'Quando'];
     for (const o of visiveis) {
         const tr = document.createElement('tr');
-        for (const v of [o.tipo, o.detalhe, o.tempoTotalMs == null ? null : `${o.tempoTotalMs} ms`,
+        for (const v of [o.tipo ? rotuloExibicaoOperacao(o.tipo) : null, o.detalhe, o.tempoTotalMs == null ? null : `${o.tempoTotalMs} ms`,
                          o.arquivosProcessados, o.itensDetectados, o.itensCorrigidos, dataHoraLocal(o.registradoEm)]) {
             const td = document.createElement('td');
-            td.textContent = v === null || v === undefined ? '' : String(v);
+            td.textContent = v === null || v === undefined || v === '' ? '—' : String(v);
             tr.appendChild(td);
         }
+        rotularCelulas(tr, colunas); // na tela estreita o cabeçalho some e a célula diz a coluna
         corpo.appendChild(tr);
     }
     tabela.appendChild(corpo);
@@ -174,6 +174,9 @@ async function mostrarFatia(fatia) {
     }
     const rolagem = document.createElement('div');
     rolagem.className = 'tabela-fatia-wrap';
+    rolagem.tabIndex = 0;
+    rolagem.setAttribute('role', 'region');
+    rolagem.setAttribute('aria-label', `Operações de ${rotuloDaFatia(fatia)}, com rolagem`);
     rolagem.appendChild(tabela);
     conteudo.appendChild(rolagem);
 }
@@ -510,7 +513,19 @@ const ROTULOS_SEM_ACENTO = [
     [/\bExtracao\b/, 'Extração'],
     [/\bRevisao\b/, 'Revisão'],
     [/\bTraducao\b/, 'Tradução'],
+    [/\bCorrecao\b/, 'Correção'],
+    [/\bConteudo\b/, 'Conteúdo'],
+    [/^NOVO_KARAOKE$/, 'Novo karaokê'],
 ];
+
+/** Nome da fatia como vem do servidor (chave, sem acento) e como a tela mostra; a chave não muda. */
+const ROTULOS_DE_FATIA = { revisao: 'Revisão', extracao: 'Extração', karaoke: 'Karaokê', traducao: 'Tradução',
+    correcao: 'Correção', analise: 'Análise' };
+
+function rotuloDaFatia(fatia) {
+    const nome = String(fatia || '');
+    return ROTULOS_DE_FATIA[nome] || nome.charAt(0).toUpperCase() + nome.slice(1);
+}
 
 function rotuloExibicaoOperacao(nome) {
     if (!nome) return 'Desconhecida';
@@ -686,9 +701,6 @@ function criarChip(valor, label, contagem, cor) {
     btn.type = 'button';
     btn.className = 'filter-chip' + (filtroOperacaoAtivo === valor ? ' active' : '');
     btn.dataset.filtro = valor;
-    btn.dataset.tooltip = valor === 'todas'
-        ? 'Mostra todas as operações do histórico; o número é o total.'
-        : `Mostra só as operações "${label}" no histórico; o número é quantas há.`;
     btn.innerHTML = `
         <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">filter_list</span>
         <span class="chip-dot" style="background:${cor}"></span>

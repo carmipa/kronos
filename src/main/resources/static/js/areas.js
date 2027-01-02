@@ -12,6 +12,8 @@
  *  - o que esconde os grupos e o menu é o CSS, a partir de `data-area` no `<body>`; o HTML já nasce
  *    em `inicio`, para o menu não piscar na home enquanto a página carrega;
  *  - trocar de área só troca o que está à vista: nenhum trabalho para, nenhum formulário se perde;
+ *  - Telemetria, Ajuda e Sobre não são de área nenhuma: abertas, o `<body>` ganha `data-tela-sem-menu` e o CSS
+ *    tira o menu lateral (antes ficava à vista o menu da última área, sem relação com a tela);
  *  - tela `comum` (Telemetria, Documentação…) não muda a área nem é guardada como última tela;
  *  - Telemetria, Ajuda e Sobre passam pelo item do menu: título, painel e menu mudam juntos;
  *  - só um botão do topo fica aceso: o da tela comum aberta por ele ou, sem ela, o da área;
@@ -109,7 +111,8 @@ function acenderArea(area) {
 
 /**
  * PROPÓSITO DE NEGÓCIO: mostra no topo onde a pessoa está: Telemetria, Ajuda, Sobre ou a área aberta.
- * INVARIANTES DO DOMÍNIO: só um botão do topo fica aceso, também para o leitor de tela; a área não muda.
+ * INVARIANTES DO DOMÍNIO: só um botão do topo fica aceso, também para o leitor de tela; a área não muda. Tela com
+ * botão próprio no topo esconde o menu lateral, que é da área; ao sair dela o menu volta.
  * COMPORTAMENTO EM CASO DE FALHA: tela sem botão no topo acende o da área aberta.
  */
 function marcarTelaDoTopo(tela) {
@@ -120,6 +123,7 @@ function marcarTelaDoTopo(tela) {
         if (aberta) botao.setAttribute('aria-current', 'page');
         else botao.removeAttribute('aria-current');
     });
+    document.body.toggleAttribute('data-tela-sem-menu', temBotao);
     acenderArea(temBotao ? null : document.body.dataset.area);
 }
 

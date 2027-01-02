@@ -10,7 +10,11 @@
  * INVARIANTES DO DOMÍNIO:
  *  - a gaveta só existe em tela estreita; ao alargar a janela com ela aberta, ela fecha e o
  *    conteúdo volta a responder (nada fica `inert` para sempre);
- *  - aberta, só ela recebe foco e toque: o conteúdo atrás, os botões de área, Ajuda e Sobre ficam `inert`; o foco de abertura é a
+ *  - ela abre abaixo da barra do topo, que continua à vista e clicável: cobrir a barra escondia Início, Animes e
+ *    os outros botões. O conteúdo atrás fica `inert`; trocar de área ou de tela pela barra fecha a gaveta;
+ *  - a altura da barra é medida (em tela estreita ela tem duas linhas) e vai para `--altura-barra-topo`, de onde
+ *    a gaveta, o menu lateral e o índice da Ajuda tiram onde começam;
+ *  - o foco de abertura é a
  *    própria gaveta (focar um item abriria a dica dele e o primeiro Esc fecharia só a dica);
  *  - Esc com uma dica (tooltip) aberta pelo foco ou pelo toque dentro da gaveta fecha só a dica; o
  *    Esc seguinte fecha a gaveta (a dica tem de poder ser dispensada sem mover o foco); dica aberta
@@ -24,6 +28,24 @@
  */
 
 const LARGURA_GAVETA = '(max-width: 992px)';
+
+/**
+ * PROPÓSITO DE NEGÓCIO: diz ao CSS a altura real da barra do topo, que muda com a largura da janela e com a letra.
+ *
+ * INVARIANTES DO DOMÍNIO: só escreve `--altura-barra-topo`; a barra não usa essa medida nela mesma, senão
+ * nunca voltaria a encolher.
+ *
+ * COMPORTAMENTO EM CASO DE FALHA: sem a barra ou sem `ResizeObserver`, vale a altura fixa do CSS.
+ */
+function acompanharAlturaDaBarra() {
+    const barra = document.querySelector('.barra-topo');
+    if (!barra || typeof ResizeObserver !== 'function') return;
+    new ResizeObserver(() => {
+        const raiz = document.documentElement;
+        const rem = parseFloat(getComputedStyle(raiz).fontSize) || 16;
+        raiz.style.setProperty('--altura-barra-topo', `${barra.getBoundingClientRect().height / rem}rem`);
+    }).observe(barra, { box: 'border-box' });
+}
 
 /**
  * PROPÓSITO DE NEGÓCIO: liga o botão "Menu", a sombra, o botão "Fechar", o Esc e a troca de
@@ -41,8 +63,9 @@ export function inicializarGaveta() {
     const gaveta = document.querySelector('.sidebar');
     const sombra = document.querySelector('.gaveta-sombra');
     const conteudo = document.querySelector('.main-content');
-    const atalhosDoTopo = document.querySelectorAll('.seletor-area');
+    const botoesDoTopo = document.querySelector('.seletor-area');
     const fecharDentro = document.getElementById('btn-gaveta-fechar');
+    acompanharAlturaDaBarra();
     if (!botao || !gaveta || !sombra || !conteudo) return false;
 
     const telaEstreita = window.matchMedia(LARGURA_GAVETA);
@@ -55,7 +78,6 @@ export function inicializarGaveta() {
         document.body.classList.add('gaveta-aberta');
         botao.setAttribute('aria-expanded', 'true');
         conteudo.inert = true;
-        atalhosDoTopo.forEach((atalho) => { atalho.inert = true; });
         // O foco vai para a própria gaveta (contêiner), não para um item: focar um item abriria a
         // dica dele na hora, e o primeiro Esc fecharia só a dica. Daqui o Tab segue para os itens.
         const alvo = gaveta;
@@ -80,7 +102,6 @@ export function inicializarGaveta() {
         document.body.classList.remove('gaveta-aberta');
         botao.setAttribute('aria-expanded', 'false');
         conteudo.inert = false;
-        atalhosDoTopo.forEach((atalho) => { atalho.inert = false; });
         if (destinoDoFoco === 'botao') botao.focus();
         if (destinoDoFoco === 'titulo') document.getElementById('page-title')?.focus();
     };
@@ -95,6 +116,11 @@ export function inicializarGaveta() {
         const item = evento.target.closest('.nav-item');
         if (!item || !estaAberta()) return;
         fechar(item.id === 'btn-menu-sair' ? 'nenhum' : 'titulo');
+    });
+
+    // A tela quem troca é js/areas.js; aqui só sai da frente. O clique que já fechou pelo item não repete.
+    botoesDoTopo?.addEventListener('click', (evento) => {
+        if (evento.target.closest('button')) fechar('titulo');
     });
 
     // Captura na janela: roda ANTES do Esc do dica.js (que escuta no document), e assim ainda vê

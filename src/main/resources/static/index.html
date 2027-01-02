@@ -32,7 +32,7 @@
     <!-- Tema claro/escuro: sem defer, para a cor entrar antes da primeira pintura -->
     <script src="js/tema.js?v=1.0"></script>
     <link rel="stylesheet" href="css/tema.css?v=1.0">
-    <link rel="stylesheet" href="css/base.css?v=6.3">
+    <link rel="stylesheet" href="css/base.css?v=6.4">
     <link rel="stylesheet" href="inicio/inicio.css?v=4.5">
     <link rel="stylesheet" href="analise/analise.css?v=5.1">
     <link rel="stylesheet" href="extracao/extracao.css?v=4.0">
@@ -51,10 +51,10 @@
     <link rel="stylesheet" href="traducaoKaraoke/traducaoKaraoke.css?v=1.2">
     <!-- 192x192: o Google só mostra no resultado de busca ícone quadrado com lado múltiplo de 48 -->
     <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
-    <link rel="stylesheet" href="telemetria/telemetria.css?v=4.5">
+    <link rel="stylesheet" href="telemetria/telemetria.css?v=4.6">
     <link rel="stylesheet" href="mapa/mapa.css?v=6.0">
-    <link rel="stylesheet" href="documentacao/documentacao.css?v=4.4">
-    <link rel="stylesheet" href="sobre/sobre.css?v=4.2">
+    <link rel="stylesheet" href="documentacao/documentacao.css?v=4.5">
+    <link rel="stylesheet" href="sobre/sobre.css?v=4.3">
     <link rel="stylesheet" href="i18n/i18n.css?v=1.6">
 </head>
 
@@ -118,8 +118,7 @@
 
         <!-- Sidebar de Navegação -->
         <aside class="sidebar" id="menu-lateral" tabindex="-1" aria-label="Menu principal">
-            <button type="button" class="gaveta-fechar" id="btn-gaveta-fechar"
-                data-tooltip="Fecha o menu e volta para a tela que está aberta.">
+            <button type="button" class="gaveta-fechar" id="btn-gaveta-fechar">
                 <span class="material-symbols-outlined" aria-hidden="true" translate="no">close</span>
                 <span>Fechar</span>
             </button>
@@ -129,7 +128,7 @@
                         style="width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%;">
                 </div>
                 <div class="brand-info">
-                    <h2 data-titulo-editorial data-tooltip="Sistema que roda no seu computador para analisar vídeos e extrair, traduzir com LLM local, revisar e remuxar legendas de animes. As etapas ficam no menu.">KRONOS CORE</h2>
+                    <h2 data-titulo-editorial>KRONOS CORE</h2>
                     <span>Pipeline Industrial</span>
                 </div>
             </div>
@@ -166,13 +165,11 @@
                         <span class="material-symbols-outlined nav-group-seta">expand_more</span>
                     </button>
                     <div class="nav-group-itens">
-                        <button class="nav-item" data-target="analise" id="btn-menu-analise"
-                            data-tooltip="Audite faixas, codecs e bitrate dos arquivos de vídeo.">
+                        <button class="nav-item" data-target="analise" id="btn-menu-analise">
                             <span class="material-symbols-outlined nav-icon">radar</span>
                             <span>1.1 Análise de Mídia</span>
                         </button>
-                        <button class="nav-item" data-target="extracao" id="btn-menu-extracao"
-                            data-tooltip="Extraia faixas de legendas (ASS/SRT/PGS/VobSub) em lote de vídeos (MKV/WebM/MP4/MOV/AVI...).">
+                        <button class="nav-item" data-target="extracao" id="btn-menu-extracao">
                             <span class="material-symbols-outlined nav-icon">download</span>
                             <span>1.2 Extração</span>
                         </button>
@@ -181,18 +178,15 @@
                              letra com aquela fonte. Se isso chega ao LLM, ele traduz mojibake com
                              toda a confiança. É pré-requisito, não acabamento. Estava em 5.1 até
                              06/08/2026. -->
-                        <button class="nav-item" data-target="troca-tipo-legenda" id="btn-menu-troca-tipo-legenda"
-                            data-tooltip="ANTES de traduzir: audite e substitua fontes legadas (VNI/ANSI) por fontes seguras. DEPOIS: achate estilos ou mude a cor das falas.">
+                        <button class="nav-item" data-target="troca-tipo-legenda" id="btn-menu-troca-tipo-legenda">
                             <span class="material-symbols-outlined nav-icon">font_download</span>
                             <span>1.3 Troca de Tipo de Legenda</span>
                         </button>
-                        <button class="nav-item" data-target="auditor-conteudo" id="btn-menu-auditor-conteudo"
-                            data-tooltip="Audite o conteúdo da legenda — roda sobre a fonte sozinha (modo ORIGINAL) ou comparando com a tradução.">
+                        <button class="nav-item" data-target="auditor-conteudo" id="btn-menu-auditor-conteudo">
                             <span class="material-symbols-outlined nav-icon">content_paste_search</span>
                             <span>1.4 Análise de Legenda</span>
                         </button>
-                        <button class="nav-item" data-target="legendas-ocr" id="btn-menu-legendas-ocr"
-                            data-tooltip="Lê a legenda de Blu-ray (.sup) e de DVD (.idx com .sub), que é imagem, e grava um .ass para traduzir na 2.1.">
+                        <button class="nav-item" data-target="legendas-ocr" id="btn-menu-legendas-ocr">
                             <span class="material-symbols-outlined nav-icon">document_scanner</span>
                             <span>1.5 Ler Legenda em Imagem</span>
                         </button>
@@ -209,18 +203,15 @@
                         <span class="material-symbols-outlined nav-group-seta">expand_more</span>
                     </button>
                     <div class="nav-group-itens">
-                        <button class="nav-item" data-target="traducao" id="btn-menu-traducao"
-                            data-tooltip="Traduza legendas usando IA local com proteção de tags.">
+                        <button class="nav-item" data-target="traducao" id="btn-menu-traducao">
                             <span class="material-symbols-outlined nav-icon">translate</span>
                             <span>2.1 Tradução Local</span>
                         </button>
-                        <button class="nav-item" data-target="traducao-sem-lore" id="btn-menu-traducao-sem-lore"
-                            data-tooltip="Traduza um anime que ainda não tem lore declarada — teste rápido, saída separada.">
+                        <button class="nav-item" data-target="traducao-sem-lore" id="btn-menu-traducao-sem-lore">
                             <span class="material-symbols-outlined nav-icon">bolt</span>
                             <span>2.2 Tradução sem Lore</span>
                         </button>
-                        <button class="nav-item" data-target="correcao" id="btn-menu-correcao"
-                            data-tooltip="Corrija falhas de cache ou traduções ausentes.">
+                        <button class="nav-item" data-target="correcao" id="btn-menu-correcao">
                             <span class="material-symbols-outlined nav-icon">sync</span>
                             <span>2.3 Correção de Cache</span>
                         </button>
@@ -233,18 +224,15 @@
                         <span class="material-symbols-outlined nav-group-seta">expand_more</span>
                     </button>
                     <div class="nav-group-itens">
-                        <button class="nav-item" data-target="revisao" id="btn-menu-revisao"
-                            data-tooltip="Revise legendas .ass já traduzidas: inglês residual, concordância PT-BR e correção via Google.">
+                        <button class="nav-item" data-target="revisao" id="btn-menu-revisao">
                             <span class="material-symbols-outlined nav-icon">spellcheck</span>
                             <span>3.1 Revisão de Legendas</span>
                         </button>
-                        <button class="nav-item" data-target="revisao-lore" id="btn-menu-revisao-lore"
-                            data-tooltip="Revise nomes, locais e termos de lore nas legendas traduzidas usando a lore oficial da obra.">
+                        <button class="nav-item" data-target="revisao-lore" id="btn-menu-revisao-lore">
                             <span class="material-symbols-outlined nav-icon">menu_book</span>
                             <span>3.2 Revisão de Lore</span>
                         </button>
-                        <button class="nav-item" data-target="revisao-concordancia" id="btn-menu-revisao-concordancia"
-                            data-tooltip="Corrige erros de gênero (o menina, ela está cansado) direto na legenda PT-BR, sem inglês nem LLM.">
+                        <button class="nav-item" data-target="revisao-concordancia" id="btn-menu-revisao-concordancia">
                             <span class="material-symbols-outlined nav-icon">match_word</span>
                             <span>3.3 Revisão de Concordância</span>
                         </button>
@@ -260,13 +248,11 @@
                          (o antigo 4.3 Karaokê Simples) em duas passadas na mesma tela, na ordem
                          em que se aplicam. A 4.2 Correção de Karaokê continua separada. -->
                     <div class="nav-group-itens">
-                        <button class="nav-item" data-target="traducao-karaoke" id="btn-menu-traducao-karaoke"
-                            data-tooltip="Traduza as letras de música (romaji + PT-BR juntos) e depois achate/limpe a animação — duas passadas na mesma tela.">
+                        <button class="nav-item" data-target="traducao-karaoke" id="btn-menu-traducao-karaoke">
                             <span class="material-symbols-outlined nav-icon">lyrics</span>
                             <span>4.1 Karaokê</span>
                         </button>
-                        <button class="nav-item" data-target="cura" id="btn-menu-cura"
-                            data-tooltip="Corrija a legenda traduzida usando a original como referência segura.">
+                        <button class="nav-item" data-target="cura" id="btn-menu-cura">
                             <span class="material-symbols-outlined nav-icon">music_note</span>
                             <span>4.2 Correção de Karaokê</span>
                         </button>
@@ -279,13 +265,11 @@
                         <span class="material-symbols-outlined nav-group-seta">expand_more</span>
                     </button>
                     <div class="nav-group-itens">
-                        <button class="nav-item" data-target="remuxer" id="btn-menu-remuxer"
-                            data-tooltip="Recombine vídeos originais e as legendas traduzidas.">
+                        <button class="nav-item" data-target="remuxer" id="btn-menu-remuxer">
                             <span class="material-symbols-outlined nav-icon">layers</span>
                             <span>5.1 Remuxer</span>
                         </button>
-                        <button class="nav-item" data-target="renomear-arquivos" id="btn-menu-renomear-arquivos"
-                            data-tooltip="Limpe e renomeie arquivos de vídeo e legendas usando um padrão S01E01 com base nos metadados.">
+                        <button class="nav-item" data-target="renomear-arquivos" id="btn-menu-renomear-arquivos">
                             <span class="material-symbols-outlined nav-icon">drive_file_rename_outline</span>
                             <span>5.2 Renomear Arquivos</span>
                         </button>
@@ -298,31 +282,26 @@
                         <span class="material-symbols-outlined nav-group-seta">expand_more</span>
                     </button>
                     <div class="nav-group-itens">
-                        <button class="nav-item" data-target="telemetria" id="btn-menu-telemetria"
-                            data-tooltip="Monitore hits de cache, tokens e logs em tempo real.">
+                        <button class="nav-item" data-target="telemetria" id="btn-menu-telemetria">
                             <span class="material-symbols-outlined nav-icon">monitoring</span>
                             <span>Telemetria</span>
                         </button>
-                                                <button class="nav-item" data-target="mapa" id="btn-menu-mapa"
-                            data-tooltip="Exiba a árvore estrutural e taxonomia do código Java.">
+                                                <button class="nav-item" data-target="mapa" id="btn-menu-mapa">
                             <span class="material-symbols-outlined nav-icon">account_tree</span>
                             <span>Mapa do Projeto</span>
                         </button>
-                        <button class="nav-item" data-target="documentacao" id="btn-menu-documentacao"
-                            data-tooltip="Documentação técnica completa: arquitetura, módulos, API REST e diagramas.">
+                        <button class="nav-item" data-target="documentacao" id="btn-menu-documentacao">
                             <span class="material-symbols-outlined nav-icon">description</span>
                             <span>Documentação</span>
                         </button>
-                        <button class="nav-item" data-target="sobre" id="btn-menu-sobre"
-                            data-tooltip="Conheça o autor do KRONOS CORE — Paulo André Carminati (carmipa).">
+                        <button class="nav-item" data-target="sobre" id="btn-menu-sobre">
                             <span class="material-symbols-outlined nav-icon">person</span>
                             <span>Sobre</span>
                         </button>
                     </div>
                 </div>
 
-                <button class="nav-item nav-item-sair" id="btn-menu-sair"
-                    data-tooltip="Encerra a aplicação: o trabalho em execução para no próximo ponto seguro (progresso salvo é preservado) e o servidor é desligado.">
+                <button class="nav-item nav-item-sair" id="btn-menu-sair">
                     <span class="material-symbols-outlined nav-icon">logout</span>
                     <span>Sair</span>
                 </button>
@@ -342,7 +321,7 @@
             <!-- Header Global -->
             <header class="main-header">
                 <div class="header-title">
-                    <h1 data-tooltip="Nome da tela aberta agora; muda quando você escolhe outro item do menu. A frase logo abaixo resume para que a tela serve." id="page-title" tabindex="-1" data-icone="dashboard"><span id="page-title-texto">Painel Inicial</span></h1>
+                    <h1 id="page-title" tabindex="-1" data-icone="dashboard"><span id="page-title-texto">Painel Inicial</span></h1>
                     <p id="page-subtitle">Orquestrador automatizado e pipeline industrial de processamento de animes</p>
                 </div>
                 <div class="quick-stats">
@@ -367,8 +346,8 @@
                         <span class="stat-label">Cache Local</span>
                         <span class="stat-value" id="stat-cache-count">Carregando...</span>
                     </div>
-                    <!-- A home não tem menu lateral: sem este botão não haveria como encerrar por ela -->
-                    <button type="button" class="btn btn-secondary" data-area="inicio"
+                    <!-- A home, a Telemetria, a Ajuda e o Sobre não têm menu lateral: sem este botão não haveria como encerrar por elas -->
+                    <button type="button" class="btn btn-secondary" data-so-sem-menu
                         onclick="document.getElementById('btn-menu-sair').click()">
                         <span class="material-symbols-outlined btn-icon" aria-hidden="true" translate="no">logout</span>
                         <span>Sair</span>
@@ -2688,26 +2667,25 @@
                         <div class="telemetry-toolbar">
                             <div>
                                 <span class="section-kicker">Telemetria KRONOS</span>
-                                <h2 data-tooltip="Métricas do KRONOS lidas dos arquivos de telemetria: cache, LLM, revisão de lore, servidor Java e histórico. Atualiza a cada 5 s com a tela aberta."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">monitoring</span> Observabilidade da Tradução</h2>
+                                <h2><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">monitoring</span> Observabilidade da Tradução</h2>
                             </div>
                             <div class="telemetry-actions">
-                                <button type="button" class="btn btn-secondary" id="btn-refresh-telemetria"
-                                    data-tooltip="Atualiza as métricas de telemetria agora">
+                                <button type="button" class="btn btn-secondary" id="btn-refresh-telemetria">
                                     <span class="material-symbols-outlined btn-icon">refresh</span>
                                     <span>Atualizar</span>
                                 </button>
-                                <button type="button" class="btn btn-primary" id="btn-exportar-telemetria"
-                                    data-tooltip="Faz download do arquivo de telemetria compartilhado para auditoria">
+                                <button type="button" class="btn btn-primary" id="btn-exportar-telemetria">
                                     <span class="material-symbols-outlined btn-icon">download</span>
                                     <span>Exportar Estatísticas</span>
                                 </button>
-                                <button type="button" class="btn btn-primary btn-green" id="btn-publicar-dataset"
-                                    data-tooltip="Gera um retrato só com métricas (sem texto de legenda nem caminhos), faz commit e push para o repositório público do dataset no GitHub.">
+                                <button type="button" class="btn btn-primary btn-green" id="btn-publicar-dataset">
                                     <span class="material-symbols-outlined btn-icon">cloud_upload</span>
                                     <span>Publicar Dataset</span>
                                 </button>
                             </div>
                         </div>
+                        <p class="telemetry-nota">A tela se atualiza a cada 5 segundos. <strong>Publicar Dataset</strong> envia ao
+                            repositório público do GitHub só as métricas, sem texto de legenda nem caminhos de pasta.</p>
 
                         <!-- Telemetria POR FATIA. Medido em 06/08/2026: das 6.601 operações
                              do acervo, 6.488 viviam em 21 pastas de relatório que o publicador
@@ -2715,17 +2693,19 @@
                              consolidado da própria fatia e publica o próprio dataset. -->
                         <section class="glass-card fatias-card">
                             <div class="card-header-com-stats">
-                                <h3 data-tooltip="Operações reunidas por fatia a partir das pastas de relatório. Escolha uma aba para ver a tabela; use Consolidar para incluir registros novos."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">analytics</span> Telemetria por fatia</h3>
+                                <h3><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">analytics</span> Telemetria por fatia</h3>
                                 <div class="stats-badges-container">
                                     <span class="meta-badge" id="fatias-total">—</span>
                                     <button type="button" class="btn btn-secondary btn-consolidar-fatias"
-                                        id="btn-consolidar-fatias"
-                                        data-tooltip="Reúne a telemetria espalhada em relatorios/ num arquivo por fatia, sanitizada. Não apaga nada e não duplica ao repetir.">
+                                        id="btn-consolidar-fatias">
                                         <span class="material-symbols-outlined btn-icon">merge</span>
                                         <span>Consolidar</span>
                                     </button>
                                 </div>
                             </div>
+
+                            <p class="telemetry-nota"><strong>Consolidar</strong> reúne num arquivo por fatia a telemetria das
+                                pastas de relatório. Não apaga nada e repetir não duplica.</p>
 
                             <div id="fatias-abas" class="fatias-abas" role="tablist"
                                 aria-label="Fatias de telemetria"></div>
@@ -2842,11 +2822,11 @@
                             <div class="lore-strip-header">
                                 <div class="lore-strip-title">
                                     <span class="insight-kicker accent-magenta">Revisão de Lore</span>
-                                    <h3 data-tooltip="Totais das sessões da 3.2 Revisão de Lore que ainda estão no histórico: arquivos, falas sinalizadas e falas corrigidas."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">auto_stories</span> Terminologia e nomes canônicos</h3>
+                                    <h3><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">auto_stories</span> Terminologia e nomes canônicos</h3>
                                     <p class="lore-strip-hint" id="t-lore-hint">Aguardando sessões de revisão de lore.
                                     </p>
                                 </div>
-                                <button data-tooltip="Filtra o Histórico Operacional abaixo para mostrar só as sessões de Revisão de Lore, limpa a busca e rola a tela até a tabela." type="button" class="btn btn-secondary btn-compact"
+                                <button type="button" class="btn btn-secondary btn-compact"
                                     id="btn-filtrar-lore-historico" hidden>
                                     <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">visibility</span> Ver no histórico
                                 </button>
@@ -2878,7 +2858,7 @@
                         <div class="telemetry-insights-grid">
                             <section class="telemetry-insight-card">
                                 <span class="insight-kicker accent-purple">Triagem e Custo</span>
-                                <h3 data-tooltip="Falas traduzíveis dos episódios (com repetição) e quantos textos distintos vieram do cache ou foram traduzidos pelo LLM local."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">bar_chart</span> Funil de Processamento Cognitivo</h3>
+                                <h3><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">bar_chart</span> Funil de Processamento Cognitivo</h3>
                                 <p>O que o cache poupou antes de chamar o LLM local.</p>
                                 <div class="telemetry-chart-box">
                                     <div id="chart-funil-processamento" class="telemetry-dom-chart"></div>
@@ -2890,7 +2870,7 @@
                             </section>
                             <section class="telemetry-insight-card">
                                 <span class="insight-kicker accent-yellow">Modelos Utilizados</span>
-                                <h3 data-tooltip="Quantos episódios traduzidos usaram cada modelo do LLM local, pelo registro mais recente de cada episódio. O centro mostra o total."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">bar_chart</span> Distribuição de Modelos LLM</h3>
+                                <h3><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">bar_chart</span> Distribuição de Modelos LLM</h3>
                                 <p>Episódios traduzidos por modelo, do mais usado para o menos usado.</p>
                                 <div class="telemetry-chart-box">
                                     <div id="chart-modelos-llm" class="telemetry-dom-chart"></div>
@@ -2902,8 +2882,8 @@
                             </section>
                             <section class="telemetry-insight-card">
                                 <span class="insight-kicker accent-cyan">Recursos da JVM</span>
-                                <h3 data-tooltip="CPU, threads e memória (heap) do processo Java do KRONOS. O gráfico mostra as últimas 15 leituras: roxo é CPU, ciano é heap."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">dns</span> Servidor Java</h3>
-                                <p>Monitoramento operacional inferido pela atividade recente da API local.</p>
+                                <h3><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">dns</span> Servidor Java</h3>
+                                <p>Processo Java do KRONOS nas últimas 15 leituras: roxo é CPU, ciano é memória (heap).</p>
                                 <div class="jvm-list" style="margin-bottom: 0.625rem;">
                                     <span>CPU Processo: <strong id="t-jvm-cpu">--</strong></span>
                                     <span>Threads Ativas: <strong id="t-jvm-threads">--</strong></span>
@@ -2919,35 +2899,38 @@
                             <div class="telemetry-card-header">
                                 <div>
                                     <span class="section-kicker">Eventos &middot; Pipeline</span>
-                                    <h3 data-tooltip="Operações do pipeline, traduções por episódio e análises de mídia, da mais recente para a mais antiga, 12 por página."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">history</span> Histórico Operacional</h3>
+                                    <h3><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">history</span> Histórico Operacional</h3>
                                     <p class="telemetry-table-count" id="t-table-count">0 operações registradas</p>
                                 </div>
                                 <div class="telemetry-search">
                                     <span class="material-symbols-outlined search-icon-sym"
                                         style="font-size: 1rem; margin-right: 0.25rem; vertical-align: middle; color: var(--text-muted);">search</span>
-                                    <input data-tooltip="Digite parte do nome da operação ou do detalhe (pasta, episódio). A tabela filtra enquanto você digita, sem diferenciar maiúsculas nem acentos." type="search" id="t-table-search"
+                                    <input type="search" id="t-table-search" aria-label="Buscar no histórico por operação ou detalhe"
                                         placeholder="Buscar por operação ou conteúdo..." autocomplete="off">
                                 </div>
                             </div>
 
                             <div class="telemetry-filter-chips" id="t-filter-chips">
-                                <button type="button" class="filter-chip active" data-filtro="todas" data-tooltip="Mostra todas as operações do histórico; o número é o total.">
+                                <button type="button" class="filter-chip active" data-filtro="todas">
                                     <span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">filter_list</span><span class="chip-dot" style="background:var(--serie-sistema)"></span>
                                     <span class="chip-label">Todas</span>
                                     <span class="chip-count" id="chip-count-todas">0</span>
                                 </button>
                             </div>
 
+                            <p class="telemetry-nota">Duração em verde: menos de 5 segundos; em amarelo: 1 minuto ou mais. Em
+                                Corrigidos, o segundo número é quantos itens a operação detectou.</p>
+
                             <div class="telemetria-details-container" tabindex="0" role="region" aria-label="Tabela do histórico operacional, com rolagem">
                                 <table class="telemetria-table">
                                     <thead>
                                         <tr>
-                                            <th data-tooltip="Quando a operação foi registrada, na hora do seu computador. A tabela já vem da mais recente para a mais antiga; clicar não ordena."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">schedule</span> Data/Hora</th>
-                                            <th data-tooltip="Tipo de operação registrada, como Tradução LLM ou Análise de Mídia. O ponto colorido indica a origem; para filtrar, use os botões acima."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">category</span> Operação</th>
-                                            <th data-tooltip="Quem fez o trabalho, deduzido do nome da operação: LLM, LORE, GOOGLE, CACHE ou SISTEMA. Clicar no título não filtra nem ordena."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">source</span> Origem</th>
-                                            <th data-tooltip="Pasta, arquivo ou episódio da operação, com arquivos, detectados e corrigidos quando houver. Texto longo aparece cortado; passe o mouse para ler."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">notes</span> Detalhe / Chave</th>
-                                            <th data-tooltip="Tempo total da operação em segundos ou minutos. Verde: menos de 5 s; amarelo: 1 minuto ou mais. Traço quando não foi medido."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">timer</span> Duração</th>
-                                            <th data-tooltip="Itens que a operação corrigiu, de quantos ela detectou (ex.: 66 de 68). Traço quando ela não detecta nada; não mede a qualidade."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">build</span> Corrigidos</th>
+                                            <th><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">schedule</span> Data/Hora</th>
+                                            <th><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">category</span> Operação</th>
+                                            <th><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">source</span> Origem</th>
+                                            <th><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">notes</span> Detalhe / Chave</th>
+                                            <th><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">timer</span> Duração</th>
+                                            <th><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">build</span> Corrigidos</th>
                                         </tr>
                                     </thead>
                                     <tbody id="telemetria-table-body">
@@ -2973,7 +2956,7 @@
                         <section class="glass-card telemetry-audit-card">
                             <div>
                                 <span class="section-kicker accent-cyan">KRONOS Audit Stream</span>
-                                <h3 data-tooltip="Resumo da última atualização: hora local, total de operações, falas traduzíveis e percentual de cache. Muda a cada nova leitura."><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">terminal</span> Log Auditável do Pipeline de Tradução</h3>
+                                <h3><span class="material-symbols-outlined icone-rotulo" aria-hidden="true" translate="no">terminal</span> Log Auditável do Pipeline de Tradução</h3>
                                 <p>Registro sintético das métricas recebidas do endpoint local de telemetria.</p>
                             </div>
                             <span class="telemetry-status" id="t-stream-status">Conectando…</span>
@@ -2988,28 +2971,31 @@
                     <div class="doc-layout">
                         <aside class="doc-sidebar">
                             <div class="doc-sidebar-header">
-                                <h3 data-tooltip="Índice de todas as páginas, em quatro grupos: fundamentos, etapas do pipeline, módulos de apoio e referência. Clique num item para ler a página."><span class="material-symbols-outlined doc-sidebar-icon"
+                                <h3><span class="material-symbols-outlined doc-sidebar-icon"
                                         aria-hidden="true" translate="no"
                                         style="vertical-align: middle; margin-right: 0.375rem;">menu_book</span>Documentação
                                 </h3>
                                 <span class="doc-version">KRONOS CORE</span>
                             </div>
-                            <nav class="doc-nav" aria-label="Seções da documentação">
+                            <button type="button" class="doc-indice-botao" id="btn-doc-indice" aria-expanded="false"
+                                aria-controls="doc-indice"><span class="material-symbols-outlined" aria-hidden="true"
+                                    translate="no">list</span><span id="btn-doc-indice-texto">Abrir o índice</span></button>
+                            <nav class="doc-nav" id="doc-indice" aria-label="Seções da documentação">
                                 <div class="doc-nav-group">
                                     <span class="doc-nav-group-label">Fundamentos</span>
                                     <button class="doc-nav-item" data-pagina="arquitetura"
                                         data-titulo="Arquitetura"><span
-                                            class="material-symbols-outlined doc-item-icon">architecture</span>Arquitetura</button>
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">architecture</span>Arquitetura</button>
                                     <button class="doc-nav-item" data-pagina="ref-esqueleto-projeto"
                                         data-titulo="Esqueleto do Projeto"><span
-                                            class="material-symbols-outlined doc-item-icon">account_tree</span>Esqueleto do
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">account_tree</span>Esqueleto do
                                         Projeto</button>
                                     <button class="doc-nav-item" data-pagina="catracas-e-fronteiras"
                                         data-titulo="Catracas & Fronteiras"><span
-                                            class="material-symbols-outlined doc-item-icon">shield_lock</span>Catracas &amp; Fronteiras</button>
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">shield_lock</span>Catracas &amp; Fronteiras</button>
                                     <button class="doc-nav-item" data-pagina="instalacao"
                                         data-titulo="Instalação & Configuração"><span
-                                            class="material-symbols-outlined doc-item-icon">rocket_launch</span>Instalação</button>
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">rocket_launch</span>Instalação</button>
                                 </div>
                                 <div class="doc-nav-group">
                                     <span class="doc-nav-group-label">Pipeline</span>
@@ -3019,115 +3005,115 @@
                                          erro fica visivel em vez de silencioso. -->
                                     <button class="doc-nav-item" data-pagina="etapa-1.1-analise-midia"
                                         data-titulo="1.1 Análise de Mídia"><span
-                                            class="material-symbols-outlined doc-item-icon">analytics</span>1.1 Análise de
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">analytics</span>1.1 Análise de
                                         Mídia</button>
                                     <button class="doc-nav-item" data-pagina="etapa-1.2-extracao-legendas"
                                         data-titulo="1.2 Extração de Legendas"><span
-                                            class="material-symbols-outlined doc-item-icon">download_for_offline</span>1.2 Extração</button>
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">download_for_offline</span>1.2 Extração</button>
                                     <button class="doc-nav-item" data-pagina="etapa-1.3-troca-tipo-legenda"
                                         data-titulo="1.3 Troca de Tipo de Legenda"><span
-                                            class="material-symbols-outlined doc-item-icon">font_download</span>1.3 Troca de
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">font_download</span>1.3 Troca de
                                         Tipo de Legenda</button>
                                     <button class="doc-nav-item" data-pagina="etapa-1.4-analise-conteudo"
                                         data-titulo="1.4 Análise de Legenda"><span
-                                            class="material-symbols-outlined doc-item-icon">content_paste_search</span>1.4 Análise
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">content_paste_search</span>1.4 Análise
                                         de Legenda</button>
                                     <button class="doc-nav-item" data-pagina="etapa-1.5-legendas-em-imagem"
                                         data-titulo="1.5 Ler Legenda em Imagem"><span
-                                            class="material-symbols-outlined doc-item-icon">document_scanner</span>1.5 Ler Legenda
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">document_scanner</span>1.5 Ler Legenda
                                         em Imagem</button>
                                     <button class="doc-nav-item" data-pagina="etapa-1.6-faixa-unica-tv"
                                         data-titulo="1.6 Faixa Única para TV"><span
-                                            class="material-symbols-outlined doc-item-icon">tv</span>1.6 Faixa Única
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">tv</span>1.6 Faixa Única
                                         para TV</button>
                                     <button class="doc-nav-item" data-pagina="etapa-2.1-traducao-llm"
                                         data-titulo="2.1 Tradução Local (LLM)"><span
-                                            class="material-symbols-outlined doc-item-icon">translate</span>2.1 Tradução
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">translate</span>2.1 Tradução
                                         Local</button>
                                     <button class="doc-nav-item" data-pagina="etapa-2.2-traducao-sem-lore"
                                         data-titulo="2.2 Tradução sem Lore"><span
-                                            class="material-symbols-outlined doc-item-icon">bolt</span>2.2 Tradução
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">bolt</span>2.2 Tradução
                                         sem Lore</button>
                                     <button class="doc-nav-item" data-pagina="etapa-2.3-correcao-revisao"
                                         data-titulo="2.3 Correção de Cache"><span
-                                            class="material-symbols-outlined doc-item-icon">find_replace</span>2.3 Correção
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">find_replace</span>2.3 Correção
                                         de Cache</button>
                                     <button class="doc-nav-item" data-pagina="etapa-3.1-revisao-legendas"
                                         data-titulo="3.1 Revisão de Legendas"><span
-                                            class="material-symbols-outlined doc-item-icon">spellcheck</span>3.1 Revisão de
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">spellcheck</span>3.1 Revisão de
                                         Legendas</button>
                                     <button class="doc-nav-item" data-pagina="etapa-3.2-revisao-lore"
                                         data-titulo="3.2 Revisão de Lore"><span
-                                            class="material-symbols-outlined doc-item-icon">menu_book</span>3.2 Revisão de
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">menu_book</span>3.2 Revisão de
                                         Lore</button>
                                     <button class="doc-nav-item" data-pagina="etapa-3.3-revisao-concordancia"
                                         data-titulo="3.3 Revisão de Concordância"><span
-                                            class="material-symbols-outlined doc-item-icon">match_word</span>3.3 Revisão de
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">match_word</span>3.3 Revisão de
                                         Concordância</button>
                                     <button class="doc-nav-item" data-pagina="etapa-4.1-traducao-karaoke"
                                         data-titulo="4.1 Tradução de Karaokê"><span
-                                            class="material-symbols-outlined doc-item-icon">lyrics</span>4.1 Tradução de
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">lyrics</span>4.1 Tradução de
                                         Karaokê</button>
                                     <button class="doc-nav-item" data-pagina="etapa-4.2-cura-tags"
                                         data-titulo="4.2 Correção de Karaokê"><span
-                                            class="material-symbols-outlined doc-item-icon">music_note</span>4.2 Correção de
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">music_note</span>4.2 Correção de
                                         Karaokê</button>
                                     <button class="doc-nav-item" data-pagina="etapa-5.1-remuxer"
                                         data-titulo="5.1 Remuxer"><span
-                                            class="material-symbols-outlined doc-item-icon">layers</span>5.1 Remuxer</button>
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">layers</span>5.1 Remuxer</button>
                                     <button class="doc-nav-item" data-pagina="etapa-5.2-renomear-arquivos"
                                         data-titulo="5.2 Renomear Arquivos"><span
-                                            class="material-symbols-outlined doc-item-icon">cleaning_services</span>5.2 Renomear
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">cleaning_services</span>5.2 Renomear
                                         Arquivos</button>
                                 </div>
                                 <div class="doc-nav-group">
                                     <span class="doc-nav-group-label">Módulos de Apoio</span>
                                     <button class="doc-nav-item" data-pagina="modulo-contextos-lore"
                                         data-titulo="Contextos & Lore"><span
-                                            class="material-symbols-outlined doc-item-icon">book</span>Contextos &
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">book</span>Contextos &
                                         Lore</button>
                                     <button class="doc-nav-item" data-pagina="ref-desempenho"
                                         data-titulo="Desempenho do Pipeline"><span
-                                            class="material-symbols-outlined doc-item-icon">speed</span>Desempenho</button>
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">speed</span>Desempenho</button>
                                     <button class="doc-nav-item" data-pagina="modulo-telemetria"
                                         data-titulo="Telemetria"><span
-                                            class="material-symbols-outlined doc-item-icon">monitoring</span>Telemetria</button>
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">monitoring</span>Telemetria</button>
                                     <button class="doc-nav-item" data-pagina="modulo-metadados-anime"
                                         data-titulo="Metadados de Anime"><span
-                                            class="material-symbols-outlined doc-item-icon">movie</span>Metadados de
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">movie</span>Metadados de
                                         Anime</button>
                                     <button class="doc-nav-item" data-pagina="modulo-novels"
                                         data-titulo="Mangás e Novels"><span
-                                            class="material-symbols-outlined doc-item-icon">library_books</span>Mangás e
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">library_books</span>Mangás e
                                         Novels</button>
                                     <button class="doc-nav-item" data-pagina="modulo-mapa-projeto"
                                         data-titulo="Mapa do Projeto"><span
-                                            class="material-symbols-outlined doc-item-icon">account_tree</span>Mapa do
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">account_tree</span>Mapa do
                                         Projeto</button>
                                 </div>
                                 <div class="doc-nav-group">
                                     <span class="doc-nav-group-label">Referência</span>
                                     <button class="doc-nav-item" data-pagina="ref-api-endpoints"
                                         data-titulo="API REST — Referência"><span
-                                            class="material-symbols-outlined doc-item-icon">api</span>API REST</button>
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">api</span>API REST</button>
                                     <button class="doc-nav-item" data-pagina="ref-configuracao"
                                         data-titulo="Configuração"><span
-                                            class="material-symbols-outlined doc-item-icon">settings</span>Configuração</button>
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">settings</span>Configuração</button>
                                     <button class="doc-nav-item" data-pagina="ref-docker"
                                         data-titulo="Docker &amp; Contêineres"><span
-                                            class="material-symbols-outlined doc-item-icon">deployed_code</span>Docker &amp;
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">deployed_code</span>Docker &amp;
                                         Contêineres</button>
                                     <button class="doc-nav-item" data-pagina="seo-2026-10-23"
                                         data-titulo="Revisão de SEO da Vitrine"><span
-                                            class="material-symbols-outlined doc-item-icon">search</span>Revisão de
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">search</span>Revisão de
                                         SEO</button>
                                     <button class="doc-nav-item" data-pagina="ref-solucao-problemas"
                                         data-titulo="Solução de Problemas"><span
-                                            class="material-symbols-outlined doc-item-icon">healing</span>Solução de
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">healing</span>Solução de
                                         Problemas</button>
                                     <button class="doc-nav-item" data-pagina="ref-memoria-decisoes-ia"
                                         data-titulo="Memória de Decisões da IA"><span
-                                            class="material-symbols-outlined doc-item-icon">psychology</span>Memória
+                                            class="material-symbols-outlined doc-item-icon" aria-hidden="true" translate="no">psychology</span>Memória
                                         IA</button>
                                 </div>
                             </nav>
@@ -3141,70 +3127,69 @@
                                     <span class="current" id="doc-breadcrumb-atual">Visão Geral</span>
                                 </div>
                                 <div class="doc-toolbar-actions">
-                                    <button data-tooltip="Copia o texto da página aberta, em Markdown, para a área de transferência. Sem página escolhida no índice, só mostra um aviso." class="doc-btn-tool" id="btn-doc-copiar"><span
-                                            class="material-symbols-outlined btn-inline-icon">content_copy</span>Copiar</button>
-                                    <button data-tooltip="Baixa a página aberta como arquivo Markdown, com o nome da página. Sem página escolhida no índice, só mostra um aviso." class="doc-btn-tool" id="btn-doc-exportar"><span
-                                            class="material-symbols-outlined btn-inline-icon">download</span>Exportar
+                                    <button class="doc-btn-tool" id="btn-doc-copiar"><span
+                                            class="material-symbols-outlined btn-inline-icon" aria-hidden="true" translate="no">content_copy</span>Copiar</button>
+                                    <button class="doc-btn-tool" id="btn-doc-exportar"><span
+                                            class="material-symbols-outlined btn-inline-icon" aria-hidden="true" translate="no">download</span>Exportar
                                         .md</button>
-                                    <button data-tooltip="Abre a janela de impressão do navegador só com o conteúdo da documentação, sem os menus, o cabeçalho e esta barra de botões." class="doc-btn-tool" id="btn-doc-imprimir"><span
-                                            class="material-symbols-outlined btn-inline-icon">print</span>Imprimir</button>
+                                    <button class="doc-btn-tool" id="btn-doc-imprimir"><span
+                                            class="material-symbols-outlined btn-inline-icon" aria-hidden="true" translate="no">print</span>Imprimir</button>
                                 </div>
                             </div>
 
                             <div class="doc-content-body" id="doc-content-body">
                                 <div id="doc-welcome" class="doc-welcome">
                                     <div style="font-size:3rem; margin-bottom:0.75rem; color: var(--accent-magenta);"><span
-                                            class="material-symbols-outlined" style="font-size: 3rem;">menu_book</span>
+                                            class="material-symbols-outlined" aria-hidden="true" translate="no" style="font-size: 3rem;">menu_book</span>
                                     </div>
-                                    <h2 class="doc-welcome-titulo" data-tooltip="Página de entrada da documentação. Os cartões abaixo são atalhos para seis páginas; o índice da documentação lista todas.">Documentação Técnica</h2>
+                                    <h2 class="doc-welcome-titulo">Documentação Técnica</h2>
                                     <p>Guia completo do <strong>KRONOS CORE</strong> — arquitetura, todos os módulos do
                                         pipeline, referência de API REST e diagnósticos.</p>
                                     <div class="doc-welcome-grid">
                                         <a class="doc-welcome-card" data-pagina="arquitetura"
                                             data-titulo="Arquitetura" href="javascript:void(0)">
                                             <span class="wc-icon"><span
-                                                    class="material-symbols-outlined">architecture</span></span>
+                                                    class="material-symbols-outlined" aria-hidden="true" translate="no">architecture</span></span>
                                             <div class="wc-title">Arquitetura</div>
                                             <div class="wc-desc">Diagramas de componentes e fluxos de dados</div>
                                         </a>
                                         <a class="doc-welcome-card" data-pagina="instalacao" data-titulo="Instalação"
                                             href="javascript:void(0)">
                                             <span class="wc-icon"><span
-                                                    class="material-symbols-outlined">rocket_launch</span></span>
+                                                    class="material-symbols-outlined" aria-hidden="true" translate="no">rocket_launch</span></span>
                                             <div class="wc-title">Instalação</div>
                                             <div class="wc-desc">Setup rápido e configuração</div>
                                         </a>
                                         <a class="doc-welcome-card" data-pagina="etapa-2.1-traducao-llm"
                                             data-titulo="2.1 Tradução Local (LLM)" href="javascript:void(0)">
                                             <span class="wc-icon"><span
-                                                    class="material-symbols-outlined">translate</span></span>
+                                                    class="material-symbols-outlined" aria-hidden="true" translate="no">translate</span></span>
                                             <div class="wc-title">Tradução Local</div>
                                             <div class="wc-desc">LLM local, cache e proteção de tags</div>
                                         </a>
                                         <a class="doc-welcome-card" data-pagina="modulo-novels"
                                             data-titulo="Mangás e Novels" href="javascript:void(0)">
                                             <span class="wc-icon"><span
-                                                    class="material-symbols-outlined">import_contacts</span></span>
+                                                    class="material-symbols-outlined" aria-hidden="true" translate="no">import_contacts</span></span>
                                             <div class="wc-title">Mangás e Novels</div>
                                             <div class="wc-desc">Livro em japonês ou inglês, glossário e tradução por capítulo</div>
                                         </a>
                                         <a class="doc-welcome-card" data-pagina="ref-api-endpoints"
                                             data-titulo="API REST — Referência" href="javascript:void(0)">
                                             <span class="wc-icon"><span
-                                                    class="material-symbols-outlined">api</span></span>
+                                                    class="material-symbols-outlined" aria-hidden="true" translate="no">api</span></span>
                                             <div class="wc-title">API REST</div>
                                             <div class="wc-desc">Referência completa de endpoints</div>
                                         </a>
                                         <a class="doc-welcome-card" data-pagina="ref-solucao-problemas"
                                             data-titulo="Solução de Problemas" href="javascript:void(0)">
                                             <span class="wc-icon"><span
-                                                    class="material-symbols-outlined">healing</span></span>
+                                                    class="material-symbols-outlined" aria-hidden="true" translate="no">healing</span></span>
                                             <div class="wc-title">Solução de Problemas</div>
                                             <div class="wc-desc">Diagnósticos reais e correções</div>
                                         </a>
                                     </div>
-                                    <p style="font-size:0.75rem;color:var(--text-muted);margin-top:1rem;">Selecione uma
-                                        seção no menu lateral ou clique nos cards acima.</p>
+                                    <p style="font-size:0.75rem;color:var(--text-muted);margin-top:1rem;">Escolha uma página no índice ou nos cartões acima.</p>
                                 </div>
 
                                 <div id="doc-loading" class="doc-loading" style="display:none;">
@@ -3231,12 +3216,10 @@
             <footer class="app-footer">
                 <div class="footer-creator-line">
                     <span class="sparkle-effect">✦</span> Desenvolvido por <strong class="creator-name"><a href="https://carminati.dev.br/"
-                            target="_blank" rel="noopener noreferrer" class="creator-link" id="link-footer-autor"
-                            data-tooltip="Abre carminati.dev.br, a página do autor, em uma nova aba.">Paulo André
+                            target="_blank" rel="noopener noreferrer" class="creator-link" id="link-footer-autor">Paulo André
                             Carminati</a></strong>
                     <a href="https://github.com/carmipa/kronos" target="_blank"
-                        rel="noopener noreferrer" class="footer-repo"
-                        data-tooltip="Abre o repositório do KRONOS no GitHub, em uma nova aba."><svg
+                        rel="noopener noreferrer" class="footer-repo"><svg
                             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                             <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3.1-.3 6.4-1.5 6.4-7A5.4 5.4 0 0 0 20 4.8 5 5 0 0 0 19.9 1s-1.2-.3-3.9 1.5a13.4 13.4 0 0 0-7 0C6.3.7 5.1 1 5.1 1A5 5 0 0 0 5 4.8a5.4 5.4 0 0 0-1.5 3.8c0 5.5 3.3 6.7 6.4 7a3.4 3.4 0 0 0-.9 2.6V22" />

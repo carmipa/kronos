@@ -23,12 +23,12 @@ import { initTrocaTipoLegenda } from '../trocaTipoLegenda/trocaTipoLegenda.js?v=
 import { initRemuxer } from '../remuxer/remuxer.js?v=3.6';
 import { montarOpcoesContextos } from './selectContextos.js';
 import { travarAteEscolherLore } from './travaLore.js?v=1.1';
-import { inicializarGaveta } from './gaveta.js?v=1.3';
-import { abrirTelaLembrada, inicializarAreas } from './areas.js?v=1.2';
-import { inicializarDicas, registrarDicaPadrao, rotuloDe } from './dicas.js?v=1.1';
+import { inicializarGaveta } from './gaveta.js?v=1.4';
+import { abrirTelaLembrada, inicializarAreas } from './areas.js?v=1.3';
+import { inicializarDicas, registrarDicaPadrao } from './dicas.js?v=1.1';
 import { initMapa } from '../mapa/mapa.js?v=5.1';
-import { initTelemetria } from '../telemetria/telemetria.js?v=3.7';
-import { initDocumentacao } from '../documentacao/documentacao.js?v=3.4';
+import { initTelemetria } from '../telemetria/telemetria.js?v=3.8';
+import { initDocumentacao } from '../documentacao/documentacao.js?v=3.5';
 import { initSobre } from '../sobre/sobre.js?v=3.3';
 import { initRenomearArquivos } from '../renomearArquivos/renomearArquivos.js?v=3.2';
 // 4.3 Karaokê Simples foi ABSORVIDO pela tela única 4.1 Karaokê em 21/09/2026: o achatamento virou
@@ -203,7 +203,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 /**
  * PROPÓSITO DE NEGÓCIO: dá dica aos controles que se repetem em várias telas ou que o
  * JS cria em lote, com um texto só para cada tipo — o "Procurar..." de cada formulário, o "Limpar"
- * de cada console, as bandeiras, os grupos do menu e as páginas da Documentação.
+ * de cada console e as bandeiras.
  *
  * INVARIANTES DO DOMÍNIO: dica própria escrita no HTML vence a padrão; o texto diz o que o
  * controle faz de fato (Procurar escolhe pasta ou arquivo conforme o data-type do botão; Limpar só
@@ -224,8 +224,6 @@ function registrarDicasRecorrentes() {
         'es-ES': 'Traduz a interface para o espanhol com o Google Tradutor.'
     };
     registrarDicaPadrao('.seletor-idioma-botao', (b) => idiomas[b.getAttribute('data-idioma')] || '');
-    registrarDicaPadrao('.nav-group-header', (b) =>
-        `Abre ou fecha o grupo ${rotuloDe(b)} do menu; o menu lembra a escolha neste navegador.`);
 }
 
 /**

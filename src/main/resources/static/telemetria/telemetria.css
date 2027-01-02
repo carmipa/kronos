@@ -151,7 +151,7 @@
 
 #panel-telemetria .telemetry-overview-grid {
     display: grid;
-    grid-template-columns: minmax(20rem, 1.45fr) minmax(17.5rem, 0.85fr);
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr);
     gap: 1rem;
 }
 
@@ -267,7 +267,8 @@
 
 #panel-telemetria .telemetry-metrics-grid {
     display: grid;
-    grid-template-columns: repeat(6, minmax(8.125rem, 1fr));
+    /* são sete cartões */
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 0.875rem;
 }
 
@@ -683,7 +684,7 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 0.75rem;
-    min-width: 15rem;
+    width: min(100%, 24rem);
     border-radius: 0.5rem;
     border: 1px solid var(--border-color);
     background-color: var(--bg-primary);
@@ -901,12 +902,71 @@
 }
 
 /* Responsividade do painel de telemetria */
+#panel-telemetria .fatias-card .card-header-com-stats,
+#panel-telemetria .fatias-card .stats-badges-container {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+#panel-telemetria .fatias-card .card-header-com-stats {
+    justify-content: space-between;
+}
+
+/* Explicação curta que precisa estar à vista, e não num balão */
+#panel-telemetria .telemetry-nota {
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+    line-height: 1.5;
+}
+
 @media (max-width: 1200px) {
     #panel-telemetria .telemetry-metrics-grid {
-        grid-template-columns: repeat(3, minmax(8.125rem, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    /* sete cartões em quatro colunas: o último ocupa o vão */
+    #panel-telemetria .telemetry-metrics-grid > :last-child {
+        grid-column: span 2;
+    }
+}
+
+#panel-telemetria .tabela-fatia .td-rotulo {
+    display: none;
+}
+
+/* Tabela por fatia em cartões: sete colunas não cabem e a última ficava cortada */
+@media (max-width: 900px) {
+    #panel-telemetria .tabela-fatia,
+    #panel-telemetria .tabela-fatia tbody,
+    #panel-telemetria .tabela-fatia tr {
+        display: block;
+    }
+    #panel-telemetria .tabela-fatia thead {
+        display: none;
+    }
+    #panel-telemetria .tabela-fatia tr {
+        padding: 0.625rem 0;
+        border-bottom: 1px solid var(--border-color);
+    }
+    #panel-telemetria .tabela-fatia td {
+        display: grid;
+        grid-template-columns: minmax(5.5rem, 25%) minmax(0, 1fr);
+        gap: 0.75rem;
+        padding: 0.1875rem 0.75rem;
+        border-bottom: 0;
+        overflow-wrap: anywhere;
+    }
+    /* O nome da coluna é texto na célula (telemetria.js, rotularCelulas). */
+    #panel-telemetria .tabela-fatia .td-rotulo {
+        display: block;
+        color: var(--text-muted);
     }
     #panel-telemetria .lore-strip-metrics {
-        grid-template-columns: repeat(3, minmax(6.25rem, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #panel-telemetria .lore-strip-metrics > :last-child {
+        grid-column: span 2;
     }
     #panel-telemetria .telemetry-overview-grid,
     #panel-telemetria .telemetry-insights-grid {
@@ -930,12 +990,16 @@
     #panel-telemetria .telemetry-actions {
         justify-content: stretch;
     }
-    #panel-telemetria .telemetry-actions .btn,
-    #panel-telemetria .telemetry-actions > .dica {
+    #panel-telemetria .telemetry-actions .btn {
         width: 100%;
     }
     #panel-telemetria .telemetry-metrics-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    /* número ímpar de cartões: o último ocupa a linha, em vez de sobrar sozinho */
+    #panel-telemetria .telemetry-metrics-grid > :last-child,
+    #panel-telemetria .lore-strip-metrics > :last-child {
+        grid-column: 1 / -1;
     }
     #panel-telemetria .lore-strip-metrics {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1021,7 +1085,6 @@
     font-family: var(--font-main);
     font-size: 0.82rem;
     font-weight: 600;
-    text-transform: capitalize;
     cursor: pointer;
     transition: var(--transition-fast);
 }

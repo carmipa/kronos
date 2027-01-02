@@ -25,7 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code inicio}, {@code animes}, {@code leitura} ou {@code comum}; os cinco grupos do fluxo de anime são
  * {@code animes}; Sistema é {@code comum}; a home não tem menu lateral (pedido de Paulo, 28/12/2026) e
  * o {@code <body>} nasce nela; há um botão por área; Ajuda e Sobre ficam no topo em qualquer área e
- * apontam para tela que o menu tem (pedido de Paulo, 01/01/2027).
+ * apontam para tela que o menu tem (pedido de Paulo, 01/01/2027); Telemetria, Ajuda e Sobre não mostram o menu
+ * de área nenhuma (pedido de Paulo, 02/01/2027).
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: nomeia o grupo ou item e o que falta. Menu não encontrado reprova,
  * porque zero grupos lidos dariam zero problemas.
@@ -218,5 +219,57 @@ class CatracaAreasDoMenuTest {
         }
         assertTrue(css.contains("body[data-area=\"inicio\"] .sidebar,"),
             "a home voltou a mostrar o menu lateral");
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: Telemetria, Ajuda e Sobre mostravam o menu da última área aberta, e no celular
+     * sumiam da barra do topo (pedido de Paulo, 02/01/2027).
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a tela do topo marca o {@code <body>}, e a marca esconde o menu lateral; nenhuma
+     * regra esconde um botão da barra.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: diz qual das ligações falta.
+     */
+    private static List<String> problemasDasTelasDoTopo(String areasJs, String css) {
+        List<String> fora = new ArrayList<>();
+        if (!areasJs.contains("document.body.toggleAttribute('data-tela-sem-menu', temBotao)")) {
+            fora.add("areas.js não marca a tela do topo");
+        }
+        String semComentario = css.replaceAll("(?s)/\\*.*?\\*/", "");
+        Matcher regra = Pattern.compile("([^{}]+)\\{([^{}]*)}").matcher(semComentario);
+        boolean escondeMenu = false;
+        while (regra.find()) {
+            if (!Pattern.compile("display:\\s*none").matcher(regra.group(2)).find()) {
+                continue;
+            }
+            for (String seletor : regra.group(1).split(",")) {
+                escondeMenu |= seletor.strip().equals("body[data-tela-sem-menu] .sidebar");
+                if (seletor.strip().matches(".*\\.seletor-(tela|area|area-botao)(\\[[^]]*])*")) {
+                    fora.add("botão da barra escondido: " + seletor.strip());
+                }
+            }
+        }
+        if (!escondeMenu) {
+            fora.add("o CSS não esconde o menu lateral nas telas do topo");
+        }
+        return fora;
+    }
+
+    @Test
+    @DisplayName("CONTROLE: acusa a tela do topo com menu de outra área e o botão da barra escondido, e aceita o certo")
+    void leitorDasTelasDoTopoCalibrado() {
+        String js = "document.body.toggleAttribute('data-tela-sem-menu', temBotao);";
+        String certo = "body[data-area=\"inicio\"] .sidebar,\nbody[data-tela-sem-menu] .sidebar { display: none; }"
+            + " .seletor-area-rodando-texto { display: none; }";
+        assertEquals(List.of(), problemasDasTelasDoTopo(js, certo));
+        assertEquals(1, problemasDasTelasDoTopo("", certo).size());
+        assertEquals(1, problemasDasTelasDoTopo(js, ".sidebar { display: none; }").size());
+        assertEquals(1, problemasDasTelasDoTopo(js, certo + " .marca,\n.seletor-tela { display: none; }").size());
+    }
+
+    @Test
+    @DisplayName("Telemetria, Ajuda e Sobre não mostram o menu de outra área nem somem da barra")
+    void telasDoTopoSemMenuDeOutraArea() throws IOException {
+        assertEquals(List.of(), problemasDasTelasDoTopo(ler("js/areas.js"), ler("css/base.css")));
     }
 }

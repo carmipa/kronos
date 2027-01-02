@@ -286,24 +286,33 @@ for (const [largura, toque] of LARGURAS) {
       exp: document.getElementById('btn-menu-movel').getAttribute('aria-expanded'), inert: document.querySelector('.main-content').inert,
       foco: document.activeElement && document.activeElement.id, painel: document.querySelector('.panel.active')?.id };
   });
-  const dicaAberta = () => page.evaluate(() => [...document.querySelectorAll('.sidebar .dica__texto')].some((t) => getComputedStyle(t).visibility === 'visible'));
   let e = await estado();
   confere(!e.aberta && e.vis === 'hidden' && e.left < 0, '7. gaveta: começa fechada e fora da tela');
   await page.click('#btn-menu-movel'); await page.waitForTimeout(450);
   e = await estado();
   confere(e.aberta && e.left === 0 && e.exp === 'true' && e.inert && e.foco === 'menu-lateral', '7. gaveta: o botão Menu abre por cima, conteúdo inerte, foco na gaveta' + (e.foco === 'menu-lateral' ? '' : ' — foco em ' + e.foco));
+  const livre = await page.evaluate(() => [...document.querySelectorAll('.seletor-area-botao')].every((b) => {
+    const r = b.getBoundingClientRect();
+    return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  }));
+  confere(livre, '7. gaveta: aberta, não cobre nenhum botão da barra do topo');
   await page.keyboard.press('Tab'); await page.waitForTimeout(250);
-  const comDica = await dicaAberta();
-  await page.keyboard.press('Escape'); await page.waitForTimeout(250);
-  const umEsc = await estado();
   await page.keyboard.press('Escape'); await page.waitForTimeout(450);
   e = await estado();
-  confere(comDica && umEsc.aberta && !e.aberta && e.foco === 'btn-menu-movel', '7. gaveta: Esc em dois tempos (1º fecha a dica, 2º a gaveta) e o foco volta ao Menu');
+  confere(!e.aberta && e.foco === 'btn-menu-movel', '7. gaveta: Esc fecha e o foco volta ao Menu');
+  for (const area of ['leitura', 'animes']) {
+    await page.click('#btn-menu-movel'); await page.waitForTimeout(450);
+    await page.click(`[data-abrir-area="${area}"]`); await page.waitForTimeout(450);
+    e = await estado();
+    confere(!e.aberta && !e.inert && e.foco === 'page-title', `7. gaveta: o botão ${area} do topo troca de área e fecha a gaveta`);
+  }
   await page.click('#btn-menu-movel'); await page.waitForTimeout(450);
   await page.evaluate(() => { const g = document.querySelector('[data-grupo="sistema"]'); g.classList.remove('fechado'); });
   await page.click('#btn-menu-telemetria'); await page.waitForTimeout(450);
   e = await estado();
   confere(!e.aberta && e.painel === 'panel-telemetria' && e.foco === 'page-title' && !e.inert, '7. gaveta: escolher a tela fecha a gaveta, mostra o painel e leva o foco ao título');
+  confere(await page.evaluate(() => ['.sidebar', '#btn-menu-movel'].every((s) => document.querySelector(s).getClientRects().length === 0)), '7. Telemetria: sem o menu lateral e sem o botão Menu');
+  await page.click('[data-abrir-area="animes"]'); await page.waitForTimeout(450);
   await page.click('#btn-menu-movel'); await page.waitForTimeout(450);
   await page.mouse.click(385, 400); await page.waitForTimeout(450);
   confere(!(await estado()).aberta, '7. gaveta: tocar fora fecha');

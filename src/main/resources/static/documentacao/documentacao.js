@@ -200,7 +200,23 @@ export function initDocumentacao() {
         if (indiceAcima || destino.getBoundingClientRect().top < 0) destino.scrollIntoView({ block: 'start' });
     }
 
+    /**
+     * PROPÓSITO DE NEGÓCIO: no celular o índice fica recolhido num botão, para o texto aparecer logo.
+     * INVARIANTES DO DOMÍNIO: só muda a classe `indice-aberto`, que o CSS usa até 768 px; no computador o índice
+     * está sempre à vista. O botão diz ao leitor de tela se o índice está aberto.
+     * COMPORTAMENTO EM CASO DE FALHA: sem o botão na página, não faz nada.
+     */
+    const btnIndice = document.getElementById('btn-doc-indice');
+    function mostrarIndice(aberto) {
+        if (!btnIndice) return;
+        btnIndice.closest('.doc-sidebar').classList.toggle('indice-aberto', aberto);
+        btnIndice.setAttribute('aria-expanded', String(aberto));
+        document.getElementById('btn-doc-indice-texto').textContent = aberto ? 'Fechar o índice' : 'Abrir o índice';
+    }
+    btnIndice?.addEventListener('click', () => mostrarIndice(btnIndice.getAttribute('aria-expanded') !== 'true'));
+
     function carregarPagina(pagina, titulo) {
+        mostrarIndice(false);
         if (!pagina) {
             voltarAoComecoDaPagina();
             mostrar('welcome');
