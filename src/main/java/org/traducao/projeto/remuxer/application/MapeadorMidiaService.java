@@ -55,6 +55,9 @@ public class MapeadorMidiaService {
         + "|\\d{2,3}[ ]?fps|\\d{2,4}[ ]?kbps|track[ ]?\\d+|[0-9a-f]{8})(?![\\p{L}\\p{N}])");
     private static final Pattern SUFIXOS_LEGENDA = Pattern.compile(
         "(?i)(?:[\\s._-]+(?:track\\s*\\d+|pt[-_ ]?br|ptbr|eng(?:lish)?|en|full|forced|signs|songs))+$");
+    /** Marca de faixa auxiliar como palavra inteira: "Songstress" e "Designs" são título, "SignsSongs" é marca. */
+    private static final Pattern MARCA_AUXILIAR = Pattern.compile(
+        "(?i)(?:\\b|(?<=_))(?:forced|signs|songs)+(?:subs?)?(?![\\p{L}\\p{N}])");
 
     /**
      * PROPÓSITO DE NEGÓCIO: mantém a API histórica que entrega somente a fila,
@@ -159,7 +162,7 @@ public class MapeadorMidiaService {
     private SelecaoLegenda selecionarLegenda(Path mkv, List<Path> todosVideos, List<Path> todasLegendas,
                                              List<Path> legendas) {
         if (todosVideos.size() == 1 && legendas.size() == 1) {
-            if (ehFaixaAuxiliar(legendas.get(0))) {
+            if (ehFaixaAuxiliar(mkv, legendas.get(0))) {
                 return new SelecaoLegenda(null, false,
                     "A única legenda disponível é auxiliar (Forced/Signs/Songs) para "
                         + mkv.getFileName() + "; o remux exige a faixa completa PT-BR.");
@@ -185,7 +188,7 @@ public class MapeadorMidiaService {
             return new SelecaoLegenda(null, false, "Legenda ausente para " + mkv.getFileName() + "." + motivo);
         }
 
-        List<Path> completas = candidatas.stream().filter(p -> !ehFaixaAuxiliar(p)).toList();
+        List<Path> completas = candidatas.stream().filter(p -> !ehFaixaAuxiliar(mkv, p)).toList();
         if (completas.isEmpty()) {
             return new SelecaoLegenda(null, false,
                 "Somente legendas auxiliares Forced/Signs/Songs foram encontradas para "
@@ -209,7 +212,7 @@ public class MapeadorMidiaService {
             List<Path> doEpisodio = peloEpisodio || !lerEpisodio(mkv).marcado()
                 ? List.of() : legendasDoEpisodio(mkv, todosVideos, legendas);
             List<String> completasAoLado = Stream.concat(candidatas.stream(), doEpisodio.stream())
-                .filter(p -> !RemuxTarefa.ehParcial(p) && !ehFaixaAuxiliar(p))
+                .filter(p -> !RemuxTarefa.ehParcial(p) && !ehFaixaAuxiliar(mkv, p))
                 .map(p -> p.getFileName().toString()).toList();
             if (!completasAoLado.isEmpty()) {
                 return new SelecaoLegenda(null, true, "Pareamento ambíguo para " + mkv.getFileName() + ": a legenda "
@@ -349,10 +352,10 @@ public class MapeadorMidiaService {
 
     /**
      * PROPÓSITO DE NEGÓCIO: prioriza a legenda de diálogo completa em PT-BR e o
-     * formato ASS, deixando faixas Forced/Signs/Songs abaixo da completa.
+     * formato ASS.
      *
      * <p>INVARIANTES DO DOMÍNIO: a pontuação serve apenas para desempate entre
-     * candidatas já compatíveis com o vídeo.
+     * candidatas já compatíveis com o vídeo; as auxiliares saíram antes, em {@link #ehFaixaAuxiliar}.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: nome sem marcadores recebe pontuação
      * neutra e ainda precisa ser candidato único.
@@ -362,7 +365,6 @@ public class MapeadorMidiaService {
         int pontos = 0;
         if (nome.contains("pt-br") || nome.contains("ptbr")) pontos += 100;
         if (nome.endsWith(".ass")) pontos += 20;
-        if (nome.contains("forced") || nome.contains("signs") || nome.contains("songs")) pontos -= 60;
         if (nome.contains("full")) pontos += 10;
         // A Tradução Local grava o "_PT-BR.parcial.ass" AO LADO do final quando uma reexecução
         // termina com pendência e o final já existe. Com a mesma pontuação, o episódio ficava
@@ -377,14 +379,26 @@ public class MapeadorMidiaService {
      * a legenda completa de diálogos.
      *
      * <p>INVARIANTES DO DOMÍNIO: comparação ignora caixa e usa marcadores
-     * Forced/Signs/Songs.
+     * Forced/Signs/Songs como palavra inteira; a palavra que já está no nome do vídeo é
+     * do título e não conta. Procurada dentro das palavras, a marca deixou sem MKV o
+     * episódio 08 do Gundam SEED, "The Songstress of the Enemy Forces", em 02/01/2027.
      *
      * <p>COMPORTAMENTO EM CASO DE FALHA: nome sem marcador é tratado como faixa
      * completa candidata.
      */
-    private boolean ehFaixaAuxiliar(Path legenda) {
-        String nome = legenda.getFileName().toString().toLowerCase(Locale.ROOT);
-        return nome.contains("forced") || nome.contains("signs") || nome.contains("songs");
+    private boolean ehFaixaAuxiliar(Path video, Path legenda) {
+        return marcasAuxiliares(legenda) > marcasAuxiliares(video);
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: conta as marcas de faixa auxiliar no nome do arquivo.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: só a palavra inteira conta.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nome sem marca devolve zero.
+     */
+    private long marcasAuxiliares(Path arquivo) {
+        return MARCA_AUXILIAR.matcher(semExtensao(arquivo.getFileName().toString())).results().count();
     }
 
     /**

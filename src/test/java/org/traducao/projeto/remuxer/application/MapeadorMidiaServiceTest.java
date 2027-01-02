@@ -194,6 +194,68 @@ class MapeadorMidiaServiceTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: o título do episódio não faz da legenda completa uma faixa auxiliar. O episódio 08 do
+     * Gundam SEED, "The Songstress of the Enemy Forces", ficou sem MKV em 02/01/2027 porque "songs" está dentro de
+     * "Songstress".
+     * INVARIANTES DO DOMÍNIO: marca só conta como palavra inteira e quando não vem do nome do vídeo; vale no lote, com
+     * nome igual ou só o episódio igual, e na pasta com um arquivo só.
+     * COMPORTAMENTO EM CASO DE FALHA: legenda completa recusada falha o teste.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "Obra - 08 - The Songstress of the Enemy Forces.mkv, Obra - 08 - The Songstress of the Enemy Forces_Track4_PT-BR.ass",
+        "Obra - 08.mkv, Obra - 08 - The Songstress_PT-BR.ass",
+        "Obra - 08 - Signs of Life.mkv, Obra - 08 - Signs of Life_PT-BR.ass",
+        "Obra - 08 - Designs Reinforced.mkv, Obra - 08 - Designs Reinforced_PT-BR.ass"
+    })
+    void tituloDoEpisodioNaoFazALegendaAuxiliar(String video, String legenda, @TempDir Path tempDir) throws IOException {
+        Path videos = Files.createDirectory(tempDir.resolve("videos"));
+        Path legendas = Files.createDirectory(tempDir.resolve("legendas"));
+        Path saida = Files.createDirectory(tempDir.resolve("saida"));
+        Files.createFile(videos.resolve(video));
+        Files.createFile(legendas.resolve(legenda));
+
+        assertEquals(legenda, unicaLegenda(mapeador.construirPlano(videos, legendas, saida)));
+
+        Files.createFile(videos.resolve("Obra - 09 - Outro.mkv"));
+        Files.createFile(legendas.resolve("Obra - 09 - Outro_PT-BR.ass"));
+        PlanoRemux lote = mapeador.construirPlano(videos, legendas, saida);
+        assertEquals(2, lote.tarefas().size(), () -> lote.avisos().toString());
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: a faixa que é mesmo de letreiros, músicas ou falas forçadas continua fora do remux.
+     * INVARIANTES DO DOMÍNIO: vale também quando o título do episódio traz a mesma palavra da marca.
+     * COMPORTAMENTO EM CASO DE FALHA: faixa auxiliar aceita como completa falha o teste.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "Obra - 08 - The Songstress.mkv, Obra - 08 - The Songstress_Songs_PT-BR.ass",
+        "Obra - 08 - Signs of Life.mkv, Obra - 08 - Signs of Life_Signs_PT-BR.ass",
+        "Obra - 08.mkv, Obra - 08 [Signs & Songs]_PT-BR.ass",
+        "Obra - 08.mkv, Obra - 08.SignsSongs.ass",
+        "Obra - 08.mkv, Obra - 08_ForcedSubs.ass",
+        "Obra - 08.mkv, Obra - 08_forced.ass"
+    })
+    void faixaDeLetreirosOuMusicasContinuaAuxiliar(String video, String legenda, @TempDir Path tempDir) throws IOException {
+        Path videos = Files.createDirectory(tempDir.resolve("videos"));
+        Path legendas = Files.createDirectory(tempDir.resolve("legendas"));
+        Path saida = Files.createDirectory(tempDir.resolve("saida"));
+        Files.createFile(videos.resolve(video));
+        Files.createFile(legendas.resolve(legenda));
+
+        PlanoRemux plano = mapeador.construirPlano(videos, legendas, saida);
+
+        assertTrue(plano.tarefas().isEmpty());
+        assertTrue(plano.avisos().get(0).contains("auxiliar"));
+    }
+
+    private static String unicaLegenda(PlanoRemux plano) {
+        assertEquals(1, plano.tarefas().size(), () -> plano.avisos().toString());
+        return plano.tarefas().get(0).caminhoLegenda().getFileName().toString();
+    }
+
+    /**
      * Auditoria da 2.1 (25/09/2026): reexecução com pendência grava o ".parcial" AO LADO do final.
      * Com a mesma pontuação o episódio ficava ambíguo e fora do remux. O final tem de vencer.
      */
