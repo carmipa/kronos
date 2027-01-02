@@ -413,6 +413,36 @@ class CatalogoIdentidadeObraTest {
     }
 
     /**
+     * PROPÓSITO DE NEGÓCIO: a linha Gundam SEED (série, Destiny, Astray, Stargazer e Freedom) chega em pastas
+     * cujo nome sempre começa por "Gundam SEED", e cada uma precisa resolver para a própria lore.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: a continuação e os especiais nunca caem na lore da série de 2002, com o título
+     * curto ou com o completo; a edição de compilação fica na lore da série que ela resume; e o nome solto da
+     * franquia não escolhe nenhuma.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: a asserção nomeia a pasta que resolveu errado.
+     */
+    @Test
+    @DisplayName("Gundam SEED: série, Destiny, Astray, Stargazer e Freedom resolvem cada um para a sua lore")
+    void gundamSeedPeloTitulo() {
+        Map<String, Set<String>> esperado = new LinkedHashMap<>();
+        esperado.put("Mobile Suit Gundam SEED HD Remaster", Set.of("gundam_seed"));
+        esperado.put("Mobile Suit Gundam SEED Special Edition", Set.of("gundam_seed"));
+        esperado.put("[Grupo] Gundam SEED [BD 1080p]", Set.of("gundam_seed"));
+        esperado.put("Mobile Suit Gundam SEED Destiny HD Remaster", Set.of("gundam_seed_destiny"));
+        esperado.put("Mobile Suit Gundam SEED Destiny Special Edition", Set.of("gundam_seed_destiny"));
+        esperado.put("Gundam SEED Destiny", Set.of("gundam_seed_destiny"));
+        esperado.put("Mobile Suit Gundam SEED Astray", Set.of("gundam_seed_astray"));
+        esperado.put("Gundam SEED MSV Astray", Set.of("gundam_seed_astray"));
+        esperado.put("Mobile Suit Gundam SEED C.E. 73 - Stargazer", Set.of("gundam_seed_stargazer"));
+        esperado.put("Mobile Suit Gundam SEED Freedom (2024)", Set.of("gundam_seed_freedom"));
+        esperado.put("Kidou Senshi Gundam SEED Freedom", Set.of("gundam_seed_freedom"));
+        esperado.put("Mobile Suit Gundam", Set.of());
+        esperado.forEach((pasta, obras) ->
+            assertEquals(obras, gerenciador.idsQueReconhecem(pasta), pasta));
+    }
+
+    /**
      * PROPÓSITO DE NEGÓCIO: as pastas de Evangelion (série, os dois filmes de 1997 e os quatro
      * do Rebuild) chegam com o título e a numeração do lançamento, e cada uma precisa resolver
      * para a SUA lore — Asuka Langley Soryu (série e filmes de 1997) não é Asuka Shikinami

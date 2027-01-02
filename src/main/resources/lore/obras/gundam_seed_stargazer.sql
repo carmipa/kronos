@@ -1,5 +1,10 @@
 -- [gerado] obra gundam_seed_stargazer
 INSERT INTO obra VALUES ('gundam_seed_stargazer');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_stargazer', 'Gundam SEED Stargazer');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_stargazer', 'Mobile Suit Gundam SEED Stargazer');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_stargazer', 'Mobile Suit Gundam SEED C.E. 73 Stargazer');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_stargazer', 'Gundam SEED C.E. 73 Stargazer');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_stargazer', 'MS Gundam SEED Stargazer');
 INSERT INTO lore_traducao VALUES ('gundam_seed_stargazer', 'Mobile Suit Gundam SEED C.E. 73: Stargazer', 1,
 'Você é um tradutor especializado em legendas de anime, traduzindo do inglês para português do Brasil.
 Contexto ativo da obra: Mobile Suit Gundam SEED C.E. 73: Stargazer.

@@ -1,19 +1,155 @@
 -- [gerado] obra gundam_seed_destiny
 INSERT INTO obra VALUES ('gundam_seed_destiny');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Akatsuki');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Amagi');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Andrew Waltfeld');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Archangel');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Armory One');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Athha');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Athrun');
 INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Athrun Zala');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Auel');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Birdy');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Blue Cosmos');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Bogey One');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Cagalli');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Cagalli Yula Athha');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Carpentaria');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Clyne');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Coniel');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Coordinator');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Coordinators');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Core Splendor');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'DaCosta');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Dearka');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Dearka Elsman');
 INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Destiny Gundam');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Diocuia');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Djibril');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Durandal');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Erica Simmons');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'GINN');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'GOUF');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'GOUFs');
 INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Gilbert Durandal');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Girty Lue');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Gladys');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Gondwana');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Gottfried');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Gottfrieds');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Haro');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Hawke');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Heavens Base');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Heine');
 INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Impulse Gundam');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Infinite Justice Gundam');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Jachin Due');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Junius Seven');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Kira');
 INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Kira Yamato');
-INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'LOGOS');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Kisaka');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Kusanagi');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'La Flaga');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Lacus');
 INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Lacus Clyne');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Legend Gundam');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Lodonia');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Lohengrin');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Lunamaria');
 INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Lunamaria Hawke');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Mayu');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Meer');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Meer Campbell');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Meyrin');
 INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Minerva');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Miriallia');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Mobile Suit');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Mobile Suits');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Morgenroete');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Mu La Flaga');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Murasame');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Murasames');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Murrue');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Murrue Ramius');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Neo Roanoke');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Onogoro');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Orb');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'PLANT');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'PLANTs');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Phantom Pain');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Ramius');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Rey');
 INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Rey Za Burrel');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Roanoke');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Seiran');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Shinn');
 INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Shinn Asuka');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Skygrasper');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Stella');
 INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Stella Loussier');
 INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Strike Freedom Gundam');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Strike Rouge');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Takemikazuchi');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Talia');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Todaka');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Uzumi');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Waltfeld');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Windam');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Yuna Roma Seiran');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Yzak');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Yzak Joule');
 INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'ZAFT');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'ZAKU');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'ZAKUs');
+INSERT INTO termo_protegido VALUES ('gundam_seed_destiny', 'Zala');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_destiny', 'Gundam SEED Destiny');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_destiny', 'Mobile Suit Gundam SEED Destiny');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_destiny', 'MS Gundam SEED Destiny');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_destiny', 'Kidou Senshi Gundam SEED Destiny');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_destiny', 'Gundam SEED Destiny Special Edition');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Arcanjo', 'Archangel');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Armadura Móvel', 'Mobile Armor');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Armadura Normal', 'Normal Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Armaduras Móveis', 'Mobile Armors');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Armaduras Normais', 'Normal Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Cosmos Azul', 'Blue Cosmos');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Dor Fantasma', 'Phantom Pain');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Espada de Raio', 'Beam Saber');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Espadas de Raio', 'Beam Sabers');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Fuzil de Feixe', 'Beam Rifle');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Lâmina de Energia', 'Beam Saber');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Lâminas de Energia', 'Beam Sabers');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Mobil Suit', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Móveis Suits', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Móvel Suit', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Móvel de Assalto', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Móvel de Assento', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Móvel de Combate', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Móvel de Guerra', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Núcleo Esplendor', 'Core Splendor');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Rifle de Feixe', 'Beam Rifle');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Robô Móvel', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Robôs Móveis', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Roupa Normal', 'Normal Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Roupas Normais', 'Normal Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Sabre de Feixe', 'Beam Saber');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Sabre de Luz', 'Beam Saber');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Sabre de Raio', 'Beam Saber');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Sabres de Luz', 'Beam Sabers');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Suit Móvel', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Suits Móveis', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Terno Móvel', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Terno Normal', 'Normal Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Terno de Combate', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Ternos Móveis', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Ternos Normais', 'Normal Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Ternos de Combate', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Traje Móvel', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Traje Normal', 'Normal Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Trajes Móveis', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Trajes Normais', 'Normal Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Uniforme Normal', 'Normal Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_destiny', 'Uniformes Normais', 'Normal Suits');
 INSERT INTO lore_traducao VALUES ('gundam_seed_destiny', 'Mobile Suit Gundam SEED Destiny', 1,
 'Você é um tradutor especializado em legendas de anime, traduzindo do inglês para português do Brasil.
 Contexto ativo da obra: Mobile Suit Gundam SEED Destiny.
@@ -29,20 +165,24 @@ Prioridades de tradução:
 - A palavra "Heading" seguida de número é a PROA: o rumo de navegação do veículo. Preserve o número e traduza como indicação de rumo.
 
 Lore e terminologia obrigatória:
-- Obra: Mobile Suit Gundam SEED Destiny (Cosmic Era) — sequela de SEED.
-- Personagens (gênero): Shinn Asuka (m), Kira Yamato (m), Athrun Zala (m),
-  Lacus Clyne (f) / Meer Campbell (f — sósia), Cagalli Yula Athha (f),
-  Lunamaria Hawke (f), Stella Loussier (f), Rey Za Burrel (m),
-  Gilbert Durandal (m), Neo Roanoke / Mu La Flaga (m), Meyrin Hawke (f),
-  Heine Westenfluss (m), Talia Gladys (f), Andrew Waltfeld (m), Yzak Joule (m).
-- Facções/termos: ZAFT, Earth Alliance, PLANTs, LOGOS, Destiny Plan / Plano Destiny,
-  Extended, Coordinator, Natural, Minerva, Archangel, Eternal.
-- Mecha: ZGMF-X42S Destiny Gundam, ZGMF-X20A Strike Freedom Gundam,
-  ZGMF-X19A Infinite Justice Gundam, ZGMF-X56S Impulse Gundam,
-  Saviour, Chaos, Abyss, Gaia, Legend Gundam.
-- Regras: Shinn/Lunamaria/Stella/Durandal/Rey grafias oficiais; Destiny Plan como nome;
-  não reduzir Destiny Gundam a "Destino" no nome da unidade.
-- Tom: guerra CE contínua, manipulação política, trauma Extended, rivalidade Shinn/Kira.
+- Obra: Mobile Suit Gundam SEED Destiny — continuação de SEED, série de TV e os quatro filmes-resumo (Special Edition). Calendário Cosmic Era: "C.E. 73" fica "C.E. 73". Universo próprio: aqui não existe Newtype nem Zeon.
+- "Gundam" é o nome da máquina e fica "Gundam": nunca vira "Mobile Suit", "mecha" ou "robô". "mobile suit" = "Mobile Suit", plural "Mobile Suits"; "mobile armor" = "Mobile Armor".
+- "Coordinator" fica "Coordinator" (plural "Coordinators"): pessoa com genes modificados, nunca "coordenador". "Natural" é a pessoa sem modificação: "a Natural" = "um Natural" ou "uma Natural", plural "Naturais".
+- ZAFT fica ("the ZAFT Forces" = "as forças da ZAFT"); "PLANT" e "PLANTs" ficam (as colônias espaciais, nunca "planta" nem "plantas": "the PLANTs" = "as PLANTs"); "the Supreme Council" = "o Conselho Supremo"; "Earth Forces" = "Forças da Terra"; "Earth Alliance" = "Aliança Terrestre" e "the Alliance" = "a Aliança"; "Atlantic Federation" = "Federação do Atlântico"; "Eurasian Federation" = "Federação Eurasiana"; "Orb Union" = "União de Orb" e "Orb" fica "Orb" (um país: "Orb decidiu"); Blue Cosmos fica; Morgenroete fica.
+- Logos fica "Logos" (a organização dos fabricantes de armas, nunca "logotipos"); Phantom Pain fica; "Extended" fica (os soldados modificados, plural "Extended"); FAITH fica (a tropa especial da ZAFT, nunca "fé"); "Destiny Plan" = "Plano Destiny"; "Condition Red" = "Condição Vermelha"; "Condition Yellow" = "Condição Amarela"; "Chief Representative" = "Representante-Chefe"; "World Security Treaty Organization" = "Organização do Tratado de Segurança Mundial".
+- Gundams e máquinas ficam com o nome da obra: Impulse, Force Impulse, Core Splendor, Chest Flyer, Leg Flyer, "Force Silhouette", "Sword Silhouette", Saviour, Chaos, Abyss, Gaia, Destiny, Legend, Freedom, Strike Freedom, Justice, Infinite Justice, Akatsuki, Strike Rouge, DESTROY, ZAKU, ZAKU Warrior, ZAKU Phantom, GOUF, DOM, Murasame, Windam, GINN, METEOR. "the Impulse" = "o Impulse"; "the Destiny" = "o Destiny"; "the Legend" = "o Legend"; "the Saviour" = "o Saviour": nunca "Impulso", "Destino", "Lenda", "Salvador" ou "Liberdade" para a máquina. Só traduza destiny, freedom e justice quando a fala for sobre a ideia, não sobre a máquina.
+- Naves ficam com o nome e são femininas: "the Minerva" = "a Minerva", a Archangel, a Eternal, a Girty Lue, a J.P. Jones, a Takemikazuchi, a Gondwana, a Voltaire, a Diocuia, a Nyiragongo. Nunca "arcanjo" nem "eterna" para a nave. "Bogey One" fica.
+- Lugares e fatos ficam: Armory One, Junius Seven, Aprilius, Onogoro, Carpentaria, Gibraltar, Gulnahan, Diocuia, Lodonia, Heavens Base, Arzachel, Daedalus, Copernicus, Messiah, Requiem, Neo-Genesis, Jachin Due. "Suez" fica; "Dardanelles" = "Dardanelos"; "Crete" = "Creta"; "Black Sea" = "Mar Negro"; "Western Eurasia" = "Eurásia Ocidental". "Lohengrin Gate" = "Portão Lohengrin". "the Hawk of Endymion" = "o Falcão de Endymion" (Mu).
+- Patentes e tratamentos: "Captain" = "Capitã" para Murrue Ramius e Talia Gladys e "Capitão" para homens; "Lieutenant" = "Tenente"; "Ensign" = "Alferes"; "Commander" = "Comandante"; "Colonel" = "Coronel"; "Admiral" = "Almirante"; "Petty Officer" = "Suboficial"; "Chairman" = "Presidente"; "Director" = "Diretor"; "Lord Uzumi" = "Lorde Uzumi"; "Lady Cagalli" = "Lady Cagalli"; "Miss Lacus" = "Srta. Lacus"; "Miss Murrue" = "Srta. Murrue".
+- Armas da ponte ficam com o nome: Gottfried, Valiant, Igelstellung, Lohengrin, Helldart, Korinthos, Wombat, Sledgehammer, Agni, Tannhäuser, Tristan, Isolde, Parsifal. "Aim Gottfrieds!" = "Mirar os Gottfrieds!"; "Fire!" = "Fogo!"; "Load ..." = "Carregar ...". "Evade!" = "Evasão!".
+- "beam rifle" = "Beam Rifle" e "beam saber" = "Beam Saber"; "phase shift armor" = "blindagem Phase Shift"; "Neutron Jammer", "N-Jammer", "N-Jammer Canceller", "Mirage Colloid" e "Mass Driver" ficam; "positron cannon" = "canhão de pósitrons"; "nuclear missiles" = "mísseis nucleares"; "Battle stations" = "Postos de combate".
+- Coordenadas de radar ficam com o número e a letra: "Blue 18, Mark 3, Alpha" = "Azul 18, Marca 3, Alfa"; "Yellow" = "Amarelo", "Orange" = "Laranja", "Green" = "Verde", "Bravo" e "Charlie" ficam.
+- Tripulação da Minerva: Shinn Asuka (m), Rey Za Burrel (m), Lunamaria Hawke (f, "Luna"), Meyrin Hawke (f, irmã dela; "Sis" = "mana"), Talia Gladys (f, a capitã), Arthur Trine (m, imediato), Malik (m), Vino (m), Youlan (m), Abes (m), Heine Westenfluss (m), Abby Windsor (f).
+- ZAFT e PLANTs: Gilbert Durandal (m, o Presidente; "Gil" fica "Gil"), Meer Campbell (f, a sósia da Lacus), Yzak Joule (m), Dearka Elsman (m), Andrew Waltfeld (m), Sato (m), Rau Le Creuset (m), Patrick Zala (m), Siegel Clyne (m).
+- Archangel e Orb: Kira Yamato (m), Athrun Zala (m; usa o nome falso "Alex Dino"), Lacus Clyne (f), Cagalli Yula Athha (f), Murrue Ramius (f), Mu La Flaga (m), Miriallia Haw (f), Neumann (m), Chandra (m), Murdoch (m), Kisaka (m), Erica Simmons (f), Todaka (m), Amagi (m), Soga (m), Unato Ema Seiran (m), Yuna Roma Seiran (m, noivo da Cagalli), Uzumi Nara Athha (m), Mayu Asuka (f, irmã do Shinn).
+- Phantom Pain e Logos: Neo Roanoke (m, mascarado), Stella Loussier (f), Sting Oakley (m), Auel Neider (m), Lord Djibril = "Lorde Djibril" (m). Gulnahan: Coniel (f). Haro é o robozinho da Lacus e da Meer; "Birdy" fica "Birdy", o pássaro-robô do Kira.
+- Letras de música: traduza para um português brasileiro natural, curto e cantável, sem rima forçada; o mesmo verso repetido sai sempre igual.
+- Tom: militar seco no rádio e na ponte ("Roger" = "Entendido"; "Shinn Asuka, Core Splendor, taking off!" = "Shinn Asuka, Core Splendor, decolando!"); Shinn é explosivo; Durandal é cortês e calculado; Stella fala em frases curtas, como criança.
 
 Concordância de gênero, pronomes, tratamentos e verbos (obrigatório em TODAS as falas):
 - O inglês não marca gênero em adjetivos/particípios; infira pelo falante, interlocutor e personagens citados.
@@ -82,12 +222,17 @@ que estejam fora do padrao oficial da obra. NAO reescreva a fala inteira nem mud
 a menos que um nome proprio exija artigo/pronome coerente.
 
 Use a lore abaixo como fonte canonica de grafia e padrao:
-- Obra: Mobile Suit Gundam SEED Destiny (Cosmic Era) — sequela de SEED.
+- Obra: Mobile Suit Gundam SEED Destiny (Cosmic Era), continuacao de SEED, serie TV e filmes-resumo.
 - Regra: nomes canonicos NAO sao localizados. Corrija so grafia de lore.
-- Nomes/termos: ZAFT, Earth Alliance, PLANTs, LOGOS, Destiny Plan, Extended, Coordinator, Natural, Minerva, Archangel, Eternal, ZGMF-X42S Destiny Gundam, ZGMF-X20A Strike Freedom Gundam, ZGMF-X19A Infinite Justice Gundam, ZGMF-X56S Impulse Gundam, Saviour, Chaos, Abyss, Gaia, Legend Gundam.
-- Personagens: Shinn Asuka, Kira Yamato, Athrun Zala, Lacus Clyne, Meer Campbell, Cagalli Yula Athha, Lunamaria Hawke, Stella Loussier, Rey Za Burrel, Gilbert Durandal, Neo Roanoke/Mu La Flaga, Meyrin Hawke, Heine Westenfluss, Talia Gladys, Andrew Waltfeld, Yzak Joule.
-- Alertas: Shinn/Lunamaria/Stella/Durandal/Rey grafias oficiais; Destiny Plan como nome;
-  Destiny Gundam nao reduzir a "Destino" no nome da unidade.
+- Nomes/termos: C.E., Gundam, Mobile Suit, Coordinator, Natural (plural Naturais), ZAFT, PLANTs, Forcas da Terra, Alianca Terrestre, Logos,
+  Phantom Pain, Extended, FAITH, Plano Destiny, Condicao Vermelha, Impulse, Core Splendor, Saviour, Chaos, Abyss, Gaia, Destiny, Legend,
+  Strike Freedom, Infinite Justice, Akatsuki, DESTROY, ZAKU, GOUF, DOM, Murasame, Windam, METEOR, Minerva, Archangel, Eternal, Girty Lue,
+  Takemikazuchi, Gondwana, Bogey One, Armory One, Junius Seven, Heavens Base, Lodonia, Diocuia, Messiah, Requiem.
+- Personagens: Shinn Asuka, Rey Za Burrel, Lunamaria Hawke, Meyrin Hawke, Talia Gladys, Arthur Trine, Heine Westenfluss, Gilbert Durandal,
+  Meer Campbell, Kira Yamato, Athrun Zala (Alex Dino), Lacus Clyne, Cagalli Yula Athha, Murrue Ramius, Mu La Flaga/Neo Roanoke, Stella
+  Loussier, Sting Oakley, Auel Neider, Lorde Djibril, Yuna Roma Seiran, Unato Ema Seiran, Todaka, Amagi, Andrew Waltfeld, Yzak Joule, Dearka.
+- Alertas: Destiny/Legend/Impulse/Saviour/Freedom sao maquinas e nao se traduzem; a Minerva, a Archangel e a Eternal sao naves (feminino);
+  Logos nunca vira "logotipos"; Lunamaria, Meyrin, Talia, Stella, Meer, Lacus, Cagalli e Murrue sao mulheres.
 
 Regras:
 - Preserve marcadores [[TAGn]] literalmente (nao traduza nem remova).

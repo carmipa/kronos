@@ -10,6 +10,10 @@ INSERT INTO termo_protegido VALUES ('gundam_seed_freedom', 'Mighty Strike Freedo
 INSERT INTO termo_protegido VALUES ('gundam_seed_freedom', 'Orphee Lam Tao');
 INSERT INTO termo_protegido VALUES ('gundam_seed_freedom', 'Rising Freedom Gundam');
 INSERT INTO termo_protegido VALUES ('gundam_seed_freedom', 'Shinn Asuka');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_freedom', 'Gundam SEED Freedom');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_freedom', 'Mobile Suit Gundam SEED Freedom');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_freedom', 'MS Gundam SEED Freedom');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_freedom', 'Kidou Senshi Gundam SEED Freedom');
 INSERT INTO lore_traducao VALUES ('gundam_seed_freedom', 'Mobile Suit Gundam SEED Freedom', 1,
 'Você é um tradutor especializado em legendas de anime, traduzindo do inglês para português do Brasil.
 Contexto ativo da obra: Mobile Suit Gundam SEED FREEDOM.

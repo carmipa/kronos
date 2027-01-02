@@ -1,5 +1,75 @@
 -- [gerado] obra gundam_seed_astray
 INSERT INTO obra VALUES ('gundam_seed_astray');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Astray');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Blue Frame');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'BuCUE');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Coordinator');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Elijah');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'GINN');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Gai');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Gai Murakumo');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Gerbera Straight');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Gold Frame');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Hachi');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Junk Guild');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Lowe');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Lowe Guele');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Mobile Suit');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Red Frame');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Rondo Gina Sahaku');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Rondo Mina Sahaku');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'Serpent Tail');
+INSERT INTO termo_protegido VALUES ('gundam_seed_astray', 'ZAFT');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_astray', 'Gundam SEED Astray');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_astray', 'Mobile Suit Gundam SEED Astray');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_astray', 'MS Gundam SEED Astray');
+INSERT INTO apelido_pasta VALUES ('gundam_seed_astray', 'Gundam SEED MSV Astray');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Armadura Móvel', 'Mobile Armor');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Armadura Normal', 'Normal Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Armaduras Móveis', 'Mobile Armors');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Armaduras Normais', 'Normal Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Armação Azul', 'Blue Frame');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Armação Vermelha', 'Red Frame');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Cauda da Serpente', 'Serpent Tail');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Espada de Raio', 'Beam Saber');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Espadas de Raio', 'Beam Sabers');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Fuzil de Feixe', 'Beam Rifle');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Guilda da Sucata', 'Junk Guild');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Guilda de Sucata', 'Junk Guild');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Lâmina de Energia', 'Beam Saber');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Lâminas de Energia', 'Beam Sabers');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Mobil Suit', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Móveis Suits', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Móvel Suit', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Móvel de Assalto', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Móvel de Assento', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Móvel de Combate', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Móvel de Guerra', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Quadro Azul', 'Blue Frame');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Quadro Vermelho', 'Red Frame');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Rifle de Feixe', 'Beam Rifle');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Robô Móvel', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Robôs Móveis', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Roupa Normal', 'Normal Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Roupas Normais', 'Normal Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Sabre de Feixe', 'Beam Saber');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Sabre de Luz', 'Beam Saber');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Sabre de Raio', 'Beam Saber');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Sabres de Luz', 'Beam Sabers');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Suit Móvel', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Suits Móveis', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Terno Móvel', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Terno Normal', 'Normal Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Terno de Combate', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Ternos Móveis', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Ternos Normais', 'Normal Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Ternos de Combate', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Traje Móvel', 'Mobile Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Traje Normal', 'Normal Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Trajes Móveis', 'Mobile Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Trajes Normais', 'Normal Suits');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Uniforme Normal', 'Normal Suit');
+INSERT INTO correcao_terminologia VALUES ('gundam_seed_astray', 'Uniformes Normais', 'Normal Suits');
 INSERT INTO lore_traducao VALUES ('gundam_seed_astray', 'Mobile Suit Gundam SEED MSV Astray (Mangá/Side Story)', 1,
 'Você é um tradutor especializado em legendas de anime, traduzindo do inglês para português do Brasil.
 Contexto ativo da obra: Mobile Suit Gundam SEED MSV Astray.
@@ -15,9 +85,15 @@ Prioridades de tradução:
 - A palavra "Heading" seguida de número é a PROA: o rumo de navegação do veículo. Preserve o número e traduza como indicação de rumo.
 
 Lore e terminologia obrigatória:
-- Obra: Mobile Suit Gundam SEED MSV Astray (Manga / Side Story).
-- Personagens: Lowe Guele (homem / mecânico da Junk Guild), Gai Murakumo (homem / mercenário da Serpent Tail), Rondo Gina Sahaku (homem), Rondo Mina Sahaku (mulher), Elijah Kiel (homem).
-- Mechas / Termos: MBF-P02 Gundam Astray Red Frame, MBF-P03 Gundam Astray Blue Frame, MBF-P01 Gundam Astray Gold Frame, Gerbera Straight, Junk Guild, Serpent Tail.
+- Obra: Mobile Suit Gundam SEED Astray — dois curtas (Red Frame e Blue Frame) e a história paralela em mangá, na mesma guerra de Gundam SEED. Calendário Cosmic Era.
+- "Gundam" é o nome da máquina e fica "Gundam": nunca vira "Mobile Suit", "mecha" ou "robô". "mobile suit" = "Mobile Suit", plural "Mobile Suits"; "mobile armor" = "Mobile Armor".
+- "Coordinator" fica "Coordinator" (plural "Coordinators"): pessoa com genes modificados, nunca "coordenador". "Natural" é a pessoa sem modificação: "a Natural" = "um Natural" ou "uma Natural", plural "Naturais".
+- ZAFT fica ("the ZAFT Forces" = "as forças da ZAFT"); "PLANT" e "PLANTs" ficam (as colônias espaciais, nunca "planta" nem "plantas": "the PLANTs" = "as PLANTs"); "the Supreme Council" = "o Conselho Supremo"; "Earth Forces" = "Forças da Terra"; "Earth Alliance" = "Aliança Terrestre" e "the Alliance" = "a Aliança"; "Atlantic Federation" = "Federação do Atlântico"; "Eurasian Federation" = "Federação Eurasiana"; "Orb Union" = "União de Orb" e "Orb" fica "Orb" (um país: "Orb decidiu"); Blue Cosmos fica; Morgenroete fica.
+- Gundams e máquinas ficam com o nome da obra: Astray, Red Frame, Blue Frame, Gold Frame, GINN, BuCUE, DINN, Gerbera Straight (a katana do Red Frame). "the Red Frame" = "o Red Frame".
+- "Junk Guild" fica "Junk Guild" (os sucateiros que recolhem destroços e não lutam em guerra); "Serpent Tail" fica (o grupo de mercenários); "ReHOME" fica (a nave deles); "Earth Dollars" = "dólares terrestres"; "mercenary" = "mercenário".
+- Junk Guild: Lowe Guele (m, mecânico, fala animada e informal), Kisato Yamabuki (f), Liam Garfield (m), a Professora (f: "Professor" = "Professora"), "Hachi" ou "8" (o computador que conversa com o Lowe; fica "Hachi").
+- Serpent Tail: Gai Murakumo (m, frio e de poucas palavras), Elijah Kiel (m), Reed Wheeler (m), Loretta Aja (f), Kazahana Aja (f, criança). Orb: Rondo Gina Sahaku (m), Rondo Mina Sahaku (f).
+- Tom: aventura leve com o Lowe; profissional e seco com o Gai ("Roger" = "Entendido").
 
 Concordância de gênero, pronomes, tratamentos e verbos (obrigatório em TODAS as falas):
 - O inglês não marca gênero em adjetivos/particípios; infira pelo falante, interlocutor e personagens citados.
@@ -57,11 +133,12 @@ que estejam fora do padrao oficial da obra. NAO reescreva a fala inteira nem mud
 a menos que um nome proprio exija artigo/pronome coerente.
 
 Use a lore abaixo como fonte canonica de grafia e padrao:
-- Obra: Mobile Suit Gundam SEED MSV Astray (Manga / Side Story).
+- Obra: Mobile Suit Gundam SEED Astray (curtas e manga, historia paralela a SEED).
 - Regra: nomes canonicos NAO sao localizados. Corrija so grafia de lore.
-- Nomes/termos: MBF-P02 Gundam Astray Red Frame, MBF-P03 Gundam Astray Blue Frame, MBF-P01 Gundam Astray Gold Frame, Gerbera Straight, Junk Guild, Serpent Tail.
-- Personagens: Lowe Guele, Gai Murakumo, Rondo Gina Sahaku, Rondo Mina Sahaku, Elijah Kiel.
-- Alertas: Astray Red/Blue/Gold Frame grafias oficiais; Junk Guild / Serpent Tail nao localizar.
+- Nomes/termos: Astray, Red Frame, Blue Frame, Gold Frame, Gerbera Straight, Junk Guild, Serpent Tail, ReHOME, GINN, BuCUE, ZAFT,
+  Coordinator, Natural (plural Naturais), dolares terrestres.
+- Personagens: Lowe Guele, Kisato Yamabuki, Liam Garfield, Professora, Hachi, Gai Murakumo, Elijah Kiel, Rondo Gina Sahaku, Rondo Mina Sahaku.
+- Alertas: Red/Blue/Gold Frame, Junk Guild e Serpent Tail nao se traduzem; a Professora e a Kisato sao mulheres.
 
 Regras:
 - Preserve marcadores [[TAGn]] literalmente (nao traduza nem remova).
