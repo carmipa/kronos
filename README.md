@@ -36,9 +36,10 @@ O **KRONOS CORE** é uma plataforma de automação para **tradução industrial 
 - 🩹 **Três fluxos de correção/revisão** (LLM, Google Translate, heurística de concordância PT-BR)
 - 🧵 **Restauração estrutural de tags ASS** corrompidas por alucinação de IA (Aegisub/Kara Templater)
 - 📖 **Revisão de Lore** pós-tradução — nomes, locais e termos de mundo validados contra a lore oficial da obra, com trilha de auditoria por fala
-- 🔤 **Troca de fontes legadas** — detecta e substitui fontes TCVN3/VNI de fansubs (que corrompem a acentuação PT-BR na renderização) por fontes Unicode
+- 🔤 **Troca de fontes legadas** — detecta e substitui fontes TCVN3/VNI de fansubs (que corrompem a acentuação PT-BR na renderização) por fontes Unicode e, depois de traduzir, muda a cor das falas
 - 🎵 **Karaokê Simples** — converte karaokê KFX (milhares de eventos por sílaba/frame) em uma linha limpa por frase, no mesmo tempo do efeito original
 - 🎤 **Tradução de Karaokê** — romaji/japonês preservado na tela + camada inglesa da letra traduzida para PT-BR via LLM, tolerante a inglês misturado na letra japonesa
+- 📺 **Faixa única para TV** — uma legenda a mais, sem efeitos e com um texto por vez, para o televisor que se atrapalha com karaokê e placas
 - 📦 **Remuxagem automatizada** com preservação total de qualidade original
 - 🧹 **Renomeação em lote de arquivos** — nomes de tracker viram o padrão `Nome - S01E01`, com dry-run e undo
 - 📊 **Telemetria em tempo real** (SSE) de todas as etapas do pipeline
@@ -69,8 +70,8 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | Passo | Módulo | Descrição |
 |---|--------|-----------|
 | — 📐 | [**Arquitetura**](docs/arquitetura.md) | Visão geral, diagramas de componentes e fluxos de dados |
-| — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 1.427 classes**. Gerada do disco e conferida por catraca |
-| — 🚦 | [**Catracas & Fronteiras**](docs/catracas-e-fronteiras.md) | As **55** guardas executáveis que reprovam o build — como a regra sobrevive à troca de IA |
+| — 🧬 | [**Esqueleto do Projeto**](docs/ref-esqueleto-projeto.md) | A árvore completa: todo pacote, toda pasta e o nome de **todas as 1.504 classes**. Gerada do disco e conferida por catraca |
+| — 🚦 | [**Catracas & Fronteiras**](docs/catracas-e-fronteiras.md) | As **56** guardas executáveis que reprovam o build — como a regra sobrevive à troca de IA |
 | — 🚀 | [**Instalação & Configuração**](docs/instalacao.md) | Pré-requisitos, setup local e primeiros passos |
 | **1.1** 🔍 | [**Análise de Mídia**](docs/etapa-1.1-analise-midia.md) | Auditoria ffprobe e classificação de traduzibilidade das legendas (texto/bitmap) |
 | **1.2** ✂️ | [**Extração de Legendas**](docs/etapa-1.2-extracao-legendas.md) | Extração em lote ASS/SRT/PGS via MKVToolNix/ffmpeg, e da legenda de DVD (VobSub) via MKVToolNix |
@@ -100,7 +101,7 @@ histórico justamente porque numeração que não acompanha a ordem vira mentira
 | 🩺 | [**Solução de Problemas**](docs/ref-solucao-problemas.md) | Diagnósticos reais: dessincronismo, cache, legenda em imagem, LM Studio, SSE |
 | 🧠 | [**Memória de Decisões da IA**](docs/ref-memoria-decisoes-ia.md) | Registro das decisões de engenharia tomadas com assistência de IA |
 
-> A mesma navegação está disponível **dentro da aplicação**, no menu **📖 Documentação** da interface web.
+> A mesma navegação está disponível **dentro da aplicação**: botão **Ajuda**, na barra do topo, ou o item **Documentação** do menu.
 
 ---
 
@@ -175,9 +176,9 @@ graph TD
     class GUARD g
 ```
 
-> **122.673 linhas de Java em 785 classes** em `src/main`, cobertas por **6.257 testes** em 691
-> classes de teste (01/01/2027: 0 falhas, 82 pulados) — e o teste já pesa mais
-> que o código: 157.372 linhas em `src/test`. Os números acima são contados, não
+> **123.377 linhas de Java em 790 classes** em `src/main`, cobertas por **6.355 testes** em 693
+> classes de teste (01/01/2027: 0 falhas, 83 pulados) — e o teste já pesa mais
+> que o código: 157.864 linhas em `src/test`. Os números acima são contados, não
 > estimados; se algum divergir do código, é bug de documentação.
 
 > Diagrama completo com fluxo de dados e decisões de arquitetura em [docs/arquitetura.md](docs/arquitetura.md).
@@ -309,12 +310,12 @@ kronos/
 │   ├── qualidadeTraducao/       ← Máscara de tags + validação anti-alucinação
 │   ├── llm/                     ← Contrato neutro do LLM (LlmPort)
 │   │   ── Infra transversal ──
-│   ├── core/                    ← Fila, I/O atômico, kernel web/SSE, fronteira ASS (16 tipos)
+│   ├── core/                    ← Fila, I/O atômico, kernel web/SSE, fronteira ASS (46 classes)
 │   └── config/                  ← Bootstrap (modo WEB vs CLI)
 │
 ├── src/main/resources/static/   ← SPA (HTML/CSS/JS por painel) + img/screenshots
 ├── src/main/resources/application.yml  ← Configuração principal
-├── src/test/                    ← 6.257 testes em 691 classes, incluindo:
+├── src/test/                    ← 6.355 testes em 693 classes, incluindo:
 │   ├── **/arquitetura/          ←   catracas (Catraca*Test) — padrão perigoso não voltou
 │   ├── **/Fronteira*ArchTest    ←   13 fronteiras: quem pode importar quem
 │   └── **/medicao/              ←   harnesses de medição sobre o acervo (desligados por padrão)
@@ -334,7 +335,9 @@ No centro do topo ficam os três botões que trocam de área. O **Início** não
 | 📺 **Animes** | As etapas do pipeline, nos grupos abaixo |
 | 📚 **Mangás e Novels** | `Início da Leitura` · `N1 Obras` · `N2 Glossário` · `N3 Tradução` |
 
-À direita, o botão de lua ou sol troca entre o **tema escuro** e o **tema claro**, e o navegador lembra a escolha. Enquanto há trabalho rodando, o botão da área dona dele diz `rodando`.
+À direita ficam **Ajuda**, que abre a Documentação, e **Sobre**: os dois servem em qualquer área, inclusive no Início, e não trocam de área. No celular eles saem da barra e continuam no menu de cada área e nos cartões do fim do Início.
+
+Ao lado deles, o botão de lua ou sol troca entre o **tema escuro** e o **tema claro**, e o navegador lembra a escolha. Enquanto há trabalho rodando, o botão da área dona dele diz `rodando`.
 
 Na área Animes, a barra lateral organiza os painéis em **6 grupos acordeão** (recolhíveis, com estado lembrado entre visitas), espelhando a ordem do pipeline. O grupo **Sistema** aparece também em Mangás e Novels:
 
@@ -357,7 +360,7 @@ consulta, não passos a executar, e numerá-las sugeriria um "6." que não exist
 > comentários do CSS e o mapa de títulos do JS), e nenhuma batia com as outras. Hoje a regra é
 > cobrada por teste: no grupo de ordem G, o item de posição N começa com `G.N`.
 
-O menu **Documentação** renderiza esta mesma pasta `docs/` dentro da própria aplicação (incluindo os diagramas Mermaid), sem precisar sair do app ou abrir o GitHub.
+O botão **Ajuda** do topo e o item **Documentação** do menu abrem a mesma tela: ela renderiza esta mesma pasta `docs/` dentro da própria aplicação (incluindo os diagramas Mermaid), sem precisar sair do app ou abrir o GitHub.
 
 ![Painel de Documentação dentro do app](src/main/resources/static/img/screenshots/documentacao.webp)
 

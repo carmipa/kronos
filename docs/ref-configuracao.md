@@ -68,10 +68,17 @@ tradutor:
     connect-timeout: 5s
     read-timeout: 180s
 
+traducao-karaoke:
+  camada-unica-traducao-do-fansub: ""  # contextoId:estilo, separados por vírgula — a lista em uso está no application.yml
+
 remuxer:
   mkvmerge-path: mkvmerge            # Caminho/comando do mkvmerge (MKVToolNix)
   incluir-faixa-unica: true          # CLI: inclui a faixa pt_br_unica no MKV montado
   so-acrescentar-faixa-unica: false  # CLI: só põe a faixa em MKVs já prontos
+
+faixa-unica:                         # Tela 1.6: lê a legenda de dentro do MKV
+  mkvmerge-path: mkvmerge
+  mkvextract-path: mkvextract
 
 extrator:
   formato: ASS                       # Formato padrão de extração de legenda
@@ -195,6 +202,8 @@ quarkus.http.static-resources.caching-enabled=false
 | `extrator.formato` | `ASS` | Formato padrão quando não especificado na requisição |
 | `extrator.mkvmerge-path` / `mkvextract-path` | `mkvmerge` / `mkvextract` | Ajuste se não estiver no `PATH` |
 | `extrator.ffmpeg-path` / `ffprobe-path` | `ffmpeg` / `ffprobe` | Ajuste se não estiver no `PATH` |
+| `traducao-karaoke.camada-unica-traducao-do-fansub` | lista de `contextoId:estilo` | Estilos de música em que a única camada já é a tradução inglesa do fansub (a letra japonesa está no vídeo): a 4.1 grava só o português, sem empilhar o inglês. Não inclua música cantada em inglês. Mudar a lista não invalida o cache |
+| `faixa-unica.mkvmerge-path` / `mkvextract-path` | `mkvmerge` / `mkvextract` | Usados pela [1.6 Faixa Única para TV](etapa-1.6-faixa-unica-tv.md) para ler a legenda de dentro do MKV. Ajuste se não estiver no `PATH` |
 | `traducao-karaoke.mkvmerge-path` / `mkvextract-path` | `mkvmerge` / `mkvextract` | Usados pela 4.1 para ler as fontes anexadas ao MKV. Sem a chave no yml, vale o padrão do código |
 | `tmdb.api-key` | `dummy_key` | Configure em `application-local.yml` para metadados via TMDB |
 | `telemetria-dataset.repositorio-local` (env `KRONOS_DATASET_REPO`) | `../kronos-anime-translation-telemetry-dataset` | Repositório local do dataset público; no contêiner o compose aponta para `/dataset` |

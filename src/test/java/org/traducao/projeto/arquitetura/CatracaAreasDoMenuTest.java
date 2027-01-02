@@ -24,7 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>INVARIANTES DO DOMÍNIO: todo grupo, e todo item fora de grupo menos o Sair, declara
  * {@code inicio}, {@code animes}, {@code leitura} ou {@code comum}; os cinco grupos do fluxo de anime são
  * {@code animes}; Sistema é {@code comum}; a home não tem menu lateral (pedido de Paulo, 28/12/2026) e
- * o {@code <body>} nasce nela; há um botão por área.
+ * o {@code <body>} nasce nela; há um botão por área; Ajuda e Sobre ficam no topo em qualquer área e
+ * apontam para tela que o menu tem (pedido de Paulo, 01/01/2027).
  *
  * <p>COMPORTAMENTO EM CASO DE FALHA: nomeia o grupo ou item e o que falta. Menu não encontrado reprova,
  * porque zero grupos lidos dariam zero problemas.
@@ -152,6 +153,46 @@ class CatracaAreasDoMenuTest {
 
     private static List<String> lateral(List<Entrada> entradas, String area) {
         return entradas.stream().filter(e -> Set.of(area, "comum").contains(e.area())).map(Entrada::nome).toList();
+    }
+
+    /**
+     * PROPÓSITO DE NEGÓCIO: lê os botões do topo que abrem uma tela (Ajuda, Sobre) e acusa o que não abre.
+     *
+     * <p>INVARIANTES DO DOMÍNIO: o destino é o {@code data-target} de um item do menu, porque o clique passa por ele.
+     *
+     * <p>COMPORTAMENTO EM CASO DE FALHA: nunca lança; sem botão nenhum devolve lista vazia, que o teste distingue
+     * conferindo antes quais botões existem.
+     */
+    private static List<String> atalhosSemTela(String html) {
+        int inicio = Math.max(html.indexOf("<nav class=\"nav-menu\">"), 0);
+        String menu = html.substring(inicio, Math.max(html.indexOf("</nav>", inicio), inicio));
+        return atalhosDoTopo(html).stream().filter(t -> !menu.contains("data-target=\"" + t + "\"")).toList();
+    }
+
+    private static List<String> atalhosDoTopo(String html) {
+        return Pattern.compile("<button\\b[^>]*\\bdata-tela-do-topo=\"([^\"]*)\"").matcher(html).results()
+            .map(r -> r.group(1)).toList();
+    }
+
+    @Test
+    @DisplayName("CONTROLE: acusa o botão do topo que aponta para tela inexistente e aceita o que existe")
+    void leitorDosAtalhosCalibrado() {
+        String pagina = "<button class=\"barra-topo-tela\" data-tela-do-topo=\"%s\"></button>"
+            + "<nav class=\"nav-menu\"><button class=\"nav-item\" data-target=\"sobre\"></button></nav>"
+            + "<section data-target=\"fora-do-menu\"></section>";
+        assertEquals(List.of(), atalhosSemTela(pagina.formatted("sobre")));
+        assertEquals(List.of("ajuda"), atalhosSemTela(pagina.formatted("ajuda")));
+        assertEquals(List.of("fora-do-menu"), atalhosSemTela(pagina.formatted("fora-do-menu")));
+    }
+
+    @Test
+    @DisplayName("Ajuda e Sobre estão no topo, abrem telas do menu e o módulo das áreas os liga")
+    void ajudaEsobreNoTopo() throws IOException {
+        String html = ler("index.html");
+        assertEquals(List.of("documentacao", "sobre"), atalhosDoTopo(html));
+        assertEquals(List.of(), atalhosSemTela(html), "botão do topo que não abre nada");
+        assertTrue(ler("js/areas.js").contains("querySelectorAll('[data-tela-do-topo]')"),
+            "areas.js não liga os botões Ajuda e Sobre");
     }
 
     @Test

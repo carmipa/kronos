@@ -10,7 +10,7 @@
  * INVARIANTES DO DOMÍNIO:
  *  - a gaveta só existe em tela estreita; ao alargar a janela com ela aberta, ela fecha e o
  *    conteúdo volta a responder (nada fica `inert` para sempre);
- *  - aberta, só ela recebe foco e toque: o conteúdo atrás e os botões de área ficam `inert`; o foco de abertura é a
+ *  - aberta, só ela recebe foco e toque: o conteúdo atrás, os botões de área, Ajuda e Sobre ficam `inert`; o foco de abertura é a
  *    própria gaveta (focar um item abriria a dica dele e o primeiro Esc fecharia só a dica);
  *  - Esc com uma dica (tooltip) aberta pelo foco ou pelo toque dentro da gaveta fecha só a dica; o
  *    Esc seguinte fecha a gaveta (a dica tem de poder ser dispensada sem mover o foco); dica aberta
@@ -41,7 +41,7 @@ export function inicializarGaveta() {
     const gaveta = document.querySelector('.sidebar');
     const sombra = document.querySelector('.gaveta-sombra');
     const conteudo = document.querySelector('.main-content');
-    const areas = document.querySelector('.seletor-area');
+    const atalhosDoTopo = document.querySelectorAll('.seletor-area, .barra-topo-tela');
     const fecharDentro = document.getElementById('btn-gaveta-fechar');
     if (!botao || !gaveta || !sombra || !conteudo) return false;
 
@@ -55,7 +55,7 @@ export function inicializarGaveta() {
         document.body.classList.add('gaveta-aberta');
         botao.setAttribute('aria-expanded', 'true');
         conteudo.inert = true;
-        if (areas) areas.inert = true;
+        atalhosDoTopo.forEach((atalho) => { atalho.inert = true; });
         // O foco vai para a própria gaveta (contêiner), não para um item: focar um item abriria a
         // dica dele na hora, e o primeiro Esc fecharia só a dica. Daqui o Tab segue para os itens.
         const alvo = gaveta;
@@ -80,7 +80,7 @@ export function inicializarGaveta() {
         document.body.classList.remove('gaveta-aberta');
         botao.setAttribute('aria-expanded', 'false');
         conteudo.inert = false;
-        if (areas) areas.inert = false;
+        atalhosDoTopo.forEach((atalho) => { atalho.inert = false; });
         if (destinoDoFoco === 'botao') botao.focus();
         if (destinoDoFoco === 'titulo') document.getElementById('page-title')?.focus();
     };

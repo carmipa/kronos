@@ -412,7 +412,7 @@ Lista as obras da [Revisão de Lore](etapa-3.2-revisao-lore.md). É a **mesma lo
 ```
 
 ### `GET /api/metadata?caminho=<pasta_ou_nome>&obra=<id_da_obra>`
-Metadados de anime (TMDB, AniList e Jikan, nessa ordem). `obra` é opcional: com ela, termo e ano vêm da tabela curada `apiDadosAnime/capa-por-obra.tsv` e resultado de outro ano é recusado. `404` sem capa que confira. Ver [Metadados de Anime](modulo-metadados-anime.md).
+Metadados de anime (TMDB, AniList e Jikan, nessa ordem). `obra` é opcional: com ela, termo e ano vêm da tabela curada `src/main/resources/apiDadosAnime/capa-por-obra.tsv` e resultado de outro ano é recusado. `404` sem capa que confira. Ver [Metadados de Anime](modulo-metadados-anime.md).
 
 ### `GET /api/telemetria`
 Resumo consolidado de telemetria + métricas de JVM. Ver [Telemetria](modulo-telemetria.md).

@@ -4,13 +4,15 @@
  * PROPÓSITO DE NEGÓCIO: legenda de anime e livro têm etapas diferentes. Com tudo num menu só, quem
  * veio traduzir um episódio teria de procurar no meio das telas de leitura, e o contrário também.
  * Aqui o mesmo menu lateral mostra só os grupos da área aberta, mais os que servem às duas. A home
- * (Início) não tem menu lateral: ele só aparece depois que a pessoa entra numa área.
+ * (Início) não tem menu lateral: ele só aparece depois que a pessoa entra numa área. Por isso Ajuda
+ * (a Documentação) e Sobre também têm botão no topo: dali se chega a eles de qualquer lugar.
  *
  * INVARIANTES DO DOMÍNIO:
  *  - o que esconde os grupos e o menu é o CSS, a partir de `data-area` no `<body>`; o HTML já nasce
  *    em `inicio`, para o menu não piscar na home enquanto a página carrega;
  *  - trocar de área só troca o que está à vista: nenhum trabalho para, nenhum formulário se perde;
  *  - tela `comum` (Telemetria, Documentação…) não muda a área nem é guardada como última tela;
+ *  - Ajuda e Sobre passam pelo item do menu de mesmo nome: título, painel e menu mudam juntos;
  *  - o navegador lembra a área e a última tela de cada uma, mas a escolha de quem já clicou e o
  *    endereço explícito (`/#traducao`) vencem a memória;
  *  - lembrança que aponta para tela inexistente ou de outra área é descartada.
@@ -99,6 +101,18 @@ function mostrarArea(area) {
 }
 
 /**
+ * PROPÓSITO DE NEGÓCIO: diz em Ajuda e em Sobre qual dos dois é a tela aberta.
+ * INVARIANTES DO DOMÍNIO: no máximo um fica marcado, também para o leitor de tela.
+ * COMPORTAMENTO EM CASO DE FALHA: tela sem botão no topo desmarca os dois.
+ */
+function marcarTelaDoTopo(tela) {
+    document.querySelectorAll('[data-tela-do-topo]').forEach((botao) => {
+        if (botao.dataset.telaDoTopo === tela) botao.setAttribute('aria-current', 'page');
+        else botao.removeAttribute('aria-current');
+    });
+}
+
+/**
  * PROPÓSITO DE NEGÓCIO: abre a última tela usada na área, ou a primeira dela.
  * INVARIANTES DO DOMÍNIO: nunca abre tela de outra área.
  * COMPORTAMENTO EM CASO DE FALHA: área sem tela nenhuma só troca o menu.
@@ -146,7 +160,8 @@ function consultarDaquiA(ms) {
 /**
  * PROPÓSITO DE NEGÓCIO: liga os botões do topo e já mostra o menu da área lembrada.
  * INVARIANTES DO DOMÍNIO: ver o cabeçalho do arquivo; chamar depois de a navegação estar ligada.
- * COMPORTAMENTO EM CASO DE FALHA: sem botões ou sem menu devolve `false` e a página fica no Início.
+ * COMPORTAMENTO EM CASO DE FALHA: sem botões ou sem menu devolve `false` e a página fica no Início. Botão do
+ * topo que aponta para tela inexistente não faz nada; a catraca das áreas impede que isso seja publicado.
  *
  * @param {(item: HTMLElement) => void} abrirItemDoMenu abre a tela do item e expande o grupo dele
  * @returns {boolean} `true` quando as áreas ficaram ligadas
@@ -165,6 +180,7 @@ export function inicializarAreas(abrirItemDoMenu) {
         const item = evento.target.closest('.nav-item[data-target]');
         if (!item) return;
         alguemEscolheuTela = true;
+        marcarTelaDoTopo(item.dataset.target);
         const area = areaDoItem(item);
         if (!AREAS.includes(area)) return;
         ultimaTela[area] = item.dataset.target;
@@ -176,6 +192,12 @@ export function inicializarAreas(abrirItemDoMenu) {
         botao.addEventListener('click', () => {
             mostrarArea(botao.dataset.abrirArea);
             abrirUltimaTela(botao.dataset.abrirArea);
+        });
+    });
+    document.querySelectorAll('[data-tela-do-topo]').forEach((botao) => {
+        botao.addEventListener('click', () => {
+            const item = itensDeTela().find((i) => i.dataset.target === botao.dataset.telaDoTopo);
+            if (item) abrirItem(item);
         });
     });
     window.addEventListener('kronos:traducao-finalizada', () => consultarDaquiA(ESPERA_DO_FIM_MS));

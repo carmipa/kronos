@@ -32,7 +32,7 @@
     <!-- Tema claro/escuro: sem defer, para a cor entrar antes da primeira pintura -->
     <script src="js/tema.js?v=1.0"></script>
     <link rel="stylesheet" href="css/tema.css?v=1.0">
-    <link rel="stylesheet" href="css/base.css?v=6.2">
+    <link rel="stylesheet" href="css/base.css?v=6.3">
     <link rel="stylesheet" href="inicio/inicio.css?v=4.5">
     <link rel="stylesheet" href="analise/analise.css?v=5.1">
     <link rel="stylesheet" href="extracao/extracao.css?v=4.0">
@@ -61,7 +61,8 @@
 <body data-area="inicio">
     <div class="app-container">
         <!-- Barra do topo: troca entre as áreas (js/areas.js). Até 992 px traz também o botão que
-             abre o menu lateral como gaveta por cima do conteúdo (js/gaveta.js). -->
+             abre o menu lateral como gaveta por cima do conteúdo (js/gaveta.js). Ajuda e Sobre abrem as
+             mesmas telas do grupo Sistema e servem a qualquer área, inclusive à home. -->
         <div class="barra-topo">
             <div class="barra-topo-lado">
                 <button type="button" class="barra-movel-menu" id="btn-menu-movel" aria-controls="menu-lateral"
@@ -93,11 +94,21 @@
                     </span>
                 </button>
             </div>
-            <button type="button" class="botao-tema" data-trocar-tema aria-label="Tema escuro" aria-pressed="true"
-                data-tooltip="Troca as cores da tela entre o tema escuro e o tema claro.">
-                <span class="material-symbols-outlined botao-tema-lua" aria-hidden="true" translate="no">dark_mode</span>
-                <span class="material-symbols-outlined botao-tema-sol" aria-hidden="true" translate="no">light_mode</span>
-            </button>
+            <div class="barra-topo-ponta">
+                <button type="button" class="barra-topo-tela" data-tela-do-topo="documentacao">
+                    <span class="material-symbols-outlined" aria-hidden="true" translate="no">description</span>
+                    <span>Ajuda</span>
+                </button>
+                <button type="button" class="barra-topo-tela" data-tela-do-topo="sobre">
+                    <span class="material-symbols-outlined" aria-hidden="true" translate="no">person</span>
+                    <span>Sobre</span>
+                </button>
+                <button type="button" class="botao-tema" data-trocar-tema aria-label="Tema escuro" aria-pressed="true"
+                    data-tooltip="Troca as cores da tela entre o tema escuro e o tema claro.">
+                    <span class="material-symbols-outlined botao-tema-lua" aria-hidden="true" translate="no">dark_mode</span>
+                    <span class="material-symbols-outlined botao-tema-sol" aria-hidden="true" translate="no">light_mode</span>
+                </button>
+            </div>
         </div>
 
         <!-- Sidebar de Navegação -->

@@ -10,7 +10,9 @@
  *  - a página abre no tema lembrado antes de existir `<body>`; valor desconhecido abre no escuro;
  *  - o botão troca o tema, diz se está ligado (`aria-pressed`) e a escolha sobrevive à recarga;
  *  - no toque, a dica do botão não fica aberta por cima da página;
- *  - os botões das áreas ficam no centro da tela e nada rola para o lado, de 320 a 2560 px;
+ *  - os botões das áreas ficam no centro da tela e nada rola para o lado, de 320 a 2560 px, também com o
+ *    aviso "rodando" à vista;
+ *  - Ajuda e Sobre abrem a tela deles sem trocar de área, pelo mouse e pelo teclado; no celular saem da barra;
  *  - cada detector é calibrado com um defeito e com um caso legítimo: sem isso, sai 2.
  *
  * COMPORTAMENTO EM CASO DE FALHA: sai 0 (passou), 1 (reprovou) ou 2 (não verificou).
@@ -30,7 +32,7 @@ const AXE = readFileSync(join(AQUI, 'node_modules', 'axe-core', 'axe.min.js'), '
 const ESTATICO = join(AQUI, '..', '..', 'src', 'main', 'resources', 'static');
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon' };
-const LARGURAS = [320, 360, 390, 640, 768, 992, 1024, 1366, 1920, 2560];
+const LARGURAS = [320, 360, 390, 640, 641, 768, 900, 901, 992, 1024, 1200, 1201, 1366, 1920, 2560];
 const TEMAS = ['escuro', 'claro'];
 
 const ok = [];
@@ -136,6 +138,25 @@ await Promise.all(LARGURAS.map(async (largura) => {
     await page.waitForTimeout(200);
     const m = await desvio(page);
     confere(m.d <= 1.5 && m.rola <= 0, `${largura}px ${area}: botões no centro (desvio ${m.d.toFixed(1)}px, sobra lateral ${m.rola}px)`);
+    await page.evaluate(() => { document.getElementById('area-animes-rodando').hidden = false; });
+    const r = await desvio(page);
+    confere(r.d <= 1.5 && r.rola <= 0, `${largura}px ${area} com trabalho rodando: botões no centro (desvio ${r.d.toFixed(1)}px, sobra lateral ${r.rola}px)`);
+    await page.evaluate(() => { document.getElementById('area-animes-rodando').hidden = true; });
+    for (const tela of ['documentacao', 'sobre']) {
+      const atalho = page.locator(`[data-tela-do-topo="${tela}"]`);
+      if (largura <= 640) {
+        confere(!(await atalho.isVisible()), `${largura}px ${area}: ${tela} fora da barra no celular`);
+        continue;
+      }
+      await atalho.focus();
+      await page.keyboard.press(tela === 'sobre' ? 'Space' : 'Enter');
+      const aberta = await page.evaluate(() => ({ painel: document.querySelector('.panel.active')?.id, area: document.body.dataset.area,
+        marcados: [...document.querySelectorAll('[data-tela-do-topo][aria-current="page"]')].map((x) => x.dataset.telaDoTopo).join() }));
+      confere(aberta.painel === `panel-${tela}` && aberta.area === area && aberta.marcados === tela,
+        `${largura}px ${area}: ${tela} abre pelo topo sem trocar de área (${JSON.stringify(aberta)})`);
+    }
+    await page.click(`[data-abrir-area="${area}"]`);
+    confere(await page.locator('[data-tela-do-topo][aria-current]').count() === 0, `${largura}px ${area}: voltar à área desmarca Ajuda e Sobre`);
   }
   if (largura === 1366) {
     await page.addStyleTag({ content: '.seletor-area{justify-self:start!important;margin-left:0!important;transform:translateX(-80px)}' });

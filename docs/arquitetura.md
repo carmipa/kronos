@@ -14,12 +14,12 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 > |---|---|---|
 > | fatias funcionais | **24** | 31 pacotes de topo sob `org.traducao.projeto`, menos 5 peers, `core` e `config` |
 > | peers | **5** | `legenda` · `cachetraducao` · `lore` · `qualidadeTraducao` · `llm` |
-> | classes / linhas em `src/main` | **785** / **122.673** | `find … -name '*.java'` |
-> | classes / linhas em `src/test` | **712** / **157.372** | idem — o teste já pesa mais que o código |
-> | rotas `/api` | **75** | 65 em **27** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
+> | classes / linhas em `src/main` | **790** / **123.377** | `find … -name '*.java'` |
+> | classes / linhas em `src/test` | **714** / **157.864** | idem — o teste já pesa mais que o código |
+> | rotas `/api` | **77** | 67 em **27** `@RestController` + 10 em **6** recursos JAX-RS (`@Path`) |
 > | lore | **116** arquivos SQL, um por obra: **115** do lado da tradução, **114** do lado da revisão; **113** na lista da UI | `sem_lore` e `sem_lore_fr` só existem na tradução e são ocultas (`aparece_na_lista = 0`); `macross_dyrl` só existe na revisão — ver `lore/esquema.sql` |
-> | guardas executáveis | **56** | 43 `Catraca*Test` + 13 `Fronteira*`, somando 237 testes (contado em 01/01/2027) — mais as 7 classes de guarda da vitrine |
-> | suíte completa | **6.257** testes | `gradlew test`: 0 falhas, 82 pulados (medições condicionadas) |
+> | guardas executáveis | **56** | 43 `Catraca*Test` + 13 `Fronteira*`, somando 239 testes (contado em 01/01/2027) — mais as 7 classes de guarda da vitrine |
+> | suíte completa | **6.355** testes | `gradlew test`: 0 falhas, 83 pulados (medições condicionadas) |
 >
 > Divergência entre um número aqui e o código é bug de documentação, não licença poética.
 > O primeiro número desta página (72 lores) vinha de contagem de classes Java; a lore virou
@@ -30,7 +30,7 @@ O **KRONOS CORE** é uma plataforma monolítica modular construída sobre o **Qu
 A arquitetura passou por uma refatoração longa (FASES A–I) que substituiu o antigo monólito de controllers por **fatias isoladas** cujas fronteiras são **congeladas por testes de fitness ArchUnit**. Duas categorias:
 
 - **Fatias funcionais** — uma etapa do pipeline cada (ex.: `traducao`, `legendasExtracao`, `analisadorMidia`, `remuxer`, `revisaoLore`). Uma fatia funcional **não pode** depender de outra: o `FronteiraEntreFatiasArchTest` prova isso para **todas** as fatias, a cada build, com as exceções listadas uma a uma, e o `FronteiraTraducaoArchTest` prova que a Tradução Local tem **ZERO** arestas de saída para outra fatia, sem exceção.
-- **Peers** — bibliotecas internas *importáveis* por qualquer fatia, com a superfície pública **congelada por tipo exato**: `legenda` (modelo + I/O de `.ass`/`.srt`, 19 classes), `cachetraducao` (**dono único** do cache e dos registros da publicação, 10 classes), `lore` (lore em 116 arquivos SQL — 115 contextos na tradução e 114 na revisão — + terminologia canônica, 24 classes), `qualidadeTraducao` (máscara de tags, validação anti-alucinação, 20 classes) e `llm` (contrato `LlmPort` neutro, 4 classes). Cada peer tem seu próprio `Fronteira<Peer>ArchTest`.
+- **Peers** — bibliotecas internas *importáveis* por qualquer fatia, com a superfície pública **congelada por tipo exato**: `legenda` (modelo + I/O de `.ass`/`.srt`, 24 classes), `cachetraducao` (**dono único** do cache e dos registros da publicação, 10 classes), `lore` (lore em 116 arquivos SQL — 115 contextos na tradução e 114 na revisão — + terminologia canônica, 24 classes), `qualidadeTraducao` (máscara de tags, validação anti-alucinação, 21 classes) e `llm` (contrato `LlmPort` neutro, 6 classes). Cada peer tem seu próprio `Fronteira<Peer>ArchTest`.
 
 > **O peer `contexto` virou `lore`.** O guarda dele ainda se chama `FronteiraContextoArchTest` — o
 > nome é legado, o alvo é `org.traducao.projeto.lore`. E o peso saiu do Java: as 93 classes de
@@ -66,6 +66,11 @@ botões no centro da tela. A home (Início) não tem menu lateral; ele aparece a
 outra área. Trocar de área não para trabalho nenhum: quando há trabalho na fila, o botão
 da área dona dele (Animes ou Mangás e Novels) diz "rodando". O navegador lembra a área e a última tela de cada uma, e o endereço explícito
 (`/#traducao`) vence a memória. Quem confere as marcas é a `CatracaAreasDoMenuTest`.
+
+À direita da barra ficam **Ajuda** (abre a Documentação) e **Sobre**, que passam pelo item do menu de mesmo nome
+e não trocam de área: é por eles que se chega às duas telas no Início, que não tem menu lateral. Até 640 px os dois
+saem da barra e continuam no menu de cada área e nos cartões do fim do Início. Até 900 px os botões das áreas ficam
+no formato compacto, com o ícone em cima do nome, para continuarem no centro da tela.
 
 Na área Mangás e Novels, o menu tem **Início da Leitura**, `N1 Obras`, `N2 Glossário` e `N3 Tradução`
 ([Mangás e Novels](modulo-novels.md)). O grupo **Sistema** aparece nas duas áreas.
@@ -134,7 +139,7 @@ As três bandeiras no topo da barra lateral (Brasil, Estados Unidos, Espanha) tr
 
 O painel serve do celular de 320 px ao computador. Medido em 14/10/2026: antes, os 19 painéis passavam da largura de 360 px e, até 992 px, o menu empilhava mais de 1.100 px antes do painel.
 
-- **Menu em gaveta até 992 px** (`js/gaveta.js`): a barra do topo, que tem os botões das áreas, ganha o botão Menu; o menu abre por cima do conteúdo, fecha ao escolher uma tela (o foco vai para o título do painel), com Esc, com o botão Fechar ou tocando fora, e o conteúdo atrás fica inerte. A gaveta anda por `left`, nunca por `transform` — `transform` num ancestral desloca a dica. Acima de 992 px o menu lateral é o de sempre.
+- **Menu em gaveta até 992 px** (`js/gaveta.js`): a barra do topo, que tem os botões das áreas, ganha o botão Menu; o menu abre por cima do conteúdo, fecha ao escolher uma tela (o foco vai para o título do painel), com Esc, com o botão Fechar ou tocando fora, e o conteúdo atrás fica inerte, com os botões das áreas, Ajuda e Sobre. A gaveta anda por `left`, nunca por `transform` — `transform` num ancestral desloca a dica. Acima de 992 px o menu lateral é o de sempre.
 - **Nada passa da borda:** cabeçalho de console que quebra linha, margem lateral em `%`, grades com `minmax(0, 1fr)` e `auto-fit`, textos longos que quebram.
 - **Alvo de toque:** com o dedo (`pointer: coarse`), botão, seletor e campo têm 44 px de altura e nada fica abaixo de 24 px; o mouse do computador não muda.
 - **Dicas:** todo botão, campo, título e cabeçalho de coluna tem dica pelo componente canônico da regra de tooltip (`/dica/`, sem edição). O HTML continua escrevendo o texto em `data-tooltip`; `js/dicas.js` o converte na marcação acessível — abre no foco, no toque e no hover, fecha com Esc e é lida pelo leitor de tela —, dá a mesma dica aos controles repetidos (`registrarDicaPadrao`) e converte o que aparece depois. O balão antigo, só de CSS, saiu: não abria pelo teclado e, mesmo invisível, ocupava largura (o celular encolhia o zoom da página).
@@ -294,7 +299,7 @@ graph TB
         P_SB["ℹ️ Sobre"]
     end
 
-    subgraph API["🎮 75 rotas /api — 27 controllers Spring-style + 6 recursos JAX-RS"]
+    subgraph API["🎮 77 rotas /api — 27 controllers Spring-style + 6 recursos JAX-RS"]
         EP1["/analisar /extrair"]
         EP2["/traduzir /traduzir/publicar-do-cache<br/>/corrigir-* /revisar-*"]
         EP3["/correcao-legendas /remuxar /mapa"]

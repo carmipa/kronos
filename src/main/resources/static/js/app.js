@@ -23,8 +23,8 @@ import { initTrocaTipoLegenda } from '../trocaTipoLegenda/trocaTipoLegenda.js?v=
 import { initRemuxer } from '../remuxer/remuxer.js?v=3.6';
 import { montarOpcoesContextos } from './selectContextos.js';
 import { travarAteEscolherLore } from './travaLore.js?v=1.1';
-import { inicializarGaveta } from './gaveta.js?v=1.2';
-import { abrirTelaLembrada, inicializarAreas } from './areas.js?v=1.1';
+import { inicializarGaveta } from './gaveta.js?v=1.3';
+import { abrirTelaLembrada, inicializarAreas } from './areas.js?v=1.2';
 import { inicializarDicas, registrarDicaPadrao, rotuloDe } from './dicas.js?v=1.1';
 import { initMapa } from '../mapa/mapa.js?v=5.1';
 import { initTelemetria } from '../telemetria/telemetria.js?v=3.7';
